@@ -1,6 +1,7 @@
 
 #include <SDL.h>
 #include <glm/trigonometric.hpp>
+#include <glm/gtc/type_ptr.hpp>
 #include <iostream>
 
 // internal
@@ -121,6 +122,88 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 	gl_has_errors();
 }
 
+void RenderSystem::draw3DMesh(Entity entity, const mat4 &projection, const mat4 &view)
+{
+	Motion &motion = registry.motions.get(entity);
+	
+	// Build model matrix
+	mat4 model = mat4(1.0f);
+	model = glm::translate(model, motion.position);
+	model = glm::rotate(model, glm::radians(motion.angle), vec3(0.f, 1.f, 0.f));
+	model = glm::scale(model, motion.scale);
+
+	const RenderRequest &render_request = registry.renderRequests.get(entity);
+	const GLuint program = effects[(GLuint)EFFECT_ASSET_ID::MESH3D];
+
+	glUseProgram(program);
+	gl_has_errors();
+	
+	// Disable backface culling to render both sides of faces 
+	glDisable(GL_CULL_FACE);
+
+	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
+	const GLuint ibo = index_buffers[(GLuint)render_request.used_geometry];
+
+	glBindBuffer(GL_ARRAY_BUFFER, vbo);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+	gl_has_errors();
+
+	// Set up vertex attributes for Vertex3D
+	GLint in_position_loc = glGetAttribLocation(program, "in_position");
+	GLint in_normal_loc = glGetAttribLocation(program, "in_normal");
+	GLint in_color_loc = glGetAttribLocation(program, "in_color");
+
+	glEnableVertexAttribArray(in_position_loc);
+	glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
+						  sizeof(Vertex3D), (void *)0);
+	gl_has_errors();
+
+	if (in_normal_loc >= 0) {
+		glEnableVertexAttribArray(in_normal_loc);
+		glVertexAttribPointer(in_normal_loc, 3, GL_FLOAT, GL_FALSE,
+							  sizeof(Vertex3D), (void *)sizeof(vec3));
+		gl_has_errors();
+	}
+
+	if (in_color_loc >= 0) {
+		glEnableVertexAttribArray(in_color_loc);
+		glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE,
+							  sizeof(Vertex3D), (void *)(2 * sizeof(vec3)));
+		gl_has_errors();
+	}
+
+	// Set uniforms
+	GLint model_loc = glGetUniformLocation(program, "model");
+	GLint view_loc = glGetUniformLocation(program, "view");
+	GLint projection_loc = glGetUniformLocation(program, "projection");
+	
+	glUniformMatrix4fv(model_loc, 1, GL_FALSE, glm::value_ptr(model));
+	glUniformMatrix4fv(view_loc, 1, GL_FALSE, glm::value_ptr(view));
+	glUniformMatrix4fv(projection_loc, 1, GL_FALSE, glm::value_ptr(projection));
+	gl_has_errors();
+
+	vec3 light_direction = glm::normalize(vec3(0.5f, 1.0f, 0.3f));
+	vec3 light_color = vec3(1.0f, 0.95f, 0.9f);
+	vec3 ambient_color = vec3(0.3f, 0.35f, 0.4f);
+	
+	GLint light_dir_loc = glGetUniformLocation(program, "light_direction");
+	GLint light_color_loc = glGetUniformLocation(program, "light_color");
+	GLint ambient_loc = glGetUniformLocation(program, "ambient_color");
+	
+	glUniform3fv(light_dir_loc, 1, glm::value_ptr(light_direction));
+	glUniform3fv(light_color_loc, 1, glm::value_ptr(light_color));
+	glUniform3fv(ambient_loc, 1, glm::value_ptr(ambient_color));
+	gl_has_errors();
+
+	// Get number of indices
+	GLint size = 0;
+	glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
+	GLsizei num_indices = size / sizeof(uint16_t);
+
+	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
+	gl_has_errors();
+}
+
 // first draw to an intermediate texture,
 // apply the "vignette" texture, when requested
 // then draw the intermediate texture
@@ -209,28 +292,47 @@ void RenderSystem::draw()
 	glViewport(0, 0, w, h);
 	glDepthRange(0.00001, 10);
 	
-	// white background
-	glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
+	// Sky blue background
+	glClearColor(0.529f, 0.808f, 0.922f, 1.0f);
 
-	glClearDepth(10.f);
+	glClearDepth(1.f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	
+	// Enable depth testing for 3D rendering
+	glEnable(GL_DEPTH_TEST);
+	glDepthFunc(GL_LESS);
+	
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glDisable(GL_DEPTH_TEST); // native OpenGL does not work with a depth buffer
-							  // and alpha blending, one would have to sort
-							  // sprites back to front
 	gl_has_errors();
 
-	mat3 projection_2D = createProjectionMatrix();
+	// Create 3D projection and view matrices
+	mat4 projection_3D = createProjectionMatrix3D();
+	mat4 view = createViewMatrix();
 
-	// draw all entities with a render request to the frame buffer
+	// Draw all 3D entities first
 	for (Entity entity : registry.renderRequests.entities)
 	{
-		// filter to entities that have a motion component
 		if (registry.motions.has(entity)) {
-			// Note, its not very efficient to access elements indirectly via the entity
-			// albeit iterating through all Sprites in sequence. A good point to optimize
-			drawTexturedMesh(entity, projection_2D);
+			const RenderRequest &render_request = registry.renderRequests.get(entity);
+			if (render_request.used_effect == EFFECT_ASSET_ID::MESH3D) {
+				draw3DMesh(entity, projection_3D, view);
+			}
+		}
+	}
+
+	// Then draw 2D entities (sprites) with depth test disabled
+	glDisable(GL_DEPTH_TEST);
+	mat3 projection_2D = createProjectionMatrix();
+	
+	for (Entity entity : registry.renderRequests.entities)
+	{
+		if (registry.motions.has(entity)) {
+			const RenderRequest &render_request = registry.renderRequests.get(entity);
+			if (render_request.used_effect != EFFECT_ASSET_ID::MESH3D) {
+				// Skip 2D rendering for now since we're going full 3D
+				// drawTexturedMesh(entity, projection_2D);
+			}
 		}
 	}
 
@@ -261,6 +363,17 @@ mat3 RenderSystem::createProjectionMatrix()
 		{0.f,  sy, 0.f},
 		{ tx,  ty, 1.f}
 	};
+}
+
+mat4 RenderSystem::createProjectionMatrix3D()
+{
+	float aspect = (float)WINDOW_WIDTH_PX / (float)WINDOW_HEIGHT_PX;
+	return glm::perspective(glm::radians(camera.fov), aspect, camera.near_plane, camera.far_plane);
+}
+
+mat4 RenderSystem::createViewMatrix()
+{
+	return glm::lookAt(camera.position, camera.target, camera.up);
 }
 
 void RenderSystem::triggerVignette() {

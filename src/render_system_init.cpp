@@ -132,6 +132,22 @@ void RenderSystem::initializeGlMeshes() {
   }
 }
 
+void RenderSystem::initializeGl3DMeshes() {
+  for (const auto& mesh_info : mesh3d_paths) {
+    GEOMETRY_BUFFER_ID geom_index = std::get<0>(mesh_info);
+    const std::string& obj_path = std::get<1>(mesh_info);
+    const std::string& mtl_path = std::get<2>(mesh_info);
+    
+    Mesh3D::loadFromOBJFile(obj_path, mtl_path,
+                            meshes3d[(int)geom_index].vertices,
+                            meshes3d[(int)geom_index].vertex_indices,
+                            meshes3d[(int)geom_index].original_size);
+
+    bindVBOandIBO(geom_index, meshes3d[(int)geom_index].vertices,
+                  meshes3d[(int)geom_index].vertex_indices);
+  }
+}
+
 void RenderSystem::initializeGlGeometryBuffers() {
   // Vertex Buffer creation.
   glGenBuffers((GLsizei)vertex_buffers.size(), vertex_buffers.data());
@@ -140,6 +156,89 @@ void RenderSystem::initializeGlGeometryBuffers() {
 
   // Index and Vertex buffer data initialization.
   initializeGlMeshes();
+  initializeGl3DMeshes();
+
+  // Initialize ground plane (large flat quad on XZ plane)
+  {
+    std::vector<Vertex3D> ground_vertices;
+    std::vector<uint16_t> ground_indices;
+    
+    float ground_size = 100.f;
+    vec3 ground_color = vec3(0.35f, 0.65f, 0.35f);
+    vec3 up_normal = vec3(0.f, 1.f, 0.f);
+    
+    ground_vertices.push_back({vec3(-ground_size, 0.f, -ground_size), up_normal, ground_color});
+    ground_vertices.push_back({vec3( ground_size, 0.f, -ground_size), up_normal, ground_color});
+    ground_vertices.push_back({vec3( ground_size, 0.f,  ground_size), up_normal, ground_color});
+    ground_vertices.push_back({vec3(-ground_size, 0.f,  ground_size), up_normal, ground_color});
+    
+    ground_indices = {0, 2, 1, 0, 3, 2};
+    
+    int geom_index = (int)GEOMETRY_BUFFER_ID::GROUND_PLANE;
+    meshes3d[geom_index].vertices = ground_vertices;
+    meshes3d[geom_index].vertex_indices = ground_indices;
+    meshes3d[geom_index].original_size = vec3(ground_size * 2.f, 0.f, ground_size * 2.f);
+    bindVBOandIBO(GEOMETRY_BUFFER_ID::GROUND_PLANE, ground_vertices, ground_indices);
+  }
+
+  //////////////////////////
+  // Initialize character as a simple colored cube/capsule placeholder
+  {
+    std::vector<Vertex3D> char_vertices;
+    std::vector<uint16_t> char_indices;
+    
+    // Simple box (1x2x1) to represent the character
+    float w = 0.3f, h = 1.0f, d = 0.3f;
+    vec3 body_color = vec3(0.2f, 0.6f, 0.9f);
+    vec3 head_color = vec3(1.0f, 0.8f, 0.7f);
+    
+    // Front face
+    char_vertices.push_back({vec3(-w, 0.f, d), vec3(0, 0, 1), body_color});
+    char_vertices.push_back({vec3( w, 0.f, d), vec3(0, 0, 1), body_color});
+    char_vertices.push_back({vec3( w, h,   d), vec3(0, 0, 1), body_color});
+    char_vertices.push_back({vec3(-w, h,   d), vec3(0, 0, 1), body_color});
+    // Back face
+    char_vertices.push_back({vec3( w, 0.f, -d), vec3(0, 0, -1), body_color});
+    char_vertices.push_back({vec3(-w, 0.f, -d), vec3(0, 0, -1), body_color});
+    char_vertices.push_back({vec3(-w, h,   -d), vec3(0, 0, -1), body_color});
+    char_vertices.push_back({vec3( w, h,   -d), vec3(0, 0, -1), body_color});
+    // Left face
+    char_vertices.push_back({vec3(-w, 0.f, -d), vec3(-1, 0, 0), body_color});
+    char_vertices.push_back({vec3(-w, 0.f,  d), vec3(-1, 0, 0), body_color});
+    char_vertices.push_back({vec3(-w, h,   d), vec3(-1, 0, 0), body_color});
+    char_vertices.push_back({vec3(-w, h,  -d), vec3(-1, 0, 0), body_color});
+    // Right face
+    char_vertices.push_back({vec3(w, 0.f,  d), vec3(1, 0, 0), body_color});
+    char_vertices.push_back({vec3(w, 0.f, -d), vec3(1, 0, 0), body_color});
+    char_vertices.push_back({vec3(w, h,  -d), vec3(1, 0, 0), body_color});
+    char_vertices.push_back({vec3(w, h,   d), vec3(1, 0, 0), body_color});
+    // Top face (head color)
+    char_vertices.push_back({vec3(-w, h,  d), vec3(0, 1, 0), head_color});
+    char_vertices.push_back({vec3( w, h,  d), vec3(0, 1, 0), head_color});
+    char_vertices.push_back({vec3( w, h, -d), vec3(0, 1, 0), head_color});
+    char_vertices.push_back({vec3(-w, h, -d), vec3(0, 1, 0), head_color});
+    // Bottom face
+    char_vertices.push_back({vec3(-w, 0.f, -d), vec3(0, -1, 0), body_color});
+    char_vertices.push_back({vec3( w, 0.f, -d), vec3(0, -1, 0), body_color});
+    char_vertices.push_back({vec3( w, 0.f,  d), vec3(0, -1, 0), body_color});
+    char_vertices.push_back({vec3(-w, 0.f,  d), vec3(0, -1, 0), body_color});
+    
+    for (int face = 0; face < 6; face++) {
+      int base = face * 4;
+      char_indices.push_back(base + 0);
+      char_indices.push_back(base + 1);
+      char_indices.push_back(base + 2);
+      char_indices.push_back(base + 0);
+      char_indices.push_back(base + 2);
+      char_indices.push_back(base + 3);
+    }
+    
+    int geom_index = (int)GEOMETRY_BUFFER_ID::CHARACTER;
+    meshes3d[geom_index].vertices = char_vertices;
+    meshes3d[geom_index].vertex_indices = char_indices;
+    meshes3d[geom_index].original_size = vec3(w * 2.f, h, d * 2.f);
+    bindVBOandIBO(GEOMETRY_BUFFER_ID::CHARACTER, char_vertices, char_indices);
+  }
 
   //////////////////////////
   // Initialize sprite

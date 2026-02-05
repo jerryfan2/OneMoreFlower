@@ -13,6 +13,10 @@
 
 #include "render_system.hpp"
 
+// Physics constant
+const float GRAVITY = -20.0f;
+const float JUMP_VELOCITY = 8.0f; 
+
 // Container for all our entities and game logic.
 // Individual rendering / updates are deferred to the update() methods.
 class WorldSystem {
@@ -54,6 +58,9 @@ private:
 
   // restart level
   void restart_game();
+  
+  // Update camera to follow player
+  void updateCameraPosition();
 
   // OpenGL window handle
   GLFWwindow *window;

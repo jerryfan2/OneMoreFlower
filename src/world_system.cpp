@@ -159,6 +159,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   screen.darken_screen_factor = 1 - min_counter_ms / 3000;
 
+  // Update camera to follow player
+  updateCameraPosition();
+
   return true;
 }
 
@@ -180,8 +183,14 @@ void WorldSystem::restart_game() {
   // debugging for memory/component leaks
   registry.list_all_components();
 
-  // Create the player in the center of the screen
-  player_entity = createPlayer(renderer, vec2(WINDOW_WIDTH_PX / 2.f, WINDOW_HEIGHT_PX / 2.f));
+  // Create the 3D forest scene
+  createForestScene(renderer);
+
+  // Create the player at the center of the scene
+  player_entity = createPlayer(renderer, vec3(0.f, 0.f, 0.f));
+  
+  // Initialize camera position relative to player
+  updateCameraPosition();
 }
 
 // Handle collisions (simplified for now)
@@ -203,41 +212,46 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     Entity player = registry.players.entities[0];
     if (registry.motions.has(player)) {
       Motion &motion = registry.motions.get(player);
+      Player &player_comp = registry.players.get(player);
 
-      // WASD movement
+      // WASD movement on XZ plane (3D ground plane)
       if (key == GLFW_KEY_W) {
         if (action == GLFW_PRESS) {
-          motion.velocity.y = -PLAYER_SPEED;
+          motion.velocity.z = -PLAYER_SPEED;  // Forward (negative Z)
         } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.y < 0) motion.velocity.y = 0;
+          if (motion.velocity.z < 0) motion.velocity.z = 0;
         }
       }
       if (key == GLFW_KEY_S) {
         if (action == GLFW_PRESS) {
-          motion.velocity.y = PLAYER_SPEED;
+          motion.velocity.z = PLAYER_SPEED;   // Backward (positive Z)
         } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.y > 0) motion.velocity.y = 0;
+          if (motion.velocity.z > 0) motion.velocity.z = 0;
         }
       }
       if (key == GLFW_KEY_A) {
         if (action == GLFW_PRESS) {
-          motion.velocity.x = -PLAYER_SPEED;
+          motion.velocity.x = -PLAYER_SPEED;  // Left (negative X)
         } else if (action == GLFW_RELEASE) {
           if (motion.velocity.x < 0) motion.velocity.x = 0;
         }
       }
       if (key == GLFW_KEY_D) {
         if (action == GLFW_PRESS) {
-          motion.velocity.x = PLAYER_SPEED;
+          motion.velocity.x = PLAYER_SPEED;   // Right (positive X)
         } else if (action == GLFW_RELEASE) {
           if (motion.velocity.x > 0) motion.velocity.x = 0;
         }
       }
 
-      // Space for jump sound (placeholder for future jumping)
+      // Space for jump
       if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-        if (jump_sound != nullptr) {
-          Mix_PlayChannel(-1, jump_sound, 0);
+        if (player_comp.is_grounded) {
+          motion.velocity.y = JUMP_VELOCITY;
+          player_comp.is_grounded = false;
+          if (jump_sound != nullptr) {
+            Mix_PlayChannel(-1, jump_sound, 0);
+          }
         }
       }
     }
@@ -268,6 +282,21 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       std::cout << "Mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
     } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
       std::cout << "Right mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
+    }
+  }
+}
+
+void WorldSystem::updateCameraPosition() {
+  if (!registry.players.entities.empty()) {
+    Entity player = registry.players.entities[0];
+    if (registry.motions.has(player)) {
+      Motion &motion = registry.motions.get(player);
+      
+      // Offset to the right (positive X) and behind (positive Z), closer to player
+      vec3 camera_offset = vec3(8.f, 8.f, 8.f); 
+      
+      renderer->camera.target = motion.position + vec3(0.f, 0.5f, 0.f);  // Look at player's center
+      renderer->camera.position = motion.position + camera_offset;
     }
   }
 }

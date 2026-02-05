@@ -3,42 +3,157 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include <iostream>
+#include <random>
 
-// Create the player entity with animation
-Entity createPlayer(RenderSystem *renderer, vec2 position) {
+// Create the player entity in 3D
+Entity createPlayer(RenderSystem *renderer, vec3 position) {
   auto entity = Entity();
 
   // Mark as player
-  registry.players.emplace(entity);
+  Player& player = registry.players.emplace(entity);
+  player.is_grounded = true;
 
-  // Set up animation with blue invader frames
-  Animation &animation = registry.animations.emplace(entity);
-  animation.frames = {TEXTURE_ASSET_ID::PLAYER_1,
-                      TEXTURE_ASSET_ID::PLAYER_2,
-                      TEXTURE_ASSET_ID::PLAYER_3};
-  animation.loop = true;
-  animation.frame_time_ms = 200.f;
-
-  // Store a reference to the mesh
-  Mesh &mesh = renderer->getMesh(GEOMETRY_BUFFER_ID::SPRITE);
-  registry.meshPtrs.emplace(entity, &mesh);
-
-  // Initialize the motion
   auto &motion = registry.motions.emplace(entity);
   motion.angle = 0.f;
-  motion.velocity = {0.0f, 0.0f};
+  motion.velocity = {0.0f, 0.0f, 0.0f};
   motion.position = position;
-  motion.scale = vec2({PLAYER_BB_WIDTH, PLAYER_BB_HEIGHT});
+  motion.scale = vec3(1.f, 1.f, 1.f); 
 
-  // Set up render request
-  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::PLAYER_1,
-                                          EFFECT_ASSET_ID::TEXTURED,
-                                          GEOMETRY_BUFFER_ID::SPRITE});
-
-  // Default color (white = no tint)
-  registry.colors.emplace(entity, vec3(1.0f, 1.0f, 1.0f));
+  // Set up render request for 3D mesh
+  registry.renderRequests.insert(entity, {
+    TEXTURE_ASSET_ID::TEXTURE_COUNT,  // No texture
+    EFFECT_ASSET_ID::MESH3D,
+    GEOMETRY_BUFFER_ID::CHARACTER
+  });
 
   return entity;
+}
+
+// Create the ground plane
+Entity createGroundPlane(RenderSystem *renderer) {
+  auto entity = Entity();
+
+  auto &motion = registry.motions.emplace(entity);
+  motion.position = vec3(0.f, 0.f, 0.f);
+  motion.scale = vec3(1.f, 1.f, 1.f);
+  motion.angle = 0.f;
+  motion.velocity = vec3(0.f);
+
+  registry.renderRequests.insert(entity, {
+    TEXTURE_ASSET_ID::TEXTURE_COUNT,
+    EFFECT_ASSET_ID::MESH3D,
+    GEOMETRY_BUFFER_ID::GROUND_PLANE
+  });
+
+  return entity;
+}
+
+// Create a tree at the given position
+Entity createTree(RenderSystem *renderer, vec3 position, GEOMETRY_BUFFER_ID tree_type) {
+  auto entity = Entity();
+
+  // Get the mesh size for collision
+  Mesh3D& mesh = renderer->getMesh3D(tree_type);
+  vec3 mesh_size = mesh.original_size;
+
+  auto &motion = registry.motions.emplace(entity);
+  motion.position = position;
+  motion.scale = vec3(1.f, 1.f, 1.f);
+  motion.angle = 0.f;
+  motion.velocity = vec3(0.f);
+
+  // Add obstacle component for collision - use mesh bounds but narrower for trunk
+  Obstacle& obstacle = registry.obstacles.emplace(entity);
+  // Use a narrower collision for the trunk (about 20% of mesh width)
+  obstacle.aabb_half_extents = vec3(mesh_size.x * 0.15f, mesh_size.y * 0.5f, mesh_size.z * 0.15f);
+
+  registry.renderRequests.insert(entity, {
+    TEXTURE_ASSET_ID::TEXTURE_COUNT,
+    EFFECT_ASSET_ID::MESH3D,
+    tree_type
+  });
+
+  return entity;
+}
+
+// Create a bush at the given position
+Entity createBush(RenderSystem *renderer, vec3 position, GEOMETRY_BUFFER_ID bush_type) {
+  auto entity = Entity();
+
+  // Get the mesh size for collision
+  Mesh3D& mesh = renderer->getMesh3D(bush_type);
+  vec3 mesh_size = mesh.original_size;
+
+  auto &motion = registry.motions.emplace(entity);
+  motion.position = position;
+  motion.scale = vec3(1.f, 1.f, 1.f);
+  motion.angle = 0.f;
+  motion.velocity = vec3(0.f);
+
+  // Bushes use their full mesh bounds for collision
+  Obstacle& obstacle = registry.obstacles.emplace(entity);
+  obstacle.aabb_half_extents = mesh_size * 0.4f;  // 80% of mesh size
+
+  registry.renderRequests.insert(entity, {
+    TEXTURE_ASSET_ID::TEXTURE_COUNT,
+    EFFECT_ASSET_ID::MESH3D,
+    bush_type
+  });
+
+  return entity;
+}
+
+
+void createForestScene(RenderSystem *renderer) {
+  std::random_device rd;
+  std::mt19937 gen(rd());
+  std::uniform_real_distribution<float> pos_dist(-40.f, 40.f);
+  std::uniform_real_distribution<float> angle_dist(0.f, 360.f);
+  std::uniform_int_distribution<int> tree_type_dist(0, 2);
+  std::uniform_int_distribution<int> bush_type_dist(0, 1);
+
+  // Create ground
+  createGroundPlane(renderer);
+
+  // Create trees scattered around
+  std::vector<GEOMETRY_BUFFER_ID> tree_types = {
+    GEOMETRY_BUFFER_ID::TREE_001,
+    GEOMETRY_BUFFER_ID::TREE_002,
+    GEOMETRY_BUFFER_ID::TREE_003
+  };
+  
+  std::vector<GEOMETRY_BUFFER_ID> bush_types = {
+    GEOMETRY_BUFFER_ID::BUSH_001,
+    GEOMETRY_BUFFER_ID::BUSH_002
+  };
+
+  // Place 20 trees
+  for (int i = 0; i < 20; i++) {
+    float x = pos_dist(gen);
+    float z = pos_dist(gen);
+    
+    // Avoid placing trees too close to the center (player spawn)
+    if (abs(x) < 5.f && abs(z) < 5.f) {
+      x += (x >= 0 ? 5.f : -5.f);
+    }
+    
+    GEOMETRY_BUFFER_ID tree_type = tree_types[tree_type_dist(gen)];
+    createTree(renderer, vec3(x, 0.f, z), tree_type);
+  }
+
+  // Place 15 bushes
+  for (int i = 0; i < 15; i++) {
+    float x = pos_dist(gen);
+    float z = pos_dist(gen);
+    
+    // Avoid center
+    if (abs(x) < 3.f && abs(z) < 3.f) {
+      x += (x >= 0 ? 3.f : -3.f);
+    }
+    
+    GEOMETRY_BUFFER_ID bush_type = bush_types[bush_type_dist(gen)];
+    createBush(renderer, vec3(x, 0.f, z), bush_type);
+  }
 }
 
 Entity createLine(vec2 position, vec2 scale) {
@@ -55,38 +170,10 @@ Entity createLine(vec2 position, vec2 scale) {
   // Create motion
   Motion &motion = registry.motions.emplace(entity);
   motion.angle = 0.f;
-  motion.velocity = {0, 0};
-  motion.position = position;
-  motion.scale = scale;
+  motion.velocity = vec3(0, 0, 0);
+  motion.position = vec3(position.x, 0.f, position.y);
+  motion.scale = vec3(scale.x, 1.f, scale.y);
 
   registry.debugComponents.emplace(entity);
-  return entity;
-}
-
-// LEGACY - for creating a chicken from geometry (i.e., not an image-based
-// sprite)
-Entity createChicken(RenderSystem *renderer, vec2 pos) {
-  auto entity = Entity();
-
-  // Store a reference to the potentially re-used mesh object
-  Mesh &mesh = renderer->getMesh(GEOMETRY_BUFFER_ID::CHICKEN);
-  registry.meshPtrs.emplace(entity, &mesh);
-
-  // Setting initial motion values
-  Motion &motion = registry.motions.emplace(entity);
-  motion.position = pos;
-  motion.angle = 0.f;
-  motion.velocity = {0.f, 0.f};
-  motion.scale = mesh.original_size * 300.f;
-  motion.scale.y *= -1; // point front to the right
-
-  // create an (empty) Player component
-  registry.players.emplace(entity);
-  registry.renderRequests.insert(
-      entity, {// usage TEXTURE_COUNT when no texture is needed, i.e., an .obj
-               // or other vertices are used instead
-               TEXTURE_ASSET_ID::TEXTURE_COUNT, EFFECT_ASSET_ID::CHICKEN,
-               GEOMETRY_BUFFER_ID::CHICKEN});
-
   return entity;
 }

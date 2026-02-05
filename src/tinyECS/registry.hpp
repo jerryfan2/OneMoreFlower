@@ -20,6 +20,7 @@ public:
   ComponentContainer<DebugComponent> debugComponents;
   ComponentContainer<vec3> colors;
   ComponentContainer<Animation> animations;
+  ComponentContainer<Obstacle> obstacles;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -33,6 +34,7 @@ public:
     registry_list.push_back(&debugComponents);
     registry_list.push_back(&colors);
     registry_list.push_back(&animations);
+    registry_list.push_back(&obstacles);
   }
 
   void clear_all_components() {

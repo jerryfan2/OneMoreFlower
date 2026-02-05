@@ -4,6 +4,11 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "../ext/stb_image/stb_image.h"
 
+// Assimp for 3D model loading
+#include <assimp/Importer.hpp>
+#include <assimp/scene.h>
+#include <assimp/postprocess.h>
+
 // stlib
 #include <iostream>
 #include <sstream>
@@ -108,14 +113,129 @@ bool Mesh::loadFromOBJFile(std::string obj_path, std::vector<ColoredVertex>& out
 		min_position = glm::min(min_position, pos.position);
 	}
 	if(abs(max_position.z - min_position.z)<0.001)
-		max_position.z = min_position.z+1; // don't scale z direction when everythin is on one plane
+		max_position.z = min_position.z+1;
 
 	vec3 size3d = max_position - min_position;
 	out_size = size3d;
 
-	// Normalize mesh to range -0.5 ... 0.5
 	for (ColoredVertex& pos : out_vertices)
 		pos.position = ((pos.position - min_position) / size3d) - vec3(0.5f, 0.5f, 0.5f);
 
 	return true;
 }
+
+static vec3 assignNaturalColor(const std::string& name)
+{
+	std::string name_lower = name;
+	for (char& c : name_lower) c = tolower(c);
+	
+	if (name_lower.find("bush") != std::string::npos) {
+		return vec3(0.25f, 0.55f, 0.2f);
+	} else if (name_lower.find("tree") != std::string::npos) {
+		if (name_lower.find("_01") != std::string::npos || 
+		    name_lower.find("mat_01") != std::string::npos ||
+		    name_lower.find("bark") != std::string::npos) {
+			return vec3(0.35f, 0.22f, 0.12f);
+		} else {
+			return vec3(0.2f, 0.55f, 0.2f);
+		}
+	} else if (name_lower.find("grass") != std::string::npos) {
+		return vec3(0.3f, 0.6f, 0.25f);
+	} else if (name_lower.find("stump") != std::string::npos) {
+		return vec3(0.4f, 0.28f, 0.15f);
+	}
+	
+	return vec3(0.5f, 0.5f, 0.5f); // default gray
+}
+
+// 3D model loader
+bool Mesh3D::loadFromOBJFile(std::string obj_path, std::string mtl_path,
+                              std::vector<Vertex3D>& out_vertices,
+                              std::vector<uint16_t>& out_vertex_indices,
+                              vec3& out_size)
+{
+	Assimp::Importer importer;
+	
+	const aiScene* scene = importer.ReadFile(obj_path,
+		aiProcess_Triangulate |
+		aiProcess_GenSmoothNormals |
+		aiProcess_JoinIdenticalVertices | 
+		aiProcess_FlipUVs);              
+
+	if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
+		printf("Assimp Error: %s\n", importer.GetErrorString());
+		return false;
+	}
+
+	// Process all meshes in the scene
+	vec3 min_position = vec3(99999);
+	vec3 max_position = vec3(-99999);
+	
+	for (unsigned int m = 0; m < scene->mNumMeshes; m++) {
+		aiMesh* mesh = scene->mMeshes[m];
+		
+		// Get material color for this mesh
+		vec3 mesh_color = vec3(0.5f, 0.5f, 0.5f); // Default gray
+		
+		if (mesh->mMaterialIndex >= 0) {
+			aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
+			aiString mat_name;
+			material->Get(AI_MATKEY_NAME, mat_name);
+			
+			// First try to use natural color assignment
+			mesh_color = assignNaturalColor(std::string(mat_name.C_Str()));
+			
+			// Check if material has a diffuse color
+			aiColor3D diffuse_color;
+			if (material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse_color) == AI_SUCCESS) {
+				// Only use the material color if it's not grayscale (foliage pack uses grayscale)
+				float diff = abs(diffuse_color.r - diffuse_color.g) + abs(diffuse_color.g - diffuse_color.b);
+				if (diff > 0.05f) {
+					mesh_color = vec3(diffuse_color.r, diffuse_color.g, diffuse_color.b);
+				}
+			}
+		}
+		
+		// Process vertices
+		for (unsigned int i = 0; i < mesh->mNumVertices; i++) {
+			Vertex3D vertex;
+			
+			// Position
+			vertex.position = vec3(mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z);
+			
+			// Normal
+			if (mesh->HasNormals()) {
+				vertex.normal = vec3(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
+			} else {
+				vertex.normal = vec3(0, 1, 0); // Default up
+			}
+			
+			// Color
+			vertex.color = mesh_color;
+			
+			// Update bounds
+			min_position = glm::min(min_position, vertex.position);
+			max_position = glm::max(max_position, vertex.position);
+			
+			out_vertices.push_back(vertex);
+		}
+		
+		// Process indices
+		for (unsigned int i = 0; i < mesh->mNumFaces; i++) {
+			aiFace face = mesh->mFaces[i];
+			for (unsigned int j = 0; j < face.mNumIndices; j++) {
+				out_vertex_indices.push_back((uint16_t)face.mIndices[j]);
+			}
+		}
+	}
+	
+	// Compute size
+	out_size = max_position - min_position;
+	
+	printf("Loaded %zu vertices, %zu indices from %u meshes, size: (%.2f, %.2f, %.2f)\n",
+		out_vertices.size(), out_vertex_indices.size(), scene->mNumMeshes,
+		out_size.x, out_size.y, out_size.z);
+
+	return true;
+}
+

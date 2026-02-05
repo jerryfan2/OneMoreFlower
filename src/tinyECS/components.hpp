@@ -5,14 +5,16 @@
 #include <vector>
 
 // Player component - marks an entity as the player
-struct Player {};
+struct Player {
+  bool is_grounded = false;  // For jump physics
+};
 
-// All data relevant to the shape and motion of entities
+// All data relevant to the shape and motion of entities (3D)
 struct Motion {
-  vec2 position = {0, 0};
-  float angle = 0;
-  vec2 velocity = {0, 0};
-  vec2 scale = {10, 10};
+  vec3 position = {0, 0, 0};  // 3D position (x, y=height, z)
+  float angle = 0;            // Y-axis rotation (facing direction)
+  vec3 velocity = {0, 0, 0};  // 3D velocity
+  vec3 scale = {1, 1, 1};     // 3D scale
 };
 
 // Stucture to store collision information
@@ -57,6 +59,13 @@ struct TexturedVertex {
   vec2 texcoord;
 };
 
+// Single Vertex Buffer element for 3D meshes with lighting (mesh3d.vs.glsl)
+struct Vertex3D {
+  vec3 position;
+  vec3 normal;
+  vec3 color;
+};
+
 // Mesh datastructure for storing vertex and index buffers
 struct Mesh {
   static bool loadFromOBJFile(std::string obj_path,
@@ -66,6 +75,22 @@ struct Mesh {
   vec2 original_size = {1, 1};
   std::vector<ColoredVertex> vertices;
   std::vector<uint16_t> vertex_indices;
+};
+
+// 3D Mesh datastructure for storing vertex and index buffers with normals
+struct Mesh3D {
+  static bool loadFromOBJFile(std::string obj_path, std::string mtl_path,
+                              std::vector<Vertex3D> &out_vertices,
+                              std::vector<uint16_t> &out_vertex_indices,
+                              vec3 &out_size);
+  vec3 original_size = {1, 1, 1};
+  std::vector<Vertex3D> vertices;
+  std::vector<uint16_t> vertex_indices;
+};
+
+// Component to mark an entity as a solid obstacle (for collision)
+struct Obstacle {
+  vec3 aabb_half_extents = {1, 1, 1};  // Half-size of axis-aligned bounding box
 };
 
 /**
@@ -108,7 +133,8 @@ enum class EFFECT_ASSET_ID {
   CHICKEN = EGG + 1,
   TEXTURED = CHICKEN + 1,
   VIGNETTE = TEXTURED + 1,
-  EFFECT_COUNT = VIGNETTE + 1
+  MESH3D = VIGNETTE + 1,  // 3D mesh with lighting
+  EFFECT_COUNT = MESH3D + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 
@@ -118,7 +144,14 @@ enum class GEOMETRY_BUFFER_ID {
   EGG = SPRITE + 1,
   DEBUG_LINE = EGG + 1,
   SCREEN_TRIANGLE = DEBUG_LINE + 1,
-  GEOMETRY_COUNT = SCREEN_TRIANGLE + 1
+  GROUND_PLANE = SCREEN_TRIANGLE + 1,
+  TREE_001 = GROUND_PLANE + 1,
+  TREE_002 = TREE_001 + 1,
+  TREE_003 = TREE_002 + 1,
+  BUSH_001 = TREE_003 + 1,
+  BUSH_002 = BUSH_001 + 1,
+  CHARACTER = BUSH_002 + 1,
+  GEOMETRY_COUNT = CHARACTER + 1
 };
 const int geometry_count = (int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
 
