@@ -1,5 +1,6 @@
 # CMakeLists.txt for Towers vs. Invaders
 cmake_minimum_required(VERSION 3.5)
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
 project(tower_defense)
 
