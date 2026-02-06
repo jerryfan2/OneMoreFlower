@@ -68,7 +68,8 @@ if (IS_OS_LINUX OR IS_OS_MAC)
 
     pkg_search_module(SDL2 REQUIRED sdl2)
     pkg_search_module(SDL2MIXER REQUIRED SDL2_mixer)
-    
+
+    set(ENV{PKG_CONFIG_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/ext/assimp/lib/pkgconfig")
     pkg_search_module(ASSIMP REQUIRED assimp)
 
     # Link Frameworks on OSX
@@ -84,20 +85,27 @@ elseif (IS_OS_WINDOWS)
 # https://stackoverflow.com/questions/17126860/cmake-link-precompiled-library-depending-on-os-and-architecture
     set(GLFW_FOUND TRUE)
     set(SDL2_FOUND TRUE)
+    set(ASSIMP_FOUND TRUE)
 
     # include directories
     set(GLFW_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/ext/glfw/include")
     set(SDL2_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/ext/sdl/include/SDL")
+    set(ASSIMP_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/ext/assimp/include")
 
     # library files
     set(GLFW_LIBRARIES "${CMAKE_CURRENT_SOURCE_DIR}/ext/glfw/lib/glfw3dll-x64.lib")
     set(SDL2_LIBRARIES "${CMAKE_CURRENT_SOURCE_DIR}/ext/sdl/lib/SDL2-x64.lib")
     set(SDL2MIXER_LIBRARIES "${CMAKE_CURRENT_SOURCE_DIR}/ext/sdl/lib/SDL2_mixer-x64.lib")
+    find_library(ASSIMP_LIBRARIES NAMES assimp-vc143-mt assimp-vc142-mt assimp-vc141-mt assimp assimp.lib PATHS "${CMAKE_CURRENT_SOURCE_DIR}/ext/assimp/lib" NO_DEFAULT_PATH)
+    if (NOT ASSIMP_LIBRARIES)
+        set(ASSIMP_FOUND FALSE)
+    endif()
 
     # matching DLLs
     set(GLFW_DLL "${CMAKE_CURRENT_SOURCE_DIR}/ext/glfw/lib/glfw3-x64.dll")
     set(SDL_DLL "${CMAKE_CURRENT_SOURCE_DIR}/ext/sdl/lib/SDL2-x64.dll")
     set(SDLMIXER_DLL "${CMAKE_CURRENT_SOURCE_DIR}/ext/sdl/lib/SDL2_mixer-x64.dll")
+    file(GLOB ASSIMP_DLL "${CMAKE_CURRENT_SOURCE_DIR}/ext/assimp/bin/assimp*.dll" "${CMAKE_CURRENT_SOURCE_DIR}/ext/assimp/lib/assimp*.dll")
 
     # copy DLLs to build folder and remove if necessary name
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
@@ -114,6 +122,13 @@ elseif (IS_OS_WINDOWS)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${SDLMIXER_DLL}"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/SDL2_mixer.dll")
+
+    if (ASSIMP_DLL)
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ASSIMP_DLL}"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/")
+    endif()
 
     # increase warning level from default 3 to 4
     add_compile_options(/w4)
@@ -132,11 +147,13 @@ elseif (IS_OS_WINDOWS)
 endif()
 
 # if we can't find the include and lib, then report error and quit.
-if (NOT GLFW_FOUND OR NOT SDL2_FOUND)
+if (NOT GLFW_FOUND OR NOT SDL2_FOUND OR NOT ASSIMP_FOUND)
     if (NOT GLFW_FOUND)
         message(FATAL_ERROR "Can't find GLFW." )
-    else ()
+    elseif (NOT SDL2_FOUND)
         message(FATAL_ERROR "Can't find SDL." )
+    else ()
+        message(FATAL_ERROR "Can't find Assimp." )
     endif()
 endif()
 
