@@ -21,6 +21,9 @@ public:
   ComponentContainer<vec3> colors;
   ComponentContainer<Animation> animations;
   ComponentContainer<Obstacle> obstacles;
+  ComponentContainer<Gravity> gravityObjects;
+  ComponentContainer<Pickupable> pickupables;
+  ComponentContainer<HeldItem> heldItems;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -35,6 +38,9 @@ public:
     registry_list.push_back(&colors);
     registry_list.push_back(&animations);
     registry_list.push_back(&obstacles);
+    registry_list.push_back(&gravityObjects);
+    registry_list.push_back(&pickupables);
+    registry_list.push_back(&heldItems);
   }
 
   void clear_all_components() {

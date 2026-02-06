@@ -6,7 +6,26 @@
 
 // Player component - marks an entity as the player
 struct Player {
-  bool is_grounded = false;  // For jump physics
+  // Player-specific properties (is_grounded is handled by Gravity component)
+};
+
+// Gravity component - marks an entity as affected by gravity
+struct Gravity {
+  bool is_grounded = false;
+};
+
+// Pickupable component - marks an entity as pickupable by the player
+struct Pickupable {
+  float pickup_radius = 3.0f;  // How close the player needs to be to pick it up
+};
+
+// HeldItem component - marks an entity as being held by another entity
+struct HeldItem {
+  Entity holder;           // The entity holding this item
+  vec3 offset = {0.5f, 0.5f, 0.f};  // Offset from holder's position
+  float rotation_offset = 0.f;      // Additional Y-axis rotation (degrees)
+  float pitch_offset = 0.f;         // X-axis tilt (degrees) - tilts blade forward/back
+  float roll_offset = 0.f;          // Z-axis roll (degrees) - tilts blade left/right
 };
 
 // All data relevant to the shape and motion of entities (3D)
@@ -151,7 +170,8 @@ enum class GEOMETRY_BUFFER_ID {
   BUSH_001 = TREE_003 + 1,
   BUSH_002 = BUSH_001 + 1,
   CHARACTER = BUSH_002 + 1,
-  GEOMETRY_COUNT = CHARACTER + 1
+  HATCHET = CHARACTER + 1,
+  GEOMETRY_COUNT = HATCHET + 1
 };
 const int geometry_count = (int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
 

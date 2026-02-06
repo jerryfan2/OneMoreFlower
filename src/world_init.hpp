@@ -16,6 +16,9 @@ Entity createTree(RenderSystem *renderer, vec3 position, GEOMETRY_BUFFER_ID tree
 // Create a bush at the given position
 Entity createBush(RenderSystem *renderer, vec3 position, GEOMETRY_BUFFER_ID bush_type);
 
+// Create a hatchet at the given position
+Entity createHatchet(RenderSystem *renderer, vec3 position);
+
 // Create the full forest scene (ground, trees, bushes)
 void createForestScene(RenderSystem *renderer);
 

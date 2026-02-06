@@ -129,7 +129,15 @@ void RenderSystem::draw3DMesh(Entity entity, const mat4 &projection, const mat4 
 	// Build model matrix
 	mat4 model = mat4(1.0f);
 	model = glm::translate(model, motion.position);
-	model = glm::rotate(model, glm::radians(motion.angle), vec3(0.f, 1.f, 0.f));
+	model = glm::rotate(model, glm::radians(motion.angle), vec3(0.f, 1.f, 0.f));  // Y-axis rotation
+	
+	// Apply additional rotations for held items (pitch/roll)
+	if (registry.heldItems.has(entity)) {
+		HeldItem& held = registry.heldItems.get(entity);
+		model = glm::rotate(model, glm::radians(held.pitch_offset), vec3(1.f, 0.f, 0.f));  // X-axis tilt
+		model = glm::rotate(model, glm::radians(held.roll_offset), vec3(0.f, 0.f, 1.f));   // Z-axis roll
+	}
+	
 	model = glm::scale(model, motion.scale);
 
 	const RenderRequest &render_request = registry.renderRequests.get(entity);

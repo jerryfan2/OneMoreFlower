@@ -41,9 +41,8 @@ void PhysicsSystem::step(float elapsed_ms) {
     Motion &motion = motion_registry.components[i];
     Entity entity = motion_registry.entities[i];
     
-    // Apply gravity only to player
-    if (registry.players.has(entity)) {
-      Player &player = registry.players.get(entity);
+    if (registry.gravityObjects.has(entity)) {
+      Gravity &gravity = registry.gravityObjects.get(entity);
       
       // Apply gravity
       motion.velocity.y += GRAVITY * step_seconds;
@@ -60,50 +59,52 @@ void PhysicsSystem::step(float elapsed_ms) {
       if (motion.position.y <= 0.f) {
         motion.position.y = 0.f;
         motion.velocity.y = 0.f;
-        player.is_grounded = true;
+        gravity.is_grounded = true;
       }
       
-      // Check collision with obstacles (trees, bushes)
-      vec3 player_half_extents = vec3(0.3f, 1.f, 0.3f);
-      
-      for (Entity obstacle_entity : registry.obstacles.entities) {
-        if (!registry.motions.has(obstacle_entity)) continue;
+      // Check collision with obstacles (only for players)
+      if (registry.players.has(entity)) {
+        vec3 player_half_extents = vec3(0.3f, 1.f, 0.3f);
         
-        Motion &obstacle_motion = registry.motions.get(obstacle_entity);
-        Obstacle &obstacle = registry.obstacles.get(obstacle_entity);
-        
-        // Check AABB collision
-        if (collides_aabb(motion.position + vec3(0, player_half_extents.y, 0),
-                          player_half_extents,
-                          obstacle_motion.position + vec3(0, obstacle.aabb_half_extents.y, 0),
-                          obstacle.aabb_half_extents)) {
-          // Simple collision resolution: push player back
-          vec3 diff = motion.position - old_position;
+        for (Entity obstacle_entity : registry.obstacles.entities) {
+          if (!registry.motions.has(obstacle_entity)) continue;
           
-          // Try to resolve by moving back on each axis separately
-          motion.position.x = old_position.x;
-          if (!collides_aabb(motion.position + vec3(0, player_half_extents.y, 0),
-                             player_half_extents,
-                             obstacle_motion.position + vec3(0, obstacle.aabb_half_extents.y, 0),
-                             obstacle.aabb_half_extents)) {
-            continue;
+          Motion &obstacle_motion = registry.motions.get(obstacle_entity);
+          Obstacle &obstacle = registry.obstacles.get(obstacle_entity);
+          
+          // Check AABB collision
+          if (collides_aabb(motion.position + vec3(0, player_half_extents.y, 0),
+                            player_half_extents,
+                            obstacle_motion.position + vec3(0, obstacle.aabb_half_extents.y, 0),
+                            obstacle.aabb_half_extents)) {
+            // Simple collision resolution: push player back
+            vec3 diff = motion.position - old_position;
+            
+            // Try to resolve by moving back on each axis separately
+            motion.position.x = old_position.x;
+            if (!collides_aabb(motion.position + vec3(0, player_half_extents.y, 0),
+                               player_half_extents,
+                               obstacle_motion.position + vec3(0, obstacle.aabb_half_extents.y, 0),
+                               obstacle.aabb_half_extents)) {
+              continue;
+            }
+            motion.position.x = old_position.x + diff.x;
+            
+            motion.position.z = old_position.z;
+            if (!collides_aabb(motion.position + vec3(0, player_half_extents.y, 0),
+                               player_half_extents,
+                               obstacle_motion.position + vec3(0, obstacle.aabb_half_extents.y, 0),
+                               obstacle.aabb_half_extents)) {
+              continue;  // Z collision resolved
+            }
+            
+            // Both axes collide, push back completely
+            motion.position = old_position;
           }
-          motion.position.x = old_position.x + diff.x;
-          
-          motion.position.z = old_position.z;
-          if (!collides_aabb(motion.position + vec3(0, player_half_extents.y, 0),
-                             player_half_extents,
-                             obstacle_motion.position + vec3(0, obstacle.aabb_half_extents.y, 0),
-                             obstacle.aabb_half_extents)) {
-            continue;  // Z collision resolved
-          }
-          
-          // Both axes collide, push back completely
-          motion.position = old_position;
         }
       }
     } else {
-      // Non-player entities: simple position update
+      // Non-gravity entities: simple position update
       motion.position.x += motion.velocity.x * step_seconds;
       motion.position.y += motion.velocity.y * step_seconds;
       motion.position.z += motion.velocity.z * step_seconds;

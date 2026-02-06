@@ -159,6 +159,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   screen.darken_screen_factor = 1 - min_counter_ms / 3000;
 
+  // Update held items to follow their holders
+  updateHeldItems();
+
   // Update camera to follow player
   updateCameraPosition();
 
@@ -246,11 +249,34 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
       // Space for jump
       if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-        if (player_comp.is_grounded) {
+        if (registry.gravityObjects.has(player) && registry.gravityObjects.get(player).is_grounded) {
           motion.velocity.y = JUMP_VELOCITY;
-          player_comp.is_grounded = false;
+          registry.gravityObjects.get(player).is_grounded = false;
           if (jump_sound != nullptr) {
             Mix_PlayChannel(-1, jump_sound, 0);
+          }
+        }
+      }
+      
+      // Q to drop held item
+      if (key == GLFW_KEY_Q && action == GLFW_PRESS) {
+        // Find any item held by this player and drop it
+        for (Entity entity : registry.heldItems.entities) {
+          HeldItem& held = registry.heldItems.get(entity);
+          if (held.holder == player) {
+            std::cout << "Dropped item with Q!" << std::endl;
+            
+            // Remove HeldItem component
+            registry.heldItems.remove(entity);
+            
+            // Add back gravity so it falls
+            registry.gravityObjects.emplace(entity);
+            
+            // Add back pickupable so it can be picked up again
+            Pickupable& pickupable = registry.pickupables.emplace(entity);
+            pickupable.pickup_radius = 4.0f;
+            
+            break;
           }
         }
       }
@@ -279,9 +305,98 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   
   if (action == GLFW_PRESS) {
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
-      std::cout << "Mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
-    } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-      std::cout << "Right mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
+      // Try to pick up a nearby pickupable object
+      tryPickupObject();
+    }
+  }
+}
+
+void WorldSystem::tryPickupObject() {
+  // Get player position
+  if (registry.players.entities.empty()) return;
+  Entity player = registry.players.entities[0];
+  if (!registry.motions.has(player)) return;
+  Motion& player_motion = registry.motions.get(player);
+  
+  // Convert mouse position to normalized device coordinates (-1 to 1)
+  float ndc_x = (2.0f * mouse_pos_x) / WINDOW_WIDTH_PX - 1.0f;
+  float ndc_y = 1.0f - (2.0f * mouse_pos_y) / WINDOW_HEIGHT_PX;
+  
+  // Create ray from camera through mouse position
+  mat4 projection = renderer->createProjectionMatrix3D();
+  mat4 view = renderer->createViewMatrix();
+  mat4 inv_vp = glm::inverse(projection * view);
+  
+  // Near and far points in NDC
+  vec4 ray_near_ndc = vec4(ndc_x, ndc_y, -1.0f, 1.0f);
+  vec4 ray_far_ndc = vec4(ndc_x, ndc_y, 1.0f, 1.0f);
+  
+  // Transform to world space
+  vec4 ray_near_world = inv_vp * ray_near_ndc;
+  vec4 ray_far_world = inv_vp * ray_far_ndc;
+  ray_near_world /= ray_near_world.w;
+  ray_far_world /= ray_far_world.w;
+  
+  vec3 ray_origin = vec3(ray_near_world);
+  vec3 ray_dir = glm::normalize(vec3(ray_far_world) - vec3(ray_near_world));
+  
+  // Check intersection with all pickupable objects
+  Entity closest_entity;
+  float closest_dist = 999999.f;
+  bool found = false;
+  
+  for (Entity entity : registry.pickupables.entities) {
+    if (!registry.motions.has(entity)) continue;
+    Motion& obj_motion = registry.motions.get(entity);
+    
+    // Simple sphere intersection test - use larger radius for easier clicking
+    vec3 obj_center = obj_motion.position;
+    float obj_radius = 1.5f;  // Fixed radius for easier clicking
+    
+    // Ray-sphere intersection
+    vec3 oc = ray_origin - obj_center;
+    float a = glm::dot(ray_dir, ray_dir);
+    float b = 2.0f * glm::dot(oc, ray_dir);
+    float c = glm::dot(oc, oc) - obj_radius * obj_radius;
+    float discriminant = b * b - 4 * a * c;
+    
+    if (discriminant >= 0) {
+      float t = (-b - sqrt(discriminant)) / (2.0f * a);
+      if (t > 0 && t < closest_dist) {
+        closest_dist = t;
+        closest_entity = entity;
+        found = true;
+      }
+    }
+  }
+  
+  if (found) {
+    // Check if player is close enough
+    Motion& obj_motion = registry.motions.get(closest_entity);
+    Pickupable& pickupable = registry.pickupables.get(closest_entity);
+    
+    float distance = glm::length(player_motion.position - obj_motion.position);
+    
+    if (distance <= pickupable.pickup_radius) {
+      std::cout << "Picked up object!" << std::endl;
+      
+      // Remove pickupable and gravity components (no longer on ground)
+      registry.pickupables.remove(closest_entity);
+      if (registry.gravityObjects.has(closest_entity)) {
+        registry.gravityObjects.remove(closest_entity);
+      }
+      
+      // Add HeldItem component to attach it to the player
+      HeldItem& held = registry.heldItems.emplace(closest_entity);
+      held.holder = player;
+      held.offset = vec3(0.f, 0.f, -0.9f);  // Offset to the side and up from player
+      held.rotation_offset = 90.f;   // Y-axis: rotate to face forward
+      held.pitch_offset = -45.f;     // X-axis: tilt blade forward (like holding an axe)
+      
+      // Set velocity to zero
+      obj_motion.velocity = vec3(0.f);
+    } else {
+      std::cout << "Too far to pick up! Distance: " << distance << ", need: " << pickupable.pickup_radius << std::endl;
     }
   }
 }
@@ -298,5 +413,30 @@ void WorldSystem::updateCameraPosition() {
       renderer->camera.target = motion.position + vec3(0.f, 0.5f, 0.f);  // Look at player's center
       renderer->camera.position = motion.position + camera_offset;
     }
+  }
+}
+
+void WorldSystem::updateHeldItems() {
+  for (Entity entity : registry.heldItems.entities) {
+    if (!registry.motions.has(entity)) continue;
+    
+    HeldItem& held = registry.heldItems.get(entity);
+    
+    // Check if holder still exists and has motion
+    if (!registry.motions.has(held.holder)) continue;
+    
+    Motion& item_motion = registry.motions.get(entity);
+    Motion& holder_motion = registry.motions.get(held.holder);
+    
+    // Calculate rotated offset based on holder's facing direction
+    float angle = holder_motion.angle;
+    vec3 rotated_offset;
+    rotated_offset.x = held.offset.x * cos(angle) - held.offset.z * sin(angle);
+    rotated_offset.y = held.offset.y;
+    rotated_offset.z = held.offset.x * sin(angle) + held.offset.z * cos(angle);
+    
+    // Update item position to follow holder
+    item_motion.position = holder_motion.position + rotated_offset;
+    item_motion.angle = holder_motion.angle + held.rotation_offset;  // Add item's own rotation
   }
 }

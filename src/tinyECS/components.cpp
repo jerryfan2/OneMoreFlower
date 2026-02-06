@@ -143,6 +143,12 @@ static vec3 assignNaturalColor(const std::string& name)
 		return vec3(0.3f, 0.6f, 0.25f);
 	} else if (name_lower.find("stump") != std::string::npos) {
 		return vec3(0.4f, 0.28f, 0.15f);
+	} else if (name_lower.find("default") != std::string::npos ||
+	           name_lower.find("metal") != std::string::npos ||
+	           name_lower.find("steel") != std::string::npos ||
+	           name_lower.find("iron") != std::string::npos) {
+		// Metallic silver color for blades, metal parts
+		return vec3(0.7f, 0.7f, 0.75f);
 	}
 	
 	return vec3(0.5f, 0.5f, 0.5f); // default gray
@@ -174,6 +180,9 @@ bool Mesh3D::loadFromOBJFile(std::string obj_path, std::string mtl_path,
 	for (unsigned int m = 0; m < scene->mNumMeshes; m++) {
 		aiMesh* mesh = scene->mMeshes[m];
 		
+		// Track the vertex offset for this mesh's indices
+		uint16_t vertex_offset = (uint16_t)out_vertices.size();
+		
 		// Get material color for this mesh
 		vec3 mesh_color = vec3(0.5f, 0.5f, 0.5f); // Default gray
 		
@@ -182,17 +191,27 @@ bool Mesh3D::loadFromOBJFile(std::string obj_path, std::string mtl_path,
 			aiString mat_name;
 			material->Get(AI_MATKEY_NAME, mat_name);
 			
+			printf("  Mesh %u: material '%s'\n", m, mat_name.C_Str());
+			
 			// First try to use natural color assignment
 			mesh_color = assignNaturalColor(std::string(mat_name.C_Str()));
 			
 			// Check if material has a diffuse color
 			aiColor3D diffuse_color;
 			if (material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse_color) == AI_SUCCESS) {
+				printf("    Diffuse color: (%.2f, %.2f, %.2f)\n", diffuse_color.r, diffuse_color.g, diffuse_color.b);
 				// Only use the material color if it's not grayscale (foliage pack uses grayscale)
 				float diff = abs(diffuse_color.r - diffuse_color.g) + abs(diffuse_color.g - diffuse_color.b);
 				if (diff > 0.05f) {
 					mesh_color = vec3(diffuse_color.r, diffuse_color.g, diffuse_color.b);
 				}
+			}
+			
+			// Also try base color (for PBR/GLTF materials)
+			aiColor4D base_color;
+			if (material->Get(AI_MATKEY_BASE_COLOR, base_color) == AI_SUCCESS) {
+				printf("    Base color: (%.2f, %.2f, %.2f, %.2f)\n", base_color.r, base_color.g, base_color.b, base_color.a);
+				mesh_color = vec3(base_color.r, base_color.g, base_color.b);
 			}
 		}
 		
@@ -220,17 +239,34 @@ bool Mesh3D::loadFromOBJFile(std::string obj_path, std::string mtl_path,
 			out_vertices.push_back(vertex);
 		}
 		
-		// Process indices
+		// Process indices (with offset for multiple meshes)
 		for (unsigned int i = 0; i < mesh->mNumFaces; i++) {
 			aiFace face = mesh->mFaces[i];
 			for (unsigned int j = 0; j < face.mNumIndices; j++) {
-				out_vertex_indices.push_back((uint16_t)face.mIndices[j]);
+				out_vertex_indices.push_back(vertex_offset + (uint16_t)face.mIndices[j]);
 			}
 		}
 	}
 	
 	// Compute size
 	out_size = max_position - min_position;
+	
+	// Normalize the mesh: center it and scale to reasonable size if it's too large
+	float max_dim = glm::max(out_size.x, glm::max(out_size.y, out_size.z));
+	if (max_dim > 100.f) {
+		// Center the mesh at origin
+		vec3 center = (min_position + max_position) * 0.5f;
+		// Scale to fit in a ~10 unit box
+		float scale_factor = 10.f / max_dim;
+		
+		for (auto& vertex : out_vertices) {
+			vertex.position = (vertex.position - center) * scale_factor;
+		}
+		
+		// Update size
+		out_size *= scale_factor;
+		printf("Normalized large mesh: centered and scaled by %.6f\n", scale_factor);
+	}
 	
 	printf("Loaded %zu vertices, %zu indices from %u meshes, size: (%.2f, %.2f, %.2f)\n",
 		out_vertices.size(), out_vertex_indices.size(), scene->mNumMeshes,

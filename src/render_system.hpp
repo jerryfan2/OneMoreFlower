@@ -47,6 +47,9 @@ class RenderSystem {
       {GEOMETRY_BUFFER_ID::BUSH_002,
        std::string(PROJECT_SOURCE_DIR) + "Low_Poly_Foliage_Pack_001/OBJ Files/Low_Poly_Bush_002.obj",
        std::string(PROJECT_SOURCE_DIR) + "Low_Poly_Foliage_Pack_001/OBJ Files/Low_Poly_Bush_002.mtl"},
+      {GEOMETRY_BUFFER_ID::HATCHET,
+       std::string(PROJECT_SOURCE_DIR) + "assets2/Powerups and Pickups/glTF/Hatchet.glb",
+       ""},  // GLB files don't need separate MTL
   };
 
   // Make sure these paths remain in sync with the associated enumerators (see

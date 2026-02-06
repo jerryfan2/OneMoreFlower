@@ -10,8 +10,11 @@ Entity createPlayer(RenderSystem *renderer, vec3 position) {
   auto entity = Entity();
 
   // Mark as player
-  Player& player = registry.players.emplace(entity);
-  player.is_grounded = true;
+  registry.players.emplace(entity);
+
+  // Add gravity component for physics
+  Gravity& gravity = registry.gravityObjects.emplace(entity);
+  gravity.is_grounded = true;
 
   auto &motion = registry.motions.emplace(entity);
   motion.angle = 0.f;
@@ -103,6 +106,32 @@ Entity createBush(RenderSystem *renderer, vec3 position, GEOMETRY_BUFFER_ID bush
   return entity;
 }
 
+// Create a hatchet at the given position
+Entity createHatchet(RenderSystem *renderer, vec3 position) {
+  auto entity = Entity();
+
+  auto &motion = registry.motions.emplace(entity);
+  motion.position = position;
+  motion.scale = vec3(0.25f);  // 4x smaller
+  motion.angle = 0.f;
+  motion.velocity = vec3(0.f);
+
+  // Add gravity so it falls and lands on ground
+  registry.gravityObjects.emplace(entity);
+
+  // Make it pickupable
+  Pickupable& pickupable = registry.pickupables.emplace(entity);
+  pickupable.pickup_radius = 4.0f;  // Player must be within 4 units to pick up
+
+  registry.renderRequests.insert(entity, {
+    TEXTURE_ASSET_ID::TEXTURE_COUNT,
+    EFFECT_ASSET_ID::MESH3D,
+    GEOMETRY_BUFFER_ID::HATCHET
+  });
+
+  return entity;
+}
+
 
 void createForestScene(RenderSystem *renderer) {
   std::random_device rd;
@@ -114,6 +143,9 @@ void createForestScene(RenderSystem *renderer) {
 
   // Create ground
   createGroundPlane(renderer);
+
+  // Create a hatchet near the player spawn (right in front)
+  createHatchet(renderer, vec3(0.f, 1.f, 2.f));
 
   // Create trees scattered around
   std::vector<GEOMETRY_BUFFER_ID> tree_types = {
