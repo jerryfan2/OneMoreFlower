@@ -259,6 +259,23 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
     
     std::cout << "  Root nodes: " << out_scene.root_nodes.size() << std::endl;
     
+    // Debug: Print bounding boxes for all meshes
+    for (size_t i = 0; i < out_scene.meshes.size(); i++) {
+        const Mesh3D& mesh = out_scene.meshes[i];
+        std::cout << "  Mesh '" << mesh.name << "' bounds: min(" 
+                  << mesh.bounding_box_min.x << ", " << mesh.bounding_box_min.y << ", " << mesh.bounding_box_min.z
+                  << ") max(" << mesh.bounding_box_max.x << ", " << mesh.bounding_box_max.y << ", " << mesh.bounding_box_max.z
+                  << ")" << std::endl;
+    }
+    
+    // Debug: Print node transforms
+    for (size_t i = 0; i < out_scene.nodes.size(); i++) {
+        const SceneNode& node = out_scene.nodes[i];
+        vec3 pos = vec3(node.world_transform[3]);
+        std::cout << "  Node '" << node.name << "' world pos: (" 
+                  << pos.x << ", " << pos.y << ", " << pos.z << ")" << std::endl;
+    }
+    
     return true;
 }
 

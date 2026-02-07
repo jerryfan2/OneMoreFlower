@@ -6,6 +6,7 @@
 // internal
 #include "render_system.hpp"
 #include "tinyECS/registry.hpp"
+#include "gltf_loader.hpp"
 
 void RenderSystem::drawTexturedMesh(Entity entity,
 									const mat3 &projection)
@@ -201,6 +202,9 @@ void RenderSystem::draw()
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
 
+	// Update camera aspect ratio
+	camera.aspect_ratio = (float)w / (float)h;
+
 	// First render to the custom framebuffer
 	glBindFramebuffer(GL_FRAMEBUFFER, frame_buffer);
 	gl_has_errors();
@@ -209,16 +213,30 @@ void RenderSystem::draw()
 	glViewport(0, 0, w, h);
 	glDepthRange(0.00001, 10);
 	
-	// white background
-	glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
+	// Light blue sky background
+	glClearColor(0.5f, 0.7f, 0.9f, 1.0f);
 
-	glClearDepth(10.f);
+	glClearDepth(1.f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glDisable(GL_DEPTH_TEST); // native OpenGL does not work with a depth buffer
-							  // and alpha blending, one would have to sort
-							  // sprites back to front
+	
+	// Enable depth testing for 3D rendering
+	glEnable(GL_DEPTH_TEST);
+	glDepthFunc(GL_LESS);
+	gl_has_errors();
+
+	// Draw 3D scene first (if loaded)
+	if (scene_loaded) {
+		mat4 viewProjection = camera.getViewProjectionMatrix();
+		draw3DScene(viewProjection);
+	}
+
+	// Disable depth for 2D overlay rendering
+	glDisable(GL_DEPTH_TEST);
+
+	// Rebind default VAO for 2D rendering (reset to state expected by 2D code)
+	glBindVertexArray(default_vao);
 	gl_has_errors();
 
 	mat3 projection_2D = createProjectionMatrix();
@@ -265,4 +283,127 @@ mat3 RenderSystem::createProjectionMatrix()
 
 void RenderSystem::triggerVignette() {
    vignette_trigger_time = (float)glfwGetTime(); 
+}
+
+bool RenderSystem::loadScene3D(const std::string& filepath) {
+    if (!gltf::loadScene(filepath, loaded_scene)) {
+        std::cerr << "Failed to load 3D scene: " << filepath << std::endl;
+        return false;
+    }
+    
+    initializeScene3DBuffers();
+    scene_loaded = true;
+    return true;
+}
+
+void RenderSystem::initializeScene3DBuffers() {
+    // Clean up any existing buffers
+    if (!scene_vbos.empty()) {
+        glDeleteBuffers(static_cast<GLsizei>(scene_vbos.size()), scene_vbos.data());
+        glDeleteBuffers(static_cast<GLsizei>(scene_ibos.size()), scene_ibos.data());
+        glDeleteVertexArrays(static_cast<GLsizei>(scene_vaos.size()), scene_vaos.data());
+    }
+    
+    scene_vbos.resize(loaded_scene.meshes.size());
+    scene_ibos.resize(loaded_scene.meshes.size());
+    scene_vaos.resize(loaded_scene.meshes.size());
+    
+    glGenBuffers(static_cast<GLsizei>(scene_vbos.size()), scene_vbos.data());
+    glGenBuffers(static_cast<GLsizei>(scene_ibos.size()), scene_ibos.data());
+    glGenVertexArrays(static_cast<GLsizei>(scene_vaos.size()), scene_vaos.data());
+    
+    for (size_t i = 0; i < loaded_scene.meshes.size(); i++) {
+        const Mesh3D& mesh = loaded_scene.meshes[i];
+        
+        // Bind VAO
+        glBindVertexArray(scene_vaos[i]);
+        
+        // Upload vertex data
+        glBindBuffer(GL_ARRAY_BUFFER, scene_vbos[i]);
+        glBufferData(GL_ARRAY_BUFFER, 
+                     mesh.vertices.size() * sizeof(Vertex3D),
+                     mesh.vertices.data(), 
+                     GL_STATIC_DRAW);
+        
+        // Upload index data
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, scene_ibos[i]);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     mesh.indices.size() * sizeof(uint32_t),
+                     mesh.indices.data(),
+                     GL_STATIC_DRAW);
+        
+        // Set up vertex attributes
+        // Position (location 0)
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex3D), 
+                              (void*)offsetof(Vertex3D, position));
+        
+        // Normal (location 1)
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
+                              (void*)offsetof(Vertex3D, normal));
+        
+        // UV (location 2)
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
+                              (void*)offsetof(Vertex3D, uv));
+        
+        glBindVertexArray(0);
+    }
+    
+    gl_has_errors();
+    std::cout << "Initialized " << loaded_scene.meshes.size() << " 3D mesh buffers" << std::endl;
+}
+
+void RenderSystem::draw3DScene(const mat4& viewProjection) {
+    if (!scene_loaded) return;
+    
+    GLuint program = effects[(GLuint)EFFECT_ASSET_ID::MESH3D];
+    glUseProgram(program);
+    gl_has_errors();
+    
+    // Get uniform locations
+    GLint model_loc = glGetUniformLocation(program, "model");
+    GLint vp_loc = glGetUniformLocation(program, "view_projection");
+    GLint color_loc = glGetUniformLocation(program, "mesh_color");
+    
+    // Set view-projection matrix (same for all meshes)
+    glUniformMatrix4fv(vp_loc, 1, GL_FALSE, glm::value_ptr(viewProjection));
+    gl_has_errors();
+    
+    // Draw each mesh with identity model matrix for now
+    // (the meshes are already in world space from the glTF loader)
+    mat4 identity(1.0f);
+    
+    for (size_t meshIdx = 0; meshIdx < loaded_scene.meshes.size(); meshIdx++) {
+        const Mesh3D& mesh = loaded_scene.meshes[meshIdx];
+        
+        // Set model matrix
+        glUniformMatrix4fv(model_loc, 1, GL_FALSE, glm::value_ptr(identity));
+        
+        // Assign colors based on mesh name for visibility
+        vec3 color;
+        if (mesh.name.find("Plane") != std::string::npos) {
+            color = vec3(0.4f, 0.7f, 0.3f);  // Green for ground
+        } else if (mesh.name.find("Cylinder") != std::string::npos) {
+            color = vec3(0.6f, 0.4f, 0.2f);  // Brown for tree trunk
+        } else if (mesh.name.find("Icosphere") != std::string::npos || 
+                   mesh.name.find("Sphere") != std::string::npos) {
+            color = vec3(0.2f, 0.6f, 0.2f);  // Dark green for foliage
+        } else {
+            color = vec3(0.8f, 0.8f, 0.8f);  // Gray default
+        }
+        glUniform3fv(color_loc, 1, glm::value_ptr(color));
+        gl_has_errors();
+        
+        // Draw the mesh
+        glBindVertexArray(scene_vaos[meshIdx]);
+        glDrawElements(GL_TRIANGLES, 
+                      static_cast<GLsizei>(loaded_scene.meshes[meshIdx].indices.size()),
+                      GL_UNSIGNED_INT, 
+                      nullptr);
+        gl_has_errors();
+    }
+    
+    glBindVertexArray(0);
 }

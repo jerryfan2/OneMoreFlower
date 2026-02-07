@@ -7,6 +7,36 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/tiny_ecs.hpp"
 
+// Camera for 3D isometric view
+struct Camera3D {
+  vec3 position = {10.0f, 10.0f, 10.0f};  // Camera position in world space
+  vec3 target = {0.0f, 2.0f, 0.0f};        // Point the camera looks at (slightly above ground)
+  vec3 up = {0.0f, 1.0f, 0.0f};            // Up vector
+  
+  // Orthographic projection parameters for isometric view
+  float ortho_size = 8.0f;                 // Half-height of view volume
+  float aspect_ratio = 4.0f / 3.0f;        // Width / Height
+  float near_plane = 0.1f;
+  float far_plane = 100.0f;
+  
+  // Compute view matrix
+  mat4 getViewMatrix() const {
+    return glm::lookAt(position, target, up);
+  }
+  
+  // Compute orthographic projection matrix (for isometric)
+  mat4 getProjectionMatrix() const {
+    float halfWidth = ortho_size * aspect_ratio;
+    float halfHeight = ortho_size;
+    return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, near_plane, far_plane);
+  }
+  
+  // Combined view-projection matrix
+  mat4 getViewProjectionMatrix() const {
+    return getProjectionMatrix() * getViewMatrix();
+  }
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem {
@@ -40,11 +70,21 @@ class RenderSystem {
   // Make sure these paths remain in sync with the associated enumerators.
   const std::array<std::string, effect_count> effect_paths = {
       shader_path("coloured"), shader_path("egg"), shader_path("chicken"),
-      shader_path("textured"), shader_path("vignette")};
+      shader_path("textured"), shader_path("vignette"), shader_path("mesh3d")};
 
   std::array<GLuint, geometry_count> vertex_buffers;
   std::array<GLuint, geometry_count> index_buffers;
   std::array<Mesh, geometry_count> meshes;
+
+  // 3D Scene data
+  Scene3D loaded_scene;
+  std::vector<GLuint> scene_vbos;    // VBOs for each 3D mesh
+  std::vector<GLuint> scene_ibos;    // IBOs for each 3D mesh
+  std::vector<GLuint> scene_vaos;    // VAOs for each 3D mesh
+  bool scene_loaded = false;
+  
+  // 3D Camera
+  Camera3D camera;
 
 public:
   float vignette_trigger_time = -1.0f;
@@ -67,6 +107,11 @@ public:
   Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
 
   void initializeGlGeometryBuffers();
+  
+  // 3D Scene loading and rendering
+  bool loadScene3D(const std::string& filepath);
+  void initializeScene3DBuffers();
+  void draw3DScene(const mat4& viewProjection);
 
   // Initialize the screen texture used as intermediate render target
   // The draw loop first renders to this texture, then it is used for the
@@ -97,6 +142,9 @@ private:
   GLuint off_screen_render_buffer_depth;
 
   Entity screen_state_entity;
+  
+  // Default VAO for 2D rendering (needed for some systems)
+  GLuint default_vao;
 };
 
 bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,
