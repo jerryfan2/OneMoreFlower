@@ -11,6 +11,7 @@
 #include "physics_system.hpp"
 #include "render_system.hpp"
 #include "world_system.hpp"
+#include "gltf_loader.hpp"
 
 using Clock = std::chrono::high_resolution_clock;
 
@@ -39,6 +40,12 @@ int main() {
 
   // initialize the main systems
   renderer_system.init(window);
+  
+  // Load 3D scene
+  if (!renderer_system.loadScene3D(models_path("scene.glb"))) {
+    std::cerr << "WARNING: Could not load 3D scene" << std::endl;
+  }
+  
   world_system.init(&renderer_system);
 
   // variable timestep loop

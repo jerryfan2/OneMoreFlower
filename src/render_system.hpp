@@ -7,6 +7,32 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/tiny_ecs.hpp"
 
+struct Camera3D {
+  vec3 position = {10.0f, 10.0f, 10.0f};
+  vec3 target = {0.0f, 2.0f, 0.0f};
+  vec3 up = {0.0f, 1.0f, 0.0f};
+  
+ 
+  float ortho_size = 8.0f;
+  float aspect_ratio = 4.0f / 3.0f;
+  float near_plane = 0.1f;
+  float far_plane = 100.0f;
+  
+  mat4 getViewMatrix() const {
+    return glm::lookAt(position, target, up);
+  }
+  
+  mat4 getProjectionMatrix() const {
+    float halfWidth = ortho_size * aspect_ratio;
+    float halfHeight = ortho_size;
+    return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, near_plane, far_plane);
+  }
+  
+  mat4 getViewProjectionMatrix() const {
+    return getProjectionMatrix() * getViewMatrix();
+  }
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem {
@@ -40,11 +66,19 @@ class RenderSystem {
   // Make sure these paths remain in sync with the associated enumerators.
   const std::array<std::string, effect_count> effect_paths = {
       shader_path("coloured"), shader_path("egg"), shader_path("chicken"),
-      shader_path("textured"), shader_path("vignette")};
+      shader_path("textured"), shader_path("vignette"), shader_path("mesh3d")};
 
   std::array<GLuint, geometry_count> vertex_buffers;
   std::array<GLuint, geometry_count> index_buffers;
   std::array<Mesh, geometry_count> meshes;
+
+  Scene3D loaded_scene;
+  std::vector<GLuint> scene_vbos;
+  std::vector<GLuint> scene_ibos;
+  std::vector<GLuint> scene_vaos;
+  bool scene_loaded = false;
+  
+  Camera3D camera;
 
 public:
   float vignette_trigger_time = -1.0f;
@@ -67,6 +101,10 @@ public:
   Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
 
   void initializeGlGeometryBuffers();
+  
+  bool loadScene3D(const std::string& filepath);
+  void initializeScene3DBuffers();
+  void draw3DScene(const mat4& viewProjection);
 
   // Initialize the screen texture used as intermediate render target
   // The draw loop first renders to this texture, then it is used for the
@@ -97,6 +135,8 @@ private:
   GLuint off_screen_render_buffer_depth;
 
   Entity screen_state_entity;
+  
+  GLuint default_vao;
 };
 
 bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,

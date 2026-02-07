@@ -14,8 +14,12 @@
 // The glm library provides vector and matrix operations as in GLSL
 #include <glm/ext/vector_int2.hpp> // ivec2
 #include <glm/mat3x3.hpp>          // mat3
+#include <glm/mat4x4.hpp>          // mat4
 #include <glm/vec2.hpp>            // vec2
 #include <glm/vec3.hpp>            // vec3
+#include <glm/vec4.hpp>            // vec4
+#include <glm/gtc/matrix_transform.hpp>  // glm::perspective, glm::lookAt, glm::ortho
+#include <glm/gtc/type_ptr.hpp>          // glm::value_ptr
 using namespace glm;
 
 #include "tinyECS/tiny_ecs.hpp"
@@ -38,6 +42,9 @@ inline std::string audio_path(const std::string &name) {
 };
 inline std::string mesh_path(const std::string &name) {
   return data_path() + "/meshes/" + std::string(name);
+};
+inline std::string models_path(const std::string &name) {
+  return std::string(PROJECT_SOURCE_DIR) + "/assets/models/" + std::string(name);
 };
 
 //
