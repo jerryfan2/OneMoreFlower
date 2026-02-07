@@ -11,11 +11,20 @@
 #include "physics_system.hpp"
 #include "render_system.hpp"
 #include "world_system.hpp"
+#include "gltf_loader.hpp"
 
 using Clock = std::chrono::high_resolution_clock;
 
 // Entry point
 int main() {
+  // Test glTF loading
+  Scene3D testScene;
+  if (gltf::loadScene(models_path("scene.glb"), testScene)) {
+    std::cout << "Successfully loaded scene with " << testScene.meshes.size() << " meshes" << std::endl;
+  } else {
+    std::cerr << "WARNING: Could not load scene.glb - file may not exist yet" << std::endl;
+  }
+
   // global systems
   AISystem ai_system;
   WorldSystem world_system;
