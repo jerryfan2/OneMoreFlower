@@ -291,6 +291,20 @@ bool RenderSystem::loadScene3D(const std::string& filepath) {
         return false;
     }
     
+    std::cout << "Scene meshes bounding boxes:" << std::endl;
+    for (size_t i = 0; i < loaded_scene.meshes.size(); i++) {
+        const Mesh3D& mesh = loaded_scene.meshes[i];
+        std::cout << "  " << mesh.name << ": min(" 
+                  << mesh.bounding_box_min.x << ", " << mesh.bounding_box_min.y << ", " << mesh.bounding_box_min.z 
+                  << ") max(" 
+                  << mesh.bounding_box_max.x << ", " << mesh.bounding_box_max.y << ", " << mesh.bounding_box_max.z 
+                  << ")" << std::endl;
+    }
+    
+    std::cout << "Camera: pos(" << camera.position.x << ", " << camera.position.y << ", " << camera.position.z 
+              << ") target(" << camera.target.x << ", " << camera.target.y << ", " << camera.target.z 
+              << ") ortho_size=" << camera.ortho_size << std::endl;
+    
     initializeScene3DBuffers();
     scene_loaded = true;
     return true;
@@ -343,10 +357,10 @@ void RenderSystem::initializeScene3DBuffers() {
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
                               (void*)offsetof(Vertex3D, normal));
         
-        // UV (location 2)
+        // Color (location 2)
         glEnableVertexAttribArray(2);
-        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
-                              (void*)offsetof(Vertex3D, uv));
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
+                              (void*)offsetof(Vertex3D, color));
         
         glBindVertexArray(0);
     }
@@ -362,13 +376,26 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     glUseProgram(program);
     gl_has_errors();
     
+    // Disable backface culling to render both sides of faces
+    glDisable(GL_CULL_FACE);
+    
     // Get uniform locations
     GLint model_loc = glGetUniformLocation(program, "model");
     GLint vp_loc = glGetUniformLocation(program, "view_projection");
-    GLint color_loc = glGetUniformLocation(program, "mesh_color");
+    GLint light_dir_loc = glGetUniformLocation(program, "light_direction");
+    GLint light_color_loc = glGetUniformLocation(program, "light_color");
+    GLint ambient_loc = glGetUniformLocation(program, "ambient_color");
     
     // Set view-projection matrix (same for all meshes)
     glUniformMatrix4fv(vp_loc, 1, GL_FALSE, glm::value_ptr(viewProjection));
+    
+    // Set lighting uniforms
+    vec3 light_direction = glm::normalize(vec3(0.5f, 1.0f, 0.3f));
+    vec3 light_color = vec3(1.0f, 0.95f, 0.9f);
+    vec3 ambient_color = vec3(0.3f, 0.35f, 0.4f);
+    glUniform3fv(light_dir_loc, 1, glm::value_ptr(light_direction));
+    glUniform3fv(light_color_loc, 1, glm::value_ptr(light_color));
+    glUniform3fv(ambient_loc, 1, glm::value_ptr(ambient_color));
     gl_has_errors();
     
     // Iterate through all nodes and draw their meshes with proper transforms
@@ -382,17 +409,11 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
         const std::vector<int>& mesh3d_indices = loaded_scene.gltf_mesh_to_mesh3d[node.mesh_index];
         
         for (int mesh3d_idx : mesh3d_indices) {
-            const Mesh3D& mesh = loaded_scene.meshes[mesh3d_idx];
-            
             // Apply the node's world transform
             glUniformMatrix4fv(model_loc, 1, GL_FALSE, glm::value_ptr(node.world_transform));
-            
-            // Use the material's base color from glTF
-            vec3 color = vec3(mesh.base_color);  // Extract RGB from RGBA
-            glUniform3fv(color_loc, 1, glm::value_ptr(color));
             gl_has_errors();
             
-            // Draw the mesh
+            // Draw the mesh (color comes from vertex attribute now)
             glBindVertexArray(scene_vaos[mesh3d_idx]);
             glDrawElements(GL_TRIANGLES, 
                           static_cast<GLsizei>(loaded_scene.meshes[mesh3d_idx].indices.size()),

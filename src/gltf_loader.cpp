@@ -66,18 +66,23 @@ static const T* getAccessorData(const tinygltf::Model& model, int accessorIndex,
 static bool processPrimitive(const tinygltf::Model& model, 
                              const tinygltf::Primitive& primitive,
                              Mesh3D& outMesh) {
-    // Extract material color if available
+    // Extract material color from glTF (colors are in linear space per glTF spec)
+    vec3 material_color = vec3(0.8f, 0.8f, 0.8f);  // Default gray
+    
     if (primitive.material >= 0 && primitive.material < (int)model.materials.size()) {
         const tinygltf::Material& mat = model.materials[primitive.material];
         const auto& pbr = mat.pbrMetallicRoughness;
-        if (pbr.baseColorFactor.size() == 4) {
-            outMesh.base_color = vec4(
+        if (pbr.baseColorFactor.size() >= 3) {
+            material_color = vec3(
                 (float)pbr.baseColorFactor[0],
                 (float)pbr.baseColorFactor[1],
-                (float)pbr.baseColorFactor[2],
-                (float)pbr.baseColorFactor[3]
+                (float)pbr.baseColorFactor[2]
             );
         }
+        std::cout << "  Material '" << mat.name << "' color: (" 
+                  << material_color.r << ", " << material_color.g << ", " << material_color.b << ")" << std::endl;
+    } else {
+        std::cout << "  No material assigned, using default gray" << std::endl;
     }
     
     auto posIt = primitive.attributes.find("POSITION");
@@ -93,18 +98,22 @@ static bool processPrimitive(const tinygltf::Model& model,
         return false;
     }
     
-    size_t normalCount;
+    size_t normalCount = 0;
     const float* normals = nullptr;
     auto normIt = primitive.attributes.find("NORMAL");
     if (normIt != primitive.attributes.end()) {
         normals = getAccessorData<float>(model, normIt->second, normalCount);
+        std::cout << "  Has normals: " << (normals ? "YES" : "NO") << " (" << normalCount << " normals)" << std::endl;
+    } else {
+        std::cout << "  Has normals: NO (using default up)" << std::endl;
     }
     
-    size_t uvCount;
-    const float* uvs = nullptr;
-    auto uvIt = primitive.attributes.find("TEXCOORD_0");
-    if (uvIt != primitive.attributes.end()) {
-        uvs = getAccessorData<float>(model, uvIt->second, uvCount);
+    // Check for per-vertex colors in glTF
+    size_t colorCount;
+    const float* colors = nullptr;
+    auto colorIt = primitive.attributes.find("COLOR_0");
+    if (colorIt != primitive.attributes.end()) {
+        colors = getAccessorData<float>(model, colorIt->second, colorCount);
     }
     
     outMesh.vertices.resize(vertexCount);
@@ -121,10 +130,11 @@ static bool processPrimitive(const tinygltf::Model& model,
             v.normal = vec3(0.0f, 1.0f, 0.0f);
         }
         
-        if (uvs) {
-            v.uv = vec2(uvs[i * 2], uvs[i * 2 + 1]);
+        // Use per-vertex color if available, otherwise use material color
+        if (colors) {
+            v.color = vec3(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
         } else {
-            v.uv = vec2(0.0f, 0.0f);
+            v.color = material_color;
         }
         
         // update bounding box

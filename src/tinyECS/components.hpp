@@ -61,7 +61,7 @@ struct TexturedVertex {
 struct Vertex3D {
   vec3 position;
   vec3 normal;
-  vec2 uv;
+  vec3 color;
 };
 
 // Mesh datastructure for storing vertex and index buffers
@@ -82,7 +82,6 @@ struct Mesh3D {
   std::vector<uint32_t> indices;
   vec3 bounding_box_min = {0, 0, 0};
   vec3 bounding_box_max = {0, 0, 0};
-  vec4 base_color = {0.8f, 0.8f, 0.8f, 1.0f}; 
 };
 
 // 3D scene node (preserves hierarchy and local transformations) 

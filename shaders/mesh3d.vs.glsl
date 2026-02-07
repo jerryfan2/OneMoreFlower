@@ -3,11 +3,11 @@
 // Input vertex data
 layout(location = 0) in vec3 in_position;
 layout(location = 1) in vec3 in_normal;
-layout(location = 2) in vec2 in_uv;
+layout(location = 2) in vec3 in_color;
 
 // Output data to fragment shader
 out vec3 frag_normal;
-out vec2 frag_uv;
+out vec3 frag_color;
 out vec3 frag_position;
 
 // Uniforms
@@ -21,5 +21,5 @@ void main()
     
     frag_position = world_position.xyz;
     frag_normal = mat3(transpose(inverse(model))) * in_normal;
-    frag_uv = in_uv;
+    frag_color = in_color;
 }
