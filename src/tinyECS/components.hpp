@@ -57,6 +57,13 @@ struct TexturedVertex {
   vec2 texcoord;
 };
 
+// Single Vertex Buffer element for 3D meshes
+struct Vertex3D {
+  vec3 position;
+  vec3 normal;
+  vec2 uv;
+};
+
 // Mesh datastructure for storing vertex and index buffers
 struct Mesh {
   static bool loadFromOBJFile(std::string obj_path,
@@ -66,6 +73,32 @@ struct Mesh {
   vec2 original_size = {1, 1};
   std::vector<ColoredVertex> vertices;
   std::vector<uint16_t> vertex_indices;
+};
+
+// 3D Mesh 
+struct Mesh3D {
+  std::string name;
+  std::vector<Vertex3D> vertices;
+  std::vector<uint32_t> indices;
+  vec3 bounding_box_min = {0, 0, 0};
+  vec3 bounding_box_max = {0, 0, 0};
+};
+
+// 3D scene node (preserves hierarchy and local transformations) 
+struct SceneNode {
+  std::string name;
+  mat4 local_transform = mat4(1.0f);  // Local transformation matrix
+  mat4 world_transform = mat4(1.0f);  // Computed world transformation
+  int mesh_index = -1;                 // Index into meshes array, -1 if no mesh
+  std::vector<int> children;           // Indices of child nodes
+  int parent = -1;                     // Index of parent node, -1 if root
+};
+
+// Container for a loaded 3D scene
+struct Scene3D {
+  std::vector<Mesh3D> meshes;
+  std::vector<SceneNode> nodes;
+  std::vector<int> root_nodes;
 };
 
 /**
