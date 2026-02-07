@@ -371,38 +371,35 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     glUniformMatrix4fv(vp_loc, 1, GL_FALSE, glm::value_ptr(viewProjection));
     gl_has_errors();
     
-    // Draw each mesh with identity model matrix for now
-    // (the meshes are already in world space from the glTF loader)
-    mat4 identity(1.0f);
-    
-    for (size_t meshIdx = 0; meshIdx < loaded_scene.meshes.size(); meshIdx++) {
-        const Mesh3D& mesh = loaded_scene.meshes[meshIdx];
+    // Iterate through all nodes and draw their meshes with proper transforms
+    for (size_t nodeIdx = 0; nodeIdx < loaded_scene.nodes.size(); nodeIdx++) {
+        const SceneNode& node = loaded_scene.nodes[nodeIdx];
         
-        // Set model matrix
-        glUniformMatrix4fv(model_loc, 1, GL_FALSE, glm::value_ptr(identity));
+        // Skip nodes without meshes
+        if (node.mesh_index < 0) continue;
         
-        // Assign colors based on mesh name for visibility
-        vec3 color;
-        if (mesh.name.find("Plane") != std::string::npos) {
-            color = vec3(0.4f, 0.7f, 0.3f);  // Green for ground
-        } else if (mesh.name.find("Cylinder") != std::string::npos) {
-            color = vec3(0.6f, 0.4f, 0.2f);  // Brown for tree trunk
-        } else if (mesh.name.find("Icosphere") != std::string::npos || 
-                   mesh.name.find("Sphere") != std::string::npos) {
-            color = vec3(0.2f, 0.6f, 0.2f);  // Dark green for foliage
-        } else {
-            color = vec3(0.8f, 0.8f, 0.8f);  // Gray default
+        // Get all Mesh3D entries for this glTF mesh
+        const std::vector<int>& mesh3d_indices = loaded_scene.gltf_mesh_to_mesh3d[node.mesh_index];
+        
+        for (int mesh3d_idx : mesh3d_indices) {
+            const Mesh3D& mesh = loaded_scene.meshes[mesh3d_idx];
+            
+            // Apply the node's world transform
+            glUniformMatrix4fv(model_loc, 1, GL_FALSE, glm::value_ptr(node.world_transform));
+            
+            // Use the material's base color from glTF
+            vec3 color = vec3(mesh.base_color);  // Extract RGB from RGBA
+            glUniform3fv(color_loc, 1, glm::value_ptr(color));
+            gl_has_errors();
+            
+            // Draw the mesh
+            glBindVertexArray(scene_vaos[mesh3d_idx]);
+            glDrawElements(GL_TRIANGLES, 
+                          static_cast<GLsizei>(loaded_scene.meshes[mesh3d_idx].indices.size()),
+                          GL_UNSIGNED_INT, 
+                          nullptr);
+            gl_has_errors();
         }
-        glUniform3fv(color_loc, 1, glm::value_ptr(color));
-        gl_has_errors();
-        
-        // Draw the mesh
-        glBindVertexArray(scene_vaos[meshIdx]);
-        glDrawElements(GL_TRIANGLES, 
-                      static_cast<GLsizei>(loaded_scene.meshes[meshIdx].indices.size()),
-                      GL_UNSIGNED_INT, 
-                      nullptr);
-        gl_has_errors();
     }
     
     glBindVertexArray(0);

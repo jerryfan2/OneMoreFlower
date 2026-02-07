@@ -82,6 +82,7 @@ struct Mesh3D {
   std::vector<uint32_t> indices;
   vec3 bounding_box_min = {0, 0, 0};
   vec3 bounding_box_max = {0, 0, 0};
+  vec4 base_color = {0.8f, 0.8f, 0.8f, 1.0f}; 
 };
 
 // 3D scene node (preserves hierarchy and local transformations) 
@@ -99,6 +100,9 @@ struct Scene3D {
   std::vector<Mesh3D> meshes;
   std::vector<SceneNode> nodes;
   std::vector<int> root_nodes;
+  
+  // Maps glTF mesh index -> vector of Mesh3D indices
+  std::vector<std::vector<int>> gltf_mesh_to_mesh3d;
 };
 
 /**

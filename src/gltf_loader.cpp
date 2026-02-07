@@ -66,6 +66,20 @@ static const T* getAccessorData(const tinygltf::Model& model, int accessorIndex,
 static bool processPrimitive(const tinygltf::Model& model, 
                              const tinygltf::Primitive& primitive,
                              Mesh3D& outMesh) {
+    // Extract material color if available
+    if (primitive.material >= 0 && primitive.material < (int)model.materials.size()) {
+        const tinygltf::Material& mat = model.materials[primitive.material];
+        const auto& pbr = mat.pbrMetallicRoughness;
+        if (pbr.baseColorFactor.size() == 4) {
+            outMesh.base_color = vec4(
+                (float)pbr.baseColorFactor[0],
+                (float)pbr.baseColorFactor[1],
+                (float)pbr.baseColorFactor[2],
+                (float)pbr.baseColorFactor[3]
+            );
+        }
+    }
+    
     auto posIt = primitive.attributes.find("POSITION");
     if (posIt == primitive.attributes.end()) {
         std::cerr << "Mesh primitive missing POSITION attribute" << std::endl;
@@ -213,6 +227,9 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
     
     out_scene = Scene3D();
     
+    // Initialize the mapping array
+    out_scene.gltf_mesh_to_mesh3d.resize(model.meshes.size());
+    
     for (size_t meshIdx = 0; meshIdx < model.meshes.size(); meshIdx++) {
         const tinygltf::Mesh& gltfMesh = model.meshes[meshIdx];
         
@@ -227,6 +244,9 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
                 std::cout << "  Loaded mesh: " << mesh.name 
                           << " (" << mesh.vertices.size() << " vertices, " 
                           << mesh.indices.size() << " indices)" << std::endl;
+                // Track which Mesh3D index this primitive maps to
+                int mesh3d_index = static_cast<int>(out_scene.meshes.size());
+                out_scene.gltf_mesh_to_mesh3d[meshIdx].push_back(mesh3d_index);
                 out_scene.meshes.push_back(std::move(mesh));
             }
         }
@@ -259,21 +279,19 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
     
     std::cout << "  Root nodes: " << out_scene.root_nodes.size() << std::endl;
     
-    // Debug: Print bounding boxes for all meshes
-    for (size_t i = 0; i < out_scene.meshes.size(); i++) {
-        const Mesh3D& mesh = out_scene.meshes[i];
-        std::cout << "  Mesh '" << mesh.name << "' bounds: min(" 
-                  << mesh.bounding_box_min.x << ", " << mesh.bounding_box_min.y << ", " << mesh.bounding_box_min.z
-                  << ") max(" << mesh.bounding_box_max.x << ", " << mesh.bounding_box_max.y << ", " << mesh.bounding_box_max.z
-                  << ")" << std::endl;
-    }
-    
-    // Debug: Print node transforms
+    // Debug: Print node transforms including scale
     for (size_t i = 0; i < out_scene.nodes.size(); i++) {
         const SceneNode& node = out_scene.nodes[i];
         vec3 pos = vec3(node.world_transform[3]);
-        std::cout << "  Node '" << node.name << "' world pos: (" 
-                  << pos.x << ", " << pos.y << ", " << pos.z << ")" << std::endl;
+        // Extract scale from the transform matrix
+        vec3 scale = vec3(
+            glm::length(vec3(node.world_transform[0])),
+            glm::length(vec3(node.world_transform[1])),
+            glm::length(vec3(node.world_transform[2]))
+        );
+        std::cout << "  Node '" << node.name << "' mesh_idx=" << node.mesh_index
+                  << " pos: (" << pos.x << ", " << pos.y << ", " << pos.z << ")"
+                  << " scale: (" << scale.x << ", " << scale.y << ", " << scale.z << ")" << std::endl;
     }
     
     return true;

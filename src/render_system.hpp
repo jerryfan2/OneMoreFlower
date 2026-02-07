@@ -7,31 +7,27 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/tiny_ecs.hpp"
 
-// Camera for 3D isometric view
 struct Camera3D {
-  vec3 position = {10.0f, 10.0f, 10.0f};  // Camera position in world space
-  vec3 target = {0.0f, 2.0f, 0.0f};        // Point the camera looks at (slightly above ground)
-  vec3 up = {0.0f, 1.0f, 0.0f};            // Up vector
+  vec3 position = {10.0f, 10.0f, 10.0f};
+  vec3 target = {0.0f, 2.0f, 0.0f};
+  vec3 up = {0.0f, 1.0f, 0.0f};
   
-  // Orthographic projection parameters for isometric view
-  float ortho_size = 8.0f;                 // Half-height of view volume
-  float aspect_ratio = 4.0f / 3.0f;        // Width / Height
+ 
+  float ortho_size = 8.0f;
+  float aspect_ratio = 4.0f / 3.0f;
   float near_plane = 0.1f;
   float far_plane = 100.0f;
   
-  // Compute view matrix
   mat4 getViewMatrix() const {
     return glm::lookAt(position, target, up);
   }
   
-  // Compute orthographic projection matrix (for isometric)
   mat4 getProjectionMatrix() const {
     float halfWidth = ortho_size * aspect_ratio;
     float halfHeight = ortho_size;
     return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, near_plane, far_plane);
   }
   
-  // Combined view-projection matrix
   mat4 getViewProjectionMatrix() const {
     return getProjectionMatrix() * getViewMatrix();
   }
@@ -76,14 +72,12 @@ class RenderSystem {
   std::array<GLuint, geometry_count> index_buffers;
   std::array<Mesh, geometry_count> meshes;
 
-  // 3D Scene data
   Scene3D loaded_scene;
-  std::vector<GLuint> scene_vbos;    // VBOs for each 3D mesh
-  std::vector<GLuint> scene_ibos;    // IBOs for each 3D mesh
-  std::vector<GLuint> scene_vaos;    // VAOs for each 3D mesh
+  std::vector<GLuint> scene_vbos;
+  std::vector<GLuint> scene_ibos;
+  std::vector<GLuint> scene_vaos;
   bool scene_loaded = false;
   
-  // 3D Camera
   Camera3D camera;
 
 public:
@@ -108,7 +102,6 @@ public:
 
   void initializeGlGeometryBuffers();
   
-  // 3D Scene loading and rendering
   bool loadScene3D(const std::string& filepath);
   void initializeScene3DBuffers();
   void draw3DScene(const mat4& viewProjection);
@@ -143,7 +136,6 @@ private:
 
   Entity screen_state_entity;
   
-  // Default VAO for 2D rendering (needed for some systems)
   GLuint default_vao;
 };
 
