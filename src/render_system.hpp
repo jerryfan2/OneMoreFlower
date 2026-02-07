@@ -8,18 +8,24 @@
 #include "tinyECS/tiny_ecs.hpp"
 
 struct Camera3D {
-  vec3 position = {10.0f, 10.0f, 10.0f};
-  vec3 target = {0.0f, 2.0f, 0.0f};
+  // Camera offset from target
+  // Position offset from target
+  vec3 offset = {8.0f, 8.0f, 8.0f}; 
+  vec3 target = {0.0f, 0.0f, 0.0f};
   vec3 up = {0.0f, 1.0f, 0.0f};
   
- 
-  float ortho_size = 8.0f;
+  // Orthographic size
+  float ortho_size = 4.0f;
   float aspect_ratio = 4.0f / 3.0f;
   float near_plane = 0.1f;
   float far_plane = 100.0f;
   
+  vec3 getPosition() const {
+    return target + offset;
+  }
+  
   mat4 getViewMatrix() const {
-    return glm::lookAt(position, target, up);
+    return glm::lookAt(getPosition(), target, up);
   }
   
   mat4 getProjectionMatrix() const {
@@ -30,6 +36,11 @@ struct Camera3D {
   
   mat4 getViewProjectionMatrix() const {
     return getProjectionMatrix() * getViewMatrix();
+  }
+  
+  // Set target to follow a position
+  void setTarget(vec3 new_target) {
+    target = new_target;
   }
 };
 
@@ -105,6 +116,10 @@ public:
   bool loadScene3D(const std::string& filepath);
   void initializeScene3DBuffers();
   void draw3DScene(const mat4& viewProjection);
+  
+  void updateCameraTarget();
+  
+  vec3 getPlayerPosition() const;
 
   // Initialize the screen texture used as intermediate render target
   // The draw loop first renders to this texture, then it is used for the

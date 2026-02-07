@@ -301,7 +301,10 @@ bool RenderSystem::loadScene3D(const std::string& filepath) {
                   << ")" << std::endl;
     }
     
-    std::cout << "Camera: pos(" << camera.position.x << ", " << camera.position.y << ", " << camera.position.z 
+    updateCameraTarget();
+    
+    vec3 cam_pos = camera.getPosition();
+    std::cout << "Camera: pos(" << cam_pos.x << ", " << cam_pos.y << ", " << cam_pos.z 
               << ") target(" << camera.target.x << ", " << camera.target.y << ", " << camera.target.z 
               << ") ortho_size=" << camera.ortho_size << std::endl;
     
@@ -424,4 +427,26 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     }
     
     glBindVertexArray(0);
+}
+
+vec3 RenderSystem::getPlayerPosition() const {
+    for (size_t i = 0; i < loaded_scene.nodes.size(); i++) {
+        const SceneNode& node = loaded_scene.nodes[i];
+        
+        std::string name_lower = node.name;
+        for (char& c : name_lower) c = tolower(c);
+        
+        if (name_lower.find("player") != std::string::npos) {
+            std::cout << "Found player at node '" << node.name << "'" << std::endl;
+            return vec3(node.world_transform[3]);
+        }
+    }
+    
+    std::cout << "Player not found in scene" << std::endl;
+    return vec3(0.0f);
+}
+
+void RenderSystem::updateCameraTarget() {
+    vec3 player_pos = getPlayerPosition();
+    camera.setTarget(vec3(player_pos.x, 0.5f, player_pos.z));
 }
