@@ -87,6 +87,7 @@ class RenderSystem {
   std::vector<GLuint> scene_vbos;
   std::vector<GLuint> scene_ibos;
   std::vector<GLuint> scene_vaos;
+  std::vector<GLuint> scene_textures;
   bool scene_loaded = false;
   int player_node_index = -1;
   

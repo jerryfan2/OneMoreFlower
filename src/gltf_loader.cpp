@@ -65,9 +65,11 @@ static const T* getAccessorData(const tinygltf::Model& model, int accessorIndex,
 // process a single mesh primitive
 static bool processPrimitive(const tinygltf::Model& model, 
                              const tinygltf::Primitive& primitive,
-                             Mesh3D& outMesh) {
-    // Extract material color from glTF (colors are in linear space per glTF spec)
-    vec3 material_color = vec3(0.8f, 0.8f, 0.8f);  // Default gray
+                             Mesh3D& outMesh,
+                             int& out_texture_index) {
+    // Extract material color and texture from glTF
+    vec3 material_color = vec3(0.8f, 0.8f, 0.8f);
+    out_texture_index = -1;
     
     if (primitive.material >= 0 && primitive.material < (int)model.materials.size()) {
         const tinygltf::Material& mat = model.materials[primitive.material];
@@ -79,8 +81,13 @@ static bool processPrimitive(const tinygltf::Model& model,
                 (float)pbr.baseColorFactor[2]
             );
         }
-        std::cout << "  Material '" << mat.name << "' color: (" 
-                  << material_color.r << ", " << material_color.g << ", " << material_color.b << ")" << std::endl;
+        if (pbr.baseColorTexture.index >= 0) {
+            out_texture_index = pbr.baseColorTexture.index;
+            std::cout << "  Material '" << mat.name << "' has texture index: " << out_texture_index << std::endl;
+        } else {
+            std::cout << "  Material '" << mat.name << "' color: (" 
+                      << material_color.r << ", " << material_color.g << ", " << material_color.b << ")" << std::endl;
+        }
     } else {
         std::cout << "  No material assigned, using default gray" << std::endl;
     }
@@ -116,6 +123,15 @@ static bool processPrimitive(const tinygltf::Model& model,
         colors = getAccessorData<float>(model, colorIt->second, colorCount);
     }
     
+    // Check for texture coordinates
+    size_t uvCount = 0;
+    const float* uvs = nullptr;
+    auto uvIt = primitive.attributes.find("TEXCOORD_0");
+    if (uvIt != primitive.attributes.end()) {
+        uvs = getAccessorData<float>(model, uvIt->second, uvCount);
+        std::cout << "  Has UVs: YES (" << uvCount << " coords)" << std::endl;
+    }
+    
     outMesh.vertices.resize(vertexCount);
     
     // fill vertex data
@@ -135,6 +151,13 @@ static bool processPrimitive(const tinygltf::Model& model,
             v.color = vec3(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
         } else {
             v.color = material_color;
+        }
+        
+        // UV coordinates
+        if (uvs) {
+            v.texcoord = vec2(uvs[i * 2], uvs[i * 2 + 1]);
+        } else {
+            v.texcoord = vec2(0.0f);
         }
         
         // update bounding box
@@ -237,6 +260,23 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
     
     out_scene = Scene3D();
     
+    // Load textures from glTF
+    std::cout << "  Textures: " << model.textures.size() << std::endl;
+    for (size_t texIdx = 0; texIdx < model.textures.size(); texIdx++) {
+        const tinygltf::Texture& tex = model.textures[texIdx];
+        if (tex.source >= 0 && tex.source < (int)model.images.size()) {
+            const tinygltf::Image& img = model.images[tex.source];
+            Texture3D texture;
+            texture.width = img.width;
+            texture.height = img.height;
+            texture.channels = img.component;
+            texture.data = img.image;
+            out_scene.textures.push_back(std::move(texture));
+            std::cout << "    Loaded texture " << texIdx << ": " << img.width << "x" << img.height 
+                      << " (" << img.component << " channels)" << std::endl;
+        }
+    }
+    
     // Initialize the mapping array
     out_scene.gltf_mesh_to_mesh3d.resize(model.meshes.size());
     
@@ -250,11 +290,13 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
                 mesh.name += "_prim" + std::to_string(primIdx);
             }
             
-            if (processPrimitive(model, gltfMesh.primitives[primIdx], mesh)) {
+            int tex_index = -1;
+            if (processPrimitive(model, gltfMesh.primitives[primIdx], mesh, tex_index)) {
+                mesh.texture_index = tex_index;
                 std::cout << "  Loaded mesh: " << mesh.name 
                           << " (" << mesh.vertices.size() << " vertices, " 
-                          << mesh.indices.size() << " indices)" << std::endl;
-                // Track which Mesh3D index this primitive maps to
+                          << mesh.indices.size() << " indices)"
+                          << (tex_index >= 0 ? " [textured]" : "") << std::endl;
                 int mesh3d_index = static_cast<int>(out_scene.meshes.size());
                 out_scene.gltf_mesh_to_mesh3d[meshIdx].push_back(mesh3d_index);
                 out_scene.meshes.push_back(std::move(mesh));
