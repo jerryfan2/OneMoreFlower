@@ -284,6 +284,17 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
         updateCameraTarget();
     }
     
+    // Update held items' node transforms from their Motion components
+    for (Entity item : registry.held.entities) {
+        if (registry.motions.has(item)) {
+            const Motion& motion = registry.motions.get(item);
+            const Held& held = registry.held.get(item);
+            if (held.node_index >= 0) {
+                loaded_scene.nodes[held.node_index].world_transform[3] = vec4(motion.position, 1.0f);
+            }
+        }
+    }
+    
     GLuint program = effects[(GLuint)EFFECT_ASSET_ID::MESH3D];
     glUseProgram(program);
     gl_has_errors();

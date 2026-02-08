@@ -6,6 +6,7 @@
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
 #include "axe.hpp"
+#include "pickup_system.hpp"
 
 // stlib
 #include <cassert>
@@ -247,7 +248,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   
   if (action == GLFW_PRESS) {
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
-      std::cout << "Mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
+      PickupSystem pickup_system;
+      pickup_system.tryPickupItem();
     } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
       std::cout << "Right mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
     }

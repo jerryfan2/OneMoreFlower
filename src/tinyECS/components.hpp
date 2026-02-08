@@ -15,6 +15,13 @@ struct Axe {
 // Pickupable component - marks an entity as pickupable by the player
 struct Pickupable {
     float radius = 1.0f;
+    int node_index = -1;  // Index into Scene3D.nodes for 3D rendering
+};
+
+// Held component - marks an entity as being held by the player
+struct Held {
+    vec3 offset = {0.5f, 0.5f, 0.0f};  // Position offset from player
+    int node_index = -1;  // Index into Scene3D.nodes for 3D rendering
 };
 
 // All data relevant to the motion of entities

@@ -37,6 +37,7 @@ Entity createAxe(RenderSystem* renderer, int node_index) {
     
     Pickupable& pickupable = registry.pickupables.emplace(entity);
     pickupable.radius = 1.0f;
+    pickupable.node_index = node_index;
     
     std::cout << "Created axe entity at position (" 
               << motion.position.x << ", " 
