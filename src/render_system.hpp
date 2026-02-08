@@ -124,6 +124,10 @@ public:
   vec3 getInitialPlayerPosition() const;
   
   vec3 getPlayerPosition() const;
+  
+  int findNodeIndexByName(const std::string& search_name) const;
+  vec3 getNodePosition(int node_index) const;
+  void setNodePosition(int node_index, const vec3& position);
 
   // Initialize the screen texture used as intermediate render target
   // The draw loop first renders to this texture, then it is used for the

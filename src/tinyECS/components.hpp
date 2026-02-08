@@ -7,6 +7,11 @@
 // Player component - marks an entity as the player
 struct Player {};
 
+// Axe component
+struct Axe {
+    int node_index = -1;
+};
+
 // All data relevant to the motion of entities
 struct Motion {
   vec3 position = {0, 0, 0};

@@ -383,3 +383,28 @@ void RenderSystem::updateCameraTarget() {
     vec3 player_pos = getPlayerPosition();
     camera.setTarget(vec3(player_pos.x, 0.5f, player_pos.z));
 }
+
+int RenderSystem::findNodeIndexByName(const std::string& search_name) const {
+    for (size_t i = 0; i < loaded_scene.nodes.size(); i++) {
+        const SceneNode& node = loaded_scene.nodes[i];
+        std::string name_lower = node.name;
+        for (char& c : name_lower) c = tolower(c);
+        if (name_lower.find(search_name) != std::string::npos) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+vec3 RenderSystem::getNodePosition(int node_index) const {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+        return vec3(loaded_scene.nodes[node_index].world_transform[3]);
+    }
+    return vec3(0.0f);
+}
+
+void RenderSystem::setNodePosition(int node_index, const vec3& position) {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+        loaded_scene.nodes[node_index].world_transform[3] = vec4(position, 1.0f);
+    }
+}

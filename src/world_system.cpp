@@ -5,6 +5,7 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
+#include "axe.hpp"
 
 // stlib
 #include <cassert>
@@ -183,6 +184,9 @@ void WorldSystem::restart_game() {
 
   // Create the player in the center of the screen
   player_entity = createPlayer(renderer, vec2(WINDOW_WIDTH_PX / 2.f, WINDOW_HEIGHT_PX / 2.f));
+  
+  // Initialize the axe from the scene
+  initializeAxe(renderer);
 }
 
 // Handle collisions (simplified for now)
