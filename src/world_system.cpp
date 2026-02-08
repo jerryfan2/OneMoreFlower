@@ -110,12 +110,12 @@ bool WorldSystem::start_and_load_sounds() {
     return false;
   }
 
-  background_music = Mix_LoadMUS(audio_path("music.wav").c_str());
+  background_music = Mix_LoadMUS(audio_path("debussy.wav").c_str());
   jump_sound = Mix_LoadWAV(audio_path("invader_hit.wav").c_str());  // reusing as jump sound
 
   if (background_music == nullptr) {
     fprintf(stderr, "Failed to load background music: %s\n",
-            audio_path("music.wav").c_str());
+            audio_path("debussy.wav").c_str());
     return false;
   }
 
@@ -128,6 +128,7 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 
   // start playing background music indefinitely
   std::cout << "Starting music..." << std::endl;
+  Mix_VolumeMusic(MIX_MAX_VOLUME / 5);
   Mix_PlayMusic(background_music, -1);
 
   // Set all states to default
