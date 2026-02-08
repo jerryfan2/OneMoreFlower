@@ -61,6 +61,7 @@ struct Vertex3D {
   vec3 position;
   vec3 normal;
   vec3 color;
+  vec2 texcoord;
 };
 
 // Mesh datastructure for storing vertex and index buffers
@@ -81,6 +82,7 @@ struct Mesh3D {
   std::vector<uint32_t> indices;
   vec3 bounding_box_min = {0, 0, 0};
   vec3 bounding_box_max = {0, 0, 0};
+  int texture_index = -1;
 };
 
 // 3D scene node (preserves hierarchy and local transformations) 
@@ -93,11 +95,19 @@ struct SceneNode {
   int parent = -1;                     // Index of parent node, -1 if root
 };
 
+struct Texture3D {
+  int width = 0;
+  int height = 0;
+  int channels = 0;
+  std::vector<unsigned char> data;
+};
+
 // Container for a loaded 3D scene
 struct Scene3D {
   std::vector<Mesh3D> meshes;
   std::vector<SceneNode> nodes;
   std::vector<int> root_nodes;
+  std::vector<Texture3D> textures;
   
   // Maps glTF mesh index -> vector of Mesh3D indices
   std::vector<std::vector<int>> gltf_mesh_to_mesh3d;

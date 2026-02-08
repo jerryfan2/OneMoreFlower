@@ -191,6 +191,32 @@ void RenderSystem::initializeScene3DBuffers() {
         glDeleteBuffers(static_cast<GLsizei>(scene_ibos.size()), scene_ibos.data());
         glDeleteVertexArrays(static_cast<GLsizei>(scene_vaos.size()), scene_vaos.data());
     }
+    if (!scene_textures.empty()) {
+        glDeleteTextures(static_cast<GLsizei>(scene_textures.size()), scene_textures.data());
+    }
+    
+    scene_textures.resize(loaded_scene.textures.size());
+    if (!scene_textures.empty()) {
+        glGenTextures(static_cast<GLsizei>(scene_textures.size()), scene_textures.data());
+        for (size_t i = 0; i < loaded_scene.textures.size(); i++) {
+            const Texture3D& tex = loaded_scene.textures[i];
+            glBindTexture(GL_TEXTURE_2D, scene_textures[i]);
+            
+            GLenum format = GL_RGBA;
+            if (tex.channels == 3) format = GL_RGB;
+            else if (tex.channels == 1) format = GL_RED;
+            
+            glTexImage2D(GL_TEXTURE_2D, 0, format, tex.width, tex.height, 0, 
+                        format, GL_UNSIGNED_BYTE, tex.data.data());
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+            glGenerateMipmap(GL_TEXTURE_2D);
+        }
+        glBindTexture(GL_TEXTURE_2D, 0);
+        std::cout << "Created " << scene_textures.size() << " GL textures" << std::endl;
+    }
     
     scene_vbos.resize(loaded_scene.meshes.size());
     scene_ibos.resize(loaded_scene.meshes.size());
@@ -236,6 +262,11 @@ void RenderSystem::initializeScene3DBuffers() {
         glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
                               (void*)offsetof(Vertex3D, color));
         
+        // Texcoord (location 3)
+        glEnableVertexAttribArray(3);
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
+                              (void*)offsetof(Vertex3D, texcoord));
+        
         glBindVertexArray(0);
     }
     
@@ -266,6 +297,8 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     GLint light_dir_loc = glGetUniformLocation(program, "light_direction");
     GLint light_color_loc = glGetUniformLocation(program, "light_color");
     GLint ambient_loc = glGetUniformLocation(program, "ambient_color");
+    GLint use_texture_loc = glGetUniformLocation(program, "use_texture");
+    GLint tex_sampler_loc = glGetUniformLocation(program, "tex_sampler");
     
     // Set view-projection matrix (same for all meshes)
     glUniformMatrix4fv(vp_loc, 1, GL_FALSE, glm::value_ptr(viewProjection));
@@ -277,6 +310,7 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     glUniform3fv(light_dir_loc, 1, glm::value_ptr(light_direction));
     glUniform3fv(light_color_loc, 1, glm::value_ptr(light_color));
     glUniform3fv(ambient_loc, 1, glm::value_ptr(ambient_color));
+    glUniform1i(tex_sampler_loc, 0);
     gl_has_errors();
     
     // Iterate through all nodes and draw their meshes with proper transforms
@@ -290,20 +324,29 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
         const std::vector<int>& mesh3d_indices = loaded_scene.gltf_mesh_to_mesh3d[node.mesh_index];
         
         for (int mesh3d_idx : mesh3d_indices) {
+            const Mesh3D& mesh = loaded_scene.meshes[mesh3d_idx];
+            
+            bool has_texture = mesh.texture_index >= 0 && mesh.texture_index < (int)scene_textures.size();
+            glUniform1i(use_texture_loc, has_texture ? 1 : 0);
+            if (has_texture) {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, scene_textures[mesh.texture_index]);
+            }
+            
             // Apply the node's world transform
             glUniformMatrix4fv(model_loc, 1, GL_FALSE, glm::value_ptr(node.world_transform));
             gl_has_errors();
             
-            // Draw the mesh (color comes from vertex attribute now)
             glBindVertexArray(scene_vaos[mesh3d_idx]);
             glDrawElements(GL_TRIANGLES, 
-                          static_cast<GLsizei>(loaded_scene.meshes[mesh3d_idx].indices.size()),
+                          static_cast<GLsizei>(mesh.indices.size()),
                           GL_UNSIGNED_INT, 
                           nullptr);
             gl_has_errors();
         }
     }
     
+    glBindTexture(GL_TEXTURE_2D, 0);
     glBindVertexArray(0);
 }
 
