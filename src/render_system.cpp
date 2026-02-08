@@ -8,120 +8,6 @@
 #include "tinyECS/registry.hpp"
 #include "gltf_loader.hpp"
 
-void RenderSystem::drawTexturedMesh(Entity entity,
-									const mat3 &projection)
-{
-	Motion &motion = registry.motions.get(entity);
-	// Transformation code, see Rendering and Transformation in the template
-	// specification for more info Incrementally updates transformation matrix,
-	// thus ORDER IS IMPORTANT
-	Transform transform;
-	transform.translate(motion.position);
-	transform.scale(motion.scale);
-	transform.rotate(radians(motion.angle));
-
-	assert(registry.renderRequests.has(entity));
-	const RenderRequest &render_request = registry.renderRequests.get(entity);
-
-	const GLuint used_effect_enum = (GLuint)render_request.used_effect;
-	assert(used_effect_enum != (GLuint)EFFECT_ASSET_ID::EFFECT_COUNT);
-	const GLuint program = (GLuint)effects[used_effect_enum];
-
-	// Setting shaders
-	glUseProgram(program);
-	gl_has_errors();
-
-	assert(render_request.used_geometry != GEOMETRY_BUFFER_ID::GEOMETRY_COUNT);
-	const GLuint vbo = vertex_buffers[(GLuint)render_request.used_geometry];
-	const GLuint ibo = index_buffers[(GLuint)render_request.used_geometry];
-
-	// Setting vertex and index buffers
-	glBindBuffer(GL_ARRAY_BUFFER, vbo);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
-	gl_has_errors();
-
-	// texture-mapped entities - use data location as in the vertex buffer
-	if (render_request.used_effect == EFFECT_ASSET_ID::TEXTURED)
-	{
-		GLint in_position_loc = glGetAttribLocation(program, "in_position");
-		GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
-		gl_has_errors();
-		assert(in_texcoord_loc >= 0);
-
-		glEnableVertexAttribArray(in_position_loc);
-		glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
-							  sizeof(TexturedVertex), (void *)0);
-		gl_has_errors();
-
-		glEnableVertexAttribArray(in_texcoord_loc);
-		glVertexAttribPointer(
-			in_texcoord_loc, 2, GL_FLOAT, GL_FALSE, sizeof(TexturedVertex),
-			(void *)sizeof(
-				vec3)); // note the stride to skip the preceeding vertex position
-
-		// Enabling and binding texture to slot 0
-		glActiveTexture(GL_TEXTURE0);
-		gl_has_errors();
-
-		assert(registry.renderRequests.has(entity));
-		GLuint texture_id =
-			texture_gl_handles[(GLuint)registry.renderRequests.get(entity).used_texture];
-
-		glBindTexture(GL_TEXTURE_2D, texture_id);
-		gl_has_errors();
-	}
-	// .obj entities
-	else if (render_request.used_effect == EFFECT_ASSET_ID::CHICKEN || render_request.used_effect == EFFECT_ASSET_ID::EGG)
-	{
-		GLint in_position_loc = glGetAttribLocation(program, "in_position");
-		GLint in_color_loc = glGetAttribLocation(program, "in_color");
-		gl_has_errors();
-
-		glEnableVertexAttribArray(in_position_loc);
-		glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
-							  sizeof(ColoredVertex), (void *)0);
-		gl_has_errors();
-
-		glEnableVertexAttribArray(in_color_loc);
-		glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE,
-							  sizeof(ColoredVertex), (void *)sizeof(vec3));
-		gl_has_errors();
-	}
-	else
-	{
-		assert(false && "Type of render request not supported");
-	}
-
-	// Getting uniform locations for glUniform* calls
-	GLint color_uloc = glGetUniformLocation(program, "fcolor");
-	const vec3 color = registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1);
-	glUniform3fv(color_uloc, 1, (float *)&color);
-	gl_has_errors();
-
-	// Get number of indices from index buffer, which has elements uint16_t
-	GLint size = 0;
-	glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
-	gl_has_errors();
-
-	GLsizei num_indices = size / sizeof(uint16_t);
-	// GLsizei num_triangles = num_indices / 3;
-
-	GLint currProgram;
-	glGetIntegerv(GL_CURRENT_PROGRAM, &currProgram);
-	// Setting uniform values to the currently bound program
-	GLuint transform_loc = glGetUniformLocation(currProgram, "transform");
-	glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
-	gl_has_errors();
-
-	GLuint projection_loc = glGetUniformLocation(currProgram, "projection");
-	glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
-	gl_has_errors();
-
-	// Drawing of num_indices/3 triangles specified in the index buffer
-	glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
-	gl_has_errors();
-}
-
 // first draw to an intermediate texture,
 // apply the "vignette" texture, when requested
 // then draw the intermediate texture
@@ -232,28 +118,11 @@ void RenderSystem::draw()
 		draw3DScene(viewProjection);
 	}
 
-	// Disable depth for 2D overlay rendering
-	glDisable(GL_DEPTH_TEST);
-
-	// Rebind default VAO for 2D rendering (reset to state expected by 2D code)
+	// Rebind default VAO for screen rendering
 	glBindVertexArray(default_vao);
 	gl_has_errors();
 
-	mat3 projection_2D = createProjectionMatrix();
-
-	// draw all entities with a render request to the frame buffer
-	for (Entity entity : registry.renderRequests.entities)
-	{
-		// filter to entities that have a motion component
-		if (registry.motions.has(entity)) {
-			// Note, its not very efficient to access elements indirectly via the entity
-			// albeit iterating through all Sprites in sequence. A good point to optimize
-			drawTexturedMesh(entity, projection_2D);
-		}
-	}
-
 	// draw framebuffer to screen
-	// adding "vignette" effect when applied
 	drawToScreen();
 
 	// flicker-free display with a double buffer
@@ -300,6 +169,8 @@ bool RenderSystem::loadScene3D(const std::string& filepath) {
                   << mesh.bounding_box_max.x << ", " << mesh.bounding_box_max.y << ", " << mesh.bounding_box_max.z 
                   << ")" << std::endl;
     }
+    
+    player_node_index = findPlayerNodeIndex();
     
     updateCameraTarget();
     
@@ -375,6 +246,13 @@ void RenderSystem::initializeScene3DBuffers() {
 void RenderSystem::draw3DScene(const mat4& viewProjection) {
     if (!scene_loaded) return;
     
+    // Update player node transform from Motion component
+    if (player_node_index >= 0) {
+        vec3 pos = getPlayerPosition();
+        loaded_scene.nodes[player_node_index].world_transform[3] = vec4(pos, 1.0f);
+        updateCameraTarget();
+    }
+    
     GLuint program = effects[(GLuint)EFFECT_ASSET_ID::MESH3D];
     glUseProgram(program);
     gl_has_errors();
@@ -430,19 +308,31 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
 }
 
 vec3 RenderSystem::getPlayerPosition() const {
-    for (size_t i = 0; i < loaded_scene.nodes.size(); i++) {
-        const SceneNode& node = loaded_scene.nodes[i];
-        
-        std::string name_lower = node.name;
-        for (char& c : name_lower) c = tolower(c);
-        
-        if (name_lower.find("player") != std::string::npos) {
-            std::cout << "Found player at node '" << node.name << "'" << std::endl;
-            return vec3(node.world_transform[3]);
+    if (!registry.players.entities.empty()) {
+        Entity player = registry.players.entities[0];
+        if (registry.motions.has(player)) {
+            return registry.motions.get(player).position;
         }
     }
-    
-    std::cout << "Player not found in scene" << std::endl;
+    return vec3(0.0f);
+}
+
+int RenderSystem::findPlayerNodeIndex() const {
+    for (size_t i = 0; i < loaded_scene.nodes.size(); i++) {
+        const SceneNode& node = loaded_scene.nodes[i];
+        std::string name_lower = node.name;
+        for (char& c : name_lower) c = tolower(c);
+        if (name_lower.find("player") != std::string::npos) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+vec3 RenderSystem::getInitialPlayerPosition() const {
+    if (player_node_index >= 0) {
+        return vec3(loaded_scene.nodes[player_node_index].world_transform[3]);
+    }
     return vec3(0.0f);
 }
 

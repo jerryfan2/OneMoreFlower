@@ -7,12 +7,11 @@
 // Player component - marks an entity as the player
 struct Player {};
 
-// All data relevant to the shape and motion of entities
+// All data relevant to the motion of entities
 struct Motion {
-  vec2 position = {0, 0};
-  float angle = 0;
-  vec2 velocity = {0, 0};
-  vec2 scale = {10, 10};
+  vec3 position = {0, 0, 0};
+  vec3 velocity = {0, 0, 0};
+  float speed = 3.0f;
 };
 
 // Stucture to store collision information
