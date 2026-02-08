@@ -9,6 +9,7 @@
 #include "ai_system.hpp"
 #include "animation_system.hpp"
 #include "physics_system.hpp"
+#include "pickup_system.hpp"
 #include "render_system.hpp"
 #include "world_system.hpp"
 #include "gltf_loader.hpp"
@@ -22,6 +23,7 @@ int main() {
   WorldSystem world_system;
   RenderSystem renderer_system;
   PhysicsSystem physics_system;
+  PickupSystem pickup_system;
   AnimationSystem animation_system;
 
   // initialize window
@@ -69,6 +71,7 @@ int main() {
     world_system.step(elapsed_ms);
     ai_system.step(elapsed_ms);
     physics_system.step(elapsed_ms);
+    pickup_system.step();
     world_system.handle_collisions();
     animation_system.step(elapsed_ms);
 

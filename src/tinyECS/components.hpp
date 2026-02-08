@@ -12,6 +12,11 @@ struct Axe {
     int node_index = -1;
 };
 
+// Pickupable component - marks an entity as pickupable by the player
+struct Pickupable {
+    float radius = 1.0f;
+};
+
 // All data relevant to the motion of entities
 struct Motion {
   vec3 position = {0, 0, 0};
