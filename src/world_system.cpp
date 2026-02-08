@@ -126,7 +126,7 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 
   this->renderer = renderer_arg;
 
-  // start playing background music indefinitely at 20% volume
+  // start playing background music indefinitely
   std::cout << "Starting music..." << std::endl;
   Mix_VolumeMusic(MIX_MAX_VOLUME / 5);
   Mix_PlayMusic(background_music, -1);
