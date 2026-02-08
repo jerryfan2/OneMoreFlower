@@ -88,6 +88,7 @@ class RenderSystem {
   std::vector<GLuint> scene_ibos;
   std::vector<GLuint> scene_vaos;
   bool scene_loaded = false;
+  int player_node_index = -1;
   
   Camera3D camera;
 
@@ -118,6 +119,8 @@ public:
   void draw3DScene(const mat4& viewProjection);
   
   void updateCameraTarget();
+  int findPlayerNodeIndex() const;
+  vec3 getInitialPlayerPosition() const;
   
   vec3 getPlayerPosition() const;
 
@@ -137,8 +140,6 @@ public:
   Entity get_screen_state_entity() { return screen_state_entity; }
 
 private:
-  // Internal drawing functions for each entity type
-  void drawTexturedMesh(Entity entity, const mat3 &projection);
   void drawToScreen();
 
   // Window handle

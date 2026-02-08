@@ -195,63 +195,40 @@ bool WorldSystem::is_over() const {
   return bool(glfwWindowShouldClose(window));
 }
 
-// on key callback - WASD movement
 void WorldSystem::on_key(int key, int, int action, int mod) {
+  (void)mod;
 
-  // Get player motion if player exists
   if (!registry.players.entities.empty()) {
     Entity player = registry.players.entities[0];
     if (registry.motions.has(player)) {
-      Motion &motion = registry.motions.get(player);
+      Motion& motion = registry.motions.get(player);
+      float speed = motion.speed;
 
-      // WASD movement
       if (key == GLFW_KEY_W) {
-        if (action == GLFW_PRESS) {
-          motion.velocity.y = -PLAYER_SPEED;
-        } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.y < 0) motion.velocity.y = 0;
-        }
+        if (action == GLFW_PRESS) motion.velocity.z = -speed;
+        else if (action == GLFW_RELEASE && motion.velocity.z < 0) motion.velocity.z = 0;
       }
       if (key == GLFW_KEY_S) {
-        if (action == GLFW_PRESS) {
-          motion.velocity.y = PLAYER_SPEED;
-        } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.y > 0) motion.velocity.y = 0;
-        }
+        if (action == GLFW_PRESS) motion.velocity.z = speed;
+        else if (action == GLFW_RELEASE && motion.velocity.z > 0) motion.velocity.z = 0;
       }
       if (key == GLFW_KEY_A) {
-        if (action == GLFW_PRESS) {
-          motion.velocity.x = -PLAYER_SPEED;
-        } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.x < 0) motion.velocity.x = 0;
-        }
+        if (action == GLFW_PRESS) motion.velocity.x = -speed;
+        else if (action == GLFW_RELEASE && motion.velocity.x < 0) motion.velocity.x = 0;
       }
       if (key == GLFW_KEY_D) {
-        if (action == GLFW_PRESS) {
-          motion.velocity.x = PLAYER_SPEED;
-        } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.x > 0) motion.velocity.x = 0;
-        }
+        if (action == GLFW_PRESS) motion.velocity.x = speed;
+        else if (action == GLFW_RELEASE && motion.velocity.x > 0) motion.velocity.x = 0;
       }
 
-      // Space for jump sound (placeholder for future jumping)
       if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-        if (jump_sound != nullptr) {
-          Mix_PlayChannel(-1, jump_sound, 0);
-        }
+        if (jump_sound != nullptr) Mix_PlayChannel(-1, jump_sound, 0);
       }
     }
   }
 
-  // exit game w/ ESC
-  if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
-    close_window();
-  }
-
-  // Resetting game
-  if (action == GLFW_RELEASE && key == GLFW_KEY_R) {
-    restart_game();
-  }
+  if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) close_window();
+  if (action == GLFW_RELEASE && key == GLFW_KEY_R) restart_game();
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position) {
