@@ -28,7 +28,13 @@ struct Held {
 struct Motion {
   vec3 position = {0, 0, 0};
   vec3 velocity = {0, 0, 0};
-  float speed = 3.0f;
+  float speed = 0.0f;
+};
+
+// Data structure for storing collidable entities and bounding box
+struct Collidable {
+  vec3 bounding_box_min = {0, 0, 0}; // in world coordinates (except for player)
+  vec3 bounding_box_max = {0, 0, 0};
 };
 
 // Stucture to store collision information

@@ -188,6 +188,9 @@ void WorldSystem::restart_game() {
   
   // Initialize the axe from the scene
   initializeAxe(renderer);
+
+  // Initialize plane, trees, fences, house to be collidable
+  initializeCollidables(renderer);
 }
 
 // Handle collisions (simplified for now)

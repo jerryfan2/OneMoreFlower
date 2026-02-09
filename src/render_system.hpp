@@ -144,6 +144,21 @@ public:
 
   Entity get_screen_state_entity() { return screen_state_entity; }
 
+  mat4 getNodeWorldTransform(int node_index) const;
+
+  mat4 getPlayerWorldTransform() const;
+
+  vec3 getNodeBoundingBoxMin(int node_index) const;
+  vec3 getNodeBoundingBoxMax(int node_index) const;
+
+  vec3 getPlayerBoundingBoxMin() const;
+  vec3 getPlayerBoundingBoxMax() const;
+
+  bool nodeHasMesh(int node_index) const;
+
+  std::pair<vec3, vec3> getNodeBoundingBoxes(int node_index);
+  std::pair<vec3, vec3> getPlayerBoundingBoxes();
+
 private:
   void drawToScreen();
 

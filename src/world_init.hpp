@@ -5,3 +5,5 @@
 #include "render_system.hpp"
 
 Entity createPlayer(RenderSystem *renderer, vec2 position);
+
+void initializeCollidables(RenderSystem* renderer);

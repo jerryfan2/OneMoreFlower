@@ -414,8 +414,83 @@ vec3 RenderSystem::getNodePosition(int node_index) const {
     return vec3(0.0f);
 }
 
+mat4 RenderSystem::getNodeWorldTransform(int node_index) const {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+        return loaded_scene.nodes[node_index].world_transform;
+    }
+    return mat4(1.0f);
+}
+
+mat4 RenderSystem::getPlayerWorldTransform() const {
+    return getNodeWorldTransform(player_node_index);
+}
+
 void RenderSystem::setNodePosition(int node_index, const vec3& position) {
     if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
         loaded_scene.nodes[node_index].world_transform[3] = vec4(position, 1.0f);
     }
+}
+
+vec3 RenderSystem::getNodeBoundingBoxMin(int node_index) const {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+		int mesh_index = loaded_scene.nodes[node_index].mesh_index;
+		return loaded_scene.meshes[mesh_index].bounding_box_min;
+    }
+    return vec3(0.0f);
+}
+
+vec3 RenderSystem::getNodeBoundingBoxMax(int node_index) const {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+        int mesh_index = loaded_scene.nodes[node_index].mesh_index;
+        return loaded_scene.meshes[mesh_index].bounding_box_max;
+    }
+    return vec3(0.0f);
+}
+
+vec3 RenderSystem::getPlayerBoundingBoxMin() const {
+	return getNodeBoundingBoxMin(player_node_index);
+}
+
+vec3 RenderSystem::getPlayerBoundingBoxMax() const {
+    return getNodeBoundingBoxMax(player_node_index);
+}
+
+bool RenderSystem::nodeHasMesh(int node_index) const {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+        return loaded_scene.nodes[node_index].mesh_index >= 0;
+    }
+    return false;
+}
+
+std::pair<vec3, vec3> RenderSystem::getNodeBoundingBoxes(int node_index) {
+    mat4 world_mat = getNodeWorldTransform(node_index);
+
+    vec3 l_min = getNodeBoundingBoxMin(node_index);
+    vec3 l_max = getNodeBoundingBoxMax(node_index);
+
+    vec3 corners[8] = {
+        l_min,
+        {l_max.x, l_min.y, l_min.z},
+        {l_min.x, l_max.y, l_min.z},
+        {l_min.x, l_min.y, l_max.z},
+        {l_max.x, l_max.y, l_min.z},
+        {l_max.x, l_min.y, l_max.z},
+        {l_min.x, l_max.y, l_max.z},
+        l_max
+    };
+
+    vec3 world_min = vec3(world_mat * vec4(corners[0], 1.0f));
+    vec3 world_max = world_min;
+
+    for (int k = 1; k < 8; k++) {
+        vec3 world_corner = vec3(world_mat * vec4(corners[k], 1.0f));
+        world_min = glm::min(world_min, world_corner);
+        world_max = glm::max(world_max, world_corner);
+    }
+
+	return std::pair<vec3, vec3>(world_min, world_max);
+}
+
+std::pair<vec3, vec3> RenderSystem::getPlayerBoundingBoxes() {
+    return getNodeBoundingBoxes(player_node_index);
 }
