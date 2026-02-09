@@ -371,6 +371,13 @@ vec3 RenderSystem::getPlayerPosition() const {
     return vec3(0.0f);
 }
 
+void RenderSystem::updatePlayerNodeTransform() {
+    if (player_node_index >= 0) {
+        vec3 pos = getPlayerPosition();
+        loaded_scene.nodes[player_node_index].world_transform[3] = vec4(pos, 1.0f);
+    }
+}
+
 int RenderSystem::findPlayerNodeIndex() const {
     for (size_t i = 0; i < loaded_scene.nodes.size(); i++) {
         const SceneNode& node = loaded_scene.nodes[i];
@@ -433,16 +440,34 @@ void RenderSystem::setNodePosition(int node_index, const vec3& position) {
 
 vec3 RenderSystem::getNodeBoundingBoxMin(int node_index) const {
     if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
-		int mesh_index = loaded_scene.nodes[node_index].mesh_index;
-		return loaded_scene.meshes[mesh_index].bounding_box_min;
+        int gltf_mesh_index = loaded_scene.nodes[node_index].mesh_index;
+        if (gltf_mesh_index >= 0 && gltf_mesh_index < static_cast<int>(loaded_scene.gltf_mesh_to_mesh3d.size())) {
+            const std::vector<int>& mesh3d_indices = loaded_scene.gltf_mesh_to_mesh3d[gltf_mesh_index];
+            if (!mesh3d_indices.empty()) {
+                vec3 combined_min = loaded_scene.meshes[mesh3d_indices[0]].bounding_box_min;
+                for (size_t i = 1; i < mesh3d_indices.size(); i++) {
+                    combined_min = glm::min(combined_min, loaded_scene.meshes[mesh3d_indices[i]].bounding_box_min);
+                }
+                return combined_min;
+            }
+        }
     }
     return vec3(0.0f);
 }
 
 vec3 RenderSystem::getNodeBoundingBoxMax(int node_index) const {
     if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
-        int mesh_index = loaded_scene.nodes[node_index].mesh_index;
-        return loaded_scene.meshes[mesh_index].bounding_box_max;
+        int gltf_mesh_index = loaded_scene.nodes[node_index].mesh_index;
+        if (gltf_mesh_index >= 0 && gltf_mesh_index < static_cast<int>(loaded_scene.gltf_mesh_to_mesh3d.size())) {
+            const std::vector<int>& mesh3d_indices = loaded_scene.gltf_mesh_to_mesh3d[gltf_mesh_index];
+            if (!mesh3d_indices.empty()) {
+                vec3 combined_max = loaded_scene.meshes[mesh3d_indices[0]].bounding_box_max;
+                for (size_t i = 1; i < mesh3d_indices.size(); i++) {
+                    combined_max = glm::max(combined_max, loaded_scene.meshes[mesh3d_indices[i]].bounding_box_max);
+                }
+                return combined_max;
+            }
+        }
     }
     return vec3(0.0f);
 }

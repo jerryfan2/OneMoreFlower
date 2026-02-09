@@ -28,22 +28,22 @@ void PhysicsSystem::step(float elapsed_ms) {
   float dt = elapsed_ms / 1000.f;
   for (uint i = 0; i < registry.motions.size(); i++) {
     Motion& motion = registry.motions.components[i];
-	Entity entity = registry.motions.entities[i];
+    Entity entity = registry.motions.entities[i];
 
     if (registry.players.has(entity)) {
-		float vel_magnitude = glm::length(motion.velocity);
-        if (vel_magnitude > 0.f) {
-            motion.velocity = glm::normalize(motion.velocity) * motion.speed;
-        }
+      float vel_magnitude = glm::length(motion.velocity);
+      if (vel_magnitude > 0.f) {
+        motion.velocity = glm::normalize(motion.velocity) * motion.speed;
+      }
     }
 
     motion.position += motion.velocity * dt;
 
     if (!registry.collidables.has(entity)) continue;
-	// Only check collisions for player entities for now
-	if (!registry.players.has(entity)) continue;
-	Collidable& collidable = registry.collidables.get(entity);
+    if (!registry.players.has(entity)) continue;
 
+    renderer->updatePlayerNodeTransform();
+    Collidable& collidable = registry.collidables.get(entity);
     std::pair<vec3, vec3> bounding_boxes = renderer->getPlayerBoundingBoxes();
     collidable.bounding_box_min = bounding_boxes.first;
     collidable.bounding_box_max = bounding_boxes.second;
@@ -72,15 +72,12 @@ void PhysicsSystem::step(float elapsed_ms) {
           float oy = std::min(max_a.y, max_b.y) - std::max(min_a.y, min_b.y);
           float oz = std::min(max_a.z, max_b.z) - std::max(min_a.z, min_b.z);
 
-		  std::cout << "Collision detected between entity " << entity << " and entity " << other_entity << std::endl;
-          // first collision object needs to be resolved rather than the second one, as that is the one that attempts to move
-	      resolve_collision(motion, other_motion, ox, oy, oz);
+          resolve_collision(motion, other_motion, ox, oy, oz);
 
-          std::pair<vec3, vec3> bounding_boxes = renderer->getPlayerBoundingBoxes();
-          collidable.bounding_box_min = bounding_boxes.first;
-          collidable.bounding_box_max = bounding_boxes.second;
-          // Colliding into two objects at once causes duplication error
-          //registry.collisions.emplace(entity, other_entity;
+          renderer->updatePlayerNodeTransform();
+          std::pair<vec3, vec3> updated_boxes = renderer->getPlayerBoundingBoxes();
+          collidable.bounding_box_min = updated_boxes.first;
+          collidable.bounding_box_max = updated_boxes.second;
         }
       }
     }

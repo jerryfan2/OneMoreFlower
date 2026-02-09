@@ -124,6 +124,7 @@ public:
   vec3 getInitialPlayerPosition() const;
   
   vec3 getPlayerPosition() const;
+  void updatePlayerNodeTransform();
   
   int findNodeIndexByName(const std::string& search_name) const;
   vec3 getNodePosition(int node_index) const;

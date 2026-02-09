@@ -59,9 +59,12 @@ const float PLAYER_SPEED = 3.0f;
 const float PLAYER_BB_WIDTH = 60.0f;
 const float PLAYER_BB_HEIGHT = 60.0f;
 
-const std::vector<std::string> COLLIDABLES{"plane", "low_poly_tree_006", "low_poly_tree_006.001", "low_poly_tree_006.002", "low_poly_tree_006.003", "low_poly_tree_006.004",
-                                             "pine tree 1_plant_0", "pine tree 2_plant_0", "pine tree 3_plant_0",
-                                             "house body_custom_0", "wooden eges_wood custom_0", "wood fence back_wood custom_0", "wood fence front_wood custom_0" };
+const std::vector<std::string> COLLIDABLES{
+    "low_poly_tree_006", "low_poly_tree_006.001", "low_poly_tree_006.002", 
+    "low_poly_tree_006.003", "low_poly_tree_006.004",
+    "pine tree 1_plant_0", "pine tree 2_plant_0", "pine tree 3_plant_0",
+    "house body_custom_0"
+};
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
