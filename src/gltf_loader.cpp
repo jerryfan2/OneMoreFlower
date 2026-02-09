@@ -83,13 +83,7 @@ static bool processPrimitive(const tinygltf::Model& model,
         }
         if (pbr.baseColorTexture.index >= 0) {
             out_texture_index = pbr.baseColorTexture.index;
-            std::cout << "  Material '" << mat.name << "' has texture index: " << out_texture_index << std::endl;
-        } else {
-            std::cout << "  Material '" << mat.name << "' color: (" 
-                      << material_color.r << ", " << material_color.g << ", " << material_color.b << ")" << std::endl;
         }
-    } else {
-        std::cout << "  No material assigned, using default gray" << std::endl;
     }
     
     auto posIt = primitive.attributes.find("POSITION");
@@ -110,9 +104,6 @@ static bool processPrimitive(const tinygltf::Model& model,
     auto normIt = primitive.attributes.find("NORMAL");
     if (normIt != primitive.attributes.end()) {
         normals = getAccessorData<float>(model, normIt->second, normalCount);
-        std::cout << "  Has normals: " << (normals ? "YES" : "NO") << " (" << normalCount << " normals)" << std::endl;
-    } else {
-        std::cout << "  Has normals: NO (using default up)" << std::endl;
     }
     
     // Check for per-vertex colors in glTF
@@ -129,7 +120,6 @@ static bool processPrimitive(const tinygltf::Model& model,
     auto uvIt = primitive.attributes.find("TEXCOORD_0");
     if (uvIt != primitive.attributes.end()) {
         uvs = getAccessorData<float>(model, uvIt->second, uvCount);
-        std::cout << "  Has UVs: YES (" << uvCount << " coords)" << std::endl;
     }
     
     outMesh.vertices.resize(vertexCount);
@@ -241,10 +231,6 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
         success = loader.LoadASCIIFromFile(&model, &err, &warn, filepath);
     }
     
-    if (!warn.empty()) {
-        std::cout << "glTF Warning: " << warn << std::endl;
-    }
-    
     if (!err.empty()) {
         std::cerr << "glTF Error: " << err << std::endl;
     }
@@ -254,14 +240,9 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
         return false;
     }
     
-    std::cout << "Loading glTF scene: " << filepath << std::endl;
-    std::cout << "  Meshes: " << model.meshes.size() << std::endl;
-    std::cout << "  Nodes: " << model.nodes.size() << std::endl;
-    
     out_scene = Scene3D();
     
     // Load textures from glTF
-    std::cout << "  Textures: " << model.textures.size() << std::endl;
     for (size_t texIdx = 0; texIdx < model.textures.size(); texIdx++) {
         const tinygltf::Texture& tex = model.textures[texIdx];
         if (tex.source >= 0 && tex.source < (int)model.images.size()) {
@@ -272,8 +253,6 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
             texture.channels = img.component;
             texture.data = img.image;
             out_scene.textures.push_back(std::move(texture));
-            std::cout << "    Loaded texture " << texIdx << ": " << img.width << "x" << img.height 
-                      << " (" << img.component << " channels)" << std::endl;
         }
     }
     
@@ -293,10 +272,6 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
             int tex_index = -1;
             if (processPrimitive(model, gltfMesh.primitives[primIdx], mesh, tex_index)) {
                 mesh.texture_index = tex_index;
-                std::cout << "  Loaded mesh: " << mesh.name 
-                          << " (" << mesh.vertices.size() << " vertices, " 
-                          << mesh.indices.size() << " indices)"
-                          << (tex_index >= 0 ? " [textured]" : "") << std::endl;
                 int mesh3d_index = static_cast<int>(out_scene.meshes.size());
                 out_scene.gltf_mesh_to_mesh3d[meshIdx].push_back(mesh3d_index);
                 out_scene.meshes.push_back(std::move(mesh));
@@ -329,9 +304,7 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
         computeWorldTransforms(out_scene, rootIdx, mat4(1.0f));
     }
     
-    std::cout << "  Root nodes: " << out_scene.root_nodes.size() << std::endl;
-    
-    // Debug: Print node transforms including scale
+    return true;
     for (size_t i = 0; i < out_scene.nodes.size(); i++) {
         const SceneNode& node = out_scene.nodes[i];
         vec3 pos = vec3(node.world_transform[3]);
@@ -349,16 +322,5 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
     return true;
 }
 
-bool test_tinygltf_available() {
-    // Simple test - create a tinygltf loader instance
-    tinygltf::TinyGLTF loader;
-    tinygltf::Model model;
-    std::string err;
-    std::string warn;
-    
-    // Just verify we can instantiate the loader
-    std::cout << "tinygltf is available and linked correctly!" << std::endl;
-    return true;
-}
 
 } // namespace gltf

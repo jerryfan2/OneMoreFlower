@@ -160,24 +160,9 @@ bool RenderSystem::loadScene3D(const std::string& filepath) {
         return false;
     }
     
-    std::cout << "Scene meshes bounding boxes:" << std::endl;
-    for (size_t i = 0; i < loaded_scene.meshes.size(); i++) {
-        const Mesh3D& mesh = loaded_scene.meshes[i];
-        std::cout << "  " << mesh.name << ": min(" 
-                  << mesh.bounding_box_min.x << ", " << mesh.bounding_box_min.y << ", " << mesh.bounding_box_min.z 
-                  << ") max(" 
-                  << mesh.bounding_box_max.x << ", " << mesh.bounding_box_max.y << ", " << mesh.bounding_box_max.z 
-                  << ")" << std::endl;
-    }
-    
     player_node_index = findPlayerNodeIndex();
     
     updateCameraTarget();
-    
-    vec3 cam_pos = camera.getPosition();
-    std::cout << "Camera: pos(" << cam_pos.x << ", " << cam_pos.y << ", " << cam_pos.z 
-              << ") target(" << camera.target.x << ", " << camera.target.y << ", " << camera.target.z 
-              << ") ortho_size=" << camera.ortho_size << std::endl;
     
     initializeScene3DBuffers();
     scene_loaded = true;
@@ -215,7 +200,6 @@ void RenderSystem::initializeScene3DBuffers() {
             glGenerateMipmap(GL_TEXTURE_2D);
         }
         glBindTexture(GL_TEXTURE_2D, 0);
-        std::cout << "Created " << scene_textures.size() << " GL textures" << std::endl;
     }
     
     scene_vbos.resize(loaded_scene.meshes.size());
@@ -271,7 +255,6 @@ void RenderSystem::initializeScene3DBuffers() {
     }
     
     gl_has_errors();
-    std::cout << "Initialized " << loaded_scene.meshes.size() << " 3D mesh buffers" << std::endl;
 }
 
 void RenderSystem::draw3DScene(const mat4& viewProjection) {
@@ -518,4 +501,15 @@ std::pair<vec3, vec3> RenderSystem::getNodeBoundingBoxes(int node_index) {
 
 std::pair<vec3, vec3> RenderSystem::getPlayerBoundingBoxes() {
     return getNodeBoundingBoxes(player_node_index);
+}
+
+size_t RenderSystem::getNodeCount() const {
+    return loaded_scene.nodes.size();
+}
+
+std::string RenderSystem::getNodeName(int node_index) const {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+        return loaded_scene.nodes[node_index].name;
+    }
+    return "";
 }

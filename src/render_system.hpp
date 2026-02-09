@@ -160,6 +160,10 @@ public:
   std::pair<vec3, vec3> getNodeBoundingBoxes(int node_index);
   std::pair<vec3, vec3> getPlayerBoundingBoxes();
 
+  size_t getNodeCount() const;
+  std::string getNodeName(int node_index) const;
+  int getPlayerNodeIndex() const { return player_node_index; }
+
 private:
   void drawToScreen();
 
