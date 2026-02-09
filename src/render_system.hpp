@@ -124,6 +124,7 @@ public:
   vec3 getInitialPlayerPosition() const;
   
   vec3 getPlayerPosition() const;
+  void updatePlayerNodeTransform();
   
   int findNodeIndexByName(const std::string& search_name) const;
   vec3 getNodePosition(int node_index) const;
@@ -143,6 +144,25 @@ public:
   mat3 createProjectionMatrix();
 
   Entity get_screen_state_entity() { return screen_state_entity; }
+
+  mat4 getNodeWorldTransform(int node_index) const;
+
+  mat4 getPlayerWorldTransform() const;
+
+  vec3 getNodeBoundingBoxMin(int node_index) const;
+  vec3 getNodeBoundingBoxMax(int node_index) const;
+
+  vec3 getPlayerBoundingBoxMin() const;
+  vec3 getPlayerBoundingBoxMax() const;
+
+  bool nodeHasMesh(int node_index) const;
+
+  std::pair<vec3, vec3> getNodeBoundingBoxes(int node_index);
+  std::pair<vec3, vec3> getPlayerBoundingBoxes();
+
+  size_t getNodeCount() const;
+  std::string getNodeName(int node_index) const;
+  int getPlayerNodeIndex() const { return player_node_index; }
 
 private:
   void drawToScreen();

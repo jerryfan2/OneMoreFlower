@@ -54,9 +54,12 @@ const int WINDOW_WIDTH_PX = 840;
 const int WINDOW_HEIGHT_PX = 600;
 
 // Player constants
-const float PLAYER_SPEED = 200.0f;
+const float PLAYER_SPEED = 3.0f;
+
 const float PLAYER_BB_WIDTH = 60.0f;
 const float PLAYER_BB_HEIGHT = 60.0f;
+
+
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f

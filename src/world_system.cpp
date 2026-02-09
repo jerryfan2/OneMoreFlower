@@ -129,7 +129,6 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
   this->renderer = renderer_arg;
 
   // start playing background music indefinitely
-  std::cout << "Starting music..." << std::endl;
   Mix_VolumeMusic(MIX_MAX_VOLUME / 5);
   Mix_PlayMusic(background_music, -1);
 
@@ -168,8 +167,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 // Reset the world state to its initial state
 void WorldSystem::restart_game() {
 
-  std::cout << "Restarting..." << std::endl;
-
   // Debugging for memory/component leaks
   registry.list_all_components();
 
@@ -188,6 +185,9 @@ void WorldSystem::restart_game() {
   
   // Initialize the axe from the scene
   initializeAxe(renderer);
+
+  // Initialize plane, trees, fences, house to be collidable
+  initializeCollidables(renderer);
 }
 
 // Handle collisions (simplified for now)
@@ -250,8 +250,6 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
       PickupSystem pickup_system;
       pickup_system.tryPickupItem();
-    } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-      std::cout << "Right mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
     }
   }
 }

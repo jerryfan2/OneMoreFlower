@@ -50,6 +50,8 @@ int main() {
   
   world_system.init(&renderer_system);
 
+  physics_system.init(&renderer_system);
+
   // variable timestep loop
   auto t = Clock::now();
   while (!world_system.is_over()) {

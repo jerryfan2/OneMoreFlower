@@ -39,11 +39,6 @@ Entity createAxe(RenderSystem* renderer, int node_index) {
     pickupable.radius = 1.0f;
     pickupable.node_index = node_index;
     
-    std::cout << "Created axe entity at position (" 
-              << motion.position.x << ", " 
-              << motion.position.y << ", " 
-              << motion.position.z << ")" << std::endl;
-    
     return entity;
 }
 
@@ -51,9 +46,6 @@ void initializeAxe(RenderSystem* renderer) {
     int axe_index = findAxeNodeIndex(renderer);
     
     if (axe_index >= 0) {
-        std::cout << "Found axe in scene" << std::endl;
         createAxe(renderer, axe_index);
-    } else {
-        std::cout << "No axe found in scene" << std::endl;
     }
 }
