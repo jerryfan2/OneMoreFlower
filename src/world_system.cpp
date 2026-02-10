@@ -280,7 +280,11 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       }
 
       if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-        if (jump_sound != nullptr) Mix_PlayChannel(-1, jump_sound, 0);
+        if (motion.is_grounded) {
+          motion.velocity.y = 6.0f;
+          motion.is_grounded = false;
+          if (jump_sound != nullptr) Mix_PlayChannel(-1, jump_sound, 0);
+        }
       }
     }
   }

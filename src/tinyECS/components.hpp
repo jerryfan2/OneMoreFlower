@@ -36,6 +36,8 @@ struct Motion {
   vec3 position = {0, 0, 0};
   vec3 velocity = {0, 0, 0};
   float speed = 0.0f;
+  bool is_grounded = true;
+  float ground_y = 0.0f;
 };
 
 // Data structure for storing collidable entities and bounding box
