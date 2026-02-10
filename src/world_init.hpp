@@ -7,3 +7,5 @@
 Entity createPlayer(RenderSystem *renderer, vec2 position);
 
 void initializeCollidables(RenderSystem* renderer);
+
+void initializeBreakables(RenderSystem* renderer);

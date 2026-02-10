@@ -103,7 +103,7 @@ public:
 		entities.clear();
 	}
 
-	// Report the number of components of type 'Component'
+	// Report the number of components of type 'Component'	
 	size_t size()
 	{
 		return components.size();

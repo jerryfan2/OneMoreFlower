@@ -6,7 +6,9 @@
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
 #include "axe.hpp"
-#include "pickup_system.hpp"
+#include "flower.hpp"
+#include "interaction_system.hpp"
+#include "audio_system.hpp"
 
 // stlib
 #include <cassert>
@@ -20,13 +22,6 @@ WorldSystem::WorldSystem() {
 }
 
 WorldSystem::~WorldSystem() {
-  // Destroy music components
-  if (background_music != nullptr)
-    Mix_FreeMusic(background_music);
-  if (jump_sound != nullptr)
-    Mix_FreeChunk(jump_sound);
-  Mix_CloseAudio();
-
   // Destroy all created components
   registry.clear_all_components();
 
@@ -112,14 +107,13 @@ bool WorldSystem::start_and_load_sounds() {
     return false;
   }
 
-  background_music = Mix_LoadMUS(audio_path("debussy.wav").c_str());
-  jump_sound = Mix_LoadWAV(audio_path("invader_hit.wav").c_str());  // reusing as jump sound
-
-  if (background_music == nullptr) {
-    fprintf(stderr, "Failed to load background music: %s\n",
-            audio_path("debussy.wav").c_str());
-    return false;
-  }
+  audioSystem.loadMusic("background", "debussy.wav");
+  audioSystem.loadSound("wood_smash", "wood_smash.mp3");
+  audioSystem.loadSound("jump", "jump.mp3");
+  audioSystem.loadSound("pickup", "flower_pickup.mp3");
+  
+  audioSystem.setMusicVolume(MIX_MAX_VOLUME / 5);
+  audioSystem.playMusic("background", -1);
 
   return true;
 }
@@ -128,21 +122,47 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 
   this->renderer = renderer_arg;
 
-  // start playing background music indefinitely
-  Mix_VolumeMusic(MIX_MAX_VOLUME / 5);
-  Mix_PlayMusic(background_music, -1);
-
-  // Set all states to default
   restart_game();
 }
 
-// Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
-  // Update window title
-  glfwSetWindowTitle(window, "One More Flower");
+  if (!game_ended && !registry.players.entities.empty()) {
+    Entity player = registry.players.entities[0];
+    if (registry.players.has(player)) {
+      if (registry.players.get(player).flowers_collected == 1) {
+        game_ended = true;
+        game_ended_time = 0.0f;
+      }
+    }
+  }
 
-  // Remove debug info from the last step
+  if (game_ended) {
+    game_ended_time += elapsed_ms_since_last_update;
+    
+    if (!registry.players.entities.empty()) {
+      Entity player = registry.players.entities[0];
+      if (registry.motions.has(player)) {
+        registry.motions.get(player).velocity = {0.0f, 0.0f, 0.0f};
+      }
+    }
+    
+    float fade_duration = 3000.0f; 
+    float fade_factor = glm::min(1.0f, game_ended_time / fade_duration);
+    
+    ScreenState &screen = registry.screenStates.components[0];
+    screen.darken_screen_factor = fade_factor;
+    
+    glfwSetWindowTitle(window, "Game End!");
+  } else {
+    int score = 0;
+    if (!registry.players.entities.empty()) {
+      Entity player = registry.players.entities[0];
+      score = registry.players.get(player).flowers_collected;
+    }
+    glfwSetWindowTitle(window, ("One More Flower - Flowers: " + std::to_string(score)).c_str());
+  }
+
   while (registry.debugComponents.entities.size() > 0)
     registry.remove_all_components_of(registry.debugComponents.entities.back());
 
@@ -159,7 +179,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     }
   }
 
-  screen.darken_screen_factor = 1 - min_counter_ms / 3000;
+  // Only darken for death timers if game hasn't ended
+  if (!game_ended && min_counter_ms < 3000.f) {
+    screen.darken_screen_factor = 1 - min_counter_ms / 3000;
+  }
 
   return true;
 }
@@ -169,6 +192,10 @@ void WorldSystem::restart_game() {
 
   // Debugging for memory/component leaks
   registry.list_all_components();
+
+  // Reset game ended state
+  game_ended = false;
+  game_ended_time = 0.0f;
 
   // Remove all entities that we created
   while (registry.motions.entities.size() > 0)
@@ -180,29 +207,32 @@ void WorldSystem::restart_game() {
   // debugging for memory/component leaks
   registry.list_all_components();
 
-  // Create the player in the center of the screen
   player_entity = createPlayer(renderer, vec2(WINDOW_WIDTH_PX / 2.f, WINDOW_HEIGHT_PX / 2.f));
   
-  // Initialize the axe from the scene
   initializeAxe(renderer);
 
-  // Initialize plane, trees, fences, house to be collidable
+  initializeFlowers(renderer);
+
   initializeCollidables(renderer);
+
+  initializeBreakables(renderer);
 }
 
-// Handle collisions (simplified for now)
 void WorldSystem::handle_collisions() {
-  // Clear all collisions from this simulation step
   registry.collisions.clear();
 }
 
-// Should the game be over ?
 bool WorldSystem::is_over() const {
   return bool(glfwWindowShouldClose(window));
 }
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
   (void)mod;
+
+  // Disable input if game has ended (except ESC to close)
+  if (game_ended && key != GLFW_KEY_ESCAPE) {
+    return;
+  }
 
   if (!registry.players.entities.empty()) {
     Entity player = registry.players.entities[0];
@@ -228,7 +258,11 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       }
 
       if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-        if (jump_sound != nullptr) Mix_PlayChannel(-1, jump_sound, 0);
+        if (motion.is_grounded) {
+          motion.velocity.y = 6.0f;
+          motion.is_grounded = false;
+          audioSystem.playSound("jump");
+        }
       }
     }
   }
@@ -238,7 +272,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position) {
-  // Record the current mouse position
   mouse_pos_x = mouse_position.x;
   mouse_pos_y = mouse_position.y;
 }
@@ -248,8 +281,10 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   
   if (action == GLFW_PRESS) {
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
-      PickupSystem pickup_system;
-      pickup_system.tryPickupItem();
+      vec3 click_world_pos = renderer->screenToWorldXZ(mouse_pos_x, mouse_pos_y);
+      InteractionSystem interaction(renderer);
+      interaction.tryPickupItem(click_world_pos);
+      interaction.tryBreakItem(click_world_pos);
     }
   }
 }

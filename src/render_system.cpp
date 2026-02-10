@@ -59,24 +59,20 @@ void RenderSystem::drawToScreen()
     glUniform1f(vignette_trigger_uloc, vignette_trigger_time);
 	gl_has_errors();
 
-	// Set the vertex position and vertex texture coordinates (both stored in the
-	// same VBO)
 	GLint in_position_loc = glGetAttribLocation(vignette_program, "in_position");
 	glEnableVertexAttribArray(in_position_loc);
 	glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE, sizeof(vec3), (void *)0);
 	gl_has_errors();
 
-	// Bind our texture in Texture Unit 0
 	glActiveTexture(GL_TEXTURE0);
 
 	glBindTexture(GL_TEXTURE_2D, off_screen_render_buffer_color);
 	gl_has_errors();
 
-	// Draw
+	// 
 	glDrawElements(
 		GL_TRIANGLES, 3, GL_UNSIGNED_SHORT,
-		nullptr); // one triangle = 3 vertices; nullptr indicates that there is
-				  // no offset from the bound index buffer
+		nullptr);
 	gl_has_errors();
 }
 
@@ -84,22 +80,17 @@ void RenderSystem::drawToScreen()
 // http://www.opengl-tutorial.org/intermediate-tutorials/tutorial-14-render-to-texture/
 void RenderSystem::draw()
 {
-	// Getting size of window
 	int w, h;
 	glfwGetFramebufferSize(window, &w, &h); // Note, this will be 2x the resolution given to glfwCreateWindow on retina displays
 
-	// Update camera aspect ratio
 	camera.aspect_ratio = (float)w / (float)h;
 
-	// First render to the custom framebuffer
 	glBindFramebuffer(GL_FRAMEBUFFER, frame_buffer);
 	gl_has_errors();
 	
-	// clear backbuffer
 	glViewport(0, 0, w, h);
 	glDepthRange(0.00001, 10);
 	
-	// Light blue sky background
 	glClearColor(0.5f, 0.7f, 0.9f, 1.0f);
 
 	glClearDepth(1.f);
@@ -107,32 +98,26 @@ void RenderSystem::draw()
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	
-	// Enable depth testing for 3D rendering
 	glEnable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LESS);
 	gl_has_errors();
 
-	// Draw 3D scene first (if loaded)
 	if (scene_loaded) {
 		mat4 viewProjection = camera.getViewProjectionMatrix();
 		draw3DScene(viewProjection);
 	}
 
-	// Rebind default VAO for screen rendering
 	glBindVertexArray(default_vao);
 	gl_has_errors();
 
-	// draw framebuffer to screen
 	drawToScreen();
 
-	// flicker-free display with a double buffer
 	glfwSwapBuffers(window);
 	gl_has_errors();
 }
 
 mat3 RenderSystem::createProjectionMatrix()
 {
-	// fake projection matrix, scaled to window coordinates
 	float left   = 0.f;
 	float top    = 0.f;
 	float right  = (float) WINDOW_WIDTH_PX;
@@ -170,7 +155,6 @@ bool RenderSystem::loadScene3D(const std::string& filepath) {
 }
 
 void RenderSystem::initializeScene3DBuffers() {
-    // Clean up any existing buffers
     if (!scene_vbos.empty()) {
         glDeleteBuffers(static_cast<GLsizei>(scene_vbos.size()), scene_vbos.data());
         glDeleteBuffers(static_cast<GLsizei>(scene_ibos.size()), scene_ibos.data());
@@ -213,40 +197,33 @@ void RenderSystem::initializeScene3DBuffers() {
     for (size_t i = 0; i < loaded_scene.meshes.size(); i++) {
         const Mesh3D& mesh = loaded_scene.meshes[i];
         
-        // Bind VAO
         glBindVertexArray(scene_vaos[i]);
         
-        // Upload vertex data
         glBindBuffer(GL_ARRAY_BUFFER, scene_vbos[i]);
         glBufferData(GL_ARRAY_BUFFER, 
                      mesh.vertices.size() * sizeof(Vertex3D),
                      mesh.vertices.data(), 
                      GL_STATIC_DRAW);
         
-        // Upload index data
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, scene_ibos[i]);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER,
                      mesh.indices.size() * sizeof(uint32_t),
                      mesh.indices.data(),
                      GL_STATIC_DRAW);
         
-        // Set up vertex attributes
-        // Position (location 0)
+
         glEnableVertexAttribArray(0);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex3D), 
                               (void*)offsetof(Vertex3D, position));
         
-        // Normal (location 1)
         glEnableVertexAttribArray(1);
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
                               (void*)offsetof(Vertex3D, normal));
         
-        // Color (location 2)
         glEnableVertexAttribArray(2);
         glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
                               (void*)offsetof(Vertex3D, color));
         
-        // Texcoord (location 3)
         glEnableVertexAttribArray(3);
         glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex3D),
                               (void*)offsetof(Vertex3D, texcoord));
@@ -260,14 +237,12 @@ void RenderSystem::initializeScene3DBuffers() {
 void RenderSystem::draw3DScene(const mat4& viewProjection) {
     if (!scene_loaded) return;
     
-    // Update player node transform from Motion component
     if (player_node_index >= 0) {
         vec3 pos = getPlayerPosition();
         loaded_scene.nodes[player_node_index].world_transform[3] = vec4(pos, 1.0f);
         updateCameraTarget();
     }
     
-    // Update held items' node transforms from their Motion components
     for (Entity item : registry.held.entities) {
         if (registry.motions.has(item)) {
             const Motion& motion = registry.motions.get(item);
@@ -281,16 +256,13 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     GLuint program = effects[(GLuint)EFFECT_ASSET_ID::MESH3D];
     glUseProgram(program);
 
-    // Pass time to shader for day-night cycle
     GLint u_time_loc = glGetUniformLocation(program, "u_time");
     float time_sec = (float)glfwGetTime();
     glUniform1f(u_time_loc, time_sec);
     gl_has_errors();
     
-    // Disable backface culling to render both sides of faces
     glDisable(GL_CULL_FACE);
     
-    // Get uniform locations
     GLint model_loc = glGetUniformLocation(program, "model");
     GLint vp_loc = glGetUniformLocation(program, "view_projection");
     GLint light_dir_loc = glGetUniformLocation(program, "light_direction");
@@ -299,10 +271,8 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     GLint use_texture_loc = glGetUniformLocation(program, "use_texture");
     GLint tex_sampler_loc = glGetUniformLocation(program, "tex_sampler");
     
-    // Set view-projection matrix (same for all meshes)
     glUniformMatrix4fv(vp_loc, 1, GL_FALSE, glm::value_ptr(viewProjection));
     
-    // Set lighting uniforms
     vec3 light_direction = glm::normalize(vec3(0.5f, 1.0f, 0.3f));
     vec3 light_color = vec3(1.0f, 0.95f, 0.9f);
     vec3 ambient_color = vec3(0.3f, 0.35f, 0.4f);
@@ -312,14 +282,11 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     glUniform1i(tex_sampler_loc, 0);
     gl_has_errors();
     
-    // Iterate through all nodes and draw their meshes with proper transforms
     for (size_t nodeIdx = 0; nodeIdx < loaded_scene.nodes.size(); nodeIdx++) {
         const SceneNode& node = loaded_scene.nodes[nodeIdx];
         
-        // Skip nodes without meshes
         if (node.mesh_index < 0) continue;
         
-        // Get all Mesh3D entries for this glTF mesh
         const std::vector<int>& mesh3d_indices = loaded_scene.gltf_mesh_to_mesh3d[node.mesh_index];
         
         for (int mesh3d_idx : mesh3d_indices) {
@@ -332,7 +299,6 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
                 glBindTexture(GL_TEXTURE_2D, scene_textures[mesh.texture_index]);
             }
             
-            // Apply the node's world transform
             glUniformMatrix4fv(model_loc, 1, GL_FALSE, glm::value_ptr(node.world_transform));
             gl_has_errors();
             
@@ -400,6 +366,31 @@ int RenderSystem::findNodeIndexByName(const std::string& search_name) const {
         }
     }
     return -1;
+}
+
+std::vector<int> RenderSystem::findAllNodeIndicesByName(const std::string& search_name) const {
+    std::vector<int> results;
+    std::string search_lower = search_name;
+    for (char& c : search_lower) c = tolower(c);
+
+    for (size_t i = 0; i < loaded_scene.nodes.size(); i++) {
+        std::string name_lower = loaded_scene.nodes[i].name;
+        for (char& c : name_lower) c = tolower(c);
+        if (name_lower.find(search_lower) != std::string::npos) {
+            results.push_back(static_cast<int>(i));
+        }
+    }
+    return results;
+}
+
+void RenderSystem::hideNode(int node_index) {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+        loaded_scene.nodes[node_index].mesh_index = -1;
+
+        for (int child : loaded_scene.nodes[node_index].children) {
+            hideNode(child);
+        }
+    }
 }
 
 vec3 RenderSystem::getNodePosition(int node_index) const {
@@ -517,4 +508,33 @@ std::string RenderSystem::getNodeName(int node_index) const {
         return loaded_scene.nodes[node_index].name;
     }
     return "";
+}
+
+// this function converts 2d coordinates to a point in the world on the XZ plane (y=0), 
+// by unprojecting a ray from the camera through the screen and finding where it intersects y=0
+vec3 RenderSystem::screenToWorldXZ(float screen_x, float screen_y) const {
+    int w, h;
+    glfwGetWindowSize(window, &w, &h);
+    vec3 near_point = glm::unProject(
+        vec3(screen_x, h - screen_y, 0.0f),  
+        camera.getViewMatrix(),
+        camera.getProjectionMatrix(),
+        vec4(0, 0, w, h)  
+    );
+
+    vec3 far_point = glm::unProject(
+        vec3(screen_x, h - screen_y, 1.0f),
+        camera.getViewMatrix(),
+        camera.getProjectionMatrix(),
+        vec4(0, 0, w, h)
+    );
+
+    vec3 ray_dir = glm::normalize(far_point - near_point);
+
+    if (abs(ray_dir.y) < 0.0001f) {
+        return vec3(near_point.x, 0.0f, near_point.z);
+    }
+
+    float t = -near_point.y / ray_dir.y;
+    return near_point + t * ray_dir;
 }

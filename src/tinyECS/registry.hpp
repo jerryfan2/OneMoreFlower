@@ -15,6 +15,7 @@ public:
   ComponentContainer<Collision> collisions;
   ComponentContainer<Player> players;
   ComponentContainer<Axe> axes;
+  ComponentContainer<Flower> flowers;
   ComponentContainer<Pickupable> pickupables;
   ComponentContainer<Held> held;
   ComponentContainer<Mesh *> meshPtrs;
@@ -24,6 +25,7 @@ public:
   ComponentContainer<vec3> colors;
   ComponentContainer<Animation> animations;
   ComponentContainer<Collidable> collidables;
+  ComponentContainer<Breakable> breakables;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -32,6 +34,7 @@ public:
     registry_list.push_back(&collisions);
     registry_list.push_back(&players);
     registry_list.push_back(&axes);
+    registry_list.push_back(&flowers);
     registry_list.push_back(&pickupables);
     registry_list.push_back(&held);
     registry_list.push_back(&meshPtrs);
@@ -41,6 +44,7 @@ public:
     registry_list.push_back(&colors);
     registry_list.push_back(&animations);
 	registry_list.push_back(&collidables);
+	registry_list.push_back(&breakables);
   }
 
   void clear_all_components() {

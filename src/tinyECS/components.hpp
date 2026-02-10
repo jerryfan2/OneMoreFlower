@@ -4,82 +4,81 @@
 #include <unordered_map>
 #include <vector>
 
-// Player component - marks an entity as the player
-struct Player {};
+struct Player {
+    int flowers_collected = 0;
+};
 
-// Axe component
 struct Axe {
     int node_index = -1;
 };
 
-// Pickupable component - marks an entity as pickupable by the player
+struct Flower {
+    int node_index = -1;
+};
+
+// Breakable component - things that can be broken with an axe
+struct Breakable {
+    int node_index = -1;
+    float radius = 1.5f; // how close the player must be
+};
+
+// Pickupable component - things that can be picked up like a rock or axe or flower
+
 struct Pickupable {
     float radius = 1.0f;
-    int node_index = -1;  // Index into Scene3D.nodes for 3D rendering
+    int node_index = -1; 
 };
 
-// Held component - marks an entity as being held by the player
 struct Held {
-    vec3 offset = {0.5f, 0.5f, 0.0f};  // Position offset from player
-    int node_index = -1;  // Index into Scene3D.nodes for 3D rendering
+    vec3 offset = {0.5f, 0.5f, 0.0f}; 
+    int node_index = -1; 
 };
 
-// All data relevant to the motion of entities
 struct Motion {
   vec3 position = {0, 0, 0};
   vec3 velocity = {0, 0, 0};
   float speed = 0.0f;
+  bool is_grounded = true;
+  float ground_y = 0.0f;
 };
 
-// Data structure for storing collidable entities and bounding box
 struct Collidable {
-  vec3 bounding_box_min = {0, 0, 0}; // in world coordinates (except for player)
+  vec3 bounding_box_min = {0, 0, 0};
   vec3 bounding_box_max = {0, 0, 0};
 };
 
-// Stucture to store collision information
 struct Collision {
-  // Note, the first object is stored in the ECS container.entities
-  Entity other; // the second object involved in the collision
+  Entity other;
   Collision(Entity &other) { this->other = other; };
 };
 
-// Data structure for toggling debug mode
 struct Debug {
   bool in_debug_mode = 0;
   bool in_freeze_mode = 0;
 };
 extern Debug debugging;
 
-// Sets the brightness of the screen
 struct ScreenState {
   float darken_screen_factor = -1;
 };
 
-// A struct to refer to debugging graphics in the ECS
 struct DebugComponent {
-  // Note, an empty struct has size 1
 };
 
-// A timer component (can be used for various timed events)
 struct DeathTimer {
   float counter_ms = 3000;
 };
 
-// Single Vertex Buffer element for non-textured meshes (coloured.vs.glsl &
-// chicken.vs.glsl)
 struct ColoredVertex {
   vec3 position;
   vec3 color;
 };
 
-// Single Vertex Buffer element for textured sprites (textured.vs.glsl)
 struct TexturedVertex {
   vec3 position;
   vec2 texcoord;
 };
 
-// Single Vertex Buffer element for 3D meshes
 struct Vertex3D {
   vec3 position;
   vec3 normal;
@@ -87,7 +86,6 @@ struct Vertex3D {
   vec2 texcoord;
 };
 
-// Mesh datastructure for storing vertex and index buffers
 struct Mesh {
   static bool loadFromOBJFile(std::string obj_path,
                               std::vector<ColoredVertex> &out_vertices,
@@ -98,7 +96,6 @@ struct Mesh {
   std::vector<uint16_t> vertex_indices;
 };
 
-// 3D Mesh 
 struct Mesh3D {
   std::string name;
   std::vector<Vertex3D> vertices;
@@ -108,14 +105,13 @@ struct Mesh3D {
   int texture_index = -1;
 };
 
-// 3D scene node (preserves hierarchy and local transformations) 
 struct SceneNode {
   std::string name;
-  mat4 local_transform = mat4(1.0f);  // Local transformation matrix
-  mat4 world_transform = mat4(1.0f);  // Computed world transformation
-  int mesh_index = -1;                 // Index into meshes array, -1 if no mesh
-  std::vector<int> children;           // Indices of child nodes
-  int parent = -1;                     // Index of parent node, -1 if root
+  mat4 local_transform = mat4(1.0f);  
+  mat4 world_transform = mat4(1.0f);  
+  int mesh_index = -1;                
+  std::vector<int> children;           
+  int parent = -1;                    
 };
 
 struct Texture3D {
@@ -125,14 +121,12 @@ struct Texture3D {
   std::vector<unsigned char> data;
 };
 
-// Container for a loaded 3D scene
 struct Scene3D {
   std::vector<Mesh3D> meshes;
   std::vector<SceneNode> nodes;
   std::vector<int> root_nodes;
   std::vector<Texture3D> textures;
   
-  // Maps glTF mesh index -> vector of Mesh3D indices
   std::vector<std::vector<int>> gltf_mesh_to_mesh3d;
 };
 
