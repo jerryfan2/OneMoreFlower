@@ -144,7 +144,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   if (!game_ended && !registry.players.entities.empty()) {
     Entity player = registry.players.entities[0];
     if (registry.players.has(player)) {
-      if (registry.players.get(player).flowers_collected == 1) {
+      if (registry.players.get(player).flowers_collected == 5) {
         game_ended = true;
         game_ended_time = 0.0f;
       }
@@ -303,6 +303,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       vec3 click_world_pos = renderer->screenToWorldXZ(mouse_pos_x, mouse_pos_y);
       PickupSystem pickup_system(renderer);
       pickup_system.tryPickupItem(click_world_pos);
+      pickup_system.tryBreakItem(click_world_pos);
     }
   }
 }

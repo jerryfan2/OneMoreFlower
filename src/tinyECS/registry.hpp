@@ -25,6 +25,7 @@ public:
   ComponentContainer<vec3> colors;
   ComponentContainer<Animation> animations;
   ComponentContainer<Collidable> collidables;
+  ComponentContainer<Breakable> breakables;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -43,6 +44,7 @@ public:
     registry_list.push_back(&colors);
     registry_list.push_back(&animations);
 	registry_list.push_back(&collidables);
+	registry_list.push_back(&breakables);
   }
 
   void clear_all_components() {

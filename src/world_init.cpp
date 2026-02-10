@@ -50,5 +50,12 @@ void initializeCollidables(RenderSystem* renderer) {
 		std::pair<vec3, vec3> bounding_boxes = renderer->getNodeBoundingBoxes(node_index);
 		collidable_component.bounding_box_min = bounding_boxes.first;
 		collidable_component.bounding_box_max = bounding_boxes.second;
+
+		// Tag fences as breakable
+		if (name_lower.find("fence") != std::string::npos) {
+			Breakable& breakable = registry.breakables.emplace(entity);
+			breakable.node_index = node_index;
+			breakable.radius = 1.5f;
+		}
 	}
 }

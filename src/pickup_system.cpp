@@ -122,3 +122,58 @@ void PickupSystem::tryPickupItem(vec3 click_world_pos) {
     }
     std::cout << "DEBUG: tryPickupItem finished" << std::endl;
 }
+
+void PickupSystem::tryBreakItem(vec3 click_world_pos) {
+    if (registry.players.entities.empty()) return;
+    Entity player = registry.players.entities[0];
+    if (!registry.motions.has(player)) return;
+
+    // Check if the player is holding an axe
+    bool holding_axe = false;
+    for (Entity held_entity : registry.held.entities) {
+        if (registry.axes.has(held_entity)) {
+            holding_axe = true;
+            break;
+        }
+    }
+    if (!holding_axe) return;
+
+    const Motion& player_motion = registry.motions.get(player);
+
+    // Find the closest breakable entity near the click that is within range of the player
+    Entity closest_breakable;
+    float closest_click_dist_sq = std::numeric_limits<float>::max();
+    bool found = false;
+
+    for (Entity entity : registry.breakables.entities) {
+        if (!registry.motions.has(entity)) continue;
+
+        const Breakable& breakable = registry.breakables.get(entity);
+        const Motion& entity_motion = registry.motions.get(entity);
+
+        // Check if player is close enough to the breakable
+        vec3 player_diff = player_motion.position - entity_motion.position;
+        float player_dist_sq = glm::dot(player_diff, player_diff);
+        float radius_sq = breakable.radius * breakable.radius;
+        if (player_dist_sq > radius_sq) continue;
+
+        // Check how close the click is to this breakable
+        vec3 click_diff = entity_motion.position - click_world_pos;
+        float click_dist_sq = glm::dot(click_diff, click_diff);
+
+        if (click_dist_sq < closest_click_dist_sq) {
+            closest_breakable = entity;
+            closest_click_dist_sq = click_dist_sq;
+            found = true;
+        }
+    }
+
+    if (found) {
+        Breakable& breakable = registry.breakables.get(closest_breakable);
+        if (breakable.node_index >= 0) {
+            renderer->hideNode(breakable.node_index);
+        }
+        registry.remove_all_components_of(closest_breakable);
+        std::cout << "Broke a fence!" << std::endl;
+    }
+}

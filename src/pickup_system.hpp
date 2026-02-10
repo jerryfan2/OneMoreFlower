@@ -20,6 +20,9 @@ public:
     // Try to pick up the item at the clicked world position
     void tryPickupItem(vec3 click_world_pos);
 
+    // Try to break a breakable item (e.g. fence) at the clicked world position
+    void tryBreakItem(vec3 click_world_pos);
+
 private:
     RenderSystem* renderer;
 
