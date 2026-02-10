@@ -5,10 +5,17 @@
 #include <vector>
 
 // Player component - marks an entity as the player
-struct Player {};
+struct Player {
+    int flowers_collected = 0;
+};
 
 // Axe component
 struct Axe {
+    int node_index = -1;
+};
+
+// Flower component
+struct Flower {
     int node_index = -1;
 };
 

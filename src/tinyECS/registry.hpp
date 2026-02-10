@@ -15,6 +15,7 @@ public:
   ComponentContainer<Collision> collisions;
   ComponentContainer<Player> players;
   ComponentContainer<Axe> axes;
+  ComponentContainer<Flower> flowers;
   ComponentContainer<Pickupable> pickupables;
   ComponentContainer<Held> held;
   ComponentContainer<Mesh *> meshPtrs;
@@ -32,6 +33,7 @@ public:
     registry_list.push_back(&collisions);
     registry_list.push_back(&players);
     registry_list.push_back(&axes);
+    registry_list.push_back(&flowers);
     registry_list.push_back(&pickupables);
     registry_list.push_back(&held);
     registry_list.push_back(&meshPtrs);

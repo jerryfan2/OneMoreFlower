@@ -23,7 +23,7 @@ int main() {
   WorldSystem world_system;
   RenderSystem renderer_system;
   PhysicsSystem physics_system;
-  PickupSystem pickup_system;
+  PickupSystem pickup_system(&renderer_system);
   AnimationSystem animation_system;
 
   // initialize window

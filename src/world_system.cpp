@@ -6,6 +6,7 @@
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
 #include "axe.hpp"
+#include "flower.hpp"
 #include "pickup_system.hpp"
 
 // stlib
@@ -139,8 +140,13 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
-  // Update window title
-  glfwSetWindowTitle(window, "One More Flower");
+  // Update window title with flower count
+  int score = 0;
+  if (!registry.players.entities.empty()) {
+    Entity player = registry.players.entities[0];
+    score = registry.players.get(player).flowers_collected;
+  }
+  glfwSetWindowTitle(window, ("One More Flower - Flowers: " + std::to_string(score)).c_str());
 
   // Remove debug info from the last step
   while (registry.debugComponents.entities.size() > 0)
@@ -185,6 +191,9 @@ void WorldSystem::restart_game() {
   
   // Initialize the axe from the scene
   initializeAxe(renderer);
+
+  // Initialize flowers from the scene
+  initializeFlowers(renderer);
 
   // Initialize plane, trees, fences, house to be collidable
   initializeCollidables(renderer);
@@ -248,8 +257,9 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   
   if (action == GLFW_PRESS) {
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
-      PickupSystem pickup_system;
-      pickup_system.tryPickupItem();
+      vec3 click_world_pos = renderer->screenToWorldXZ(mouse_pos_x, mouse_pos_y);
+      PickupSystem pickup_system(renderer);
+      pickup_system.tryPickupItem(click_world_pos);
     }
   }
 }

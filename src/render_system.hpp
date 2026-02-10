@@ -127,6 +127,8 @@ public:
   void updatePlayerNodeTransform();
   
   int findNodeIndexByName(const std::string& search_name) const;
+  std::vector<int> findAllNodeIndicesByName(const std::string& search_name) const;
+  void hideNode(int node_index);
   vec3 getNodePosition(int node_index) const;
   void setNodePosition(int node_index, const vec3& position);
 
@@ -163,6 +165,8 @@ public:
   size_t getNodeCount() const;
   std::string getNodeName(int node_index) const;
   int getPlayerNodeIndex() const { return player_node_index; }
+
+  vec3 screenToWorldXZ(float screen_x, float screen_y) const;
 
 private:
   void drawToScreen();

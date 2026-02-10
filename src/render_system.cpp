@@ -397,6 +397,32 @@ int RenderSystem::findNodeIndexByName(const std::string& search_name) const {
     return -1;
 }
 
+std::vector<int> RenderSystem::findAllNodeIndicesByName(const std::string& search_name) const {
+    std::vector<int> results;
+    std::string search_lower = search_name;
+    for (char& c : search_lower) c = tolower(c);
+
+    for (size_t i = 0; i < loaded_scene.nodes.size(); i++) {
+        std::string name_lower = loaded_scene.nodes[i].name;
+        for (char& c : name_lower) c = tolower(c);
+        if (name_lower.find(search_lower) != std::string::npos) {
+            results.push_back(static_cast<int>(i));
+        }
+    }
+    return results;
+}
+
+void RenderSystem::hideNode(int node_index) {
+    if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
+        loaded_scene.nodes[node_index].mesh_index = -1;
+
+        // Hide the children
+        for (int child : loaded_scene.nodes[node_index].children) {
+            hideNode(child);
+        }
+    }
+}
+
 vec3 RenderSystem::getNodePosition(int node_index) const {
     if (node_index >= 0 && node_index < static_cast<int>(loaded_scene.nodes.size())) {
         return vec3(loaded_scene.nodes[node_index].world_transform[3]);
@@ -512,4 +538,37 @@ std::string RenderSystem::getNodeName(int node_index) const {
         return loaded_scene.nodes[node_index].name;
     }
     return "";
+}
+
+// this function converts 2d coordinates to a point in the world on the XZ plane (y=0), 
+// by unprojecting a ray from the camera through the screen and finding where it intersects y=0
+vec3 RenderSystem::screenToWorldXZ(float screen_x, float screen_y) const {
+    int w, h;
+    glfwGetWindowSize(window, &w, &h);
+
+    // GLM's unProject does all the NDC  conversion and matrix inversion for you
+    vec3 near_point = glm::unProject(
+        vec3(screen_x, h - screen_y, 0.0f),  // screen coords (flip Y)
+        camera.getViewMatrix(),
+        camera.getProjectionMatrix(),
+        vec4(0, 0, w, h)  // viewport
+    );
+
+    vec3 far_point = glm::unProject(
+        vec3(screen_x, h - screen_y, 1.0f),
+        camera.getViewMatrix(),
+        camera.getProjectionMatrix(),
+        vec4(0, 0, w, h)
+    );
+
+    // Ray direction
+    vec3 ray_dir = glm::normalize(far_point - near_point);
+
+    // Intersect with y=0 plane
+    if (abs(ray_dir.y) < 0.0001f) {
+        return vec3(near_point.x, 0.0f, near_point.z);
+    }
+
+    float t = -near_point.y / ray_dir.y;
+    return near_point + t * ray_dir;
 }

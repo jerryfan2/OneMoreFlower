@@ -25,7 +25,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 position) {
 
 void initializeCollidables(RenderSystem* renderer) {
 	int player_node = renderer->getPlayerNodeIndex();
-	int axe_node = renderer->findNodeIndexByName("axe");
+	int axe_node = renderer->findNodeIndexByName("ax");
 
 	for (size_t i = 0; i < renderer->getNodeCount(); i++) {
 		int node_index = static_cast<int>(i);
