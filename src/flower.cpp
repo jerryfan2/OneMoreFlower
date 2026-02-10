@@ -4,13 +4,10 @@
 
 void initializeFlowers(RenderSystem* renderer) {
     // Find all nodes whose name contains "flower"
-    std::vector<int> flower_nodes = renderer->findAllNodeIndicesByName("flower");
+    // TODO: FIX THIS HARDCODED HACK
+    std::vector<int> flower_nodes = renderer->findAllNodeIndicesByName("floawer_Custom_0");
 
     for (int node_index : flower_nodes) {
-        std::cout << "Initializing flower at node index: " << node_index << std::endl;
-        // Only init the parent node
-        if (renderer->nodeHasMesh(node_index)) continue;
-
         auto entity = Entity();
 
         Flower& flower = registry.flowers.emplace(entity);
@@ -22,7 +19,7 @@ void initializeFlowers(RenderSystem* renderer) {
         motion.speed = 0.0f;
 
         Pickupable& pickupable = registry.pickupables.emplace(entity);
-        pickupable.radius = 10.f;
+        pickupable.radius = 2.f;
         pickupable.node_index = node_index;
     }
 }
