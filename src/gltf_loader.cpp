@@ -14,7 +14,6 @@
 
 namespace gltf {
 
-// helper to extract a mat4 from a glTF node
 static mat4 getNodeTransform(const tinygltf::Node& node) {
     mat4 transform(1.0f);
     
@@ -46,7 +45,6 @@ static mat4 getNodeTransform(const tinygltf::Node& node) {
     return transform;
 }
 
-// helper to get accessor data pointer and stride
 template<typename T>
 static const T* getAccessorData(const tinygltf::Model& model, int accessorIndex, size_t& count) {
     if (accessorIndex < 0) {
@@ -62,12 +60,10 @@ static const T* getAccessorData(const tinygltf::Model& model, int accessorIndex,
     return reinterpret_cast<const T*>(&buffer.data[bufferView.byteOffset + accessor.byteOffset]);
 }
 
-// process a single mesh primitive
 static bool processPrimitive(const tinygltf::Model& model, 
                              const tinygltf::Primitive& primitive,
                              Mesh3D& outMesh,
                              int& out_texture_index) {
-    // Extract material color and texture from glTF
     vec3 material_color = vec3(0.8f, 0.8f, 0.8f);
     out_texture_index = -1;
     
@@ -114,7 +110,6 @@ static bool processPrimitive(const tinygltf::Model& model,
         colors = getAccessorData<float>(model, colorIt->second, colorCount);
     }
     
-    // Check for texture coordinates
     size_t uvCount = 0;
     const float* uvs = nullptr;
     auto uvIt = primitive.attributes.find("TEXCOORD_0");
@@ -124,7 +119,6 @@ static bool processPrimitive(const tinygltf::Model& model,
     
     outMesh.vertices.resize(vertexCount);
     
-    // fill vertex data
     for (size_t i = 0; i < vertexCount; i++) {
         Vertex3D& v = outMesh.vertices[i];
         
@@ -136,21 +130,18 @@ static bool processPrimitive(const tinygltf::Model& model,
             v.normal = vec3(0.0f, 1.0f, 0.0f);
         }
         
-        // Use per-vertex color if available, otherwise use material color
         if (colors) {
             v.color = vec3(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
         } else {
             v.color = material_color;
         }
         
-        // UV coordinates
         if (uvs) {
             v.texcoord = vec2(uvs[i * 2], uvs[i * 2 + 1]);
         } else {
             v.texcoord = vec2(0.0f);
         }
         
-        // update bounding box
         if (i == 0) {
             outMesh.bounding_box_min = v.position;
             outMesh.bounding_box_max = v.position;
@@ -160,7 +151,6 @@ static bool processPrimitive(const tinygltf::Model& model,
         }
     }
     
-    // Get indices
     if (primitive.indices >= 0) {
         const tinygltf::Accessor& accessor = model.accessors[primitive.indices];
         const tinygltf::BufferView& bufferView = model.bufferViews[accessor.bufferView];
@@ -242,7 +232,6 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
     
     out_scene = Scene3D();
     
-    // Load textures from glTF
     for (size_t texIdx = 0; texIdx < model.textures.size(); texIdx++) {
         const tinygltf::Texture& tex = model.textures[texIdx];
         if (tex.source >= 0 && tex.source < (int)model.images.size()) {
@@ -308,7 +297,6 @@ bool loadScene(const std::string& filepath, Scene3D& out_scene) {
     for (size_t i = 0; i < out_scene.nodes.size(); i++) {
         const SceneNode& node = out_scene.nodes[i];
         vec3 pos = vec3(node.world_transform[3]);
-        // Extract scale from the transform matrix
         vec3 scale = vec3(
             glm::length(vec3(node.world_transform[0])),
             glm::length(vec3(node.world_transform[1])),

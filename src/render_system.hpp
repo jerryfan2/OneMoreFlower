@@ -64,14 +64,12 @@ class RenderSystem {
                                                  mesh_path("chicken.obj"))
       // specify meshes of other assets here
   };
-
   // Make sure these paths remain in sync with the associated enumerators (see
   // TEXTURE_ASSET_ID).
   const std::array<std::string, texture_count> texture_paths = {
       textures_path("invaders/blue_1.png"),
       textures_path("invaders/blue_2.png"),
       textures_path("invaders/blue_3.png")};
-
 
   std::array<GLuint, effect_count> effects;
   // Make sure these paths remain in sync with the associated enumerators.

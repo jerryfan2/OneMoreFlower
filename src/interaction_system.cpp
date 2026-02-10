@@ -49,12 +49,10 @@ bool InteractionSystem::findClosestInRange(const std::vector<Entity>& entities,
         else
             continue;
 
-        // Check if player is within range of item
         vec3 player_diff = player_motion.position - entity_motion.position;
         float player_dist_sq = glm::dot(player_diff, player_diff);
         if (player_dist_sq > radius * radius) continue;
 
-        // Check if click is within range of item
         vec2 click_diff = vec2(entity_motion.position) - vec2(click_world_pos);
         float click_dist_sq = glm::dot(click_diff, click_diff);
 
@@ -103,7 +101,6 @@ void InteractionSystem::tryPickupItem(vec3 click_world_pos) {
 }
 
 void InteractionSystem::tryBreakItem(vec3 click_world_pos) {
-    // Check if the player is holding an axe
     bool holding_axe = false;
     for (Entity held_entity : registry.held.entities) {
         if (registry.axes.has(held_entity)) {

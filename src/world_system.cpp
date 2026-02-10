@@ -107,13 +107,11 @@ bool WorldSystem::start_and_load_sounds() {
     return false;
   }
 
-  // Load music and sounds through audio system
   audioSystem.loadMusic("background", "debussy.wav");
   audioSystem.loadSound("wood_smash", "wood_smash.mp3");
   audioSystem.loadSound("jump", "jump.mp3");
   audioSystem.loadSound("pickup", "flower_pickup.mp3");
   
-  // Play background music
   audioSystem.setMusicVolume(MIX_MAX_VOLUME / 5);
   audioSystem.playMusic("background", -1);
 
@@ -124,14 +122,11 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 
   this->renderer = renderer_arg;
 
-  // Set all states to default
   restart_game();
 }
 
-// Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
-  // Check if game should end (flower score == 1)
   if (!game_ended && !registry.players.entities.empty()) {
     Entity player = registry.players.entities[0];
     if (registry.players.has(player)) {
@@ -145,7 +140,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   if (game_ended) {
     game_ended_time += elapsed_ms_since_last_update;
     
-    // Stop moving
     if (!registry.players.entities.empty()) {
       Entity player = registry.players.entities[0];
       if (registry.motions.has(player)) {
@@ -153,7 +147,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
       }
     }
     
-    // 3 second fade out
     float fade_duration = 3000.0f; 
     float fade_factor = glm::min(1.0f, game_ended_time / fade_duration);
     
@@ -170,7 +163,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     glfwSetWindowTitle(window, ("One More Flower - Flowers: " + std::to_string(score)).c_str());
   }
 
-  // Remove debug info from the last step
   while (registry.debugComponents.entities.size() > 0)
     registry.remove_all_components_of(registry.debugComponents.entities.back());
 
@@ -215,29 +207,21 @@ void WorldSystem::restart_game() {
   // debugging for memory/component leaks
   registry.list_all_components();
 
-  // Create the player in the center of the screen
   player_entity = createPlayer(renderer, vec2(WINDOW_WIDTH_PX / 2.f, WINDOW_HEIGHT_PX / 2.f));
   
-  // Initialize the axe from the scene
   initializeAxe(renderer);
 
-  // Initialize flowers from the scene
   initializeFlowers(renderer);
 
-  // Initialize plane, trees, fences, house to be collidable
   initializeCollidables(renderer);
 
-  // Tag fences as breakable (must run after initializeCollidables)
   initializeBreakables(renderer);
 }
 
-// Handle collisions (simplified for now)
 void WorldSystem::handle_collisions() {
-  // Clear all collisions from this simulation step
   registry.collisions.clear();
 }
 
-// Should the game be over ?
 bool WorldSystem::is_over() const {
   return bool(glfwWindowShouldClose(window));
 }
@@ -288,7 +272,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position) {
-  // Record the current mouse position
   mouse_pos_x = mouse_position.x;
   mouse_pos_y = mouse_position.y;
 }
