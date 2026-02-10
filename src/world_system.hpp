@@ -40,7 +40,6 @@ public:
   // handle collisions (simplified - for future use)
   void handle_collisions();
 
-  // should the game be over ?
   bool is_over() const;
 
 private:
@@ -66,10 +65,6 @@ private:
 
   // Player entity reference
   Entity player_entity;
-
-  // music references
-  Mix_Music *background_music;
-  Mix_Chunk *jump_sound;  // keeping for future jumping feature
 
   // C++ random number generator
   std::default_random_engine rng;

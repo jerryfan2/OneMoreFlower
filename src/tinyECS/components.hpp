@@ -16,6 +16,13 @@ struct Flower {
     int node_index = -1;
 };
 
+// Breakable component - things that can be broken with an axe
+struct Breakable {
+    int node_index = -1;
+    float radius = 1.5f; // how close the player must be
+};
+
+// Pickupable component - things that can be picked up like a rock or axe or flower
 
 struct Pickupable {
     float radius = 1.0f;

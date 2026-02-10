@@ -5,5 +5,4 @@
 #include "tinyECS/components.hpp"
 #include "render_system.hpp"
 
-// Initialize all flower entities from the loaded scene
 void initializeFlowers(RenderSystem* renderer);

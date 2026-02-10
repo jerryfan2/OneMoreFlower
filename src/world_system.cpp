@@ -7,7 +7,8 @@
 #include "world_init.hpp"
 #include "axe.hpp"
 #include "flower.hpp"
-#include "pickup_system.hpp"
+#include "interaction_system.hpp"
+#include "audio_system.hpp"
 
 // stlib
 #include <cassert>
@@ -21,13 +22,6 @@ WorldSystem::WorldSystem() {
 }
 
 WorldSystem::~WorldSystem() {
-  // Destroy music components
-  if (background_music != nullptr)
-    Mix_FreeMusic(background_music);
-  if (jump_sound != nullptr)
-    Mix_FreeChunk(jump_sound);
-  Mix_CloseAudio();
-
   // Destroy all created components
   registry.clear_all_components();
 
@@ -113,14 +107,14 @@ bool WorldSystem::start_and_load_sounds() {
     return false;
   }
 
-  background_music = Mix_LoadMUS(audio_path("debussy.wav").c_str());
-  jump_sound = Mix_LoadWAV(audio_path("invader_hit.wav").c_str());  // reusing as jump sound
-
-  if (background_music == nullptr) {
-    fprintf(stderr, "Failed to load background music: %s\n",
-            audio_path("debussy.wav").c_str());
-    return false;
-  }
+  // Load music and sounds through audio system
+  audioSystem.loadMusic("background", "debussy.wav");
+  audioSystem.loadSound("wood_smash", "wood_smash.mp3");
+  audioSystem.loadSound("jump", "invader_hit.wav");
+  
+  // Play background music
+  audioSystem.setMusicVolume(MIX_MAX_VOLUME / 5);
+  audioSystem.playMusic("background", -1);
 
   return true;
 }
@@ -128,10 +122,6 @@ bool WorldSystem::start_and_load_sounds() {
 void WorldSystem::init(RenderSystem *renderer_arg) {
 
   this->renderer = renderer_arg;
-
-  // start playing background music indefinitely
-  Mix_VolumeMusic(MIX_MAX_VOLUME / 5);
-  Mix_PlayMusic(background_music, -1);
 
   // Set all states to default
   restart_game();
@@ -235,6 +225,9 @@ void WorldSystem::restart_game() {
 
   // Initialize plane, trees, fences, house to be collidable
   initializeCollidables(renderer);
+
+  // Tag fences as breakable (must run after initializeCollidables)
+  initializeBreakables(renderer);
 }
 
 // Handle collisions (simplified for now)
@@ -283,7 +276,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         if (motion.is_grounded) {
           motion.velocity.y = 6.0f;
           motion.is_grounded = false;
-          if (jump_sound != nullptr) Mix_PlayChannel(-1, jump_sound, 0);
+          audioSystem.playSound("jump");
         }
       }
     }
@@ -305,8 +298,9 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   if (action == GLFW_PRESS) {
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
       vec3 click_world_pos = renderer->screenToWorldXZ(mouse_pos_x, mouse_pos_y);
-      PickupSystem pickup_system(renderer);
-      pickup_system.tryPickupItem(click_world_pos);
+      InteractionSystem interaction(renderer);
+      interaction.tryPickupItem(click_world_pos);
+      interaction.tryBreakItem(click_world_pos);
     }
   }
 }
