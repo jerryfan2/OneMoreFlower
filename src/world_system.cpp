@@ -140,13 +140,44 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 // Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
-  // Update window title with flower count
-  int score = 0;
-  if (!registry.players.entities.empty()) {
+  // Check if game should end (flower score == 1)
+  if (!game_ended && !registry.players.entities.empty()) {
     Entity player = registry.players.entities[0];
-    score = registry.players.get(player).flowers_collected;
+    if (registry.players.has(player)) {
+      if (registry.players.get(player).flowers_collected == 1) {
+        game_ended = true;
+        game_ended_time = 0.0f;
+      }
+    }
   }
-  glfwSetWindowTitle(window, ("One More Flower - Flowers: " + std::to_string(score)).c_str());
+
+  if (game_ended) {
+    game_ended_time += elapsed_ms_since_last_update;
+    
+    // Stop moving
+    if (!registry.players.entities.empty()) {
+      Entity player = registry.players.entities[0];
+      if (registry.motions.has(player)) {
+        registry.motions.get(player).velocity = {0.0f, 0.0f, 0.0f};
+      }
+    }
+    
+    // 3 second fade out
+    float fade_duration = 3000.0f; 
+    float fade_factor = glm::min(1.0f, game_ended_time / fade_duration);
+    
+    ScreenState &screen = registry.screenStates.components[0];
+    screen.darken_screen_factor = fade_factor;
+    
+    glfwSetWindowTitle(window, "Game End!");
+  } else {
+    int score = 0;
+    if (!registry.players.entities.empty()) {
+      Entity player = registry.players.entities[0];
+      score = registry.players.get(player).flowers_collected;
+    }
+    glfwSetWindowTitle(window, ("One More Flower - Flowers: " + std::to_string(score)).c_str());
+  }
 
   // Remove debug info from the last step
   while (registry.debugComponents.entities.size() > 0)
@@ -165,7 +196,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     }
   }
 
-  screen.darken_screen_factor = 1 - min_counter_ms / 3000;
+  // Only darken for death timers if game hasn't ended
+  if (!game_ended && min_counter_ms < 3000.f) {
+    screen.darken_screen_factor = 1 - min_counter_ms / 3000;
+  }
 
   return true;
 }
@@ -175,6 +209,10 @@ void WorldSystem::restart_game() {
 
   // Debugging for memory/component leaks
   registry.list_all_components();
+
+  // Reset game ended state
+  game_ended = false;
+  game_ended_time = 0.0f;
 
   // Remove all entities that we created
   while (registry.motions.entities.size() > 0)
@@ -212,6 +250,11 @@ bool WorldSystem::is_over() const {
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
   (void)mod;
+
+  // Disable input if game has ended (except ESC to close)
+  if (game_ended && key != GLFW_KEY_ESCAPE) {
+    return;
+  }
 
   if (!registry.players.entities.empty()) {
     Entity player = registry.players.entities[0];
