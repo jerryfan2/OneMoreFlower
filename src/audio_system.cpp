@@ -19,9 +19,37 @@ void AudioSystem::playSound(const std::string& name) {
     }
 }
 
+void AudioSystem::loadMusic(const std::string& name, const std::string& filename) {
+    Mix_Music* mus = Mix_LoadMUS(audio_path(filename).c_str());
+    if (mus == nullptr) {
+        std::cerr << "Failed to load music " << name << ": " << Mix_GetError() << std::endl;
+        return;
+    }
+    music[name] = mus;
+}
+
+void AudioSystem::playMusic(const std::string& name, int loops) {
+    auto it = music.find(name);
+    if (it != music.end()) {
+        if (Mix_PlayMusic(it->second, loops) == -1) {
+            std::cerr << "Failed to play music " << name << ": " << Mix_GetError() << std::endl;
+        } else {
+            current_music = it->second;
+        }
+    }
+}
+
+void AudioSystem::setMusicVolume(int volume) {
+    Mix_VolumeMusic(volume);
+}
+
 void AudioSystem::cleanup() {
     for (auto& [name, chunk] : sounds) {
         Mix_FreeChunk(chunk);
     }
     sounds.clear();
+    for (auto& [name, mus] : music) {
+        Mix_FreeMusic(mus);
+    }
+    music.clear();
 }

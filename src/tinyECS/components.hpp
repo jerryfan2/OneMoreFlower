@@ -19,22 +19,21 @@ struct Flower {
     int node_index = -1;
 };
 
-// Breakable component - marks an entity as breakable by the player with an axe
+// Breakable component - things that can be broken with an axe
 struct Breakable {
     int node_index = -1;
     float radius = 1.5f; // how close the player must be
 };
 
-// Pickupable component - marks an entity as pickupable by the player
+// Pickupable component - things that can be picked up like a rock or axe or flower
 struct Pickupable {
     float radius = 1.0f;
-    int node_index = -1;  // Index into Scene3D.nodes for 3D rendering
+    int node_index = -1;
 };
 
-// Held component - marks an entity as being held by the player
 struct Held {
     vec3 offset = {0.5f, 0.5f, 0.0f};  // Position offset from player
-    int node_index = -1;  // Index into Scene3D.nodes for 3D rendering
+    int node_index = -1;
 };
 
 // All data relevant to the motion of entities
