@@ -1,4 +1,5 @@
 #include "pickup_system.hpp"
+#include "audio_system.hpp"
 #include "tinyECS/registry.hpp"
 #include <iostream>
 #include <limits>
@@ -66,7 +67,9 @@ void PickupSystem::tryPickupItem(vec3 click_world_pos) {
     std::cout << "DEBUG: Player found" << std::endl;
 
     Entity closest_item;
-    float closest_dist_squared = std::numeric_limits<float>::max();
+    // Set this as the MAX distance we allow for picking up, so if we find something closer than this, we pick it up
+    float closest_dist_squared = MAX_INTERACTION_DISTANCE_SMALL * MAX_INTERACTION_DISTANCE_SMALL;
+    const Motion& player_motion = registry.motions.get(player);
     bool found = false;
 
     for (Entity item : registry.pickupables.entities) {
@@ -81,20 +84,27 @@ void PickupSystem::tryPickupItem(vec3 click_world_pos) {
             continue;
         }
 
-        const Motion& item_motion = registry.motions.get(item);
-        vec3 diff = item_motion.position - click_world_pos;
-        float click_dist_sq = glm::dot(diff, diff);
+        const Motion& pickupable_motion = registry.motions.get(item);
+        const Pickupable& pickupable = registry.pickupables.get(item);
+
+        // Check if player is within range to break this item
+        vec3 player_diff = player_motion.position - pickupable_motion.position;
+        float player_dist_sq = glm::dot(player_diff, player_diff);
+        float radius_sq = glm::dot(pickupable.radius, pickupable.radius);
+        if (player_dist_sq > radius_sq) continue;
+
+        // Check if click was close enough
+        vec2 click_diff = vec2(pickupable_motion.position) - vec2(click_world_pos);
+        float click_dist_sq = glm::dot(click_diff, click_diff);
 
         // Update the item if we found something closer than the closest so far
         if (click_dist_sq < closest_dist_squared) {
             closest_item = item;
             closest_dist_squared = click_dist_sq;
             found = true;
-            std::cout << "DEBUG: New closest item found" << std::endl;
         }
     }
 
-    std::cout << "DEBUG: Item found = " << found << std::endl;
     if (found) {
         if (registry.flowers.has(closest_item)) {
             std::cout << "Picked up a flower!" << std::endl;
@@ -124,9 +134,13 @@ void PickupSystem::tryPickupItem(vec3 click_world_pos) {
 }
 
 void PickupSystem::tryBreakItem(vec3 click_world_pos) {
-    if (registry.players.entities.empty()) return;
+    if (registry.players.entities.empty()) {
+        return;
+    }
     Entity player = registry.players.entities[0];
-    if (!registry.motions.has(player)) return;
+    if (!registry.motions.has(player)) {
+        return;
+    }
 
     // Check if the player is holding an axe
     bool holding_axe = false;
@@ -136,13 +150,14 @@ void PickupSystem::tryBreakItem(vec3 click_world_pos) {
             break;
         }
     }
-    if (!holding_axe) return;
+    if (!holding_axe) {
+        return;
+    }
 
     const Motion& player_motion = registry.motions.get(player);
 
-    // Find the closest breakable entity near the click that is within range of the player
     Entity closest_breakable;
-    float closest_click_dist_sq = std::numeric_limits<float>::max();
+    float closest_click_dist_sq = MAX_INTERACTION_DISTANCE_MED * MAX_INTERACTION_DISTANCE_MED; // squared distance
     bool found = false;
 
     for (Entity entity : registry.breakables.entities) {
@@ -151,14 +166,14 @@ void PickupSystem::tryBreakItem(vec3 click_world_pos) {
         const Breakable& breakable = registry.breakables.get(entity);
         const Motion& entity_motion = registry.motions.get(entity);
 
-        // Check if player is close enough to the breakable
+        // Check if player is within range to break this item
         vec3 player_diff = player_motion.position - entity_motion.position;
         float player_dist_sq = glm::dot(player_diff, player_diff);
-        float radius_sq = breakable.radius * breakable.radius;
+        float radius_sq = glm::dot(breakable.radius, breakable.radius);
         if (player_dist_sq > radius_sq) continue;
 
-        // Check how close the click is to this breakable
-        vec3 click_diff = entity_motion.position - click_world_pos;
+        // Check if the click is close enough to this item
+        vec2 click_diff = vec2(entity_motion.position) - vec2(click_world_pos);
         float click_dist_sq = glm::dot(click_diff, click_diff);
 
         if (click_dist_sq < closest_click_dist_sq) {
@@ -174,6 +189,9 @@ void PickupSystem::tryBreakItem(vec3 click_world_pos) {
             renderer->hideNode(breakable.node_index);
         }
         registry.remove_all_components_of(closest_breakable);
+        audioSystem.playSound("wood_smash");
         std::cout << "Broke a fence!" << std::endl;
+    } else {
+        std::cout << "DEBUG: tryBreakItem - No breakable found in range" << std::endl;
     }
 }

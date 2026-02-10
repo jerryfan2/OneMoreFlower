@@ -8,6 +8,7 @@
 #include "axe.hpp"
 #include "flower.hpp"
 #include "pickup_system.hpp"
+#include "audio_system.hpp"
 
 // stlib
 #include <cassert>
@@ -26,6 +27,7 @@ WorldSystem::~WorldSystem() {
     Mix_FreeMusic(background_music);
   if (jump_sound != nullptr)
     Mix_FreeChunk(jump_sound);
+  audioSystem.cleanup();
   Mix_CloseAudio();
 
   // Destroy all created components
@@ -122,6 +124,8 @@ bool WorldSystem::start_and_load_sounds() {
     return false;
   }
 
+  audioSystem.loadSound("wood_smash", "wood_smash.mp3");
+
   return true;
 }
 
@@ -144,7 +148,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   if (!game_ended && !registry.players.entities.empty()) {
     Entity player = registry.players.entities[0];
     if (registry.players.has(player)) {
-      if (registry.players.get(player).flowers_collected == 5) {
+      if (registry.players.get(player).flowers_collected == 1) {
         game_ended = true;
         game_ended_time = 0.0f;
       }
@@ -235,6 +239,9 @@ void WorldSystem::restart_game() {
 
   // Initialize plane, trees, fences, house to be collidable
   initializeCollidables(renderer);
+
+  // Tag fences as breakable (must run after initializeCollidables)
+  initializeBreakables(renderer);
 }
 
 // Handle collisions (simplified for now)

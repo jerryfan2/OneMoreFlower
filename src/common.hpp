@@ -59,6 +59,12 @@ const float PLAYER_SPEED = 3.0f;
 const float PLAYER_BB_WIDTH = 60.0f;
 const float PLAYER_BB_HEIGHT = 60.0f;
 
+// These constants represent the maximum distance the player can be from an item to interact with it (either pick up or break)
+// The reason why we have small/med is because the radius of the item can vary, so we want to allow for a larger interaction distance for larger items
+// TODO: SEE IF THERE'S A BETTER WAY TO DO THIS
+const float MAX_INTERACTION_DISTANCE_SMALL = 1.5f; // for small objects
+const float MAX_INTERACTION_DISTANCE_MED = 3.0f; // for larger objects
+
 
 
 #ifndef M_PI
