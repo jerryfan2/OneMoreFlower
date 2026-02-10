@@ -33,8 +33,7 @@ explore. The map is surrounded by a thick trees that prevent the player from wan
 - Textured Geometry: All objects in the game are textured with 3D meshes and textures (e.g. trees, houses, flowers, etc.)
 - 3D Transformations: 3D rendering requires transformations to convert objects from local space to world space and to camera space. The camera is slightly skewed on the Y-axis to give a more isometric
 view of the world
-- Key-frame/State Interpolation: At the start of the game, the game camera will have a zoomed-out view of the world, and will slowly zoom in to the player as the game starts. This requires interpolation
-between the initial camera position and the final camera position (meaning the camera matrix needs to be linearly interpolated)
+- Key-frame/State Interpolation: The game transitions between day and evening, so the screen brightens and darkens throughout the game, requiring interpolation to the colour of the screen.
 
 ### Milestone Creative Features
 - [1] Rending Effects (basic) - Ryan Wang: Use custom shader to implement 3D meshes and textures, and to implement basic lighting effects (Ambient and Diffuse lighting)
