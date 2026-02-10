@@ -90,6 +90,7 @@ void InteractionSystem::tryPickupItem(vec3 click_world_pos) {
         }
         registry.players.get(player).flowers_collected++;
         registry.remove_all_components_of(closest_item);
+        audioSystem.playSound("pickup");
     } else {
         std::cout << "Picked up a non-flower item!" << std::endl;
         int node_index = registry.pickupables.get(closest_item).node_index;

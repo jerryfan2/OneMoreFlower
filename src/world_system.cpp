@@ -110,7 +110,8 @@ bool WorldSystem::start_and_load_sounds() {
   // Load music and sounds through audio system
   audioSystem.loadMusic("background", "debussy.wav");
   audioSystem.loadSound("wood_smash", "wood_smash.mp3");
-  audioSystem.loadSound("jump", "invader_hit.wav");
+  audioSystem.loadSound("jump", "jump.mp3");
+  audioSystem.loadSound("pickup", "flower_pickup.mp3");
   
   // Play background music
   audioSystem.setMusicVolume(MIX_MAX_VOLUME / 5);
