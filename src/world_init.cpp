@@ -13,6 +13,7 @@ Entity createPlayer(RenderSystem *renderer, vec2 position) {
   registry.players.emplace(entity);
   Motion& motion = registry.motions.emplace(entity);
   motion.position = renderer->getInitialPlayerPosition();
+  motion.ground_y = motion.position.y;
   motion.speed = PLAYER_SPEED;
 
   Collidable& collidable_component = registry.collidables.emplace(entity);

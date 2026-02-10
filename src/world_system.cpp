@@ -273,7 +273,11 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       }
 
       if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-        audioSystem.playSound("jump");
+        if (motion.is_grounded) {
+          motion.velocity.y = 6.0f;
+          motion.is_grounded = false;
+          audioSystem.playSound("jump");
+        }
       }
     }
   }

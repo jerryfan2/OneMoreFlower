@@ -24,6 +24,8 @@ void PhysicsSystem::resolve_collision(Motion& m1, Motion& m2, float ox, float oy
     }
 }
 
+static const float GRAVITY = -15.0f;
+
 void PhysicsSystem::step(float elapsed_ms) {
   float dt = elapsed_ms / 1000.f;
   for (uint i = 0; i < registry.motions.size(); i++) {
@@ -31,13 +33,30 @@ void PhysicsSystem::step(float elapsed_ms) {
     Entity entity = registry.motions.entities[i];
 
     if (registry.players.has(entity)) {
-      float vel_magnitude = glm::length(motion.velocity);
-      if (vel_magnitude > 0.f) {
-        motion.velocity = glm::normalize(motion.velocity) * motion.speed;
+      vec2 xz_vel = {motion.velocity.x, motion.velocity.z};
+      float xz_mag = glm::length(xz_vel);
+      if (xz_mag > 0.f) {
+        xz_vel = glm::normalize(xz_vel) * motion.speed;
+        motion.velocity.x = xz_vel.x;
+        motion.velocity.z = xz_vel.y;
+      }
+
+      if (!motion.is_grounded) {
+        motion.velocity.y += GRAVITY * dt;
       }
     }
 
     motion.position += motion.velocity * dt;
+
+    if (registry.players.has(entity)) {
+      if (motion.position.y <= motion.ground_y) {
+        motion.position.y = motion.ground_y;
+        motion.velocity.y = 0.f;
+        motion.is_grounded = true;
+      } else {
+        motion.is_grounded = false;
+      }
+    }
 
     if (!registry.collidables.has(entity)) continue;
     if (!registry.players.has(entity)) continue;
@@ -72,7 +91,12 @@ void PhysicsSystem::step(float elapsed_ms) {
           float oy = std::min(max_a.y, max_b.y) - std::max(min_a.y, min_b.y);
           float oz = std::min(max_a.z, max_b.z) - std::max(min_a.z, min_b.z);
 
+          float prev_vel_y = motion.velocity.y;
           resolve_collision(motion, other_motion, ox, oy, oz);
+
+          if (prev_vel_y < 0.f && motion.velocity.y == 0.f) {
+            motion.is_grounded = true;
+          }
 
           renderer->updatePlayerNodeTransform();
           std::pair<vec3, vec3> updated_boxes = renderer->getPlayerBoundingBoxes();
