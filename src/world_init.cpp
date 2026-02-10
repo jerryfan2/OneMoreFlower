@@ -66,7 +66,6 @@ void initializeBreakables(RenderSystem* renderer) {
 
 		if (name_lower.find("gate") == std::string::npos) continue;
 
-		// Find the collidable entity that already exists for this node position
 		vec3 pos = renderer->getNodePosition(node_index);
 		for (Entity entity : registry.collidables.entities) {
 			if (!registry.motions.has(entity)) continue;
