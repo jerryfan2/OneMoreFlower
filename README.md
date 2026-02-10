@@ -72,5 +72,5 @@ cmake ..
 make
 
 # Run the game
-./tower_defense
+./one_more_flower
 ```
