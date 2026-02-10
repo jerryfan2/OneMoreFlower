@@ -19,7 +19,7 @@ The game will be set in a small neighbourhood with houses of different types, ea
 explore. The map is surrounded by a thick trees that prevent the player from wandering infinitely around the map.
 
 # Controls
-- WASD to move the player, space bar to jump, left mouse click to pick up item, left mouse click to to use item while holding it, Q to drop item, hold down left mouse click to throw item.
+- WASD to move the player, space bar to jump, left mouse click to pick up item, left mouse click to to use item while holding it, Q to drop item.
 
 # Milestone 1
 ### Milestone Goals:
