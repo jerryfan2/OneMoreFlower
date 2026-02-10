@@ -9,6 +9,7 @@ in vec2 frag_texcoord;
 // Output color
 out vec4 out_color;
 
+
 // Uniforms for lighting
 uniform vec3 light_direction;
 uniform vec3 light_color;
@@ -17,6 +18,9 @@ uniform vec3 ambient_color;
 // Texture uniforms
 uniform int use_texture;
 uniform sampler2D tex_sampler;
+
+// Day-night cycle
+uniform float u_time;
 
 void main()
 {
@@ -35,6 +39,14 @@ void main()
     vec3 diffuse = diff * light_color * base_color;
     
     vec3 result = ambient + diffuse;
-    
-    out_color = vec4(result, 1.0);
+
+    // Day-night color blending
+    vec3 dayColor = vec3(1.0, 1.0, 0.9);
+    vec3 nightColor = vec3(0.1, 0.1, 0.3); 
+    float t = 0.5 + 0.5 * sin(u_time * 0.1);
+    vec3 skyBlend = mix(dayColor, nightColor, t);
+
+    vec3 finalColor = mix(result, skyBlend, 0.25);
+
+    out_color = vec4(finalColor, 1.0);
 }

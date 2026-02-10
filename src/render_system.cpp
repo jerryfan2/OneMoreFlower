@@ -280,6 +280,11 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     
     GLuint program = effects[(GLuint)EFFECT_ASSET_ID::MESH3D];
     glUseProgram(program);
+
+    // Pass time to shader for day-night cycle
+    GLint u_time_loc = glGetUniformLocation(program, "u_time");
+    float time_sec = (float)glfwGetTime();
+    glUniform1f(u_time_loc, time_sec);
     gl_has_errors();
     
     // Disable backface culling to render both sides of faces
