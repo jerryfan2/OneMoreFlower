@@ -240,7 +240,7 @@ void RenderSystem::draw3DScene(const mat4& viewProjection) {
     if (player_node_index >= 0) {
         vec3 pos = getPlayerPosition();
         loaded_scene.nodes[player_node_index].world_transform[3] = vec4(pos, 1.0f);
-        updateCameraTarget();
+        // Camera is now updated in updateCamera() called from main loop
     }
     
     for (Entity item : registry.held.entities) {
@@ -351,9 +351,25 @@ vec3 RenderSystem::getInitialPlayerPosition() const {
     return vec3(0.0f);
 }
 
+void RenderSystem::updateCamera(float elapsed_ms) {
+    float dt = elapsed_ms / 1000.0f;
+    
+    // Get player position
+    vec3 player_pos = getPlayerPosition();
+    camera.setTarget(vec3(player_pos.x, 0.5f, player_pos.z));
+    
+    // Camera maintains fixed direction - doesn't rotate with player movement
+    // This allows player to walk backwards toward the camera
+    
+    // Update smooth camera interpolation
+    camera.update(dt);
+}
+
 void RenderSystem::updateCameraTarget() {
     vec3 player_pos = getPlayerPosition();
     camera.setTarget(vec3(player_pos.x, 0.5f, player_pos.z));
+    // Also snap the current_target to avoid initial jump
+    camera.current_target = vec3(player_pos.x, 0.5f, player_pos.z);
 }
 
 int RenderSystem::findNodeIndexByName(const std::string& search_name) const {

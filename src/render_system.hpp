@@ -8,11 +8,23 @@
 #include "tinyECS/tiny_ecs.hpp"
 
 struct Camera3D {
-  // Camera offset from target
-  // Position offset from target
-  vec3 offset = {8.0f, 8.0f, 8.0f}; 
+  // Camera distance and height behind the player
+  float follow_distance = 10.0f;  // Distance behind the player
+  float follow_height = 8.0f;     // Height above the player
+  
+  // Current and target positions for smooth interpolation
+  vec3 current_offset = {0.0f, 8.0f, 10.0f};  // Current camera offset (smoothly interpolated)
+  vec3 target_offset = {0.0f, 8.0f, 10.0f};   // Target offset based on player direction
   vec3 target = {0.0f, 0.0f, 0.0f};
+  vec3 current_target = {0.0f, 0.0f, 0.0f};   // Smoothly interpolated target position
   vec3 up = {0.0f, 1.0f, 0.0f};
+  
+  // Player facing direction (angle in radians, 0 = positive Z)
+  float player_facing_angle = 0.0f;
+  
+  // Smoothing factors (lower = smoother/slower)
+  float position_smoothing = 4.0f;  // How fast the camera follows position
+  float rotation_smoothing = 3.0f;  // How fast the camera rotates behind player
   
   // Orthographic size
   float ortho_size = 4.0f;
@@ -21,11 +33,11 @@ struct Camera3D {
   float far_plane = 100.0f;
   
   vec3 getPosition() const {
-    return target + offset;
+    return current_target + current_offset;
   }
   
   mat4 getViewMatrix() const {
-    return glm::lookAt(getPosition(), target, up);
+    return glm::lookAt(getPosition(), current_target, up);
   }
   
   mat4 getProjectionMatrix() const {
@@ -38,9 +50,39 @@ struct Camera3D {
     return getProjectionMatrix() * getViewMatrix();
   }
   
-  // Set target to follow a position
+  // Update the target offset based on player facing direction
+  void updateTargetOffset() {
+    // Position camera behind the player (opposite to facing direction)
+    float camera_angle = player_facing_angle + glm::pi<float>();  // Opposite direction
+    target_offset.x = follow_distance * sin(camera_angle);
+    target_offset.y = follow_height;
+    target_offset.z = follow_distance * cos(camera_angle);
+  }
+  
+  // Set player facing direction from velocity
+  void setPlayerDirection(vec3 velocity) {
+    // Only update direction if player is moving
+    float xz_speed = glm::length(vec2(velocity.x, velocity.z));
+    if (xz_speed > 0.1f) {
+      player_facing_angle = atan2(velocity.x, velocity.z);
+      updateTargetOffset();
+    }
+  }
+  
+  // Set target position to follow
   void setTarget(vec3 new_target) {
     target = new_target;
+  }
+  
+  // Update smooth interpolation (call every frame with delta time)
+  void update(float dt) {
+    // Smoothly interpolate camera position
+    float pos_factor = 1.0f - exp(-position_smoothing * dt);
+    current_target = glm::mix(current_target, target, pos_factor);
+    
+    // Smoothly interpolate camera rotation/offset
+    float rot_factor = 1.0f - exp(-rotation_smoothing * dt);
+    current_offset = glm::mix(current_offset, target_offset, rot_factor);
   }
 };
 
@@ -117,6 +159,7 @@ public:
   void initializeScene3DBuffers();
   void draw3DScene(const mat4& viewProjection);
   
+  void updateCamera(float elapsed_ms);  // Update camera with smooth following
   void updateCameraTarget();
   int findPlayerNodeIndex() const;
   vec3 getInitialPlayerPosition() const;

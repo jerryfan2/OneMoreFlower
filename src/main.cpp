@@ -76,6 +76,7 @@ int main() {
     interaction_system.step();
     world_system.handle_collisions();
     animation_system.step(elapsed_ms);
+    renderer_system.updateCamera(elapsed_ms);
 
     renderer_system.draw();
   }
