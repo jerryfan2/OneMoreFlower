@@ -108,9 +108,9 @@ bool WorldSystem::start_and_load_sounds() {
   }
 
   audioSystem.loadMusic("background", "debussy.wav");
-  audioSystem.loadSound("wood_smash", "wood_smash.wav");
-  audioSystem.loadSound("jump", "jump.wav");
-  audioSystem.loadSound("pickup", "flower_pickup.wav");
+  audioSystem.loadSound("wood_smash", "wood_smash.mp3");
+  audioSystem.loadSound("jump", "jump.mp3");
+  audioSystem.loadSound("pickup", "flower_pickup.mp3");
   
   audioSystem.setMusicVolume(MIX_MAX_VOLUME / 5);
   audioSystem.playMusic("background", -1);
