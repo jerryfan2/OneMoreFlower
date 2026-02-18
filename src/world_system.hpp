@@ -40,14 +40,12 @@ public:
   // handle collisions (simplified - for future use)
   void handle_collisions();
 
+  // should the game be over ?
   bool is_over() const;
 
 private:
   float mouse_pos_x = 0.0f;
   float mouse_pos_y = 0.0f;
-
-  bool game_ended = false;
-  float game_ended_time = 0.0f;
 
   // input callback functions
   void on_key(int key, int, int action, int mod);
@@ -65,6 +63,10 @@ private:
 
   // Player entity reference
   Entity player_entity;
+
+  // music references
+  Mix_Music *background_music;
+  Mix_Chunk *jump_sound;  // keeping for future jumping feature
 
   // C++ random number generator
   std::default_random_engine rng;

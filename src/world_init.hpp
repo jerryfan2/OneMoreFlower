@@ -4,8 +4,12 @@
 #include "tinyECS/tiny_ecs.hpp"
 #include "render_system.hpp"
 
+// Create the player entity
 Entity createPlayer(RenderSystem *renderer, vec2 position);
 
-void initializeCollidables(RenderSystem* renderer);
+// debugging red lines
+Entity createLine(vec2 position, vec2 size);
 
-void initializeBreakables(RenderSystem* renderer);
+// LEGACY - for creating a chicken from geometry (i.e., not an image-based
+// sprite)
+Entity createChicken(RenderSystem *renderer, vec2 position);

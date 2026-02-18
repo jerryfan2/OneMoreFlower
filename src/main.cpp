@@ -9,10 +9,8 @@
 #include "ai_system.hpp"
 #include "animation_system.hpp"
 #include "physics_system.hpp"
-#include "interaction_system.hpp"
 #include "render_system.hpp"
 #include "world_system.hpp"
-#include "gltf_loader.hpp"
 
 using Clock = std::chrono::high_resolution_clock;
 
@@ -23,7 +21,6 @@ int main() {
   WorldSystem world_system;
   RenderSystem renderer_system;
   PhysicsSystem physics_system;
-  InteractionSystem interaction_system(&renderer_system);
   AnimationSystem animation_system;
 
   // initialize window
@@ -42,15 +39,7 @@ int main() {
 
   // initialize the main systems
   renderer_system.init(window);
-  
-  // Load 3D scene
-  if (!renderer_system.loadScene3D(models_path("scene.glb"))) {
-    std::cerr << "WARNING: Could not load 3D scene" << std::endl;
-  }
-  
   world_system.init(&renderer_system);
-
-  physics_system.init(&renderer_system);
 
   // variable timestep loop
   auto t = Clock::now();
@@ -73,7 +62,6 @@ int main() {
     world_system.step(elapsed_ms);
     ai_system.step(elapsed_ms);
     physics_system.step(elapsed_ms);
-    interaction_system.step();
     world_system.handle_collisions();
     animation_system.step(elapsed_ms);
 

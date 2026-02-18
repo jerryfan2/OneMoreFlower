@@ -14,12 +14,8 @@
 // The glm library provides vector and matrix operations as in GLSL
 #include <glm/ext/vector_int2.hpp> // ivec2
 #include <glm/mat3x3.hpp>          // mat3
-#include <glm/mat4x4.hpp>          // mat4
 #include <glm/vec2.hpp>            // vec2
 #include <glm/vec3.hpp>            // vec3
-#include <glm/vec4.hpp>            // vec4
-#include <glm/gtc/matrix_transform.hpp>  // glm::perspective, glm::lookAt, glm::ortho
-#include <glm/gtc/type_ptr.hpp>          // glm::value_ptr
 using namespace glm;
 
 #include "tinyECS/tiny_ecs.hpp"
@@ -43,9 +39,6 @@ inline std::string audio_path(const std::string &name) {
 inline std::string mesh_path(const std::string &name) {
   return data_path() + "/meshes/" + std::string(name);
 };
-inline std::string models_path(const std::string &name) {
-  return std::string(PROJECT_SOURCE_DIR) + "/assets/models/" + std::string(name);
-};
 
 //
 // game constants
@@ -54,18 +47,9 @@ const int WINDOW_WIDTH_PX = 840;
 const int WINDOW_HEIGHT_PX = 600;
 
 // Player constants
-const float PLAYER_SPEED = 3.0f;
-
+const float PLAYER_SPEED = 200.0f;
 const float PLAYER_BB_WIDTH = 60.0f;
 const float PLAYER_BB_HEIGHT = 60.0f;
-
-// These constants represent the maximum distance the player can be from an item to interact with it (either pick up or break)
-// The reason why we have small/med is because the radius of the item can vary, so we want to allow for a larger interaction distance for larger items
-// TODO: SEE IF THERE'S A BETTER WAY TO DO THIS
-const float MAX_INTERACTION_DISTANCE_SMALL = 1.0f; // for small objects
-const float MAX_INTERACTION_DISTANCE_MED = 3.0f; // for larger objects
-
-
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f

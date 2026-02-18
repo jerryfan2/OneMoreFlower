@@ -7,43 +7,6 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/tiny_ecs.hpp"
 
-struct Camera3D {
-  // Camera offset from target
-  // Position offset from target
-  vec3 offset = {8.0f, 8.0f, 8.0f}; 
-  vec3 target = {0.0f, 0.0f, 0.0f};
-  vec3 up = {0.0f, 1.0f, 0.0f};
-  
-  // Orthographic size
-  float ortho_size = 4.0f;
-  float aspect_ratio = 4.0f / 3.0f;
-  float near_plane = 0.1f;
-  float far_plane = 100.0f;
-  
-  vec3 getPosition() const {
-    return target + offset;
-  }
-  
-  mat4 getViewMatrix() const {
-    return glm::lookAt(getPosition(), target, up);
-  }
-  
-  mat4 getProjectionMatrix() const {
-    float halfWidth = ortho_size * aspect_ratio;
-    float halfHeight = ortho_size;
-    return glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, near_plane, far_plane);
-  }
-  
-  mat4 getViewProjectionMatrix() const {
-    return getProjectionMatrix() * getViewMatrix();
-  }
-  
-  // Set target to follow a position
-  void setTarget(vec3 new_target) {
-    target = new_target;
-  }
-};
-
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem {
@@ -64,6 +27,7 @@ class RenderSystem {
                                                  mesh_path("chicken.obj"))
       // specify meshes of other assets here
   };
+
   // Make sure these paths remain in sync with the associated enumerators (see
   // TEXTURE_ASSET_ID).
   const std::array<std::string, texture_count> texture_paths = {
@@ -71,25 +35,16 @@ class RenderSystem {
       textures_path("invaders/blue_2.png"),
       textures_path("invaders/blue_3.png")};
 
+
   std::array<GLuint, effect_count> effects;
   // Make sure these paths remain in sync with the associated enumerators.
   const std::array<std::string, effect_count> effect_paths = {
       shader_path("coloured"), shader_path("egg"), shader_path("chicken"),
-      shader_path("textured"), shader_path("vignette"), shader_path("mesh3d")};
+      shader_path("textured"), shader_path("vignette")};
 
   std::array<GLuint, geometry_count> vertex_buffers;
   std::array<GLuint, geometry_count> index_buffers;
   std::array<Mesh, geometry_count> meshes;
-
-  Scene3D loaded_scene;
-  std::vector<GLuint> scene_vbos;
-  std::vector<GLuint> scene_ibos;
-  std::vector<GLuint> scene_vaos;
-  std::vector<GLuint> scene_textures;
-  bool scene_loaded = false;
-  int player_node_index = -1;
-  
-  Camera3D camera;
 
 public:
   float vignette_trigger_time = -1.0f;
@@ -112,23 +67,6 @@ public:
   Mesh &getMesh(GEOMETRY_BUFFER_ID id) { return meshes[(int)id]; };
 
   void initializeGlGeometryBuffers();
-  
-  bool loadScene3D(const std::string& filepath);
-  void initializeScene3DBuffers();
-  void draw3DScene(const mat4& viewProjection);
-  
-  void updateCameraTarget();
-  int findPlayerNodeIndex() const;
-  vec3 getInitialPlayerPosition() const;
-  
-  vec3 getPlayerPosition() const;
-  void updatePlayerNodeTransform();
-  
-  int findNodeIndexByName(const std::string& search_name) const;
-  std::vector<int> findAllNodeIndicesByName(const std::string& search_name) const;
-  void hideNode(int node_index);
-  vec3 getNodePosition(int node_index) const;
-  void setNodePosition(int node_index, const vec3& position);
 
   // Initialize the screen texture used as intermediate render target
   // The draw loop first renders to this texture, then it is used for the
@@ -145,28 +83,9 @@ public:
 
   Entity get_screen_state_entity() { return screen_state_entity; }
 
-  mat4 getNodeWorldTransform(int node_index) const;
-
-  mat4 getPlayerWorldTransform() const;
-
-  vec3 getNodeBoundingBoxMin(int node_index) const;
-  vec3 getNodeBoundingBoxMax(int node_index) const;
-
-  vec3 getPlayerBoundingBoxMin() const;
-  vec3 getPlayerBoundingBoxMax() const;
-
-  bool nodeHasMesh(int node_index) const;
-
-  std::pair<vec3, vec3> getNodeBoundingBoxes(int node_index);
-  std::pair<vec3, vec3> getPlayerBoundingBoxes();
-
-  size_t getNodeCount() const;
-  std::string getNodeName(int node_index) const;
-  int getPlayerNodeIndex() const { return player_node_index; }
-
-  vec3 screenToWorldXZ(float screen_x, float screen_y) const;
-
 private:
+  // Internal drawing functions for each entity type
+  void drawTexturedMesh(Entity entity, const mat3 &projection);
   void drawToScreen();
 
   // Window handle
@@ -178,8 +97,6 @@ private:
   GLuint off_screen_render_buffer_depth;
 
   Entity screen_state_entity;
-  
-  GLuint default_vao;
 };
 
 bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,

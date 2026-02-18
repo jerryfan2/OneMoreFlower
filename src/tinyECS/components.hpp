@@ -4,88 +4,60 @@
 #include <unordered_map>
 #include <vector>
 
-struct Player {
-    int flowers_collected = 0;
-};
+// Player component - marks an entity as the player
+struct Player {};
 
-struct Axe {
-    int node_index = -1;
-};
-
-struct Flower {
-    int node_index = -1;
-};
-
-// Breakable component - things that can be broken with an axe
-struct Breakable {
-    int node_index = -1;
-    float radius = 1.5f; // how close the player must be
-};
-
-// Pickupable component - things that can be picked up like a rock or axe or flower
-
-struct Pickupable {
-    float radius = 1.0f;
-    int node_index = -1; 
-};
-
-struct Held {
-    vec3 offset = {0.5f, 0.5f, 0.0f}; 
-    int node_index = -1; 
-};
-
+// All data relevant to the shape and motion of entities
 struct Motion {
-  vec3 position = {0, 0, 0};
-  vec3 velocity = {0, 0, 0};
-  float speed = 0.0f;
-  bool is_grounded = true;
-  float ground_y = 0.0f;
+  vec2 position = {0, 0};
+  float angle = 0;
+  vec2 velocity = {0, 0};
+  vec2 scale = {10, 10};
 };
 
-struct Collidable {
-  vec3 bounding_box_min = {0, 0, 0};
-  vec3 bounding_box_max = {0, 0, 0};
-};
-
+// Stucture to store collision information
 struct Collision {
-  Entity other;
+  // Note, the first object is stored in the ECS container.entities
+  Entity other; // the second object involved in the collision
   Collision(Entity &other) { this->other = other; };
 };
 
+// Data structure for toggling debug mode
 struct Debug {
   bool in_debug_mode = 0;
   bool in_freeze_mode = 0;
 };
 extern Debug debugging;
 
+// Sets the brightness of the screen
 struct ScreenState {
   float darken_screen_factor = -1;
 };
 
+// A struct to refer to debugging graphics in the ECS
 struct DebugComponent {
+  // Note, an empty struct has size 1
 };
 
+// A timer component (can be used for various timed events)
 struct DeathTimer {
   float counter_ms = 3000;
 };
 
+// Single Vertex Buffer element for non-textured meshes (coloured.vs.glsl &
+// chicken.vs.glsl)
 struct ColoredVertex {
   vec3 position;
   vec3 color;
 };
 
+// Single Vertex Buffer element for textured sprites (textured.vs.glsl)
 struct TexturedVertex {
   vec3 position;
   vec2 texcoord;
 };
 
-struct Vertex3D {
-  vec3 position;
-  vec3 normal;
-  vec3 color;
-  vec2 texcoord;
-};
-
+// Mesh datastructure for storing vertex and index buffers
 struct Mesh {
   static bool loadFromOBJFile(std::string obj_path,
                               std::vector<ColoredVertex> &out_vertices,
@@ -94,40 +66,6 @@ struct Mesh {
   vec2 original_size = {1, 1};
   std::vector<ColoredVertex> vertices;
   std::vector<uint16_t> vertex_indices;
-};
-
-struct Mesh3D {
-  std::string name;
-  std::vector<Vertex3D> vertices;
-  std::vector<uint32_t> indices;
-  vec3 bounding_box_min = {0, 0, 0};
-  vec3 bounding_box_max = {0, 0, 0};
-  int texture_index = -1;
-};
-
-struct SceneNode {
-  std::string name;
-  mat4 local_transform = mat4(1.0f);  
-  mat4 world_transform = mat4(1.0f);  
-  int mesh_index = -1;                
-  std::vector<int> children;           
-  int parent = -1;                    
-};
-
-struct Texture3D {
-  int width = 0;
-  int height = 0;
-  int channels = 0;
-  std::vector<unsigned char> data;
-};
-
-struct Scene3D {
-  std::vector<Mesh3D> meshes;
-  std::vector<SceneNode> nodes;
-  std::vector<int> root_nodes;
-  std::vector<Texture3D> textures;
-  
-  std::vector<std::vector<int>> gltf_mesh_to_mesh3d;
 };
 
 /**
@@ -170,8 +108,7 @@ enum class EFFECT_ASSET_ID {
   CHICKEN = EGG + 1,
   TEXTURED = CHICKEN + 1,
   VIGNETTE = TEXTURED + 1,
-  MESH3D = VIGNETTE + 1,
-  EFFECT_COUNT = MESH3D + 1
+  EFFECT_COUNT = VIGNETTE + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 

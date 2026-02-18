@@ -3,81 +3,90 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include <iostream>
-#include <string>
-#include <utility>
 
+// Create the player entity with animation
 Entity createPlayer(RenderSystem *renderer, vec2 position) {
-  (void)position;
   auto entity = Entity();
 
+  // Mark as player
   registry.players.emplace(entity);
-  Motion& motion = registry.motions.emplace(entity);
-  motion.position = renderer->getInitialPlayerPosition();
-  motion.ground_y = motion.position.y;
-  motion.speed = PLAYER_SPEED;
 
-  Collidable& collidable_component = registry.collidables.emplace(entity);
-  std::pair<vec3, vec3> bounding_boxes = renderer->getPlayerBoundingBoxes();
-  collidable_component.bounding_box_min = bounding_boxes.first;
-  collidable_component.bounding_box_max = bounding_boxes.second;
+  // Set up animation with blue invader frames
+  Animation &animation = registry.animations.emplace(entity);
+  animation.frames = {TEXTURE_ASSET_ID::PLAYER_1,
+                      TEXTURE_ASSET_ID::PLAYER_2,
+                      TEXTURE_ASSET_ID::PLAYER_3};
+  animation.loop = true;
+  animation.frame_time_ms = 200.f;
+
+  // Store a reference to the mesh
+  Mesh &mesh = renderer->getMesh(GEOMETRY_BUFFER_ID::SPRITE);
+  registry.meshPtrs.emplace(entity, &mesh);
+
+  // Initialize the motion
+  auto &motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0.0f, 0.0f};
+  motion.position = position;
+  motion.scale = vec2({PLAYER_BB_WIDTH, PLAYER_BB_HEIGHT});
+
+  // Set up render request
+  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::PLAYER_1,
+                                          EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
+
+  // Default color (white = no tint)
+  registry.colors.emplace(entity, vec3(1.0f, 1.0f, 1.0f));
 
   return entity;
 }
 
-void initializeCollidables(RenderSystem* renderer) {
-	int player_node = renderer->getPlayerNodeIndex();
-	int axe_node = renderer->findNodeIndexByName("ax");
+Entity createLine(vec2 position, vec2 scale) {
+  Entity entity = Entity();
 
-	for (size_t i = 0; i < renderer->getNodeCount(); i++) {
-		int node_index = static_cast<int>(i);
+  // Store a reference to the potentially re-used mesh object (the value is
+  // stored in the resource cache)
+  registry.renderRequests.insert(
+      entity, {// usage TEXTURE_COUNT when no texture is needed, i.e., an .obj
+               // or other vertices are used instead
+               TEXTURE_ASSET_ID::TEXTURE_COUNT, EFFECT_ASSET_ID::EGG,
+               GEOMETRY_BUFFER_ID::DEBUG_LINE});
 
-		if (node_index == player_node || node_index == axe_node) continue;
-		if (!renderer->nodeHasMesh(node_index)) continue;
+  // Create motion
+  Motion &motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0, 0};
+  motion.position = position;
+  motion.scale = scale;
 
-		std::string name = renderer->getNodeName(node_index);
-		std::string name_lower = name;
-		for (char& c : name_lower) c = tolower(c);
-		if (name_lower.find("floor") != std::string::npos ||
-		    name_lower.find("ground") != std::string::npos ||
-		    name_lower.find("plane") != std::string::npos) continue;
-
-		Entity entity = Entity();
-		vec3 pos = renderer->getNodePosition(node_index);
-
-		Motion& motion = registry.motions.emplace(entity);
-		motion.position = pos;
-
-		Collidable& collidable_component = registry.collidables.emplace(entity);
-		std::pair<vec3, vec3> bounding_boxes = renderer->getNodeBoundingBoxes(node_index);
-		collidable_component.bounding_box_min = bounding_boxes.first;
-		collidable_component.bounding_box_max = bounding_boxes.second;
-
-	}
+  registry.debugComponents.emplace(entity);
+  return entity;
 }
 
-void initializeBreakables(RenderSystem* renderer) {
-	for (size_t i = 0; i < renderer->getNodeCount(); i++) {
-		int node_index = static_cast<int>(i);
-		if (!renderer->nodeHasMesh(node_index)) continue;
+// LEGACY - for creating a chicken from geometry (i.e., not an image-based
+// sprite)
+Entity createChicken(RenderSystem *renderer, vec2 pos) {
+  auto entity = Entity();
 
-		std::string name = renderer->getNodeName(node_index);
-		std::string name_lower = name;
-		for (char& c : name_lower) c = tolower(c);
+  // Store a reference to the potentially re-used mesh object
+  Mesh &mesh = renderer->getMesh(GEOMETRY_BUFFER_ID::CHICKEN);
+  registry.meshPtrs.emplace(entity, &mesh);
 
-		if (name_lower.find("gate") == std::string::npos) continue;
+  // Setting initial motion values
+  Motion &motion = registry.motions.emplace(entity);
+  motion.position = pos;
+  motion.angle = 0.f;
+  motion.velocity = {0.f, 0.f};
+  motion.scale = mesh.original_size * 300.f;
+  motion.scale.y *= -1; // point front to the right
 
-		vec3 pos = renderer->getNodePosition(node_index);
-		for (Entity entity : registry.collidables.entities) {
-			if (!registry.motions.has(entity)) continue;
-			if (registry.breakables.has(entity)) continue;
-			const Motion& motion = registry.motions.get(entity);
-			if (glm::distance(motion.position, pos) < 0.01f) {
-				std::cout << "Tagging entity at node " << node_index << " as breakable." << std::endl;
-				Breakable& breakable = registry.breakables.emplace(entity);
-				breakable.node_index = node_index;
-				breakable.radius = 3.0f;
-				break;
-			}
-		}
-	}
+  // create an (empty) Player component
+  registry.players.emplace(entity);
+  registry.renderRequests.insert(
+      entity, {// usage TEXTURE_COUNT when no texture is needed, i.e., an .obj
+               // or other vertices are used instead
+               TEXTURE_ASSET_ID::TEXTURE_COUNT, EFFECT_ASSET_ID::CHICKEN,
+               GEOMETRY_BUFFER_ID::CHICKEN});
+
+  return entity;
 }
