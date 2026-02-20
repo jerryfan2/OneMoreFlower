@@ -234,6 +234,11 @@ void RenderSystem::draw()
 		}
 	}
 
+	// draw queued text
+	for (const auto &td : text_draw_calls) {
+		renderText(td.text, td.x, td.y, td.scale, td.color);
+	}
+
 	// draw framebuffer to screen
 	// adding "vignette" effect when applied
 	drawToScreen();
@@ -264,5 +269,63 @@ mat3 RenderSystem::createProjectionMatrix()
 }
 
 void RenderSystem::triggerVignette() {
-   vignette_trigger_time = (float)glfwGetTime(); 
+   vignette_trigger_time = (float)glfwGetTime();
+}
+
+void RenderSystem::renderText(const std::string &text, float x, float y,
+                              float scale, vec3 color) {
+	glUseProgram(text_shader);
+	glUniform3f(glGetUniformLocation(text_shader, "textColor"),
+	            color.x, color.y, color.z);
+
+	mat3 projection = createProjectionMatrix();
+	glUniformMatrix3fv(glGetUniformLocation(text_shader, "projection"),
+	                   1, GL_FALSE, (float *)&projection);
+
+	glActiveTexture(GL_TEXTURE0);
+	glBindVertexArray(text_VAO);
+
+	for (auto c = text.begin(); c != text.end(); c++) {
+		auto it = Characters.find(*c);
+		if (it == Characters.end())
+			continue;
+		Character ch = it->second;
+
+		float xpos = x + ch.Bearing.x * scale;
+		float ypos = y - (ch.Size.y - ch.Bearing.y) * scale;
+
+		float w = ch.Size.x * scale;
+		float h = ch.Size.y * scale;
+
+		float vertices[6][4] = {
+			{ xpos,     ypos + h,   0.0f, 1.0f },
+			{ xpos,     ypos,       0.0f, 0.0f },
+			{ xpos + w, ypos,       1.0f, 0.0f },
+
+			{ xpos,     ypos + h,   0.0f, 1.0f },
+			{ xpos + w, ypos,       1.0f, 0.0f },
+			{ xpos + w, ypos + h,   1.0f, 1.0f }
+		};
+
+		glBindTexture(GL_TEXTURE_2D, ch.TextureID);
+		glBindBuffer(GL_ARRAY_BUFFER, text_VBO);
+		glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+		glDrawArrays(GL_TRIANGLES, 0, 6);
+
+		x += (ch.Advance >> 6) * scale;
+	}
+
+	glBindVertexArray(global_vao);
+	glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+float RenderSystem::getTextWidth(const std::string &text, float scale) {
+	float width = 0.f;
+	for (char c : text) {
+		auto it = Characters.find(c);
+		if (it != Characters.end())
+			width += (it->second.Advance >> 6) * scale;
+	}
+	return width;
 }

@@ -39,6 +39,9 @@ inline std::string audio_path(const std::string &name) {
 inline std::string mesh_path(const std::string &name) {
   return data_path() + "/meshes/" + std::string(name);
 };
+inline std::string font_path(const std::string &name) {
+  return std::string(PROJECT_SOURCE_DIR) + "assets/fonts/" + std::string(name);
+};
 
 //
 // game constants

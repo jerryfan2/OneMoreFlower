@@ -94,11 +94,7 @@ struct Mesh {
  */
 
 enum class TEXTURE_ASSET_ID {
-  // Player animation frames (blue invader)
-  PLAYER_1 = 0,
-  PLAYER_2 = PLAYER_1 + 1,
-  PLAYER_3 = PLAYER_2 + 1,
-  TEXTURE_COUNT = PLAYER_3 + 1
+  TEXTURE_COUNT = 0
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 

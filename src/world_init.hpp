@@ -4,12 +4,11 @@
 #include "tinyECS/tiny_ecs.hpp"
 #include "render_system.hpp"
 
-// Create the player entity
-Entity createPlayer(RenderSystem *renderer, vec2 position);
+// Create the green gameplay map
+Entity createMap(vec2 position, vec2 size, vec3 color);
 
-// debugging red lines
-Entity createLine(vec2 position, vec2 size);
+// Create the player entity as a colored box
+Entity createPlayer(vec2 position, vec2 size, vec3 color);
 
-// LEGACY - for creating a chicken from geometry (i.e., not an image-based
-// sprite)
-Entity createChicken(RenderSystem *renderer, vec2 position);
+// Create UI button rectangle
+Entity createButton(vec2 position, vec2 size, vec3 color);

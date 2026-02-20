@@ -4,14 +4,17 @@
 #include "common.hpp"
 
 // stlib
+#include <array>
 #include <random>
 #include <vector>
 
-#define SDL_MAIN_HANDLED
-#include <SDL.h>
-#include <SDL_mixer.h>
-
 #include "render_system.hpp"
+
+enum class GameState {
+  START_SCREEN,
+  PLAYING,
+  END_SCREEN
+};
 
 // Container for all our entities and game logic.
 // Individual rendering / updates are deferred to the update() methods.
@@ -21,9 +24,6 @@ public:
 
   // creates main window
   GLFWwindow *create_window();
-
-  // starts and loads music and sound effects
-  bool start_and_load_sounds();
 
   // call to close the window
   void close_window();
@@ -47,26 +47,34 @@ private:
   float mouse_pos_x = 0.0f;
   float mouse_pos_y = 0.0f;
 
+  std::array<bool, 4> movement_keys = {false, false, false, false};
+
   // input callback functions
   void on_key(int key, int, int action, int mod);
   void on_mouse_move(vec2 pos);
   void on_mouse_button_pressed(int button, int action, int mods);
 
-  // restart level
-  void restart_game();
+  void start_game();
+  void show_start_screen();
+  void show_end_screen();
+  void clear_world_entities();
+  void update_player_movement();
+  bool is_point_in_start_button(vec2 point) const;
 
   // OpenGL window handle
-  GLFWwindow *window;
+  GLFWwindow *window = nullptr;
 
   // Game state
-  RenderSystem *renderer;
+  RenderSystem *renderer = nullptr;
+  GameState game_state = GameState::START_SCREEN;
 
-  // Player entity reference
+  // gameplay entities
+  Entity map_entity;
   Entity player_entity;
-
-  // music references
-  Mix_Music *background_music;
-  Mix_Chunk *jump_sound;  // keeping for future jumping feature
+  Entity button_entity;
+  float play_time_ms = 0.f;
+  vec2 start_button_center = {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.6f};
+  vec2 start_button_size = {260.f, 90.f};
 
   // C++ random number generator
   std::default_random_engine rng;

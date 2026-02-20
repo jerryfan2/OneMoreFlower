@@ -1,11 +1,19 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <utility>
 
 #include "common.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/tiny_ecs.hpp"
+
+struct Character {
+  unsigned int TextureID; 
+  ivec2 Size;             
+  ivec2 Bearing;         
+  unsigned int Advance;
+};
 
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
@@ -23,18 +31,8 @@ class RenderSystem {
   // Make sure these paths remain in sync with the associated enumerators.
   // Associated id with .obj path
   const std::vector<std::pair<GEOMETRY_BUFFER_ID, std::string>> mesh_paths = {
-      std::pair<GEOMETRY_BUFFER_ID, std::string>(GEOMETRY_BUFFER_ID::CHICKEN,
-                                                 mesh_path("chicken.obj"))
       // specify meshes of other assets here
   };
-
-  // Make sure these paths remain in sync with the associated enumerators (see
-  // TEXTURE_ASSET_ID).
-  const std::array<std::string, texture_count> texture_paths = {
-      textures_path("invaders/blue_1.png"),
-      textures_path("invaders/blue_2.png"),
-      textures_path("invaders/blue_3.png")};
-
 
   std::array<GLuint, effect_count> effects;
   // Make sure these paths remain in sync with the associated enumerators.
@@ -45,6 +43,11 @@ class RenderSystem {
   std::array<GLuint, geometry_count> vertex_buffers;
   std::array<GLuint, geometry_count> index_buffers;
   std::array<Mesh, geometry_count> meshes;
+
+  std::map<char, Character> Characters;
+  GLuint text_VAO = 0;
+  GLuint text_VBO = 0;
+  GLuint text_shader = 0;
 
 public:
   float vignette_trigger_time = -1.0f;
@@ -83,6 +86,18 @@ public:
 
   Entity get_screen_state_entity() { return screen_state_entity; }
 
+  struct TextDrawCall {
+    std::string text;
+    float x, y, scale;
+    vec3 color;
+  };
+  std::vector<TextDrawCall> text_draw_calls;
+
+  void initFreeType(const std::string &font_file, unsigned int font_size);
+  void renderText(const std::string &text, float x, float y, float scale,
+                  vec3 color);
+  float getTextWidth(const std::string &text, float scale);
+
 private:
   // Internal drawing functions for each entity type
   void drawTexturedMesh(Entity entity, const mat3 &projection);
@@ -97,6 +112,8 @@ private:
   GLuint off_screen_render_buffer_depth;
 
   Entity screen_state_entity;
+
+  GLuint global_vao = 0;
 };
 
 bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,
