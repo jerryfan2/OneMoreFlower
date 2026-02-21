@@ -123,8 +123,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     registry.remove_all_components_of(registry.debugComponents.entities.back());
 
   assert(registry.screenStates.components.size() <= 1);
-  ScreenState &screen = registry.screenStates.components[0];
-  screen.darken_screen_factor = 0.f;
 
   if (game_state == GameState::START_SCREEN) {
     glfwSetWindowTitle(window, "Start Screen: Click button or press SPACE");
