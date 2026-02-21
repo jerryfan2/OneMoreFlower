@@ -1,0 +1,21 @@
+{
+  "level_id": 2,
+  "map_template": "wolf_den_map.json",
+  "points_of_interest": {
+    "flower_spawn": {"x": 700, "y": 150}
+  },
+  "spawn_zones": [
+    {"name": "north", "rect": {"x": 0, "y": 0, "w": 800, "h": 100}},
+    {"name": "south", "rect": {"x": 0, "y": 500, "w": 800, "h": 100}}
+  ],
+  "waves": [
+    {
+      "id": "opening",
+      "trigger": "start",
+      "enemies": [
+        {"type": "wolf", "count": 30, "zone": "north", "interval_ms": 150},
+        {"type": "wolf", "count": 20, "zone": "south", "interval_ms": 200}
+      ]
+    }
+  ]
+}

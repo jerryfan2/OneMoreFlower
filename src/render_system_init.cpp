@@ -9,6 +9,9 @@
 #include "render_system.hpp"
 #include "tinyECS/registry.hpp"
 
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
 // Render initialization
 bool RenderSystem::init(GLFWwindow *window_arg) {
   this->window = window_arg;
@@ -52,43 +55,89 @@ bool RenderSystem::init(GLFWwindow *window_arg) {
 
   // We are not really using VAO's but without at least one bound we will crash
   // in some systems.
-  GLuint vao;
-  glGenVertexArrays(1, &vao);
-  glBindVertexArray(vao);
+  glGenVertexArrays(1, &global_vao);
+  glBindVertexArray(global_vao);
   gl_has_errors();
 
   initScreenTexture();
   initializeGlTextures();
   initializeGlEffects();
   initializeGlGeometryBuffers();
+  initFreeType(font_path("yoster.ttf"), 48);
+
+  glBindVertexArray(global_vao);
 
   return true;
 }
 
 void RenderSystem::initializeGlTextures() {
   glGenTextures((GLsizei)texture_gl_handles.size(), texture_gl_handles.data());
-
-  for (uint i = 0; i < texture_paths.size(); i++) {
-    const std::string &path = texture_paths[i];
-    ivec2 &dimensions = texture_dimensions[i];
-
-    stbi_uc *data;
-    data = stbi_load(path.c_str(), &dimensions.x, &dimensions.y, NULL, 4);
-
-    if (data == NULL) {
-      const std::string message = "Could not load the file " + path + ".";
-      fprintf(stderr, "%s", message.c_str());
-      assert(false);
-    }
-    glBindTexture(GL_TEXTURE_2D, texture_gl_handles[i]);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, dimensions.x, dimensions.y, 0,
-                 GL_RGBA, GL_UNSIGNED_BYTE, data);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    gl_has_errors();
-    stbi_image_free(data);
-  }
   gl_has_errors();
+}
+
+void RenderSystem::initFreeType(const std::string &font_file,
+                                unsigned int font_size) {
+  FT_Library ft;
+  if (FT_Init_FreeType(&ft)) {
+    fprintf(stderr, "ERROR: Could not init FreeType\n");
+    assert(false);
+  }
+
+  FT_Face face;
+  if (FT_New_Face(ft, font_file.c_str(), 0, &face)) {
+    fprintf(stderr, "ERROR: Failed to load font %s\n", font_file.c_str());
+    assert(false);
+  }
+
+  FT_Set_Pixel_Sizes(face, 0, font_size);
+
+  glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+  for (unsigned char c = 0; c < 128; c++) {
+    if (FT_Load_Char(face, c, FT_LOAD_RENDER)) {
+      fprintf(stderr, "WARNING: Failed to load glyph '%c'\n", c);
+      continue;
+    }
+
+    unsigned int texture;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, face->glyph->bitmap.width,
+                 face->glyph->bitmap.rows, 0, GL_RED, GL_UNSIGNED_BYTE,
+                 face->glyph->bitmap.buffer);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    Character character = {texture,
+                           ivec2(face->glyph->bitmap.width,
+                                 face->glyph->bitmap.rows),
+                           ivec2(face->glyph->bitmap_left,
+                                 face->glyph->bitmap_top),
+                           (unsigned int)face->glyph->advance.x};
+    Characters.insert(std::pair<char, Character>(c, character));
+  }
+
+  glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+
+  FT_Done_Face(face);
+  FT_Done_FreeType(ft);
+
+  bool is_valid =
+      loadEffectFromFile(shader_path("text") + ".vs.glsl",
+                         shader_path("text") + ".fs.glsl", text_shader);
+  assert(is_valid && text_shader != 0);
+
+  glGenVertexArrays(1, &text_VAO);
+  glGenBuffers(1, &text_VBO);
+  glBindVertexArray(text_VAO);
+  glBindBuffer(GL_ARRAY_BUFFER, text_VBO);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 6 * 4, NULL, GL_DYNAMIC_DRAW);
+  glEnableVertexAttribArray(0);
+  glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), 0);
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
+  glBindVertexArray(0);
 }
 
 void RenderSystem::initializeGlEffects() {
@@ -234,6 +283,17 @@ RenderSystem::~RenderSystem() {
                    texture_gl_handles.data());
   glDeleteTextures(1, &off_screen_render_buffer_color);
   glDeleteRenderbuffers(1, &off_screen_render_buffer_depth);
+
+  // Clean up text rendering resources
+  for (auto &pair : Characters)
+    glDeleteTextures(1, &pair.second.TextureID);
+  if (text_VBO)
+    glDeleteBuffers(1, &text_VBO);
+  if (text_VAO)
+    glDeleteVertexArrays(1, &text_VAO);
+  if (text_shader)
+    glDeleteProgram(text_shader);
+
   gl_has_errors();
 
   for (uint i = 0; i < effect_count; i++) {

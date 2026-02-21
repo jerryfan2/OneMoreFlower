@@ -1,54 +1,58 @@
-// Header
 #include "world_system.hpp"
+
 #include "GLFW/glfw3.h"
-#include "common.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
 
-// stlib
 #include <cassert>
+#include <cmath>
 #include <iostream>
-#include <sstream>
 
-// create the world
+namespace {
+Enemy make_enemy_from_type(EnemyType etype) {
+  Enemy enemy;
+  enemy.etype = etype;
+
+  if (etype == EnemyType::WOLF) {
+    enemy.max_hp = 8;
+    enemy.current_hp = 8;
+    enemy.move_speed = 120.f;
+    enemy.damage = 5;
+    return enemy;
+  }
+  if (etype == EnemyType::MAMA_WOLF) {
+    enemy.max_hp = 40;
+    enemy.current_hp = 40;
+    enemy.move_speed = 80.f;
+    enemy.damage = 12;
+    return enemy;
+  }
+  return enemy;
+}
+}
+
 WorldSystem::WorldSystem() {
-  // seeding rng with random device
   rng = std::default_random_engine(std::random_device()());
+  active_level_path = data_path() + "/levels/level1.json";
 }
 
 WorldSystem::~WorldSystem() {
-  // Destroy music components
-  if (background_music != nullptr)
-    Mix_FreeMusic(background_music);
-  if (jump_sound != nullptr)
-    Mix_FreeChunk(jump_sound);
-  Mix_CloseAudio();
-
-  // Destroy all created components
   registry.clear_all_components();
-
-  // Close the window
-  glfwDestroyWindow(window);
+  if (window != nullptr) {
+    glfwDestroyWindow(window);
+  }
 }
 
-// Debugging
 namespace {
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
 } // namespace
 
-// call to close the window, wrapper around GLFW commands
-void WorldSystem::close_window() {
-  glfwSetWindowShouldClose(window, GLFW_TRUE);
-}
+void WorldSystem::close_window() { glfwSetWindowShouldClose(window, GLFW_TRUE); }
 
-// World initialization
 GLFWwindow *WorldSystem::create_window() {
-
-  ///////////////////////////////////////
-  // Initialize GLFW
   glfwSetErrorCallback(glfw_err_cb);
   if (!glfwInit()) {
     std::cerr << "ERROR: Failed to initialize GLFW in world_system.cpp"
@@ -66,16 +70,14 @@ GLFWwindow *WorldSystem::create_window() {
   glfwWindowHint(GLFW_RESIZABLE, GL_FALSE);
   glfwWindowHint(GLFW_SCALE_TO_MONITOR, GL_FALSE);
 
-  // Create the main window
-  window = glfwCreateWindow(WINDOW_WIDTH_PX, WINDOW_HEIGHT_PX,
-                            "My Game", nullptr, nullptr);
+  window = glfwCreateWindow(WINDOW_WIDTH_PX, WINDOW_HEIGHT_PX, "One More Flower",
+                            nullptr, nullptr);
   if (window == nullptr) {
     std::cerr << "ERROR: Failed to glfwCreateWindow in world_system.cpp"
               << std::endl;
     return nullptr;
   }
 
-  // Setting callbacks to member functions
   glfwSetWindowUserPointer(window, this);
   auto key_redirect = [](GLFWwindow *wnd, int _0, int _1, int _2, int _3) {
     ((WorldSystem *)glfwGetWindowUserPointer(wnd))->on_key(_0, _1, _2, _3);
@@ -96,178 +98,327 @@ GLFWwindow *WorldSystem::create_window() {
   return window;
 }
 
-bool WorldSystem::start_and_load_sounds() {
-
-  //////////////////////////////////////
-  // Loading music and sounds with SDL
-  if (SDL_Init(SDL_INIT_AUDIO) < 0) {
-    fprintf(stderr, "Failed to initialize SDL Audio");
-    return false;
-  }
-
-  if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) == -1) {
-    fprintf(stderr, "Failed to open audio device");
-    return false;
-  }
-
-  background_music = Mix_LoadMUS(audio_path("music.wav").c_str());
-  jump_sound = Mix_LoadWAV(audio_path("invader_hit.wav").c_str());  // reusing as jump sound
-
-  if (background_music == nullptr) {
-    fprintf(stderr, "Failed to load background music: %s\n",
-            audio_path("music.wav").c_str());
-    return false;
-  }
-
-  return true;
-}
-
 void WorldSystem::init(RenderSystem *renderer_arg) {
-
-  this->renderer = renderer_arg;
-
-  // start playing background music indefinitely
-  std::cout << "Starting music..." << std::endl;
-  Mix_PlayMusic(background_music, -1);
-
-  // Set all states to default
-  restart_game();
+  renderer = renderer_arg;
+  show_start_screen();
 }
 
-// Update our game world
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
-
-  // Update window title
-  glfwSetWindowTitle(window, "One More Flower");
-
-  // Remove debug info from the last step
-  while (registry.debugComponents.entities.size() > 0)
+  while (!registry.debugComponents.entities.empty())
     registry.remove_all_components_of(registry.debugComponents.entities.back());
 
-  // Handle screen state (for vignette effect)
   assert(registry.screenStates.components.size() <= 1);
-  ScreenState &screen = registry.screenStates.components[0];
 
-  float min_counter_ms = 3000.f;
-  for (Entity entity : registry.deathTimers.entities) {
-    DeathTimer &counter = registry.deathTimers.get(entity);
-    counter.counter_ms -= elapsed_ms_since_last_update;
-    if (counter.counter_ms < min_counter_ms) {
-      min_counter_ms = counter.counter_ms;
-    }
+  if (game_state == GameState::START_SCREEN) {
+    glfwSetWindowTitle(window, "Start Screen: Click button or press SPACE");
+    return true;
   }
 
-  screen.darken_screen_factor = 1 - min_counter_ms / 3000;
+  if (game_state == GameState::END_SCREEN) {
+    glfwSetWindowTitle(window, "End Screen: Click button or press SPACE");
+    return true;
+  }
 
+  glfwSetWindowTitle(window,
+                     "Playing: WASD move, mouse aims, survive for 30 seconds");
+
+  play_time_ms += elapsed_ms_since_last_update;
+  level_manager.update(elapsed_ms_since_last_update);
+
+  EnemySpawnRequest spawn_request;
+  while (level_manager.pop_ready_spawn(spawn_request)) {
+    spawn_enemy_from_request(spawn_request);
+  }
+
+  update_hud_text();
   return true;
 }
 
-// Reset the world state to its initial state
-void WorldSystem::restart_game() {
-
-  std::cout << "Restarting..." << std::endl;
-
-  // Debugging for memory/component leaks
-  registry.list_all_components();
-
-  // Remove all entities that we created
-  while (registry.motions.entities.size() > 0)
+void WorldSystem::clear_world_entities() {
+  while (!registry.motions.entities.empty())
     registry.remove_all_components_of(registry.motions.entities.back());
 
-  while (registry.deathTimers.entities.size() > 0)
+  while (!registry.deathTimers.entities.empty())
     registry.remove_all_components_of(registry.deathTimers.entities.back());
-
-  // debugging for memory/component leaks
-  registry.list_all_components();
-
-  // Create the player in the center of the screen
-  player_entity = createPlayer(renderer, vec2(WINDOW_WIDTH_PX / 2.f, WINDOW_HEIGHT_PX / 2.f));
 }
 
-// Handle collisions (simplified for now)
+void WorldSystem::show_start_screen() {
+  clear_world_entities();
+  game_state = GameState::START_SCREEN;
+  play_time_ms = 0.f;
+  movement_keys = {false, false, false, false};
+
+  createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
+            {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, START_BG_COLOR);
+  button_entity = createButton(start_button_center, start_button_size, BUTTON_COLOR);
+
+  renderer->text_draw_calls.clear();
+
+  float title_scale = 1.2f;
+  float title_w = renderer->getTextWidth("One More Flower", title_scale);
+  float title_x = (WINDOW_WIDTH_PX - title_w) / 2.f;
+  renderer->text_draw_calls.push_back({"One More Flower", title_x, 180.f, title_scale, {1.f, 1.f, 1.f}});
+
+  float btn_scale = 0.7f;
+  float btn_w = renderer->getTextWidth("Start", btn_scale);
+  float btn_x = start_button_center.x - btn_w / 2.f;
+  float btn_y = start_button_center.y - 10.f;
+  renderer->text_draw_calls.push_back({"Start", btn_x, btn_y, btn_scale, {0.1f, 0.1f, 0.1f}});
+
+  float hint_scale = 0.45f;
+  float hint_w = renderer->getTextWidth("Press SPACE to start", hint_scale);
+  float hint_x = start_button_center.x - hint_w / 2.f;
+  float hint_y = start_button_center.y + start_button_size.y / 2.f + 30.f;
+  renderer->text_draw_calls.push_back({"Press SPACE to start", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
+}
+
+void WorldSystem::show_end_screen() {
+  clear_world_entities();
+  game_state = GameState::END_SCREEN;
+  movement_keys = {false, false, false, false};
+
+  createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
+            {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, END_BG_COLOR);
+  renderer->text_draw_calls.push_back({"Game Over", WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f, 0.7f, {0.7f, 0.7f, 0.7f}});
+
+}
+
+void WorldSystem::start_game() {
+  clear_world_entities();
+  renderer->text_draw_calls.clear();
+  game_state = GameState::PLAYING;
+  play_time_ms = 0.f;
+  movement_keys = {false, false, false, false};
+
+  map_entity = createMap(
+      {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
+      {(float)WINDOW_WIDTH_PX - (2.f * MAP_MARGIN),
+       (float)WINDOW_HEIGHT_PX - (2.f * MAP_MARGIN)},
+      MAP_COLOR);
+
+  player_entity = createPlayer({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
+                               PLAYER_SIZE, PLAYER_COLOR);
+
+  if (!loadLevelFromFile(active_level_path, active_level)) {
+    std::cout << "Failed to load level from file: " << active_level_path << std::endl;
+    return;
+  }
+
+  level_manager.start_level(active_level);
+
+  // spawn flower at the level's flower_spawn point of interest
+  auto flower_it = active_level.points_of_interest.find("flower_spawn");
+  if (flower_it != active_level.points_of_interest.end()) {
+    flower_entity = createFlower(flower_it->second, FLOWER_SIZE, FLOWER_COLOR);
+  }
+
+  update_hud_text();
+}
+
+void WorldSystem::update_player_movement() {
+  if (game_state != GameState::PLAYING || !registry.motions.has(player_entity)) {
+    return;
+  }
+
+  Motion &motion = registry.motions.get(player_entity);
+  float x_dir = (movement_keys[3] ? 1.f : 0.f) - (movement_keys[2] ? 1.f : 0.f);
+  float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
+
+  vec2 dir_vec = { x_dir, y_dir };
+
+  if (glm::length(dir_vec) > 0.f) {
+	  dir_vec = glm::normalize(dir_vec);
+  }
+
+  motion.velocity = dir_vec * PLAYER_SPEED;
+}
+
 void WorldSystem::handle_collisions() {
-  // Clear all collisions from this simulation step
+  if (game_state != GameState::PLAYING || !registry.players.has(player_entity)) {
+    registry.collisions.clear();
+    return;
+  }
+
+  std::vector<Entity> enemies_to_remove;
+  Player &player = registry.players.get(player_entity);
+
+  for (uint i = 0; i < registry.collisions.components.size(); ++i) {
+    Entity entity_a = registry.collisions.entities[i];
+    Entity entity_b = registry.collisions.components[i].other;
+    if ((unsigned int)entity_a != (unsigned int)player_entity ||
+        !registry.enemies.has(entity_b)) {
+      continue;
+    }
+
+    const Enemy &enemy = registry.enemies.get(entity_b);
+    player.hp = std::max(0, player.hp - enemy.damage);
+    enemies_to_remove.push_back(entity_b);
+  }
+
+  // just remove for now
+  for (const Entity &enemy_entity : enemies_to_remove) {
+    if (!registry.enemies.has(enemy_entity)) {
+      continue;
+    }
+
+    const Enemy enemy_data = registry.enemies.get(enemy_entity);
+    level_manager.notify_enemy_killed(enemy_data.etype);
+    registry.remove_all_components_of(enemy_entity);
+  }
+
+  if (player.hp <= 0) {
+    show_end_screen();
+  }
+
   registry.collisions.clear();
 }
 
-// Should the game be over ?
-bool WorldSystem::is_over() const {
-  return bool(glfwWindowShouldClose(window));
-}
+bool WorldSystem::is_over() const { return bool(glfwWindowShouldClose(window)); }
 
-// on key callback - WASD movement
 void WorldSystem::on_key(int key, int, int action, int mod) {
+  (void)mod;
 
-  // Get player motion if player exists
-  if (!registry.players.entities.empty()) {
-    Entity player = registry.players.entities[0];
-    if (registry.motions.has(player)) {
-      Motion &motion = registry.motions.get(player);
-
-      // WASD movement
-      if (key == GLFW_KEY_W) {
-        if (action == GLFW_PRESS) {
-          motion.velocity.y = -PLAYER_SPEED;
-        } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.y < 0) motion.velocity.y = 0;
-        }
-      }
-      if (key == GLFW_KEY_S) {
-        if (action == GLFW_PRESS) {
-          motion.velocity.y = PLAYER_SPEED;
-        } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.y > 0) motion.velocity.y = 0;
-        }
-      }
-      if (key == GLFW_KEY_A) {
-        if (action == GLFW_PRESS) {
-          motion.velocity.x = -PLAYER_SPEED;
-        } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.x < 0) motion.velocity.x = 0;
-        }
-      }
-      if (key == GLFW_KEY_D) {
-        if (action == GLFW_PRESS) {
-          motion.velocity.x = PLAYER_SPEED;
-        } else if (action == GLFW_RELEASE) {
-          if (motion.velocity.x > 0) motion.velocity.x = 0;
-        }
-      }
-
-      // Space for jump sound (placeholder for future jumping)
-      if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-        if (jump_sound != nullptr) {
-          Mix_PlayChannel(-1, jump_sound, 0);
-        }
-      }
-    }
-  }
-
-  // exit game w/ ESC
   if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
     close_window();
+    return;
   }
 
-  // Resetting game
-  if (action == GLFW_RELEASE && key == GLFW_KEY_R) {
-    restart_game();
+  if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
+    if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN) {
+      current_level_number = 1;
+      active_level_path = data_path() + "/levels/level1.json";
+      start_game();
+    }
+    return;
   }
+
+  if (game_state != GameState::PLAYING) {
+    return;
+  }
+
+  if (key == GLFW_KEY_E && action == GLFW_PRESS) {
+    try_pickup_flower();
+    return;
+  }
+
+  const bool pressed = action != GLFW_RELEASE;
+  if (key == GLFW_KEY_W)
+    movement_keys[0] = pressed;
+  else if (key == GLFW_KEY_S)
+    movement_keys[1] = pressed;
+  else if (key == GLFW_KEY_A)
+    movement_keys[2] = pressed;
+  else if (key == GLFW_KEY_D)
+    movement_keys[3] = pressed;
+
+  update_player_movement();
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position) {
-  // Record the current mouse position
   mouse_pos_x = mouse_position.x;
   mouse_pos_y = mouse_position.y;
+
+  if (game_state != GameState::PLAYING || !registry.motions.has(player_entity)) {
+    return;
+  }
+
+  Motion &motion = registry.motions.get(player_entity);
+  const float dx = mouse_pos_x - motion.position.x;
+  const float dy = mouse_pos_y - motion.position.y;
+  motion.angle = atan2(dy, dx) * 180.f / (float)M_PI;
+}
+
+bool WorldSystem::is_point_in_start_button(vec2 point) const {
+  const vec2 min = start_button_center - start_button_size * 0.5f;
+  const vec2 max = start_button_center + start_button_size * 0.5f;
+  return point.x >= min.x && point.x <= max.x && point.y >= min.y &&
+         point.y <= max.y;
 }
 
 void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
-  (void)mods; // unused for now
-  
-  if (action == GLFW_PRESS) {
-    if (button == GLFW_MOUSE_BUTTON_LEFT) {
-      std::cout << "Mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
-    } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-      std::cout << "Right mouse click at (" << mouse_pos_x << ", " << mouse_pos_y << ")" << std::endl;
+  (void)mods;
+  if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) {
+    return;
+  }
+
+  if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN) {
+    if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
+      current_level_number = 1;
+      active_level_path = data_path() + "/levels/level1.json";
+      start_game();
     }
+  }
+}
+
+void WorldSystem::update_hud_text() const {
+  if (game_state != GameState::PLAYING || !registry.players.has(player_entity)) {
+    return;
+  }
+
+  const Player &player = registry.players.get(player_entity);
+  renderer->text_draw_calls.clear();
+  renderer->text_draw_calls.push_back(
+      {"HP: " + std::to_string(player.hp), HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
+       HUD_TEXT_COLOR});
+  renderer->text_draw_calls.push_back({"Enemies: " +
+                                           std::to_string(registry.enemies.size()),
+                                       HUD_TEXT_X, HUD_TEXT_Y + 24.f, 0.45f,
+                                       HUD_TEXT_COLOR});
+  renderer->text_draw_calls.push_back(
+      {"Level: " + level_manager.level_name(), HUD_TEXT_X, HUD_TEXT_Y + 48.f,
+       0.45f, HUD_TEXT_COLOR});
+  renderer->text_draw_calls.push_back(
+      {"t=" + std::to_string((int)(level_manager.elapsed_level_time_ms() / 1000.f)) +
+           "s",
+       HUD_TEXT_X, HUD_TEXT_Y + 72.f, 0.45f, HUD_TEXT_COLOR});
+}
+
+void WorldSystem::try_pickup_flower() {
+  if (!registry.flowers.has(flower_entity) || !registry.motions.has(flower_entity) ||
+      !registry.motions.has(player_entity)) {
+    return;
+  }
+
+  const vec2 player_pos = registry.motions.get(player_entity).position;
+  const vec2 flower_pos = registry.motions.get(flower_entity).position;
+  const vec2 diff = player_pos - flower_pos;
+  const float dist = sqrt(dot(diff, diff));
+
+  if (dist > FLOWER_PICKUP_RADIUS) {
+    return;
+  }
+
+  registry.remove_all_components_of(flower_entity);
+  load_next_level();
+}
+
+void WorldSystem::load_next_level() {
+  int next_level = current_level_number + 1;
+  std::string next_path = data_path() + "/levels/level" + std::to_string(next_level) + ".json";
+
+  LevelDefinition next_def;
+  if (!loadLevelFromFile(next_path, next_def)) {
+    show_end_screen();
+    return;
+  }
+
+  current_level_number = next_level;
+  active_level_path = next_path;
+  start_game();
+}
+
+void WorldSystem::spawn_enemy_from_request(const EnemySpawnRequest &request) {
+  Enemy enemy = make_enemy_from_type(request.etype);
+
+  Entity enemy_entity = createEnemy(request.position, ENEMY_SIZE, ENEMY_COLOR, enemy);
+
+  // basic velocity towrads player
+  if (registry.motions.has(enemy_entity) && registry.motions.has(player_entity)) {
+    Motion &enemy_motion = registry.motions.get(enemy_entity);
+    const Motion &player_motion = registry.motions.get(player_entity);
+    vec2 direction = player_motion.position - enemy_motion.position;
+    const float length = sqrt(dot(direction, direction));
+    direction /= length;
+    enemy_motion.velocity = direction * enemy.move_speed;
   }
 }

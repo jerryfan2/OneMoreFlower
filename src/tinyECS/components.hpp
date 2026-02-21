@@ -4,8 +4,27 @@
 #include <unordered_map>
 #include <vector>
 
-// Player component - marks an entity as the player
-struct Player {};
+
+struct Player {
+  int hp = 100;
+};
+
+struct Flower {};
+
+enum EnemyType {
+    WOLF,
+    MAMA_WOLF
+};
+
+struct Enemy {
+  EnemyType etype;
+  int max_hp = 10;
+  int current_hp = 10;
+  int damage = 5;
+  float move_speed = 100.f;
+  // other fields: speed, abilities, etc... 
+  std::string tag; // Tag for special abilities? we can loop over this and apply the "tag" ability every world step
+};
 
 // All data relevant to the shape and motion of entities
 struct Motion {
@@ -94,11 +113,7 @@ struct Mesh {
  */
 
 enum class TEXTURE_ASSET_ID {
-  // Player animation frames (blue invader)
-  PLAYER_1 = 0,
-  PLAYER_2 = PLAYER_1 + 1,
-  PLAYER_3 = PLAYER_2 + 1,
-  TEXTURE_COUNT = PLAYER_3 + 1
+  TEXTURE_COUNT = 0
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 

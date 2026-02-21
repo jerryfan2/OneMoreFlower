@@ -14,11 +14,13 @@ public:
   ComponentContainer<Motion> motions;
   ComponentContainer<Collision> collisions;
   ComponentContainer<Player> players;
+  ComponentContainer<Enemy> enemies;
   ComponentContainer<Mesh *> meshPtrs;
   ComponentContainer<RenderRequest> renderRequests;
   ComponentContainer<ScreenState> screenStates;
   ComponentContainer<DebugComponent> debugComponents;
   ComponentContainer<vec3> colors;
+  ComponentContainer<Flower> flowers;
   ComponentContainer<Animation> animations;
 
   // constructor that adds all containers for looping over them
@@ -27,11 +29,13 @@ public:
     registry_list.push_back(&motions);
     registry_list.push_back(&collisions);
     registry_list.push_back(&players);
+    registry_list.push_back(&enemies);
     registry_list.push_back(&meshPtrs);
     registry_list.push_back(&renderRequests);
     registry_list.push_back(&screenStates);
     registry_list.push_back(&debugComponents);
     registry_list.push_back(&colors);
+    registry_list.push_back(&flowers);
     registry_list.push_back(&animations);
   }
 

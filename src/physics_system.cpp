@@ -2,6 +2,10 @@
 #include "physics_system.hpp"
 #include "tinyECS/registry.hpp"
 
+#include "common.hpp"
+
+#include <algorithm>
+
 // Returns the local bounding coordinates scaled by the current size of the
 // entity
 vec2 get_bounding_box(const Motion &motion) {
@@ -31,6 +35,19 @@ void PhysicsSystem::step(float elapsed_ms) {
     float step_seconds = elapsed_ms / 1000.f;
     motion.position.x += motion.velocity.x * step_seconds;
     motion.position.y += motion.velocity.y * step_seconds;
+  }
+
+  if (!registry.players.entities.empty()) {
+	  Entity player_entity = registry.players.entities.front();
+      Motion& motion = registry.motions.get(player_entity);
+      const float half_w = motion.scale.x * 0.5f;
+      const float half_h = motion.scale.y * 0.5f;
+      motion.position.x =
+          std::clamp(motion.position.x, MAP_MARGIN + half_w,
+              WINDOW_WIDTH_PX - MAP_MARGIN - half_w);
+      motion.position.y =
+          std::clamp(motion.position.y, MAP_MARGIN + half_h,
+              WINDOW_HEIGHT_PX - MAP_MARGIN - half_h);
   }
 
   // Check for collisions between all moving entities
