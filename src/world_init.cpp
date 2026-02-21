@@ -32,6 +32,13 @@ Entity createPlayer(vec2 position, vec2 size, vec3 color) {
   return entity;
 }
 
+Entity createEnemy(vec2 position, vec2 size, vec3 color,
+                   const Enemy &enemy_data) {
+  Entity entity = createColoredRect(position, size, color);
+  registry.enemies.emplace(entity, enemy_data);
+  return entity;
+}
+
 Entity createButton(vec2 position, vec2 size, vec3 color) {
   return createColoredRect(position, size, color);
 }

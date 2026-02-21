@@ -9,6 +9,21 @@ struct Player {
   int hp = 100;
 };
 
+enum EnemyType {
+    WOLF,
+    MAMA_WOLF
+};
+
+struct Enemy {
+  EnemyType etype;
+  int max_hp = 10;
+  int current_hp = 10;
+  int damage = 5;
+  float move_speed = 100.f;
+  // other fields: speed, abilities, etc... 
+  std::string tag; // Tag for special abilities? we can loop over this and apply the "tag" ability every world step
+};
+
 // All data relevant to the shape and motion of entities
 struct Motion {
   vec2 position = {0, 0};

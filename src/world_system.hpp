@@ -8,6 +8,7 @@
 #include <random>
 #include <vector>
 
+#include "level_system.hpp"
 #include "render_system.hpp"
 
 enum class GameState {
@@ -59,6 +60,8 @@ private:
   void show_end_screen();
   void clear_world_entities();
   void update_player_movement();
+  void update_hud_text() const;
+  void spawn_enemy_from_request(const EnemySpawnRequest &request);
   bool is_point_in_start_button(vec2 point) const;
 
   // OpenGL window handle
@@ -72,6 +75,9 @@ private:
   Entity map_entity;
   Entity player_entity;
   Entity button_entity;
+  LevelDefinition active_level;
+  LevelManager level_manager;
+  std::string active_level_path;
   float play_time_ms = 0.f;
   vec2 start_button_center = {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.6f};
   vec2 start_button_size = {260.f, 90.f};

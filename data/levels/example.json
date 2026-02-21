@@ -1,0 +1,37 @@
+{
+  "level_id": 4,
+  "map_template": "wolf_den_map.json",
+  "points_of_interest": {
+    "flower_spawn": {"x": 120, "y": 450},
+    "portal_exit": {"x": 800, "y": 100}
+  },
+  "spawn_zones": [
+    {"name": "north_woods", "rect": {"x": 0, "y": 0, "w": 800, "h": 100}},
+    {"name": "den_entrance", "rect": {"x": 350, "y": 300, "w": 100, "h": 100}},
+    {"name": "map_perimeter", "type": "edge_only"}
+  ],
+  "waves": [
+    {
+      "id": "opening_wave",
+      "trigger": "start",
+      "enemies": [
+        {"type": "wolf", "count": 3, "zone": "north_woods", "interval_ms": 200}
+      ]
+    },
+    {
+      "id": "den_guard",
+      "trigger": "time",
+      "time_ms": 5000,
+      "enemies": [
+        {"type": "mama_wolf", "count": 1, "zone": "den_entrance"}
+      ]
+    },
+    {
+      "id": "boss_reinforcements",
+      "trigger": "boss_low_hp",
+      "enemies": [
+        {"type": "wolf", "count": 5, "zone": "den_entrance", "interval_ms": 120}
+      ]
+    }
+  ]
+}

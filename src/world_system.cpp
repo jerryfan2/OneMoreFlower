@@ -13,19 +13,43 @@ namespace {
 constexpr float MAP_MARGIN = 20.f;
 constexpr vec3 MAP_COLOR = {0.2f, 0.75f, 0.25f};
 constexpr vec3 PLAYER_COLOR = {0.1f, 0.25f, 0.9f};
+constexpr vec3 ENEMY_COLOR = {0.88f, 0.15f, 0.15f};
 constexpr vec3 START_BG_COLOR = {0.08f, 0.08f, 0.1f};
 constexpr vec3 END_BG_COLOR = {0.1f, 0.05f, 0.05f};
 constexpr vec3 BUTTON_COLOR = {0.95f, 0.95f, 0.95f};
 constexpr vec2 PLAYER_SIZE = {40.f, 40.f};
+constexpr vec2 ENEMY_SIZE = {34.f, 34.f};
 constexpr float HUD_TEXT_X = 20.f;
 constexpr float HUD_TEXT_Y = 40.f;
 constexpr float HUD_TEXT_SCALE = 0.5f;
 constexpr vec3 HUD_TEXT_COLOR = {1.f, 1.f, 1.f};
 constexpr float END_SCREEN_AFTER_MS = 10000.f;
+
+Enemy make_enemy_from_type(EnemyType etype) {
+  Enemy enemy;
+  enemy.etype = etype;
+
+  if (etype == EnemyType::WOLF) {
+    enemy.max_hp = 8;
+    enemy.current_hp = 8;
+    enemy.move_speed = 120.f;
+    enemy.damage = 5;
+    return enemy;
+  }
+  if (etype == EnemyType::MAMA_WOLF) {
+    enemy.max_hp = 40;
+    enemy.current_hp = 40;
+    enemy.move_speed = 80.f;
+    enemy.damage = 12;
+    return enemy;
+  }
+  return enemy;
+}
 }
 
 WorldSystem::WorldSystem() {
   rng = std::default_random_engine(std::random_device()());
+  active_level_path = data_path() + "/levels/level1.json";
 }
 
 WorldSystem::~WorldSystem() {
@@ -116,6 +140,13 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
                      "Playing: WASD move, mouse aims, survive for 30 seconds");
 
   play_time_ms += elapsed_ms_since_last_update;
+  level_manager.update(elapsed_ms_since_last_update);
+
+  EnemySpawnRequest spawn_request;
+  while (level_manager.pop_ready_spawn(spawn_request)) {
+    spawn_enemy_from_request(spawn_request);
+  }
+
   if (play_time_ms >= END_SCREEN_AFTER_MS) {
     show_end_screen();
     return true;
@@ -133,6 +164,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
                    WINDOW_HEIGHT_PX - MAP_MARGIN - half_h);
   }
 
+  update_hud_text();
   return true;
 }
 
@@ -201,12 +233,13 @@ void WorldSystem::start_game() {
   player_entity = createPlayer({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
                                PLAYER_SIZE, PLAYER_COLOR);
 
-  if (registry.players.has(player_entity)) {
-    const Player &player = registry.players.get(player_entity);
-    renderer->text_draw_calls.push_back(
-        {"HP: " + std::to_string(player.hp), HUD_TEXT_X, HUD_TEXT_Y,
-         HUD_TEXT_SCALE, HUD_TEXT_COLOR});
+  if (!loadLevelFromFile(active_level_path, active_level)) {
+    std::cout << "Failed to load level from file: " << active_level_path << std::endl;
+    return;
   }
+
+  level_manager.start_level(active_level);
+  update_hud_text();
 }
 
 void WorldSystem::update_player_movement() {
@@ -220,7 +253,45 @@ void WorldSystem::update_player_movement() {
   motion.velocity = {x_dir * PLAYER_SPEED, y_dir * PLAYER_SPEED};
 }
 
-void WorldSystem::handle_collisions() { registry.collisions.clear(); }
+void WorldSystem::handle_collisions() {
+  if (game_state != GameState::PLAYING || !registry.players.has(player_entity)) {
+    registry.collisions.clear();
+    return;
+  }
+
+  std::vector<Entity> enemies_to_remove;
+  Player &player = registry.players.get(player_entity);
+
+  for (uint i = 0; i < registry.collisions.components.size(); ++i) {
+    Entity entity_a = registry.collisions.entities[i];
+    Entity entity_b = registry.collisions.components[i].other;
+    if ((unsigned int)entity_a != (unsigned int)player_entity ||
+        !registry.enemies.has(entity_b)) {
+      continue;
+    }
+
+    const Enemy &enemy = registry.enemies.get(entity_b);
+    player.hp = std::max(0, player.hp - enemy.damage);
+    enemies_to_remove.push_back(entity_b);
+  }
+
+  // just remove for now
+  for (const Entity &enemy_entity : enemies_to_remove) {
+    if (!registry.enemies.has(enemy_entity)) {
+      continue;
+    }
+
+    const Enemy enemy_data = registry.enemies.get(enemy_entity);
+    level_manager.notify_enemy_killed(enemy_data.etype);
+    registry.remove_all_components_of(enemy_entity);
+  }
+
+  if (player.hp <= 0) {
+    show_end_screen();
+  }
+
+  registry.collisions.clear();
+}
 
 bool WorldSystem::is_over() const { return bool(glfwWindowShouldClose(window)); }
 
@@ -286,5 +357,44 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
       start_game();
     }
+  }
+}
+
+void WorldSystem::update_hud_text() const {
+  if (game_state != GameState::PLAYING || !registry.players.has(player_entity)) {
+    return;
+  }
+
+  const Player &player = registry.players.get(player_entity);
+  renderer->text_draw_calls.clear();
+  renderer->text_draw_calls.push_back(
+      {"HP: " + std::to_string(player.hp), HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
+       HUD_TEXT_COLOR});
+  renderer->text_draw_calls.push_back({"Enemies: " +
+                                           std::to_string(registry.enemies.size()),
+                                       HUD_TEXT_X, HUD_TEXT_Y + 24.f, 0.45f,
+                                       HUD_TEXT_COLOR});
+  renderer->text_draw_calls.push_back(
+      {"Level: " + level_manager.level_name(), HUD_TEXT_X, HUD_TEXT_Y + 48.f,
+       0.45f, HUD_TEXT_COLOR});
+  renderer->text_draw_calls.push_back(
+      {"t=" + std::to_string((int)(level_manager.elapsed_level_time_ms() / 1000.f)) +
+           "s",
+       HUD_TEXT_X, HUD_TEXT_Y + 72.f, 0.45f, HUD_TEXT_COLOR});
+}
+
+void WorldSystem::spawn_enemy_from_request(const EnemySpawnRequest &request) {
+  Enemy enemy = make_enemy_from_type(request.etype);
+
+  Entity enemy_entity = createEnemy(request.position, ENEMY_SIZE, ENEMY_COLOR, enemy);
+
+  // basic velocity towrads player
+  if (registry.motions.has(enemy_entity) && registry.motions.has(player_entity)) {
+    Motion &enemy_motion = registry.motions.get(enemy_entity);
+    const Motion &player_motion = registry.motions.get(player_entity);
+    vec2 direction = player_motion.position - enemy_motion.position;
+    const float length = sqrt(dot(direction, direction));
+    direction /= length;
+    enemy_motion.velocity = direction * enemy.move_speed;
   }
 }
