@@ -17,6 +17,10 @@ constexpr vec3 START_BG_COLOR = {0.08f, 0.08f, 0.1f};
 constexpr vec3 END_BG_COLOR = {0.1f, 0.05f, 0.05f};
 constexpr vec3 BUTTON_COLOR = {0.95f, 0.95f, 0.95f};
 constexpr vec2 PLAYER_SIZE = {40.f, 40.f};
+constexpr float HUD_TEXT_X = 20.f;
+constexpr float HUD_TEXT_Y = 40.f;
+constexpr float HUD_TEXT_SCALE = 0.5f;
+constexpr vec3 HUD_TEXT_COLOR = {1.f, 1.f, 1.f};
 constexpr float END_SCREEN_AFTER_MS = 10000.f;
 }
 
@@ -196,6 +200,13 @@ void WorldSystem::start_game() {
 
   player_entity = createPlayer({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
                                PLAYER_SIZE, PLAYER_COLOR);
+
+  if (registry.players.has(player_entity)) {
+    const Player &player = registry.players.get(player_entity);
+    renderer->text_draw_calls.push_back(
+        {"HP: " + std::to_string(player.hp), HUD_TEXT_X, HUD_TEXT_Y,
+         HUD_TEXT_SCALE, HUD_TEXT_COLOR});
+  }
 }
 
 void WorldSystem::update_player_movement() {

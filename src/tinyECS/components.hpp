@@ -4,8 +4,10 @@
 #include <unordered_map>
 #include <vector>
 
-// Player component - marks an entity as the player
-struct Player {};
+
+struct Player {
+  int hp = 100;
+};
 
 // All data relevant to the shape and motion of entities
 struct Motion {
