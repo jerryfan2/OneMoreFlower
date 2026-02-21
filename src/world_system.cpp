@@ -10,23 +10,6 @@
 #include <iostream>
 
 namespace {
-constexpr float MAP_MARGIN = 20.f;
-constexpr vec3 MAP_COLOR = {0.2f, 0.75f, 0.25f};
-constexpr vec3 PLAYER_COLOR = {0.1f, 0.25f, 0.9f};
-constexpr vec3 ENEMY_COLOR = {0.88f, 0.15f, 0.15f};
-constexpr vec3 START_BG_COLOR = {0.08f, 0.08f, 0.1f};
-constexpr vec3 END_BG_COLOR = {0.1f, 0.05f, 0.05f};
-constexpr vec3 BUTTON_COLOR = {0.95f, 0.95f, 0.95f};
-constexpr vec2 PLAYER_SIZE = {40.f, 40.f};
-constexpr vec2 ENEMY_SIZE = {34.f, 34.f};
-constexpr vec3 FLOWER_COLOR = {1.0f, 0.85f, 0.0f};
-constexpr vec2 FLOWER_SIZE = {30.f, 30.f};
-constexpr float FLOWER_PICKUP_RADIUS = 60.f;
-constexpr float HUD_TEXT_X = 20.f;
-constexpr float HUD_TEXT_Y = 40.f;
-constexpr float HUD_TEXT_SCALE = 0.5f;
-constexpr vec3 HUD_TEXT_COLOR = {1.f, 1.f, 1.f};
-
 Enemy make_enemy_from_type(EnemyType etype) {
   Enemy enemy;
   enemy.etype = etype;
@@ -145,18 +128,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   EnemySpawnRequest spawn_request;
   while (level_manager.pop_ready_spawn(spawn_request)) {
     spawn_enemy_from_request(spawn_request);
-  }
-
-  if (!registry.players.entities.empty() && registry.motions.has(player_entity)) {
-    Motion &motion = registry.motions.get(player_entity);
-    const float half_w = motion.scale.x * 0.5f;
-    const float half_h = motion.scale.y * 0.5f;
-    motion.position.x =
-        std::clamp(motion.position.x, MAP_MARGIN + half_w,
-                   WINDOW_WIDTH_PX - MAP_MARGIN - half_w);
-    motion.position.y =
-        std::clamp(motion.position.y, MAP_MARGIN + half_h,
-                   WINDOW_HEIGHT_PX - MAP_MARGIN - half_h);
   }
 
   update_hud_text();
