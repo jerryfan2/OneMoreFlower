@@ -82,7 +82,10 @@ public:
   // Draw all entities
   void draw();
 
+  // Create projection matrix. With no args, uses full window (for HUD/screen-space).
+  // With camera_center, the view is centered on that world position (for following the player).
   mat3 createProjectionMatrix();
+  mat3 createProjectionMatrix(vec2 camera_center);
 
   Entity get_screen_state_entity() { return screen_state_entity; }
 

@@ -221,7 +221,14 @@ void RenderSystem::draw()
 							  // sprites back to front
 	gl_has_errors();
 
-	mat3 projection_2D = createProjectionMatrix();
+	vec2 camera_center(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f);
+	if (!registry.players.entities.empty()) {
+		Entity player_entity = registry.players.entities.front();
+		if (registry.motions.has(player_entity)) {
+			camera_center = registry.motions.get(player_entity).position;
+		}
+	}
+	mat3 projection_2D = createProjectionMatrix(camera_center);
 
 	// draw all entities with a render request to the frame buffer
 	for (Entity entity : registry.renderRequests.entities)
@@ -250,11 +257,15 @@ void RenderSystem::draw()
 
 mat3 RenderSystem::createProjectionMatrix()
 {
-	// fake projection matrix, scaled to window coordinates
-	float left   = 0.f;
-	float top    = 0.f;
-	float right  = (float) WINDOW_WIDTH_PX;
-	float bottom = (float) WINDOW_HEIGHT_PX;
+	return createProjectionMatrix(vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f));
+}
+
+mat3 RenderSystem::createProjectionMatrix(vec2 camera_center)
+{
+	float left   = camera_center.x - (float)WINDOW_WIDTH_PX * 0.5f;
+	float right  = camera_center.x + (float)WINDOW_WIDTH_PX * 0.5f;
+	float top    = camera_center.y - (float)WINDOW_HEIGHT_PX * 0.5f;
+	float bottom = camera_center.y + (float)WINDOW_HEIGHT_PX * 0.5f;
 
 	float sx = 2.f / (right - left);
 	float sy = 2.f / (top - bottom);
