@@ -250,9 +250,16 @@ void WorldSystem::update_player_movement() {
   }
 
   Motion &motion = registry.motions.get(player_entity);
-  const float x_dir = (movement_keys[3] ? 1.f : 0.f) - (movement_keys[2] ? 1.f : 0.f);
-  const float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
-  motion.velocity = {x_dir * PLAYER_SPEED, y_dir * PLAYER_SPEED};
+  float x_dir = (movement_keys[3] ? 1.f : 0.f) - (movement_keys[2] ? 1.f : 0.f);
+  float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
+
+  vec2 dir_vec = { x_dir, y_dir };
+
+  if (glm::length(dir_vec) > 0.f) {
+	  dir_vec = glm::normalize(dir_vec);
+  }
+
+  motion.velocity = dir_vec * PLAYER_SPEED;
 }
 
 void WorldSystem::handle_collisions() {
