@@ -20,6 +20,7 @@ public:
   ComponentContainer<ScreenState> screenStates;
   ComponentContainer<DebugComponent> debugComponents;
   ComponentContainer<vec3> colors;
+  ComponentContainer<Flower> flowers;
   ComponentContainer<Animation> animations;
 
   // constructor that adds all containers for looping over them
@@ -34,6 +35,7 @@ public:
     registry_list.push_back(&screenStates);
     registry_list.push_back(&debugComponents);
     registry_list.push_back(&colors);
+    registry_list.push_back(&flowers);
     registry_list.push_back(&animations);
   }
 

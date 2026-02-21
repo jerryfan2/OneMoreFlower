@@ -9,6 +9,8 @@ struct Player {
   int hp = 100;
 };
 
+struct Flower {};
+
 enum EnemyType {
     WOLF,
     MAMA_WOLF

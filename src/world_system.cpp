@@ -19,11 +19,13 @@ constexpr vec3 END_BG_COLOR = {0.1f, 0.05f, 0.05f};
 constexpr vec3 BUTTON_COLOR = {0.95f, 0.95f, 0.95f};
 constexpr vec2 PLAYER_SIZE = {40.f, 40.f};
 constexpr vec2 ENEMY_SIZE = {34.f, 34.f};
+constexpr vec3 FLOWER_COLOR = {1.0f, 0.85f, 0.0f};
+constexpr vec2 FLOWER_SIZE = {30.f, 30.f};
+constexpr float FLOWER_PICKUP_RADIUS = 60.f;
 constexpr float HUD_TEXT_X = 20.f;
 constexpr float HUD_TEXT_Y = 40.f;
 constexpr float HUD_TEXT_SCALE = 0.5f;
 constexpr vec3 HUD_TEXT_COLOR = {1.f, 1.f, 1.f};
-constexpr float END_SCREEN_AFTER_MS = 10000.f;
 
 Enemy make_enemy_from_type(EnemyType etype) {
   Enemy enemy;
@@ -145,11 +147,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     spawn_enemy_from_request(spawn_request);
   }
 
-  if (play_time_ms >= END_SCREEN_AFTER_MS) {
-    show_end_screen();
-    return true;
-  }
-
   if (!registry.players.entities.empty() && registry.motions.has(player_entity)) {
     Motion &motion = registry.motions.get(player_entity);
     const float half_w = motion.scale.x * 0.5f;
@@ -212,7 +209,7 @@ void WorldSystem::show_end_screen() {
   createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
             {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, END_BG_COLOR);
   renderer->text_draw_calls.push_back({"Game Over", WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f, 0.7f, {0.7f, 0.7f, 0.7f}});
-  
+
 }
 
 void WorldSystem::start_game() {
@@ -237,6 +234,13 @@ void WorldSystem::start_game() {
   }
 
   level_manager.start_level(active_level);
+
+  // spawn flower at the level's flower_spawn point of interest
+  auto flower_it = active_level.points_of_interest.find("flower_spawn");
+  if (flower_it != active_level.points_of_interest.end()) {
+    flower_entity = createFlower(flower_it->second, FLOWER_SIZE, FLOWER_COLOR);
+  }
+
   update_hud_text();
 }
 
@@ -302,12 +306,20 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
   if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-    if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN)
+    if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN) {
+      current_level_number = 1;
+      active_level_path = data_path() + "/levels/level1.json";
       start_game();
+    }
     return;
   }
 
   if (game_state != GameState::PLAYING) {
+    return;
+  }
+
+  if (key == GLFW_KEY_E && action == GLFW_PRESS) {
+    try_pickup_flower();
     return;
   }
 
@@ -353,6 +365,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
 
   if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN) {
     if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
+      current_level_number = 1;
+      active_level_path = data_path() + "/levels/level1.json";
       start_game();
     }
   }
@@ -379,6 +393,40 @@ void WorldSystem::update_hud_text() const {
       {"t=" + std::to_string((int)(level_manager.elapsed_level_time_ms() / 1000.f)) +
            "s",
        HUD_TEXT_X, HUD_TEXT_Y + 72.f, 0.45f, HUD_TEXT_COLOR});
+}
+
+void WorldSystem::try_pickup_flower() {
+  if (!registry.flowers.has(flower_entity) || !registry.motions.has(flower_entity) ||
+      !registry.motions.has(player_entity)) {
+    return;
+  }
+
+  const vec2 player_pos = registry.motions.get(player_entity).position;
+  const vec2 flower_pos = registry.motions.get(flower_entity).position;
+  const vec2 diff = player_pos - flower_pos;
+  const float dist = sqrt(dot(diff, diff));
+
+  if (dist > FLOWER_PICKUP_RADIUS) {
+    return;
+  }
+
+  registry.remove_all_components_of(flower_entity);
+  load_next_level();
+}
+
+void WorldSystem::load_next_level() {
+  int next_level = current_level_number + 1;
+  std::string next_path = data_path() + "/levels/level" + std::to_string(next_level) + ".json";
+
+  LevelDefinition next_def;
+  if (!loadLevelFromFile(next_path, next_def)) {
+    show_end_screen();
+    return;
+  }
+
+  current_level_number = next_level;
+  active_level_path = next_path;
+  start_game();
 }
 
 void WorldSystem::spawn_enemy_from_request(const EnemySpawnRequest &request) {

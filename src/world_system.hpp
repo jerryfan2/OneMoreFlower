@@ -62,6 +62,8 @@ private:
   void update_player_movement();
   void update_hud_text() const;
   void spawn_enemy_from_request(const EnemySpawnRequest &request);
+  void try_pickup_flower();
+  void load_next_level();
   bool is_point_in_start_button(vec2 point) const;
 
   // OpenGL window handle
@@ -74,7 +76,9 @@ private:
   // gameplay entities
   Entity map_entity;
   Entity player_entity;
+  Entity flower_entity;
   Entity button_entity;
+  int current_level_number = 1;
   LevelDefinition active_level;
   LevelManager level_manager;
   std::string active_level_path;

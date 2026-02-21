@@ -39,6 +39,12 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   return entity;
 }
 
+Entity createFlower(vec2 position, vec2 size, vec3 color) {
+  Entity entity = createColoredRect(position, size, color);
+  registry.flowers.emplace(entity);
+  return entity;
+}
+
 Entity createButton(vec2 position, vec2 size, vec3 color) {
   return createColoredRect(position, size, color);
 }
