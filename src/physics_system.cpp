@@ -43,11 +43,11 @@ void PhysicsSystem::step(float elapsed_ms) {
       const float half_w = motion.scale.x * 0.5f;
       const float half_h = motion.scale.y * 0.5f;
       motion.position.x =
-          std::clamp(motion.position.x, MAP_MARGIN + half_w,
-              WINDOW_WIDTH_PX - MAP_MARGIN - half_w);
+          std::clamp(motion.position.x, half_w,
+              MAP_WIDTH_PX - half_w);
       motion.position.y =
-          std::clamp(motion.position.y, MAP_MARGIN + half_h,
-              WINDOW_HEIGHT_PX - MAP_MARGIN - half_h);
+          std::clamp(motion.position.y, half_h,
+              MAP_HEIGHT_PX - half_h);
   }
 
   // Check for collisions between all moving entities

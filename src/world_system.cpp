@@ -8,6 +8,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <queue>
 
 namespace {
 Enemy make_enemy_from_type(EnemyType etype) {
@@ -191,12 +192,12 @@ void WorldSystem::start_game() {
   movement_keys = {false, false, false, false};
 
   map_entity = createMap(
-      {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
-      {(float)WINDOW_WIDTH_PX - (2.f * MAP_MARGIN),
-       (float)WINDOW_HEIGHT_PX - (2.f * MAP_MARGIN)},
+      {MAP_WIDTH_PX * 0.5f, MAP_HEIGHT_PX * 0.5f},
+      {(float)MAP_WIDTH_PX,
+       (float)MAP_HEIGHT_PX},
       MAP_COLOR);
 
-  player_entity = createPlayer({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
+  player_entity = createPlayer(PLAYER_SPAWN_POSITION,
                                PLAYER_SIZE, PLAYER_COLOR);
 
   if (!loadLevelFromFile(active_level_path, active_level)) {

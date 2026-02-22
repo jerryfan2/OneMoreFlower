@@ -135,17 +135,17 @@ vec2 LevelManager::random_point_in_rect(const SpawnRect &rect) {
 
 vec2 LevelManager::random_point_on_map_edge() {
   std::uniform_int_distribution<int> edge_dist(0, 3);
-  std::uniform_real_distribution<float> x_dist(0.f, (float)WINDOW_WIDTH_PX);
-  std::uniform_real_distribution<float> y_dist(0.f, (float)WINDOW_HEIGHT_PX);
+  std::uniform_real_distribution<float> x_dist(0.f, (float)MAP_WIDTH_PX);
+  std::uniform_real_distribution<float> y_dist(0.f, (float)MAP_HEIGHT_PX);
 
   const int edge = edge_dist(rng);
   if (edge == 0)
     return {x_dist(rng), 0.f};
   if (edge == 1)
-    return {x_dist(rng), (float)WINDOW_HEIGHT_PX};
+    return {x_dist(rng), (float)MAP_HEIGHT_PX};
   if (edge == 2)
     return {0.f, y_dist(rng)};
-  return {(float)WINDOW_WIDTH_PX, y_dist(rng)};
+  return {(float)MAP_WIDTH_PX, y_dist(rng)};
 }
 
 const SpawnZone *LevelManager::find_zone(const std::string &zone_name) const {

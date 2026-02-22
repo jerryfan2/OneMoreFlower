@@ -44,6 +44,10 @@ public:
   // should the game be over ?
   bool is_over() const;
 
+  bool find_path(std::vector<ivec2>& path, ivec2 start, ivec2 end) const;
+
+  bool is_walkable(ivec2 tile) const;
+
 private:
   float mouse_pos_x = 0.0f;
   float mouse_pos_y = 0.0f;
@@ -89,4 +93,6 @@ private:
   // C++ random number generator
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist; // number between 0..1
+
+  std::vector<ivec2> get_neighbours(ivec2 pos_tile) const;
 };

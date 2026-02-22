@@ -6,7 +6,7 @@
   },
   "spawn_zones": [
     {"name": "north", "rect": {"x": 0, "y": 0, "w": 800, "h": 100}},
-    {"name": "south", "rect": {"x": 0, "y": 500, "w": 800, "h": 100}}
+    {"name": "south", "rect": {"x": 0, "y": 700, "w": 800, "h": 100}}
   ],
   "waves": [
     {

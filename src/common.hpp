@@ -49,7 +49,6 @@ inline std::string font_path(const std::string &name) {
 const int WINDOW_WIDTH_PX = 840;
 const int WINDOW_HEIGHT_PX = 600;
 
-constexpr float MAP_MARGIN = 20.f;
 constexpr vec3 MAP_COLOR = { 0.2f, 0.75f, 0.25f };
 constexpr vec3 PLAYER_COLOR = { 0.1f, 0.25f, 0.9f };
 constexpr vec3 ENEMY_COLOR = { 0.88f, 0.15f, 0.15f };
@@ -65,6 +64,16 @@ constexpr float HUD_TEXT_X = 20.f;
 constexpr float HUD_TEXT_Y = 40.f;
 constexpr float HUD_TEXT_SCALE = 0.5f;
 constexpr vec3 HUD_TEXT_COLOR = { 1.f, 1.f, 1.f };
+
+const int MAP_WIDTH_TILES = 25;
+const int MAP_HEIGHT_TILES = 20;
+
+const int GRID_CELL_PX = (int)PLAYER_SIZE.x;
+
+const int MAP_WIDTH_PX = MAP_WIDTH_TILES * GRID_CELL_PX;
+const int MAP_HEIGHT_PX = MAP_HEIGHT_TILES * GRID_CELL_PX;
+
+const vec2 PLAYER_SPAWN_POSITION = { MAP_WIDTH_PX * 0.5f, MAP_HEIGHT_PX * 0.5f };
 
 
 // Player constants
