@@ -68,10 +68,10 @@ constexpr vec3 HUD_TEXT_COLOR = { 1.f, 1.f, 1.f };
 const int MAP_WIDTH_TILES = 25;
 const int MAP_HEIGHT_TILES = 20;
 
-const int GRID_CELL_PX = (int)PLAYER_SIZE.x;
+const int GRID_CELL_SIZE = (int)PLAYER_SIZE.x; // player x and y size are the same and fit in a grid cell
 
-const int MAP_WIDTH_PX = MAP_WIDTH_TILES * GRID_CELL_PX;
-const int MAP_HEIGHT_PX = MAP_HEIGHT_TILES * GRID_CELL_PX;
+const int MAP_WIDTH_PX = MAP_WIDTH_TILES * GRID_CELL_SIZE;
+const int MAP_HEIGHT_PX = MAP_HEIGHT_TILES * GRID_CELL_SIZE;
 
 const vec2 PLAYER_SPAWN_POSITION = { MAP_WIDTH_PX * 0.5f, MAP_HEIGHT_PX * 0.5f };
 
@@ -99,3 +99,14 @@ struct Transform {
 };
 
 bool gl_has_errors();
+
+inline ivec2 get_grid_position_from_world(vec2 world_position) {
+    return { (int)(world_position.x / GRID_CELL_SIZE),
+            (int)(world_position.y / GRID_CELL_SIZE) };
+}
+
+// returns centre of grid cell
+inline vec2 get_world_position_from_grid(ivec2 grid_position) {
+    return { grid_position.x * GRID_CELL_SIZE + GRID_CELL_SIZE * 0.5f,
+            grid_position.y * GRID_CELL_SIZE + GRID_CELL_SIZE * 0.5f };
+}
