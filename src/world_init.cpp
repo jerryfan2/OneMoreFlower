@@ -4,6 +4,23 @@
 #include "tinyECS/registry.hpp"
 #include <iostream>
 
+struct EnemySpriteConfig {
+    TEXTURE_ASSET_ID texture;
+    int total_rows;
+    int total_cols;
+    int frame_count;
+    float frame_time_ms;
+};
+
+static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
+    switch (etype) {
+        case EnemyType::BOAR:
+            return { TEXTURE_ASSET_ID::BOAR_WALK, 4, 6, 6, 120.f };
+        default:
+            return { TEXTURE_ASSET_ID::BOAR_WALK, 4, 6, 6, 120.f };
+    }
+}
+
 static Entity createColoredRect(vec2 position, vec2 scale, vec3 color) {
   Entity entity = Entity();
 
@@ -56,9 +73,33 @@ Entity createPlayer(vec2 position, vec2 size) {
 
 Entity createEnemy(vec2 position, vec2 size, vec3 color,
                    const Enemy &enemy_data) {
-  Entity entity = createColoredRect(position, size, color);
+  Entity entity = Entity();
+
+  EnemySpriteConfig cfg = get_enemy_sprite_config(enemy_data.etype);
+
+  registry.renderRequests.insert(
+      entity, {cfg.texture, EFFECT_ASSET_ID::TEXTURED,
+               GEOMETRY_BUFFER_ID::SPRITE});
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0, 0};
+  motion.position = position;
+  motion.scale = size;
+
+  registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
+
   registry.enemies.emplace(entity, enemy_data);
-  
+
+  SpriteSheet &ss = registry.spriteSheets.emplace(entity);
+  ss.total_rows = cfg.total_rows;
+  ss.total_cols = cfg.total_cols;
+  ss.row = 0;
+  ss.col = 0;
+  ss.frame_count = cfg.frame_count;
+  ss.frame_time_ms = cfg.frame_time_ms;
+  ss.loop = true;
+
   return entity;
 }
 

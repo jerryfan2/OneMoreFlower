@@ -105,6 +105,7 @@ public:
   
   void loadTilesetTextures();
   void loadPlayerTexture();
+  void loadEnemyTextures();
   GLuint loadTextureFromFile(const std::string& path);
 
 private:
