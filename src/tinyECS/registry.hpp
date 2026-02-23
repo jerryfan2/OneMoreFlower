@@ -22,6 +22,7 @@ public:
   ComponentContainer<vec3> colors;
   ComponentContainer<Flower> flowers;
   ComponentContainer<Animation> animations;
+  ComponentContainer<SpriteSheet> spriteSheets;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -37,6 +38,7 @@ public:
     registry_list.push_back(&colors);
     registry_list.push_back(&flowers);
     registry_list.push_back(&animations);
+    registry_list.push_back(&spriteSheets);
   }
 
   void clear_all_components() {

@@ -30,8 +30,8 @@ Entity createPlayer(vec2 position, vec2 size) {
   Entity entity = Entity();
 
   registry.renderRequests.insert(
-      entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT, EFFECT_ASSET_ID::EGG,
-               GEOMETRY_BUFFER_ID::DEBUG_LINE});
+      entity, {TEXTURE_ASSET_ID::PLAYER_WALK, EFFECT_ASSET_ID::TEXTURED,
+               GEOMETRY_BUFFER_ID::SPRITE});
 
   Motion &motion = registry.motions.emplace(entity);
   motion.angle = 0.f;
@@ -42,6 +42,15 @@ Entity createPlayer(vec2 position, vec2 size) {
   registry.colors.emplace(entity, PLAYER_COLOR);
 
   registry.players.emplace(entity);
+
+  SpriteSheet &ss = registry.spriteSheets.emplace(entity);
+  ss.total_rows = 4;
+  ss.total_cols = 6;
+  ss.row = 0;
+  ss.col = 0;
+  ss.frame_count = 6;
+  ss.frame_time_ms = 100.f;
+
   return entity;
 }
 

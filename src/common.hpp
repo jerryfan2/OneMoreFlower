@@ -56,12 +56,12 @@ const int WINDOW_WIDTH_PX = 840;
 const int WINDOW_HEIGHT_PX = 600;
 
 constexpr vec3 MAP_COLOR = { 0.2f, 0.75f, 0.25f };
-constexpr vec3 PLAYER_COLOR = { 0.1f, 0.25f, 0.9f };
+constexpr vec3 PLAYER_COLOR = { 1.0f, 1.0f, 1.0f };
 constexpr vec3 ENEMY_COLOR = { 0.88f, 0.15f, 0.15f };
 constexpr vec3 START_BG_COLOR = { 0.08f, 0.08f, 0.1f };
 constexpr vec3 END_BG_COLOR = { 0.1f, 0.05f, 0.05f };
 constexpr vec3 BUTTON_COLOR = { 0.95f, 0.95f, 0.95f };
-constexpr vec2 PLAYER_SIZE = { 16.f, 16.f };
+constexpr vec2 PLAYER_SIZE = { 48.f, 48.f };
 constexpr vec2 ENEMY_SIZE = { 16.f, 16.f };
 constexpr float CAMERA_ZOOM = 3.0f;
 constexpr vec3 FLOWER_COLOR = { 1.0f, 0.85f, 0.0f };

@@ -206,6 +206,24 @@ void WorldSystem::update_player_movement() {
 
   if (glm::length(dir_vec) > 0.f) {
 	  dir_vec = glm::normalize(dir_vec);
+    
+    if (registry.spriteSheets.has(player_entity)) {
+      SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+      if (abs(x_dir) > abs(y_dir)) {
+        if (x_dir > 0) ss.row = 2;
+        else ss.row = 1;
+      } else {
+        if (y_dir > 0) ss.row = 0;
+        else ss.row = 3;
+      }
+      ss.frame_count = 6;
+    }
+  } else {
+    if (registry.spriteSheets.has(player_entity)) {
+      SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+      ss.col = 0;
+      ss.frame_count = 1;
+    }
   }
 
   motion.velocity = dir_vec * PLAYER_SPEED;

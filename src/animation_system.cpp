@@ -37,6 +37,16 @@ void AnimationSystem::step(float elapsed_ms) {
     }
   };
 
+  for (Entity &e : registry.spriteSheets.entities) {
+    SpriteSheet &ss = registry.spriteSheets.get(e);
+    ss.elapsed_time_ms += elapsed_ms;
+
+    if (ss.elapsed_time_ms >= ss.frame_time_ms) {
+      ss.elapsed_time_ms -= ss.frame_time_ms;
+      ss.col = (ss.col + 1) % ss.frame_count;
+    }
+  }
+
   for (Entity e : entities_to_remove) {
     registry.remove_all_components_of(e);
   };

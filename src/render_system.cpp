@@ -70,6 +70,19 @@ void RenderSystem::drawTexturedMesh(Entity entity,
 
 		glBindTexture(GL_TEXTURE_2D, texture_id);
 		gl_has_errors();
+
+		vec2 uv_offset = {0.f, 0.f};
+		vec2 uv_scale = {1.f, 1.f};
+		if (registry.spriteSheets.has(entity)) {
+			SpriteSheet &ss = registry.spriteSheets.get(entity);
+			uv_scale = {1.f / (float)ss.total_cols, 1.f / (float)ss.total_rows};
+			uv_offset = {(float)ss.col / (float)ss.total_cols, (float)ss.row / (float)ss.total_rows};
+		}
+		
+		GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
+		GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
+		if (uv_offset_loc >= 0) glUniform2fv(uv_offset_loc, 1, (float *)&uv_offset);
+		if (uv_scale_loc >= 0) glUniform2fv(uv_scale_loc, 1, (float *)&uv_scale);
 	}
 	// .obj entities
 	else if (render_request.used_effect == EFFECT_ASSET_ID::CHICKEN || render_request.used_effect == EFFECT_ASSET_ID::EGG)
@@ -393,6 +406,11 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3& projection) {
 	GLuint program = effects[(GLuint)EFFECT_ASSET_ID::TEXTURED];
 	glUseProgram(program);
 	gl_has_errors();
+
+	GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
+	GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
+	if (uv_offset_loc >= 0) glUniform2f(uv_offset_loc, 0.f, 0.f);
+	if (uv_scale_loc >= 0) glUniform2f(uv_scale_loc, 1.f, 1.f);
 	
 	glBindVertexArray(tile_vao);
 	glBindBuffer(GL_ARRAY_BUFFER, tile_vbo);

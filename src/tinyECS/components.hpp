@@ -117,7 +117,8 @@ enum class TEXTURE_ASSET_ID {
   TILESET_STAIRS_GRASS = TILESET_FOREST + 1,
   TILESET_OBJECTS = TILESET_STAIRS_GRASS + 1,
   PLAYER_IDLE = TILESET_OBJECTS + 1,
-  TEXTURE_COUNT = PLAYER_IDLE + 1
+  PLAYER_WALK = PLAYER_IDLE + 1,
+  TEXTURE_COUNT = PLAYER_WALK + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -153,4 +154,14 @@ struct Animation {
   float frame_time_ms = 200.f;
   float elapsed_time_ms = 0.f;
   bool loop = false;
+};
+
+struct SpriteSheet {
+  int total_rows = 1;
+  int total_cols = 1;
+  int row = 0;
+  int col = 0;
+  int frame_count = 1;
+  float frame_time_ms = 100.f;
+  float elapsed_time_ms = 0.f;
 };
