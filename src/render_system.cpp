@@ -262,10 +262,22 @@ mat3 RenderSystem::createProjectionMatrix()
 
 mat3 RenderSystem::createProjectionMatrix(vec2 camera_center)
 {
-	float left   = camera_center.x - (float)WINDOW_WIDTH_PX * 0.5f;
-	float right  = camera_center.x + (float)WINDOW_WIDTH_PX * 0.5f;
-	float top    = camera_center.y - (float)WINDOW_HEIGHT_PX * 0.5f;
-	float bottom = camera_center.y + (float)WINDOW_HEIGHT_PX * 0.5f;
+	float half_w = (float)WINDOW_WIDTH_PX * 0.5f;
+	float half_h = (float)WINDOW_HEIGHT_PX * 0.5f;
+
+	float map_min_x = 0.f;
+	float map_max_x = (float)MAP_WIDTH_TILES * GRID_CELL_SIZE;
+	float map_min_y = 0.f;
+	float map_max_y = (float)MAP_HEIGHT_TILES * GRID_CELL_SIZE;
+
+	// at least half a screen of the map should be visible in each direction
+	float clamped_x = std::clamp(camera_center.x, map_min_x + half_w, map_max_x - half_w);
+	float clamped_y = std::clamp(camera_center.y, map_min_y + half_h, map_max_y - half_h);
+
+	float left = clamped_x - half_w;
+	float right = clamped_x + half_w;
+	float top = clamped_y - half_h;
+	float bottom = clamped_y + half_h;
 
 	float sx = 2.f / (right - left);
 	float sy = 2.f / (top - bottom);
