@@ -22,3 +22,13 @@ make
 # Run the game
 ./one_more_flower
 ```
+
+## Controls
+
+- W / A / S / D - Move player
+- Mouse - Aim
+- Left Click - Attack
+- E - Pick up flower
+- R - Restart game
+- F - Toggle FPS counter on screen
+- Escape - Quit

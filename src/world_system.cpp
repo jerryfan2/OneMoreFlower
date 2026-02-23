@@ -119,6 +119,16 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   play_time_ms += elapsed_ms_since_last_update;
 
+  if (elapsed_ms_since_last_update > 0.f) {
+    fps_accum_ms += elapsed_ms_since_last_update;
+    fps_frame_count++;
+    if (fps_accum_ms >= 500.f) {
+      fps_display = fps_frame_count * 1000.f / fps_accum_ms;
+      fps_accum_ms = 0.f;
+      fps_frame_count = 0;
+    }
+  }
+
   update_player_state(elapsed_ms_since_last_update);
 
   update_hud_text();
@@ -363,6 +373,11 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (key == GLFW_KEY_F && action == GLFW_PRESS) {
+    show_fps = !show_fps;
+    return;
+  }
+
   if (game_state != GameState::PLAYING) {
     return;
   }
@@ -446,6 +461,12 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {"t=" + std::to_string((int)(play_time_ms / 1000.f)) + "s",
        HUD_TEXT_X, HUD_TEXT_Y + 48.f, 0.45f, HUD_TEXT_COLOR});
+
+  if (show_fps) {
+    std::string fps_str = "FPS: " + std::to_string((int)fps_display);
+    renderer->text_draw_calls.push_back(
+        {fps_str, WINDOW_WIDTH_PX - 120.f, HUD_TEXT_Y, 0.45f, {1.f, 1.f, 0.f}});
+  }
 }
 
 void WorldSystem::try_pickup_flower() {
