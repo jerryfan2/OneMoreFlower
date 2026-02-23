@@ -36,24 +36,17 @@ static bool point_in_ellipse(vec2 point, vec2 center, float half_w, float half_h
 }
 
 static bool rect_ellipse_collision(vec2 rect_center, vec2 rect_half, vec2 ellipse_center, float half_w, float half_h) {
-  vec2 corners[4] = {
-    {rect_center.x - rect_half.x, rect_center.y - rect_half.y},
-    {rect_center.x + rect_half.x, rect_center.y - rect_half.y},
-    {rect_center.x - rect_half.x, rect_center.y + rect_half.y},
-    {rect_center.x + rect_half.x, rect_center.y + rect_half.y}
-  };
+  vec2 rel_rect_center = rect_center - ellipse_center;
   
-  for (int i = 0; i < 4; i++) {
-    if (point_in_ellipse(corners[i], ellipse_center, half_w, half_h)) {
-      return true;
-    }
-  }
+  float low_x = (rel_rect_center.x - rect_half.x) / half_w;
+  float high_x = (rel_rect_center.x + rect_half.x) / half_w;
+  float low_y = (rel_rect_center.y - rect_half.y) / half_h;
+  float high_y = (rel_rect_center.y + rect_half.y) / half_h;
   
-  if (point_in_ellipse(rect_center, ellipse_center, half_w, half_h)) {
-    return true;
-  }
+  float closest_x = std::clamp(0.0f, low_x, high_x);
+  float closest_y = std::clamp(0.0f, low_y, high_y);
   
-  return false;
+  return (closest_x * closest_x + closest_y * closest_y) <= 1.0f;
 }
 
 static bool check_static_collision(const Motion& motion, vec2 feet_offset, vec2 feet_size) {
@@ -91,8 +84,8 @@ void PhysicsSystem::step(float elapsed_ms) {
     new_pos.y += motion.velocity.y * step_seconds;
     
     if (registry.players.has(entity)) {
-      vec2 feet_offset = {0.f, motion.scale.y * 0.4f};
-      vec2 feet_size = {motion.scale.x * 0.4f, 4.f};
+      vec2 feet_offset = {0.f, motion.scale.y * 0.25f};
+      vec2 feet_size = {motion.scale.x * 0.6f, motion.scale.y * 0.5f};
       
       Motion test_motion = motion;
       test_motion.position = new_pos;
