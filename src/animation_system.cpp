@@ -37,17 +37,32 @@ void AnimationSystem::step(float elapsed_ms) {
     }
   };
 
-  for (Entity &e : registry.spriteSheets.entities) {
-    SpriteSheet &ss = registry.spriteSheets.get(e);
-    ss.elapsed_time_ms += elapsed_ms;
-
-    if (ss.elapsed_time_ms >= ss.frame_time_ms) {
-      ss.elapsed_time_ms -= ss.frame_time_ms;
-      ss.col = (ss.col + 1) % ss.frame_count;
-    }
-  }
+  updateSpriteSheets(elapsed_ms);
 
   for (Entity e : entities_to_remove) {
     registry.remove_all_components_of(e);
   };
+}
+
+void AnimationSystem::updateSpriteSheets(float elapsed_ms) {
+  for (Entity &e : registry.spriteSheets.entities) {
+    SpriteSheet &ss = registry.spriteSheets.get(e);
+    if (ss.is_finished) continue;
+
+    ss.elapsed_time_ms += elapsed_ms;
+
+    if (ss.elapsed_time_ms >= ss.frame_time_ms) {
+      ss.elapsed_time_ms -= ss.frame_time_ms;
+      
+      if (ss.col + 1 >= ss.frame_count) {
+        if (ss.loop) {
+          ss.col = 0;
+        } else {
+          ss.is_finished = true;
+        }
+      } else {
+        ss.col++;
+      }
+    }
+  }
 }
