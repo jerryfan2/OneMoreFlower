@@ -488,6 +488,7 @@ void RenderSystem::loadTilesetTextures() {
 void RenderSystem::loadPlayerTexture() {
   std::string player_idle_path = assets_path("textures/sprites/player/PNG/Unarmed/Without_shadow/Unarmed_Idle_without_shadow.png");
   std::string player_walk_path = assets_path("textures/sprites/player/PNG/Sword/With_shadow/Sword_Walk_with_shadow.png");
+  std::string player_attack_path = assets_path("textures/sprites/player/PNG/Sword/With_shadow/Sword_attack_with_shadow.png");
   
   stbi_set_flip_vertically_on_load(false);
   
@@ -517,4 +518,5 @@ void RenderSystem::loadPlayerTexture() {
 
   load_to_id(player_idle_path, TEXTURE_ASSET_ID::PLAYER_IDLE);
   load_to_id(player_walk_path, TEXTURE_ASSET_ID::PLAYER_WALK);
+  load_to_id(player_attack_path, TEXTURE_ASSET_ID::PLAYER_ATTACK);
 }

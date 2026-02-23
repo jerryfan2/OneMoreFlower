@@ -119,8 +119,31 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   play_time_ms += elapsed_ms_since_last_update;
 
+  update_player_state(elapsed_ms_since_last_update);
+
   update_hud_text();
   return true;
+}
+
+void WorldSystem::update_player_state(float elapsed_ms) {
+  (void)elapsed_ms;
+  if (registry.players.has(player_entity)) {
+    Player &player = registry.players.get(player_entity);
+    if (player.is_attacking && registry.spriteSheets.has(player_entity)) {
+      SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+      if (ss.is_finished) {
+        player.is_attacking = false;
+        ss.loop = true;
+        ss.is_finished = false;
+        ss.total_rows = 4;
+        ss.total_cols = 6;
+        ss.frame_count = 6;
+        ss.col = 0;
+        registry.renderRequests.get(player_entity).used_texture = TEXTURE_ASSET_ID::PLAYER_WALK;
+        update_player_movement();
+      }
+    }
+  }
 }
 
 void WorldSystem::clear_world_entities() {
@@ -250,6 +273,7 @@ void WorldSystem::update_player_movement() {
     return;
   }
 
+  Player &player = registry.players.get(player_entity);
   Motion &motion = registry.motions.get(player_entity);
   float x_dir = (movement_keys[3] ? 1.f : 0.f) - (movement_keys[2] ? 1.f : 0.f);
   float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
@@ -259,7 +283,7 @@ void WorldSystem::update_player_movement() {
   if (glm::length(dir_vec) > 0.f) {
 	  dir_vec = glm::normalize(dir_vec);
     
-    if (registry.spriteSheets.has(player_entity)) {
+    if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (abs(x_dir) > abs(y_dir)) {
         if (x_dir > 0) ss.row = 2;
@@ -271,7 +295,7 @@ void WorldSystem::update_player_movement() {
       ss.frame_count = 6;
     }
   } else {
-    if (registry.spriteSheets.has(player_entity)) {
+    if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       ss.col = 0;
       ss.frame_count = 1;
@@ -381,6 +405,25 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
       current_level_number = 1;
       start_game();
+    }
+    return;
+  }
+
+  if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
+    Player &player = registry.players.get(player_entity);
+    if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
+      player.is_attacking = true;
+      SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+      
+      ss.total_rows = 4;
+      ss.total_cols = 8;
+      ss.frame_count = 8;
+      ss.col = 0;
+      ss.loop = false;
+      ss.is_finished = false;
+      ss.frame_time_ms = 60.f;
+      
+      registry.renderRequests.get(player_entity).used_texture = TEXTURE_ASSET_ID::PLAYER_ATTACK;
     }
   }
 }

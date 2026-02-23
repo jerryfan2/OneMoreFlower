@@ -11,4 +11,7 @@ public:
   void step(float elapsed_ms);
 
   AnimationSystem() {}
+
+private:
+  void updateSpriteSheets(float elapsed_ms);
 };

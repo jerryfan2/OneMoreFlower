@@ -59,6 +59,7 @@ private:
   void show_end_screen();
   void clear_world_entities();
   void update_player_movement();
+  void update_player_state(float elapsed_ms);
   void update_hud_text() const;
   void try_pickup_flower();
   void load_next_level();

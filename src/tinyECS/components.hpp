@@ -7,6 +7,7 @@
 
 struct Player {
   int hp = 100;
+  bool is_attacking = false;
 };
 
 struct Flower {};
@@ -124,7 +125,8 @@ enum class TEXTURE_ASSET_ID {
   TILESET_OBJECTS = TILESET_STAIRS_GRASS + 1,
   PLAYER_IDLE = TILESET_OBJECTS + 1,
   PLAYER_WALK = PLAYER_IDLE + 1,
-  TEXTURE_COUNT = PLAYER_WALK + 1
+  PLAYER_ATTACK = PLAYER_WALK + 1,
+  TEXTURE_COUNT = PLAYER_ATTACK + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -170,4 +172,6 @@ struct SpriteSheet {
   int frame_count = 1;
   float frame_time_ms = 100.f;
   float elapsed_time_ms = 0.f;
+  bool loop = true;
+  bool is_finished = false;
 };
