@@ -28,13 +28,6 @@ bool collides(const Motion &motion1, const Motion &motion2) {
   return false;
 }
 
-static bool point_in_ellipse(vec2 point, vec2 center, float half_w, float half_h) {
-  if (half_w <= 0 || half_h <= 0) return false;
-  float dx = point.x - center.x;
-  float dy = point.y - center.y;
-  return (dx * dx) / (half_w * half_w) + (dy * dy) / (half_h * half_h) <= 1.f;
-}
-
 static bool rect_ellipse_collision(vec2 rect_center, vec2 rect_half, vec2 ellipse_center, float half_w, float half_h) {
   vec2 rel_rect_center = rect_center - ellipse_center;
   
