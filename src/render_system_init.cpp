@@ -290,7 +290,7 @@ RenderSystem::~RenderSystem() {
 
   // Clean up text rendering resources
   for (auto &pair : Characters)
-    glDeleteTextures(1, &pair.second.TextureID);
+    glDeleteTextures(1, &pair.second.texture_id);
   if (text_VBO)
     glDeleteBuffers(1, &text_VBO);
   if (text_VAO)

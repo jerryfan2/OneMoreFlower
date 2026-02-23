@@ -4,7 +4,6 @@
 #include <unordered_map>
 #include <vector>
 
-
 struct Player {
   int hp = 100;
   bool is_attacking = false;
@@ -12,11 +11,7 @@ struct Player {
 
 struct Flower {};
 
-enum EnemyType {
-    BOAR,
-    WOLF,
-    MAMA_WOLF
-};
+enum EnemyType { BOAR, WOLF, MAMA_WOLF };
 
 struct Enemy {
   EnemyType etype;
@@ -24,8 +19,10 @@ struct Enemy {
   int current_hp = 10;
   int damage = 5;
   float move_speed = 100.f;
-  // other fields: speed, abilities, etc... 
-  std::string tag; // Tag for special abilities? we can loop over this and apply the "tag" ability every world step
+  vec2 hitbox_scale = ENEMY_HITBOX_SCALE;
+  // other fields: speed, abilities, etc...
+  std::string tag; // Tag for special abilities? we can loop over this and apply
+                   // the "tag" ability every world step
 };
 
 struct SpawnZone {

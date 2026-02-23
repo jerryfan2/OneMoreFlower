@@ -5,45 +5,45 @@
 #include <iostream>
 
 struct EnemySpriteConfig {
-    TEXTURE_ASSET_ID texture;
-    int total_rows;
-    int total_cols;
-    int frame_count;
-    float frame_time_ms;
+  TEXTURE_ASSET_ID texture;
+  int total_rows;
+  int total_cols;
+  int frame_count;
+  float frame_time_ms;
 };
 
 static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
-    switch (etype) {
-        case EnemyType::BOAR:
-            return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
-        case EnemyType::WOLF:
-            return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
-        case EnemyType::MAMA_WOLF:
-            return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
-        default:
-            return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
-    }
+  switch (etype) {
+  case EnemyType::BOAR:
+    return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
+  case EnemyType::WOLF:
+    return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
+  case EnemyType::MAMA_WOLF:
+    return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
+  default:
+    return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
+  }
 }
 
 Enemy get_mob_default_stats(EnemyType etype) {
-    switch (etype) {
-        case EnemyType::BOAR:
-            return { EnemyType::BOAR, 10, 10, 5, 45.f, "" };
-        case EnemyType::WOLF:
-            return { EnemyType::WOLF, 15, 15, 8, 120.f, "" };
-        case EnemyType::MAMA_WOLF:
-            return { EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, "" };
-        default:
-            return { EnemyType::BOAR, 10, 10, 5, 80.f, "" };
-    }
+  switch (etype) {
+  case EnemyType::BOAR:
+    return {EnemyType::BOAR, 10, 10, 5, 45.f, {0.35f, 0.35f}, ""};
+  case EnemyType::WOLF:
+    return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, ""};
+  case EnemyType::MAMA_WOLF:
+    return {EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, {0.90f, 0.90f}, ""};
+  default:
+    return {EnemyType::BOAR, 10, 10, 5, 80.f, ENEMY_HITBOX_SCALE, ""};
+  }
 }
 
 static Entity createColoredRect(vec2 position, vec2 scale, vec3 color) {
   Entity entity = Entity();
 
-  registry.renderRequests.insert(
-      entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT, EFFECT_ASSET_ID::EGG,
-               GEOMETRY_BUFFER_ID::DEBUG_LINE});
+  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT,
+                                          EFFECT_ASSET_ID::EGG,
+                                          GEOMETRY_BUFFER_ID::DEBUG_LINE});
 
   Motion &motion = registry.motions.emplace(entity);
   motion.angle = 0.f;
@@ -63,9 +63,9 @@ Entity createMap(vec2 position, vec2 size, vec3 color) {
 Entity createPlayer(vec2 position, vec2 size) {
   Entity entity = Entity();
 
-  registry.renderRequests.insert(
-      entity, {TEXTURE_ASSET_ID::PLAYER_WALK, EFFECT_ASSET_ID::TEXTURED,
-               GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::PLAYER_WALK,
+                                          EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
 
   Motion &motion = registry.motions.emplace(entity);
   motion.angle = 0.f;
@@ -95,8 +95,8 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   EnemySpriteConfig cfg = get_enemy_sprite_config(enemy_data.etype);
 
   registry.renderRequests.insert(
-      entity, {cfg.texture, EFFECT_ASSET_ID::TEXTURED,
-               GEOMETRY_BUFFER_ID::SPRITE});
+      entity,
+      {cfg.texture, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
 
   Motion &motion = registry.motions.emplace(entity);
   motion.angle = 0.f;
@@ -122,7 +122,7 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   return entity;
 }
 
-Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size) {
+Entity createSpawnZone(const std::string &name, vec2 top_left, vec2 size) {
   Entity entity = Entity();
   registry.spawnZones.emplace(entity, SpawnZone{name, top_left, size});
   return entity;

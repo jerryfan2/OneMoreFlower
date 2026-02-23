@@ -5,15 +5,15 @@
 #include <utility>
 
 #include "common.hpp"
+#include "tilemap_system.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/tiny_ecs.hpp"
-#include "tilemap_system.hpp"
 
 struct Character {
-  unsigned int TextureID; 
-  ivec2 Size;             
-  ivec2 Bearing;         
-  unsigned int Advance;
+  unsigned int texture_id;
+  ivec2 size;
+  ivec2 bearing;
+  unsigned int advance;
 };
 
 // System responsible for setting up OpenGL and for rendering all the
@@ -83,8 +83,9 @@ public:
   // Draw all entities
   void draw();
 
-  // Create projection matrix. With no args, uses full window (for HUD/screen-space).
-  // With camera_center, the view is centered on that world position (for following the player).
+  // Create projection matrix. With no args, uses full window (for
+  // HUD/screen-space). With camera_center, the view is centered on that world
+  // position (for following the player).
   mat3 createProjectionMatrix();
   mat3 createProjectionMatrix(vec2 camera_center);
   mat3 createProjectionMatrix(vec2 camera_center, float zoom);
@@ -102,18 +103,19 @@ public:
   void renderText(const std::string &text, float x, float y, float scale,
                   vec3 color);
   float getTextWidth(const std::string &text, float scale);
-  
+
   void loadTilesetTextures();
   void loadPlayerTexture();
   void loadEnemyTextures();
-  GLuint loadTextureFromFile(const std::string& path);
+  GLuint loadTextureFromFile(const std::string &path);
 
 private:
   // Internal drawing functions for each entity type
   void drawTexturedMesh(Entity entity, const mat3 &projection);
+  void drawHitboxOverlay(Entity entity, const mat3 &projection);
   void drawToScreen();
-  void drawTileLayer(const TileLayer& layer, const mat3& projection);
-  void drawTile(int gid, float x, float y, const mat3& projection);
+  void drawTileLayer(const TileLayer &layer, const mat3 &projection);
+  void drawTile(int gid, float x, float y, const mat3 &projection);
 
   // Window handle
   GLFWwindow *window;

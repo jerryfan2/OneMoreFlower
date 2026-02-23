@@ -1,10 +1,10 @@
 #include "world_system.hpp"
 
 #include "GLFW/glfw3.h"
+#include "tilemap_system.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
-#include "tilemap_system.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -26,9 +26,9 @@ void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
 
-vec2 spawn_in_zone(const SpawnZone& zone, vec2 entity_size,
-                                std::default_random_engine& rng,
-                                std::uniform_real_distribution<float>& dist) {
+vec2 spawn_in_zone(const SpawnZone &zone, vec2 entity_size,
+                   std::default_random_engine &rng,
+                   std::uniform_real_distribution<float> &dist) {
   const float half_w = entity_size.x * 0.5f;
   const float half_h = entity_size.y * 0.5f;
 
@@ -38,14 +38,18 @@ vec2 spawn_in_zone(const SpawnZone& zone, vec2 entity_size,
   float max_y = zone.top_left.y + zone.size.y - half_h;
 
   if (max_x <= min_x || max_y <= min_y) {
-    return {zone.top_left.x + zone.size.x * 0.5f, zone.top_left.y + zone.size.y * 0.5f};
+    return {zone.top_left.x + zone.size.x * 0.5f,
+            zone.top_left.y + zone.size.y * 0.5f};
   }
 
-  return {min_x + (max_x - min_x) * dist(rng), min_y + (max_y - min_y) * dist(rng)};
+  return {min_x + (max_x - min_x) * dist(rng),
+          min_y + (max_y - min_y) * dist(rng)};
 }
 } // namespace
 
-void WorldSystem::close_window() { glfwSetWindowShouldClose(window, GLFW_TRUE); }
+void WorldSystem::close_window() {
+  glfwSetWindowShouldClose(window, GLFW_TRUE);
+}
 
 GLFWwindow *WorldSystem::create_window() {
   glfwSetErrorCallback(glfw_err_cb);
@@ -65,8 +69,8 @@ GLFWwindow *WorldSystem::create_window() {
   glfwWindowHint(GLFW_RESIZABLE, GL_FALSE);
   glfwWindowHint(GLFW_SCALE_TO_MONITOR, GL_FALSE);
 
-  window = glfwCreateWindow(WINDOW_WIDTH_PX, WINDOW_HEIGHT_PX, "One More Flower",
-                            nullptr, nullptr);
+  window = glfwCreateWindow(WINDOW_WIDTH_PX, WINDOW_HEIGHT_PX,
+                            "One More Flower", nullptr, nullptr);
   if (window == nullptr) {
     std::cerr << "ERROR: Failed to glfwCreateWindow in world_system.cpp"
               << std::endl;
@@ -95,6 +99,7 @@ GLFWwindow *WorldSystem::create_window() {
 
 void WorldSystem::init(RenderSystem *renderer_arg) {
   renderer = renderer_arg;
+  debugging.in_debug_mode = false;
   show_start_screen();
 }
 
@@ -149,7 +154,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         ss.total_cols = 6;
         ss.frame_count = 6;
         ss.col = 0;
-        registry.renderRequests.get(player_entity).used_texture = TEXTURE_ASSET_ID::PLAYER_WALK;
+        registry.renderRequests.get(player_entity).used_texture =
+            TEXTURE_ASSET_ID::PLAYER_WALK;
         update_player_movement();
       }
     }
@@ -175,26 +181,30 @@ void WorldSystem::show_start_screen() {
 
   createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
             {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, START_BG_COLOR);
-  button_entity = createButton(start_button_center, start_button_size, BUTTON_COLOR);
+  button_entity =
+      createButton(start_button_center, start_button_size, BUTTON_COLOR);
 
   renderer->text_draw_calls.clear();
 
   float title_scale = 1.2f;
   float title_w = renderer->getTextWidth("One More Flower", title_scale);
   float title_x = (WINDOW_WIDTH_PX - title_w) / 2.f;
-  renderer->text_draw_calls.push_back({"One More Flower", title_x, 180.f, title_scale, {1.f, 1.f, 1.f}});
+  renderer->text_draw_calls.push_back(
+      {"One More Flower", title_x, 180.f, title_scale, {1.f, 1.f, 1.f}});
 
   float btn_scale = 0.7f;
   float btn_w = renderer->getTextWidth("Start", btn_scale);
   float btn_x = start_button_center.x - btn_w / 2.f;
   float btn_y = start_button_center.y - 10.f;
-  renderer->text_draw_calls.push_back({"Start", btn_x, btn_y, btn_scale, {0.1f, 0.1f, 0.1f}});
+  renderer->text_draw_calls.push_back(
+      {"Start", btn_x, btn_y, btn_scale, {0.1f, 0.1f, 0.1f}});
 
   float hint_scale = 0.45f;
   float hint_w = renderer->getTextWidth("Press SPACE to start", hint_scale);
   float hint_x = start_button_center.x - hint_w / 2.f;
   float hint_y = start_button_center.y + start_button_size.y / 2.f + 30.f;
-  renderer->text_draw_calls.push_back({"Press SPACE to start", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
+  renderer->text_draw_calls.push_back(
+      {"Press SPACE to start", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
 }
 
 void WorldSystem::show_end_screen() {
@@ -204,8 +214,11 @@ void WorldSystem::show_end_screen() {
 
   createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
             {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, END_BG_COLOR);
-  renderer->text_draw_calls.push_back({"Game Over", WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f, 0.7f, {0.7f, 0.7f, 0.7f}});
-
+  renderer->text_draw_calls.push_back({"Game Over",
+                                       WINDOW_WIDTH_PX * 0.5f,
+                                       WINDOW_HEIGHT_PX * 0.5f,
+                                       0.7f,
+                                       {0.7f, 0.7f, 0.7f}});
 }
 
 void WorldSystem::start_game() {
@@ -216,12 +229,12 @@ void WorldSystem::start_game() {
   movement_keys = {false, false, false, false};
 
   load_current_map();
-  
+
   vec2 spawn_pos = tilemap_system.get_spawn_position("player");
   if (spawn_pos.x == 0 && spawn_pos.y == 0) {
     spawn_pos = {100.f, 100.f};
   }
-  
+
   player_entity = createPlayer(spawn_pos, PLAYER_SIZE);
 
   // Create flower at spawn point from map if available
@@ -230,6 +243,8 @@ void WorldSystem::start_game() {
     flower_entity = createFlower(flower_spawn, FLOWER_SIZE, FLOWER_COLOR);
   }
 
+  // TODO: THIS IS HARDCODED. we need to figure out a better way to define
+  // // level specific spawning (maybe another json)
   if (current_level_number == 1) {
     Enemy enemy_data = get_mob_default_stats(EnemyType::BOAR);
     enemy_data.tag = "level1";
@@ -238,12 +253,12 @@ void WorldSystem::start_game() {
     if (!registry.spawnZones.entities.empty()) {
       for (int i = 0; i < enemy_count; ++i) {
         const int zone_i = i % (int)registry.spawnZones.entities.size();
-        const SpawnZone& zone = registry.spawnZones.components[zone_i];
+        const SpawnZone &zone = registry.spawnZones.components[zone_i];
         vec2 enemy_pos = spawn_in_zone(zone, ENEMY_SIZE, rng, uniform_dist);
         createEnemy(enemy_pos, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
       }
     } else {
-        // fallback
+      // fallback
       createEnemy({140.f, 140.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
       createEnemy({220.f, 140.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
       createEnemy({140.f, 220.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
@@ -258,12 +273,12 @@ void WorldSystem::load_current_map() {
   if (current_map_path.empty()) {
     current_map_path = maps_path("m1_sample.tmj");
   }
-  
+
   if (!tilemap_system.load_map(current_map_path)) {
     std::cerr << "failed to load map: " << current_map_path << std::endl;
     return;
   }
-  
+
   renderer->loadTilesetTextures();
   renderer->loadPlayerTexture();
   renderer->loadEnemyTextures();
@@ -275,7 +290,8 @@ void WorldSystem::load_current_map() {
 }
 
 void WorldSystem::update_player_movement() {
-  if (game_state != GameState::PLAYING || !registry.motions.has(player_entity)) {
+  if (game_state != GameState::PLAYING ||
+      !registry.motions.has(player_entity)) {
     return;
   }
 
@@ -284,19 +300,23 @@ void WorldSystem::update_player_movement() {
   float x_dir = (movement_keys[3] ? 1.f : 0.f) - (movement_keys[2] ? 1.f : 0.f);
   float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
 
-  vec2 dir_vec = { x_dir, y_dir };
+  vec2 dir_vec = {x_dir, y_dir};
 
   if (glm::length(dir_vec) > 0.f) {
-	  dir_vec = glm::normalize(dir_vec);
-    
+    dir_vec = glm::normalize(dir_vec);
+
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (abs(x_dir) > abs(y_dir)) {
-        if (x_dir > 0) ss.row = 2;
-        else ss.row = 1;
+        if (x_dir > 0)
+          ss.row = 2;
+        else
+          ss.row = 1;
       } else {
-        if (y_dir > 0) ss.row = 0;
-        else ss.row = 3;
+        if (y_dir > 0)
+          ss.row = 0;
+        else
+          ss.row = 3;
       }
       ss.frame_count = 6;
     }
@@ -312,7 +332,8 @@ void WorldSystem::update_player_movement() {
 }
 
 void WorldSystem::handle_collisions() {
-  if (game_state != GameState::PLAYING || !registry.players.has(player_entity)) {
+  if (game_state != GameState::PLAYING ||
+      !registry.players.has(player_entity)) {
     registry.collisions.clear();
     return;
   }
@@ -349,7 +370,9 @@ void WorldSystem::handle_collisions() {
   registry.collisions.clear();
 }
 
-bool WorldSystem::is_over() const { return bool(glfwWindowShouldClose(window)); }
+bool WorldSystem::is_over() const {
+  return bool(glfwWindowShouldClose(window));
+}
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
   (void)mod;
@@ -360,7 +383,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
   if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-    if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN) {
+    if (game_state == GameState::START_SCREEN ||
+        game_state == GameState::END_SCREEN) {
       current_level_number = 1;
       start_game();
     }
@@ -375,6 +399,11 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
   if (key == GLFW_KEY_F && action == GLFW_PRESS) {
     show_fps = !show_fps;
+    return;
+  }
+
+  if (key == GLFW_KEY_MINUS && action == GLFW_PRESS) {
+    debugging.in_debug_mode = !debugging.in_debug_mode;
     return;
   }
 
@@ -418,7 +447,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     return;
   }
 
-  if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN) {
+  if (game_state == GameState::START_SCREEN ||
+      game_state == GameState::END_SCREEN) {
     if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
       current_level_number = 1;
       start_game();
@@ -431,7 +461,6 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       player.is_attacking = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-      
       ss.total_rows = 4;
       ss.total_cols = 8;
       ss.frame_count = 8;
@@ -439,28 +468,29 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       ss.loop = false;
       ss.is_finished = false;
       ss.frame_time_ms = 60.f;
-      
-      registry.renderRequests.get(player_entity).used_texture = TEXTURE_ASSET_ID::PLAYER_ATTACK;
+      registry.renderRequests.get(player_entity).used_texture =
+          TEXTURE_ASSET_ID::PLAYER_ATTACK;
     }
   }
 }
 
 void WorldSystem::update_hud_text() const {
-  if (game_state != GameState::PLAYING || !registry.players.has(player_entity)) {
+  if (game_state != GameState::PLAYING ||
+      !registry.players.has(player_entity)) {
     return;
   }
 
   const Player &player = registry.players.get(player_entity);
   renderer->text_draw_calls.clear();
+  renderer->text_draw_calls.push_back({"HP: " + std::to_string(player.hp),
+                                       HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
+                                       HUD_TEXT_COLOR});
   renderer->text_draw_calls.push_back(
-      {"HP: " + std::to_string(player.hp), HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
-       HUD_TEXT_COLOR});
+      {"Level: " + std::to_string(current_level_number), HUD_TEXT_X,
+       HUD_TEXT_Y + 24.f, 0.45f, HUD_TEXT_COLOR});
   renderer->text_draw_calls.push_back(
-      {"Level: " + std::to_string(current_level_number), HUD_TEXT_X, HUD_TEXT_Y + 24.f,
-       0.45f, HUD_TEXT_COLOR});
-  renderer->text_draw_calls.push_back(
-      {"t=" + std::to_string((int)(play_time_ms / 1000.f)) + "s",
-       HUD_TEXT_X, HUD_TEXT_Y + 48.f, 0.45f, HUD_TEXT_COLOR});
+      {"t=" + std::to_string((int)(play_time_ms / 1000.f)) + "s", HUD_TEXT_X,
+       HUD_TEXT_Y + 48.f, 0.45f, HUD_TEXT_COLOR});
 
   if (show_fps) {
     std::string fps_str = "FPS: " + std::to_string((int)fps_display);
@@ -470,7 +500,8 @@ void WorldSystem::update_hud_text() const {
 }
 
 void WorldSystem::try_pickup_flower() {
-  if (!registry.flowers.has(flower_entity) || !registry.motions.has(flower_entity) ||
+  if (!registry.flowers.has(flower_entity) ||
+      !registry.motions.has(flower_entity) ||
       !registry.motions.has(player_entity)) {
     return;
   }

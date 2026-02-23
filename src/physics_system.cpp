@@ -1,7 +1,7 @@
 // internal
 #include "physics_system.hpp"
-#include "tinyECS/registry.hpp"
 #include "tilemap_system.hpp"
+#include "tinyECS/registry.hpp"
 
 #include "common.hpp"
 
@@ -14,103 +14,115 @@ vec2 get_bounding_box(const Motion &motion) {
   return {abs(motion.scale.x), abs(motion.scale.y)};
 }
 
-// Simple circle-based collision detection
-bool collides(const Motion &motion1, const Motion &motion2) {
-  vec2 dp = motion1.position - motion2.position;
-  float dist_squared = dot(dp, dp);
-  const vec2 other_bonding_box = get_bounding_box(motion1) / 2.f;
-  const float other_r_squared = dot(other_bonding_box, other_bonding_box);
-  const vec2 my_bonding_box = get_bounding_box(motion2) / 2.f;
-  const float my_r_squared = dot(my_bonding_box, my_bonding_box);
-  const float r_squared = max(other_r_squared, my_r_squared);
-  if (dist_squared < r_squared)
-    return true;
-  return false;
+static vec2 get_collision_box(const Motion &motion, Entity entity) {
+  vec2 box = get_bounding_box(motion);
+  if (registry.players.has(entity)) {
+    box *= PLAYER_HITBOX_SCALE;
+  } else if (registry.enemies.has(entity)) {
+    box *= registry.enemies.get(entity).hitbox_scale;
+  }
+  return box;
 }
 
-static bool rect_ellipse_collision(vec2 rect_center, vec2 rect_half, vec2 ellipse_center, float half_w, float half_h) {
+bool collides(const Motion &motion1, Entity entity1, const Motion &motion2,
+              Entity entity2) {
+  const vec2 half1 = get_collision_box(motion1, entity1) * 0.5f;
+  const vec2 half2 = get_collision_box(motion2, entity2) * 0.5f;
+  const vec2 delta = abs(motion1.position - motion2.position);
+  return delta.x < (half1.x + half2.x) && delta.y < (half1.y + half2.y);
+}
+
+static bool rect_ellipse_collision(vec2 rect_center, vec2 rect_half,
+                                   vec2 ellipse_center, float half_w,
+                                   float half_h) {
   vec2 rel_rect_center = rect_center - ellipse_center;
-  
+
   float low_x = (rel_rect_center.x - rect_half.x) / half_w;
   float high_x = (rel_rect_center.x + rect_half.x) / half_w;
   float low_y = (rel_rect_center.y - rect_half.y) / half_h;
   float high_y = (rel_rect_center.y + rect_half.y) / half_h;
-  
+
   float closest_x = std::clamp(0.0f, low_x, high_x);
   float closest_y = std::clamp(0.0f, low_y, high_y);
-  
+
   return (closest_x * closest_x + closest_y * closest_y) <= 1.0f;
 }
 
-static bool check_static_collision(const Motion& motion, vec2 feet_offset, vec2 feet_size) {
+static bool check_static_collision(const Motion &motion, vec2 feet_offset,
+                                   vec2 feet_size) {
   vec2 feet_center = motion.position + feet_offset;
   vec2 feet_half = feet_size * 0.5f;
-  
-  const TileMap& map = tilemap_system.get_map();
-  
-  for (const auto& shape : map.collisions) {
+
+  const TileMap &map = tilemap_system.get_map();
+
+  for (const auto &shape : map.collisions) {
     if (shape.type == CollisionShape::Type::ELLIPSE) {
-      vec2 ellipse_center = {shape.x + shape.width * 0.5f, shape.y + shape.height * 0.5f};
+      vec2 ellipse_center = {shape.x + shape.width * 0.5f,
+                             shape.y + shape.height * 0.5f};
       float half_w = shape.width * 0.5f;
       float half_h = shape.height * 0.5f;
-      
-      if (rect_ellipse_collision(feet_center, feet_half, ellipse_center, half_w, half_h)) {
+
+      if (rect_ellipse_collision(feet_center, feet_half, ellipse_center, half_w,
+                                 half_h)) {
         return true;
       }
     }
   }
-  
+
   return false;
 }
 
 void PhysicsSystem::step(float elapsed_ms) {
   // Move each entity that has motion based on velocity
   auto &motion_registry = registry.motions;
-  
+
   for (uint i = 0; i < motion_registry.size(); i++) {
     Motion &motion = motion_registry.components[i];
     Entity entity = motion_registry.entities[i];
     float step_seconds = elapsed_ms / 1000.f;
-    
+
     vec2 new_pos = motion.position;
     new_pos.x += motion.velocity.x * step_seconds;
     new_pos.y += motion.velocity.y * step_seconds;
-    
+
     if (registry.players.has(entity)) {
       vec2 feet_offset = {0.f, motion.scale.y * 0.25f};
       vec2 feet_size = {motion.scale.x * 0.6f, motion.scale.y * 0.5f};
-      
+
       Motion test_motion = motion;
       test_motion.position = new_pos;
-      
+
       if (check_static_collision(test_motion, feet_offset, feet_size)) {
-        test_motion.position = {motion.position.x + motion.velocity.x * step_seconds, motion.position.y};
+        test_motion.position = {motion.position.x +
+                                    motion.velocity.x * step_seconds,
+                                motion.position.y};
         if (check_static_collision(test_motion, feet_offset, feet_size)) {
           test_motion.position.x = motion.position.x;
         }
-        
-        test_motion.position.y = motion.position.y + motion.velocity.y * step_seconds;
+
+        test_motion.position.y =
+            motion.position.y + motion.velocity.y * step_seconds;
         if (check_static_collision(test_motion, feet_offset, feet_size)) {
           test_motion.position.y = motion.position.y;
         }
-        
+
         new_pos = test_motion.position;
       }
     }
-    
+
     motion.position = new_pos;
   }
 
-  const TileMap& map = tilemap_system.get_map();
+  const TileMap &map = tilemap_system.get_map();
   float map_w = (float)(map.width * map.tile_width);
   float map_h = (float)(map.height * map.tile_height);
 
   if (!registry.players.entities.empty()) {
     Entity player_entity = registry.players.entities.front();
-    Motion& motion = registry.motions.get(player_entity);
+    Motion &motion = registry.motions.get(player_entity);
     const float half_w = motion.scale.x * 0.5f;
     const float half_h = motion.scale.y * 0.5f;
-    
+
     if (map_w > 0 && map_h > 0) {
       motion.position.x = std::clamp(motion.position.x, half_w, map_w - half_w);
       motion.position.y = std::clamp(motion.position.y, half_h, map_h - half_h);
@@ -124,12 +136,11 @@ void PhysicsSystem::step(float elapsed_ms) {
 
     for (uint j = i + 1; j < motion_container.components.size(); j++) {
       Motion &motion_j = motion_container.components[j];
-      if (collides(motion_i, motion_j)) {
-        Entity entity_j = motion_container.entities[j];
+      Entity entity_j = motion_container.entities[j];
+      if (collides(motion_i, entity_i, motion_j, entity_j)) {
         registry.collisions.emplace_with_duplicates(entity_i, entity_j);
         registry.collisions.emplace_with_duplicates(entity_j, entity_i);
       }
     }
   }
 }
-
