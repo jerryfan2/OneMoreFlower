@@ -25,6 +25,24 @@ namespace {
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
+
+vec2 spawn_in_zone(const SpawnZone& zone, vec2 entity_size,
+                                std::default_random_engine& rng,
+                                std::uniform_real_distribution<float>& dist) {
+  const float half_w = entity_size.x * 0.5f;
+  const float half_h = entity_size.y * 0.5f;
+
+  float min_x = zone.top_left.x + half_w;
+  float max_x = zone.top_left.x + zone.size.x - half_w;
+  float min_y = zone.top_left.y + half_h;
+  float max_y = zone.top_left.y + zone.size.y - half_h;
+
+  if (max_x <= min_x || max_y <= min_y) {
+    return {zone.top_left.x + zone.size.x * 0.5f, zone.top_left.y + zone.size.y * 0.5f};
+  }
+
+  return {min_x + (max_x - min_x) * dist(rng), min_y + (max_y - min_y) * dist(rng)};
+}
 } // namespace
 
 void WorldSystem::close_window() { glfwSetWindowShouldClose(window, GLFW_TRUE); }
@@ -111,6 +129,9 @@ void WorldSystem::clear_world_entities() {
 
   while (!registry.deathTimers.entities.empty())
     registry.remove_all_components_of(registry.deathTimers.entities.back());
+
+  while (!registry.spawnZones.entities.empty())
+    registry.remove_all_components_of(registry.spawnZones.entities.back());
 }
 
 void WorldSystem::show_start_screen() {
@@ -176,6 +197,32 @@ void WorldSystem::start_game() {
     flower_entity = createFlower(flower_spawn, FLOWER_SIZE, FLOWER_COLOR);
   }
 
+  if (current_level_number == 1) {
+    Enemy enemy_data;
+    enemy_data.etype = EnemyType::WOLF;
+    enemy_data.max_hp = 10;
+    enemy_data.current_hp = 10;
+    enemy_data.damage = 5;
+    enemy_data.move_speed = 0.f; // static for now
+    enemy_data.tag = "level1";
+
+    const int enemy_count = 4;
+    if (!registry.spawnZones.entities.empty()) {
+      for (int i = 0; i < enemy_count; ++i) {
+        const int zone_i = i % (int)registry.spawnZones.entities.size();
+        const SpawnZone& zone = registry.spawnZones.components[zone_i];
+        vec2 enemy_pos = spawn_in_zone(zone, ENEMY_SIZE, rng, uniform_dist);
+        createEnemy(enemy_pos, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+      }
+    } else {
+        // fallback
+      createEnemy({140.f, 140.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+      createEnemy({220.f, 140.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+      createEnemy({140.f, 220.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+      createEnemy({220.f, 220.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+    }
+  }
+
   update_hud_text();
 }
 
@@ -191,6 +238,11 @@ void WorldSystem::load_current_map() {
   
   renderer->loadTilesetTextures();
   renderer->loadPlayerTexture();
+
+  const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
+  for (const auto &zone : spawn_zones) {
+    createSpawnZone(zone.name, zone.position, zone.size);
+  }
 }
 
 void WorldSystem::update_player_movement() {

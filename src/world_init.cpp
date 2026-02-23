@@ -62,6 +62,12 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   return entity;
 }
 
+Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size) {
+  Entity entity = Entity();
+  registry.spawnZones.emplace(entity, SpawnZone{name, top_left, size});
+  return entity;
+}
+
 Entity createFlower(vec2 position, vec2 size, vec3 color) {
   Entity entity = createColoredRect(position, size, color);
   registry.flowers.emplace(entity);

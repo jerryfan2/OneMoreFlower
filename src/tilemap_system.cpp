@@ -8,6 +8,22 @@ using json = nlohmann::json;
 
 TileMapSystem tilemap_system;
 
+namespace {
+bool has_true_bool_property(const json& obj, const std::string& property_name) {
+    if (!obj.contains("properties")) {
+        return false;
+    }
+
+    for (const auto& prop : obj["properties"]) {
+        if (prop.value("name", "") == property_name && prop.value("value", false)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+}
+
 void TileMapSystem::clear() {
     for (auto& ts : current_map.tilesets) {
         if (ts.texture_id != 0) {
@@ -112,13 +128,34 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                 else if (name == "spawns") {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
-                            SpawnPoint spawn;
-                            spawn.name = obj.value("name", "");
-                            spawn.position = {
-                                obj.value("x", 0.f),
-                                obj.value("y", 0.f)
-                            };
-                            current_map.spawns.push_back(spawn);
+                            const bool is_point = obj.value("point", false);
+                            const float width = obj.value("width", 0.f);
+                            const float height = obj.value("height", 0.f);
+
+                            const bool is_spawn_zone =
+                                has_true_bool_property(obj, "spawn_zone") ||
+                                obj.value("type", "") == "spawn_zone" ||
+                                (width > 0.f && height > 0.f &&
+                                 obj.value("name", "").find("spawn_zone") != std::string::npos);
+
+                            if (is_spawn_zone) {
+                                SpawnZoneArea zone;
+                                zone.name = obj.value("name", "");
+                                zone.position = {
+                                    obj.value("x", 0.f),
+                                    obj.value("y", 0.f)
+                                };
+                                zone.size = {width, height};
+                                current_map.spawn_zones.push_back(zone);
+                            } else if (is_point) {
+                                SpawnPoint spawn;
+                                spawn.name = obj.value("name", "");
+                                spawn.position = {
+                                    obj.value("x", 0.f),
+                                    obj.value("y", 0.f)
+                                };
+                                current_map.spawns.push_back(spawn);
+                            }
                         }
                     }
                 }
@@ -129,7 +166,8 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
     std::cout << "loaded map: " << current_map.width << "x" << current_map.height 
               << " tiles (" << current_map.tile_width << "x" << current_map.tile_height << "px each), "
               << current_map.layers.size() << " layers, "
-              << current_map.tilesets.size() << " tilesets" << std::endl;
+              << current_map.tilesets.size() << " tilesets, "
+              << current_map.spawn_zones.size() << " spawn zones" << std::endl;
     
     return true;
 }

@@ -41,6 +41,12 @@ struct SpawnPoint {
     vec2 position;
 };
 
+struct SpawnZoneArea {
+    std::string name;
+    vec2 position;
+    vec2 size;
+};
+
 struct TileMap {
     int width = 0;   // grid width in tiles
     int height = 0;  // grid height in tiles
@@ -50,6 +56,7 @@ struct TileMap {
     std::vector<TileLayer> layers;
     std::vector<CollisionShape> collisions;
     std::vector<SpawnPoint> spawns;
+    std::vector<SpawnZoneArea> spawn_zones;
 };
 
 class TileMapSystem {
@@ -59,6 +66,7 @@ public:
     
     vec2 get_spawn_position(const std::string& name) const;
     std::vector<SpawnPoint> get_spawns_by_name(const std::string& name) const;
+    const std::vector<SpawnZoneArea>& get_spawn_zones() const { return current_map.spawn_zones; }
     
     const TilesetInfo* get_tileset_for_gid(int gid) const;
     vec4 get_tile_uv(int gid) const;

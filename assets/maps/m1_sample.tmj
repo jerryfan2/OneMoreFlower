@@ -1,11 +1,4 @@
 { "compressionlevel":-1,
- "editorsettings":
-    {
-     "export":
-        {
-         "format":"json"
-        }
-    },
  "height":20,
  "infinite":false,
  "layers":[
@@ -326,40 +319,32 @@
                  "y":266.288
                 }, 
                 {
-                 "height":0,
-                 "id":47,
-                 "name":"wolf",
-                 "point":true,
+                 "height":300.804971049287,
+                 "id":52,
+                 "name":"lvl1_spawn_zone_1",
+                 "properties":[
+                        {
+                         "name":"spawn_zone",
+                         "type":"bool",
+                         "value":true
+                        }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":0,
-                 "x":188.803,
-                 "y":108.043
+                 "width":462.505295862166,
+                 "x":9.17949442169185,
+                 "y":9.88560937720661
                 }, 
                 {
                  "height":0,
-                 "id":48,
-                 "name":"wolf",
-                 "point":true,
+                 "id":53,
+                 "name":"",
                  "rotation":0,
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":235.731,
-                 "y":105.861
-                }, 
-                {
-                 "height":0,
-                 "id":49,
-                 "name":"wolf",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":208.993,
-                 "y":159.336
+                 "x":357.294167490467,
+                 "y":408.13444428753
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -368,7 +353,7 @@
          "y":0
         }],
  "nextlayerid":10,
- "nextobjectid":52,
+ "nextobjectid":54,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",

@@ -26,6 +26,12 @@ struct Enemy {
   std::string tag; // Tag for special abilities? we can loop over this and apply the "tag" ability every world step
 };
 
+struct SpawnZone {
+  std::string name;
+  vec2 top_left = {0.f, 0.f};
+  vec2 size = {0.f, 0.f};
+};
+
 // All data relevant to the shape and motion of entities
 struct Motion {
   vec2 position = {0, 0};
