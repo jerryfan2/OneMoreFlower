@@ -15,9 +15,26 @@ struct EnemySpriteConfig {
 static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
     switch (etype) {
         case EnemyType::BOAR:
-            return { TEXTURE_ASSET_ID::BOAR_WALK, 4, 6, 6, 120.f };
+            return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
+        case EnemyType::WOLF:
+            return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
+        case EnemyType::MAMA_WOLF:
+            return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
         default:
-            return { TEXTURE_ASSET_ID::BOAR_WALK, 4, 6, 6, 120.f };
+            return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
+    }
+}
+
+Enemy get_mob_default_stats(EnemyType etype) {
+    switch (etype) {
+        case EnemyType::BOAR:
+            return { EnemyType::BOAR, 10, 10, 5, 45.f, "" };
+        case EnemyType::WOLF:
+            return { EnemyType::WOLF, 15, 15, 8, 120.f, "" };
+        case EnemyType::MAMA_WOLF:
+            return { EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, "" };
+        default:
+            return { EnemyType::BOAR, 10, 10, 5, 80.f, "" };
     }
 }
 
@@ -90,6 +107,8 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
 
   registry.enemies.emplace(entity, enemy_data);
+
+  registry.aiStates.emplace(entity);
 
   SpriteSheet &ss = registry.spriteSheets.emplace(entity);
   ss.total_rows = cfg.total_rows;

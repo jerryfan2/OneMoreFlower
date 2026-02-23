@@ -17,4 +17,6 @@ Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size);
 
 Entity createFlower(vec2 position, vec2 size, vec3 color);
 
+Enemy get_mob_default_stats(EnemyType etype);
+
 Entity createButton(vec2 position, vec2 size, vec3 color);

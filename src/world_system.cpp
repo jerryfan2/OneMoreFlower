@@ -221,12 +221,7 @@ void WorldSystem::start_game() {
   }
 
   if (current_level_number == 1) {
-    Enemy enemy_data;
-    enemy_data.etype = EnemyType::BOAR;
-    enemy_data.max_hp = 10;
-    enemy_data.current_hp = 10;
-    enemy_data.damage = 5;
-    enemy_data.move_speed = 0.f; // static for now
+    Enemy enemy_data = get_mob_default_stats(EnemyType::BOAR);
     enemy_data.tag = "level1";
 
     const int enemy_count = 4;
@@ -359,6 +354,12 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       current_level_number = 1;
       start_game();
     }
+    return;
+  }
+
+  if (key == GLFW_KEY_R && action == GLFW_PRESS) {
+    current_level_number = 1;
+    start_game();
     return;
   }
 

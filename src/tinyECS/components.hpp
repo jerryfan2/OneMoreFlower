@@ -128,7 +128,9 @@ enum class TEXTURE_ASSET_ID {
   PLAYER_WALK = PLAYER_IDLE + 1,
   PLAYER_ATTACK = PLAYER_WALK + 1,
   BOAR_WALK = PLAYER_ATTACK + 1,
-  TEXTURE_COUNT = BOAR_WALK + 1
+  BOAR_IDLE = BOAR_WALK + 1,
+  BOAR_RUN = BOAR_IDLE + 1,
+  TEXTURE_COUNT = BOAR_RUN + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -164,6 +166,14 @@ struct Animation {
   float frame_time_ms = 200.f;
   float elapsed_time_ms = 0.f;
   bool loop = false;
+};
+
+enum class MobState { IDLE, CHASE };
+
+struct AIState {
+  MobState state = MobState::IDLE;
+  vec2 wander_target = {0.f, 0.f};
+  float wander_timer_ms = 0.f;
 };
 
 struct SpriteSheet {
