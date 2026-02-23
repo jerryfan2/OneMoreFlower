@@ -222,7 +222,7 @@ void WorldSystem::start_game() {
 
   if (current_level_number == 1) {
     Enemy enemy_data;
-    enemy_data.etype = EnemyType::WOLF;
+    enemy_data.etype = EnemyType::BOAR;
     enemy_data.max_hp = 10;
     enemy_data.current_hp = 10;
     enemy_data.damage = 5;
@@ -261,6 +261,7 @@ void WorldSystem::load_current_map() {
   
   renderer->loadTilesetTextures();
   renderer->loadPlayerTexture();
+  renderer->loadEnemyTextures();
 
   const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
   for (const auto &zone : spawn_zones) {

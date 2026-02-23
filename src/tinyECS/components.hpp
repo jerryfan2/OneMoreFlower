@@ -13,6 +13,7 @@ struct Player {
 struct Flower {};
 
 enum EnemyType {
+    BOAR,
     WOLF,
     MAMA_WOLF
 };
@@ -126,7 +127,8 @@ enum class TEXTURE_ASSET_ID {
   PLAYER_IDLE = TILESET_OBJECTS + 1,
   PLAYER_WALK = PLAYER_IDLE + 1,
   PLAYER_ATTACK = PLAYER_WALK + 1,
-  TEXTURE_COUNT = PLAYER_ATTACK + 1
+  BOAR_WALK = PLAYER_ATTACK + 1,
+  TEXTURE_COUNT = BOAR_WALK + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
