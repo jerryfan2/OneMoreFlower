@@ -4,6 +4,7 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
+#include "tilemap_system.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -191,29 +192,39 @@ void WorldSystem::start_game() {
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
 
-  map_entity = createMap(
-      {MAP_WIDTH_PX * 0.5f, MAP_HEIGHT_PX * 0.5f},
-      {(float)MAP_WIDTH_PX,
-       (float)MAP_HEIGHT_PX},
-      MAP_COLOR);
-
-  player_entity = createPlayer(PLAYER_SPAWN_POSITION,
-                               PLAYER_SIZE, PLAYER_COLOR);
-
-  if (!loadLevelFromFile(active_level_path, active_level)) {
-    std::cout << "Failed to load level from file: " << active_level_path << std::endl;
-    return;
+  load_current_map();
+  
+  vec2 spawn_pos = tilemap_system.get_spawn_position("player");
+  if (spawn_pos.x == 0 && spawn_pos.y == 0) {
+    spawn_pos = {100.f, 100.f};
   }
+  
+  player_entity = createPlayer(spawn_pos, PLAYER_SIZE);
 
-  level_manager.start_level(active_level);
+  if (loadLevelFromFile(active_level_path, active_level)) {
+    level_manager.start_level(active_level);
 
-  // spawn flower at the level's flower_spawn point of interest
-  auto flower_it = active_level.points_of_interest.find("flower_spawn");
-  if (flower_it != active_level.points_of_interest.end()) {
-    flower_entity = createFlower(flower_it->second, FLOWER_SIZE, FLOWER_COLOR);
+    auto flower_it = active_level.points_of_interest.find("flower_spawn");
+    if (flower_it != active_level.points_of_interest.end()) {
+      flower_entity = createFlower(flower_it->second, FLOWER_SIZE, FLOWER_COLOR);
+    }
   }
 
   update_hud_text();
+}
+
+void WorldSystem::load_current_map() {
+  if (current_map_path.empty()) {
+    current_map_path = maps_path("m1_sample.tmj");
+  }
+  
+  if (!tilemap_system.load_map(current_map_path)) {
+    std::cerr << "failed to load map: " << current_map_path << std::endl;
+    return;
+  }
+  
+  renderer->loadTilesetTextures();
+  renderer->loadPlayerTexture();
 }
 
 void WorldSystem::update_player_movement() {
@@ -318,15 +329,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 void WorldSystem::on_mouse_move(vec2 mouse_position) {
   mouse_pos_x = mouse_position.x;
   mouse_pos_y = mouse_position.y;
-
-  if (game_state != GameState::PLAYING || !registry.motions.has(player_entity)) {
-    return;
-  }
-
-  Motion &motion = registry.motions.get(player_entity);
-  const float dx = mouse_pos_x - motion.position.x;
-  const float dy = mouse_pos_y - motion.position.y;
-  motion.angle = atan2(dy, dx) * 180.f / (float)M_PI;
 }
 
 bool WorldSystem::is_point_in_start_button(vec2 point) const {

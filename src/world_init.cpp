@@ -26,8 +26,21 @@ Entity createMap(vec2 position, vec2 size, vec3 color) {
   return createColoredRect(position, size, color);
 }
 
-Entity createPlayer(vec2 position, vec2 size, vec3 color) {
-  Entity entity = createColoredRect(position, size, color);
+Entity createPlayer(vec2 position, vec2 size) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(
+      entity, {TEXTURE_ASSET_ID::TEXTURE_COUNT, EFFECT_ASSET_ID::EGG,
+               GEOMETRY_BUFFER_ID::DEBUG_LINE});
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0, 0};
+  motion.position = position;
+  motion.scale = size;
+
+  registry.colors.emplace(entity, PLAYER_COLOR);
+
   registry.players.emplace(entity);
   return entity;
 }
@@ -36,6 +49,7 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
                    const Enemy &enemy_data) {
   Entity entity = createColoredRect(position, size, color);
   registry.enemies.emplace(entity, enemy_data);
+  
   return entity;
 }
 

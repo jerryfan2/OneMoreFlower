@@ -1,0 +1,14 @@
+{ "columns":32,
+ "image":"..\/textures\/sources\/forest\/Tiled_files\/Objects.png",
+ "imageheight":528,
+ "imagewidth":512,
+ "margin":0,
+ "name":"Objects",
+ "spacing":0,
+ "tilecount":1056,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

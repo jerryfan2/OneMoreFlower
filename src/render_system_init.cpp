@@ -8,6 +8,7 @@
 #include "../ext/stb_image/stb_image.h"
 #include "render_system.hpp"
 #include "tinyECS/registry.hpp"
+#include "tilemap_system.hpp"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -65,6 +66,9 @@ bool RenderSystem::init(GLFWwindow *window_arg) {
   initializeGlGeometryBuffers();
   initFreeType(font_path("yoster.ttf"), 48);
 
+  glGenVertexArrays(1, &tile_vao);
+  glGenBuffers(1, &tile_vbo);
+  
   glBindVertexArray(global_vao);
 
   return true;
@@ -437,4 +441,75 @@ bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,
   gl_has_errors();
 
   return true;
+}
+
+GLuint RenderSystem::loadTextureFromFile(const std::string& path) {
+  stbi_set_flip_vertically_on_load(false);
+  
+  int width, height, channels;
+  unsigned char* data = stbi_load(path.c_str(), &width, &height, &channels, 4);
+  if (!data) {
+    std::cerr << "failed to load texture: " << path << std::endl;
+    return 0;
+  }
+  
+  GLuint texture_id;
+  glGenTextures(1, &texture_id);
+  glBindTexture(GL_TEXTURE_2D, texture_id);
+  
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+  
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  
+  stbi_image_free(data);
+  gl_has_errors();
+  
+  return texture_id;
+}
+
+void RenderSystem::loadTilesetTextures() {
+  TileMap& map = const_cast<TileMap&>(tilemap_system.get_map());
+  
+  for (auto& ts : map.tilesets) {
+    if (ts.texture_id != 0) {
+      continue;
+    }
+    
+    ts.texture_id = loadTextureFromFile(ts.image_path);
+    if (ts.texture_id != 0) {
+      std::cout << "loaded tileset texture: " << ts.name << " from " << ts.image_path << std::endl;
+    }
+  }
+}
+
+void RenderSystem::loadPlayerTexture() {
+  std::string player_idle_path = assets_path("textures/sprites/player/PNG/Unarmed/Without_shadow/Unarmed_Idle_without_shadow.png");
+  
+  stbi_set_flip_vertically_on_load(false);
+  
+  int width, height, channels;
+  unsigned char* data = stbi_load(player_idle_path.c_str(), &width, &height, &channels, 4);
+  if (!data) {
+    std::cerr << "failed to load player texture: " << player_idle_path << std::endl;
+    return;
+  }
+  
+  GLuint& tex_id = texture_gl_handles[(int)TEXTURE_ASSET_ID::PLAYER_IDLE];
+  glBindTexture(GL_TEXTURE_2D, tex_id);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+  
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  
+  texture_dimensions[(int)TEXTURE_ASSET_ID::PLAYER_IDLE] = {width, height};
+  
+  stbi_image_free(data);
+  gl_has_errors();
+  
+  std::cout << "loaded player texture: " << width << "x" << height << std::endl;
 }

@@ -1,0 +1,14 @@
+{ "columns":48,
+ "image":"..\/textures\/tilesets\/forest\/Tiled_files\/Forest.tmx",
+ "imageheight":512,
+ "imagewidth":768,
+ "margin":0,
+ "name":"Forest",
+ "spacing":0,
+ "tilecount":1536,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

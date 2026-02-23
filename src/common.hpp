@@ -42,6 +42,12 @@ inline std::string mesh_path(const std::string &name) {
 inline std::string font_path(const std::string &name) {
   return std::string(PROJECT_SOURCE_DIR) + "assets/fonts/" + std::string(name);
 };
+inline std::string assets_path(const std::string &name) {
+  return std::string(PROJECT_SOURCE_DIR) + "assets/" + std::string(name);
+};
+inline std::string maps_path(const std::string &name) {
+  return std::string(PROJECT_SOURCE_DIR) + "assets/maps/" + std::string(name);
+};
 
 //
 // game constants
@@ -55,8 +61,9 @@ constexpr vec3 ENEMY_COLOR = { 0.88f, 0.15f, 0.15f };
 constexpr vec3 START_BG_COLOR = { 0.08f, 0.08f, 0.1f };
 constexpr vec3 END_BG_COLOR = { 0.1f, 0.05f, 0.05f };
 constexpr vec3 BUTTON_COLOR = { 0.95f, 0.95f, 0.95f };
-constexpr vec2 PLAYER_SIZE = { 40.f, 40.f };
-constexpr vec2 ENEMY_SIZE = { 34.f, 34.f };
+constexpr vec2 PLAYER_SIZE = { 16.f, 16.f };
+constexpr vec2 ENEMY_SIZE = { 16.f, 16.f };
+constexpr float CAMERA_ZOOM = 3.0f;
 constexpr vec3 FLOWER_COLOR = { 1.0f, 0.85f, 0.0f };
 constexpr vec2 FLOWER_SIZE = { 30.f, 30.f };
 constexpr float FLOWER_PICKUP_RADIUS = 60.f;
@@ -76,10 +83,8 @@ const int MAP_HEIGHT_PX = MAP_HEIGHT_TILES * GRID_CELL_SIZE;
 const vec2 PLAYER_SPAWN_POSITION = { MAP_WIDTH_PX * 0.5f, MAP_HEIGHT_PX * 0.5f };
 
 
-// Player constants
-const float PLAYER_SPEED = 200.0f;
-const float PLAYER_BB_WIDTH = 60.0f;
-const float PLAYER_BB_HEIGHT = 60.0f;
+// player constants
+const float PLAYER_SPEED = 80.0f;
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f

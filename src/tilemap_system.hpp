@@ -1,0 +1,79 @@
+#pragma once
+
+#include "common.hpp"
+#include <string>
+#include <vector>
+#include <unordered_map>
+
+struct TilesetInfo {
+    std::string name;
+    std::string image_path;
+    int firstgid = 0;
+    int tile_width = 16;
+    int tile_height = 16;
+    int columns = 0;
+    int tile_count = 0;
+    int image_width = 0;
+    int image_height = 0;
+    GLuint texture_id = 0;
+};
+
+struct TileLayer {
+    std::string name;
+    int width = 0;
+    int height = 0;
+    std::vector<int> data;
+    bool visible = true;
+};
+
+struct CollisionShape {
+    enum class Type { ELLIPSE, POLYGON };
+    Type type = Type::ELLIPSE;
+    float x = 0;
+    float y = 0;
+    float width = 0;
+    float height = 0;
+    std::vector<vec2> polygon_points;
+};
+
+struct SpawnPoint {
+    std::string name;
+    vec2 position;
+};
+
+struct TileMap {
+    int width = 0;   // grid width in tiles
+    int height = 0;  // grid height in tiles
+    int tile_width = 16;
+    int tile_height = 16;
+    std::vector<TilesetInfo> tilesets;
+    std::vector<TileLayer> layers;
+    std::vector<CollisionShape> collisions;
+    std::vector<SpawnPoint> spawns;
+};
+
+class TileMapSystem {
+public:
+    bool load_map(const std::string& tmj_path);
+    const TileMap& get_map() const { return current_map; }
+    
+    vec2 get_spawn_position(const std::string& name) const;
+    std::vector<SpawnPoint> get_spawns_by_name(const std::string& name) const;
+    
+    const TilesetInfo* get_tileset_for_gid(int gid) const;
+    vec4 get_tile_uv(int gid) const;
+    
+    ivec2 world_to_tile(float world_x, float world_y) const;
+    vec2 tile_to_world(int tile_x, int tile_y) const;
+    bool in_bounds(int tile_x, int tile_y) const;
+    
+    void clear();
+    
+private:
+    TileMap current_map;
+    std::string base_path;
+    
+    bool load_tileset(const std::string& tsj_path, int firstgid);
+};
+
+extern TileMapSystem tilemap_system;

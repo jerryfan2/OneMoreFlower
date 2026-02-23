@@ -65,6 +65,7 @@ private:
   void try_pickup_flower();
   void load_next_level();
   bool is_point_in_start_button(vec2 point) const;
+  void load_current_map();
 
   // OpenGL window handle
   GLFWwindow *window = nullptr;
@@ -74,10 +75,10 @@ private:
   GameState game_state = GameState::START_SCREEN;
 
   // gameplay entities
-  Entity map_entity;
   Entity player_entity;
   Entity flower_entity;
   Entity button_entity;
+  std::string current_map_path;
   int current_level_number = 1;
   LevelDefinition active_level;
   LevelManager level_manager;

@@ -7,6 +7,7 @@
 #include "common.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/tiny_ecs.hpp"
+#include "tilemap_system.hpp"
 
 struct Character {
   unsigned int TextureID; 
@@ -100,11 +101,17 @@ public:
   void renderText(const std::string &text, float x, float y, float scale,
                   vec3 color);
   float getTextWidth(const std::string &text, float scale);
+  
+  void loadTilesetTextures();
+  void loadPlayerTexture();
+  GLuint loadTextureFromFile(const std::string& path);
 
 private:
   // Internal drawing functions for each entity type
   void drawTexturedMesh(Entity entity, const mat3 &projection);
   void drawToScreen();
+  void drawTileLayer(const TileLayer& layer, const mat3& projection);
+  void drawTile(int gid, float x, float y, const mat3& projection);
 
   // Window handle
   GLFWwindow *window;
@@ -117,6 +124,8 @@ private:
   Entity screen_state_entity;
 
   GLuint global_vao = 0;
+  GLuint tile_vao = 0;
+  GLuint tile_vbo = 0;
 };
 
 bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,

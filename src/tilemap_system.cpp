@@ -1,0 +1,237 @@
+#include "tilemap_system.hpp"
+#include "../ext/nlohmann/json.hpp"
+#include <fstream>
+#include <iostream>
+#include <filesystem>
+
+using json = nlohmann::json;
+
+TileMapSystem tilemap_system;
+
+void TileMapSystem::clear() {
+    for (auto& ts : current_map.tilesets) {
+        if (ts.texture_id != 0) {
+            glDeleteTextures(1, &ts.texture_id);
+        }
+    }
+    current_map = TileMap();
+}
+
+bool TileMapSystem::load_map(const std::string& tmj_path) {
+    clear();
+    
+    std::filesystem::path map_path(tmj_path);
+    base_path = map_path.parent_path().string();
+    if (!base_path.empty() && base_path.back() != '/') {
+        base_path += '/';
+    }
+    
+    std::ifstream file(tmj_path);
+    if (!file.is_open()) {
+        std::cerr << "failed to open map file: " << tmj_path << std::endl;
+        return false;
+    }
+    
+    json map_json;
+    try {
+        file >> map_json;
+    } catch (const std::exception& e) {
+        std::cerr << "failed to parse map json: " << e.what() << std::endl;
+        return false;
+    }
+    
+    current_map.width = map_json.value("width", 0);
+    current_map.height = map_json.value("height", 0);
+    current_map.tile_width = map_json.value("tilewidth", 16);
+    current_map.tile_height = map_json.value("tileheight", 16);
+    
+    if (map_json.contains("tilesets")) {
+        for (const auto& ts : map_json["tilesets"]) {
+            int firstgid = ts.value("firstgid", 1);
+            std::string source = ts.value("source", "");
+            
+            std::string tsj_path = base_path + source;
+            std::filesystem::path normalized = std::filesystem::weakly_canonical(tsj_path);
+            
+            if (!load_tileset(normalized.string(), firstgid)) {
+                std::cerr << "failed to load tileset: " << source << std::endl;
+            }
+        }
+    }
+    
+    if (map_json.contains("layers")) {
+        for (const auto& layer : map_json["layers"]) {
+            std::string type = layer.value("type", "");
+            std::string name = layer.value("name", "");
+            
+            if (type == "tilelayer") {
+                TileLayer tile_layer;
+                tile_layer.name = name;
+                tile_layer.width = layer.value("width", 0);
+                tile_layer.height = layer.value("height", 0);
+                tile_layer.visible = layer.value("visible", true);
+                
+                if (layer.contains("data")) {
+                    for (const auto& tile : layer["data"]) {
+                        tile_layer.data.push_back(tile.get<int>());
+                    }
+                }
+                
+                current_map.layers.push_back(std::move(tile_layer));
+            }
+            else if (type == "objectgroup") {
+                if (name == "collisions") {
+                    if (layer.contains("objects")) {
+                        for (const auto& obj : layer["objects"]) {
+                            CollisionShape shape;
+                            shape.x = obj.value("x", 0.f);
+                            shape.y = obj.value("y", 0.f);
+                            shape.width = obj.value("width", 0.f);
+                            shape.height = obj.value("height", 0.f);
+                            
+                            if (obj.contains("ellipse") && obj["ellipse"].get<bool>()) {
+                                shape.type = CollisionShape::Type::ELLIPSE;
+                            }
+                            else if (obj.contains("polygon")) {
+                                shape.type = CollisionShape::Type::POLYGON;
+                                for (const auto& pt : obj["polygon"]) {
+                                    shape.polygon_points.push_back({
+                                        pt.value("x", 0.f),
+                                        pt.value("y", 0.f)
+                                    });
+                                }
+                            }
+                            else {
+                                shape.type = CollisionShape::Type::ELLIPSE;
+                            }
+                            
+                            current_map.collisions.push_back(shape);
+                        }
+                    }
+                }
+                else if (name == "spawns") {
+                    if (layer.contains("objects")) {
+                        for (const auto& obj : layer["objects"]) {
+                            SpawnPoint spawn;
+                            spawn.name = obj.value("name", "");
+                            spawn.position = {
+                                obj.value("x", 0.f),
+                                obj.value("y", 0.f)
+                            };
+                            current_map.spawns.push_back(spawn);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    std::cout << "loaded map: " << current_map.width << "x" << current_map.height 
+              << " tiles (" << current_map.tile_width << "x" << current_map.tile_height << "px each), "
+              << current_map.layers.size() << " layers, "
+              << current_map.tilesets.size() << " tilesets" << std::endl;
+    
+    return true;
+}
+
+bool TileMapSystem::load_tileset(const std::string& tsj_path, int firstgid) {
+    std::ifstream file(tsj_path);
+    if (!file.is_open()) {
+        std::cerr << "failed to open tileset file: " << tsj_path << std::endl;
+        return false;
+    }
+    
+    json ts_json;
+    try {
+        file >> ts_json;
+    } catch (const std::exception& e) {
+        std::cerr << "failed to parse tileset json: " << e.what() << std::endl;
+        return false;
+    }
+    
+    TilesetInfo info;
+    info.name = ts_json.value("name", "");
+    info.firstgid = firstgid;
+    info.tile_width = ts_json.value("tilewidth", 16);
+    info.tile_height = ts_json.value("tileheight", 16);
+    info.columns = ts_json.value("columns", 1);
+    info.tile_count = ts_json.value("tilecount", 0);
+    info.image_width = ts_json.value("imagewidth", 0);
+    info.image_height = ts_json.value("imageheight", 0);
+    
+    std::string image_rel = ts_json.value("image", "");
+    std::filesystem::path tsj_dir = std::filesystem::path(tsj_path).parent_path();
+    std::filesystem::path image_path = std::filesystem::weakly_canonical(tsj_dir / image_rel);
+    info.image_path = image_path.string();
+    
+    current_map.tilesets.push_back(info);
+    return true;
+}
+
+vec2 TileMapSystem::get_spawn_position(const std::string& name) const {
+    for (const auto& spawn : current_map.spawns) {
+        if (spawn.name == name) {
+            return spawn.position;
+        }
+    }
+    return {0, 0};
+}
+
+std::vector<SpawnPoint> TileMapSystem::get_spawns_by_name(const std::string& name) const {
+    std::vector<SpawnPoint> result;
+    for (const auto& spawn : current_map.spawns) {
+        if (spawn.name == name) {
+            result.push_back(spawn);
+        }
+    }
+    return result;
+}
+
+const TilesetInfo* TileMapSystem::get_tileset_for_gid(int gid) const {
+    if (gid == 0) return nullptr;
+    
+    const TilesetInfo* result = nullptr;
+    for (const auto& ts : current_map.tilesets) {
+        if (gid >= ts.firstgid) {
+            if (!result || ts.firstgid > result->firstgid) {
+                result = &ts;
+            }
+        }
+    }
+    return result;
+}
+
+vec4 TileMapSystem::get_tile_uv(int gid) const {
+    const TilesetInfo* ts = get_tileset_for_gid(gid);
+    if (!ts || ts->columns == 0) {
+        return {0, 0, 1, 1};
+    }
+    
+    int local_id = gid - ts->firstgid;
+    int col = local_id % ts->columns;
+    int row = local_id / ts->columns;
+    
+    float u0 = (float)(col * ts->tile_width) / (float)ts->image_width;
+    float v0 = (float)(row * ts->tile_height) / (float)ts->image_height;
+    float u1 = (float)((col + 1) * ts->tile_width) / (float)ts->image_width;
+    float v1 = (float)((row + 1) * ts->tile_height) / (float)ts->image_height;
+    
+    return {u0, v0, u1, v1};
+}
+
+ivec2 TileMapSystem::world_to_tile(float world_x, float world_y) const {
+    int tile_x = (int)(world_x / current_map.tile_width);
+    int tile_y = (int)(world_y / current_map.tile_height);
+    return {tile_x, tile_y};
+}
+
+vec2 TileMapSystem::tile_to_world(int tile_x, int tile_y) const {
+    float world_x = tile_x * current_map.tile_width + current_map.tile_width * 0.5f;
+    float world_y = tile_y * current_map.tile_height + current_map.tile_height * 0.5f;
+    return {world_x, world_y};
+}
+
+bool TileMapSystem::in_bounds(int tile_x, int tile_y) const {
+    return tile_x >= 0 && tile_x < current_map.width &&
+           tile_y >= 0 && tile_y < current_map.height;
+}

@@ -2,10 +2,12 @@
 #include <SDL.h>
 #include <glm/trigonometric.hpp>
 #include <iostream>
+#include <algorithm>
 
 // internal
 #include "render_system.hpp"
 #include "tinyECS/registry.hpp"
+#include "tilemap_system.hpp"
 
 void RenderSystem::drawTexturedMesh(Entity entity,
 									const mat3 &projection)
@@ -230,15 +232,18 @@ void RenderSystem::draw()
 	}
 	mat3 projection_2D = createProjectionMatrix(camera_center);
 
-	// draw all entities with a render request to the frame buffer
-	for (Entity entity : registry.renderRequests.entities)
-	{
-		// filter to entities that have a motion component
-		if (registry.motions.has(entity)) {
-			// Note, its not very efficient to access elements indirectly via the entity
-			// albeit iterating through all Sprites in sequence. A good point to optimize
-			drawTexturedMesh(entity, projection_2D);
-		}
+	const TileMap& map = tilemap_system.get_map();
+	
+	// render all tile layers in order (ground first, then objects)
+	for (const auto& layer : map.layers) {
+		if (!layer.visible) continue;
+		drawTileLayer(layer, projection_2D);
+	}
+	
+	// render all entities on top of tiles
+	for (Entity entity : registry.renderRequests.entities) {
+		if (!registry.motions.has(entity)) continue;
+		drawTexturedMesh(entity, projection_2D);
 	}
 
 	// draw queued text
@@ -262,10 +267,14 @@ mat3 RenderSystem::createProjectionMatrix()
 
 mat3 RenderSystem::createProjectionMatrix(vec2 camera_center)
 {
-	float left   = camera_center.x - (float)WINDOW_WIDTH_PX * 0.5f;
-	float right  = camera_center.x + (float)WINDOW_WIDTH_PX * 0.5f;
-	float top    = camera_center.y - (float)WINDOW_HEIGHT_PX * 0.5f;
-	float bottom = camera_center.y + (float)WINDOW_HEIGHT_PX * 0.5f;
+	float zoom = CAMERA_ZOOM;
+	float view_w = (float)WINDOW_WIDTH_PX / zoom;
+	float view_h = (float)WINDOW_HEIGHT_PX / zoom;
+	
+	float left   = camera_center.x - view_w * 0.5f;
+	float right  = camera_center.x + view_w * 0.5f;
+	float top    = camera_center.y - view_h * 0.5f;
+	float bottom = camera_center.y + view_h * 0.5f;
 
 	float sx = 2.f / (right - left);
 	float sy = 2.f / (top - bottom);
@@ -339,4 +348,82 @@ float RenderSystem::getTextWidth(const std::string &text, float scale) {
 			width += (it->second.Advance >> 6) * scale;
 	}
 	return width;
+}
+
+void RenderSystem::drawTileLayer(const TileLayer& layer, const mat3& projection) {
+	const TileMap& map = tilemap_system.get_map();
+	int tile_w = map.tile_width;
+	int tile_h = map.tile_height;
+	
+	for (int row = 0; row < layer.height; row++) {
+		for (int col = 0; col < layer.width; col++) {
+			int idx = row * layer.width + col;
+			int gid = layer.data[idx];
+			if (gid == 0) continue;
+			
+			float x = col * tile_w + tile_w * 0.5f;
+			float y = row * tile_h + tile_h * 0.5f;
+			drawTile(gid, x, y, projection);
+		}
+	}
+}
+
+void RenderSystem::drawTile(int gid, float x, float y, const mat3& projection) {
+	const TilesetInfo* ts = tilemap_system.get_tileset_for_gid(gid);
+	if (!ts || ts->texture_id == 0) return;
+	
+	const TileMap& map = tilemap_system.get_map();
+	float tile_w = (float)map.tile_width;
+	float tile_h = (float)map.tile_height;
+	
+	vec4 uv = tilemap_system.get_tile_uv(gid);
+	
+	Transform transform;
+	transform.translate({x, y});
+	transform.scale({tile_w, tile_h});
+	
+	GLuint program = effects[(GLuint)EFFECT_ASSET_ID::TEXTURED];
+	glUseProgram(program);
+	gl_has_errors();
+	
+	glBindVertexArray(tile_vao);
+	glBindBuffer(GL_ARRAY_BUFFER, tile_vbo);
+	
+	float vertices[] = {
+		-0.5f,  0.5f, 0.f, uv.x, uv.w,
+		 0.5f,  0.5f, 0.f, uv.z, uv.w,
+		 0.5f, -0.5f, 0.f, uv.z, uv.y,
+		-0.5f,  0.5f, 0.f, uv.x, uv.w,
+		 0.5f, -0.5f, 0.f, uv.z, uv.y,
+		-0.5f, -0.5f, 0.f, uv.x, uv.y,
+	};
+	
+	glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
+	
+	GLint pos_loc = glGetAttribLocation(program, "in_position");
+	GLint tex_loc = glGetAttribLocation(program, "in_texcoord");
+	
+	glEnableVertexAttribArray(pos_loc);
+	glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+	
+	glEnableVertexAttribArray(tex_loc);
+	glVertexAttribPointer(tex_loc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
+	
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, ts->texture_id);
+	
+	GLint color_loc = glGetUniformLocation(program, "fcolor");
+	vec3 color = {1.f, 1.f, 1.f};
+	glUniform3fv(color_loc, 1, (float*)&color);
+	
+	GLuint transform_loc = glGetUniformLocation(program, "transform");
+	glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float*)&transform.mat);
+	
+	GLuint projection_loc = glGetUniformLocation(program, "projection");
+	glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float*)&projection);
+	
+	glDrawArrays(GL_TRIANGLES, 0, 6);
+	
+	glBindVertexArray(global_vao);
+	gl_has_errors();
 }
