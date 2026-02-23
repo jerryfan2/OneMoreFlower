@@ -224,13 +224,15 @@ void RenderSystem::draw()
 	gl_has_errors();
 
 	vec2 camera_center(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f);
+	float world_zoom = 1.f;
 	if (!registry.players.entities.empty()) {
 		Entity player_entity = registry.players.entities.front();
 		if (registry.motions.has(player_entity)) {
 			camera_center = registry.motions.get(player_entity).position;
+			world_zoom = CAMERA_ZOOM;
 		}
 	}
-	mat3 projection_2D = createProjectionMatrix(camera_center);
+	mat3 projection_2D = createProjectionMatrix(camera_center, world_zoom);
 
 	const TileMap& map = tilemap_system.get_map();
 	
@@ -262,12 +264,16 @@ void RenderSystem::draw()
 
 mat3 RenderSystem::createProjectionMatrix()
 {
-	return createProjectionMatrix(vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f));
+	return createProjectionMatrix(vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f);
 }
 
 mat3 RenderSystem::createProjectionMatrix(vec2 camera_center)
 {
-	float zoom = CAMERA_ZOOM;
+	return createProjectionMatrix(camera_center, CAMERA_ZOOM);
+}
+
+mat3 RenderSystem::createProjectionMatrix(vec2 camera_center, float zoom)
+{
 	float view_w = (float)WINDOW_WIDTH_PX / zoom;
 	float view_h = (float)WINDOW_HEIGHT_PX / zoom;
 	
@@ -298,7 +304,9 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
 	glUniform3f(glGetUniformLocation(text_shader, "textColor"),
 	            color.x, color.y, color.z);
 
-	mat3 projection = createProjectionMatrix();
+
+	mat3 projection =
+	    createProjectionMatrix(vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f);
 	glUniformMatrix3fv(glGetUniformLocation(text_shader, "projection"),
 	                   1, GL_FALSE, (float *)&projection);
 

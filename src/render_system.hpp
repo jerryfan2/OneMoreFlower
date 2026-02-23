@@ -87,6 +87,7 @@ public:
   // With camera_center, the view is centered on that world position (for following the player).
   mat3 createProjectionMatrix();
   mat3 createProjectionMatrix(vec2 camera_center);
+  mat3 createProjectionMatrix(vec2 camera_center, float zoom);
 
   Entity get_screen_state_entity() { return screen_state_entity; }
 

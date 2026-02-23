@@ -68,9 +68,9 @@ constexpr vec3 FLOWER_COLOR = { 1.0f, 0.85f, 0.0f };
 constexpr vec2 FLOWER_SIZE = { 30.f, 30.f };
 constexpr float FLOWER_PICKUP_RADIUS = 60.f;
 constexpr float HUD_TEXT_X = 20.f;
-constexpr float HUD_TEXT_Y = 40.f;
-constexpr float HUD_TEXT_SCALE = 0.5f;
-constexpr vec3 HUD_TEXT_COLOR = { 1.f, 1.f, 1.f };
+constexpr float HUD_TEXT_Y = 36.f;
+constexpr float HUD_TEXT_SCALE = 0.6f;
+constexpr vec3 HUD_TEXT_COLOR = { 0.1f, 0.1f, 0.1f };
 
 const int MAP_WIDTH_TILES = 25;
 const int MAP_HEIGHT_TILES = 20;
