@@ -9,34 +9,9 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
-#include <queue>
-
-namespace {
-Enemy make_enemy_from_type(EnemyType etype) {
-  Enemy enemy;
-  enemy.etype = etype;
-
-  if (etype == EnemyType::WOLF) {
-    enemy.max_hp = 8;
-    enemy.current_hp = 8;
-    enemy.move_speed = 120.f;
-    enemy.damage = 5;
-    return enemy;
-  }
-  if (etype == EnemyType::MAMA_WOLF) {
-    enemy.max_hp = 40;
-    enemy.current_hp = 40;
-    enemy.move_speed = 80.f;
-    enemy.damage = 12;
-    return enemy;
-  }
-  return enemy;
-}
-}
 
 WorldSystem::WorldSystem() {
   rng = std::default_random_engine(std::random_device()());
-  active_level_path = data_path() + "/levels/level1.json";
 }
 
 WorldSystem::~WorldSystem() {
@@ -125,12 +100,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
                      "Playing: WASD move, mouse aims, survive for 30 seconds");
 
   play_time_ms += elapsed_ms_since_last_update;
-  level_manager.update(elapsed_ms_since_last_update);
-
-  EnemySpawnRequest spawn_request;
-  while (level_manager.pop_ready_spawn(spawn_request)) {
-    spawn_enemy_from_request(spawn_request);
-  }
 
   update_hud_text();
   return true;
@@ -201,13 +170,10 @@ void WorldSystem::start_game() {
   
   player_entity = createPlayer(spawn_pos, PLAYER_SIZE);
 
-  if (loadLevelFromFile(active_level_path, active_level)) {
-    level_manager.start_level(active_level);
-
-    auto flower_it = active_level.points_of_interest.find("flower_spawn");
-    if (flower_it != active_level.points_of_interest.end()) {
-      flower_entity = createFlower(flower_it->second, FLOWER_SIZE, FLOWER_COLOR);
-    }
+  // Create flower at spawn point from map if available
+  vec2 flower_spawn = tilemap_system.get_spawn_position("flower");
+  if (flower_spawn.x != 0 || flower_spawn.y != 0) {
+    flower_entity = createFlower(flower_spawn, FLOWER_SIZE, FLOWER_COLOR);
   }
 
   update_hud_text();
@@ -273,8 +239,6 @@ void WorldSystem::handle_collisions() {
       continue;
     }
 
-    const Enemy enemy_data = registry.enemies.get(enemy_entity);
-    level_manager.notify_enemy_killed(enemy_data.etype);
     registry.remove_all_components_of(enemy_entity);
   }
 
@@ -298,7 +262,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
     if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN) {
       current_level_number = 1;
-      active_level_path = data_path() + "/levels/level1.json";
       start_game();
     }
     return;
@@ -347,7 +310,6 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   if (game_state == GameState::START_SCREEN || game_state == GameState::END_SCREEN) {
     if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
       current_level_number = 1;
-      active_level_path = data_path() + "/levels/level1.json";
       start_game();
     }
   }
@@ -363,17 +325,12 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {"HP: " + std::to_string(player.hp), HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
        HUD_TEXT_COLOR});
-  renderer->text_draw_calls.push_back({"Enemies: " +
-                                           std::to_string(registry.enemies.size()),
-                                       HUD_TEXT_X, HUD_TEXT_Y + 24.f, 0.45f,
-                                       HUD_TEXT_COLOR});
   renderer->text_draw_calls.push_back(
-      {"Level: " + level_manager.level_name(), HUD_TEXT_X, HUD_TEXT_Y + 48.f,
+      {"Level: " + std::to_string(current_level_number), HUD_TEXT_X, HUD_TEXT_Y + 24.f,
        0.45f, HUD_TEXT_COLOR});
   renderer->text_draw_calls.push_back(
-      {"t=" + std::to_string((int)(level_manager.elapsed_level_time_ms() / 1000.f)) +
-           "s",
-       HUD_TEXT_X, HUD_TEXT_Y + 72.f, 0.45f, HUD_TEXT_COLOR});
+      {"t=" + std::to_string((int)(play_time_ms / 1000.f)) + "s",
+       HUD_TEXT_X, HUD_TEXT_Y + 48.f, 0.45f, HUD_TEXT_COLOR});
 }
 
 void WorldSystem::try_pickup_flower() {
@@ -396,32 +353,8 @@ void WorldSystem::try_pickup_flower() {
 }
 
 void WorldSystem::load_next_level() {
-  int next_level = current_level_number + 1;
-  std::string next_path = data_path() + "/levels/level" + std::to_string(next_level) + ".json";
-
-  LevelDefinition next_def;
-  if (!loadLevelFromFile(next_path, next_def)) {
-    show_end_screen();
-    return;
-  }
-
-  current_level_number = next_level;
-  active_level_path = next_path;
+  // TODO: Add multiple maps when ready
+  current_level_number++;
+  // For now, just restart the current map
   start_game();
-}
-
-void WorldSystem::spawn_enemy_from_request(const EnemySpawnRequest &request) {
-  Enemy enemy = make_enemy_from_type(request.etype);
-
-  Entity enemy_entity = createEnemy(request.position, ENEMY_SIZE, ENEMY_COLOR, enemy);
-
-  // basic velocity towrads player
-  if (registry.motions.has(enemy_entity) && registry.motions.has(player_entity)) {
-    Motion &enemy_motion = registry.motions.get(enemy_entity);
-    const Motion &player_motion = registry.motions.get(player_entity);
-    vec2 direction = player_motion.position - enemy_motion.position;
-    const float length = sqrt(dot(direction, direction));
-    direction /= length;
-    enemy_motion.velocity = direction * enemy.move_speed;
-  }
 }
