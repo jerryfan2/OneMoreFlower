@@ -86,21 +86,80 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
     }
 }
 
-void CombatSystem::handle_enemy_player_collisions(Entity player_entity) {
+void CombatSystem::handle_enemy_attacks(Entity player_entity) {
     if (!registry.players.has(player_entity)) return;
     Player& player = registry.players.get(player_entity);
+    if (player.is_dying) return;
+    if (!registry.motions.has(player_entity)) return;
 
-    for (uint i = 0; i < registry.collisions.components.size(); ++i) {
-        Entity entity_a = registry.collisions.entities[i];
-        Entity entity_b = registry.collisions.components[i].other;
+    const Motion& pm = registry.motions.get(player_entity);
 
-        if ((unsigned int)entity_a != (unsigned int)player_entity) continue;
-        if (!registry.enemies.has(entity_b)) continue;
-        if (registry.deathTimers.has(entity_b)) continue;
+    for (uint i = 0; i < registry.enemies.components.size(); ++i) {
+        Entity enemy = registry.enemies.entities[i];
+        if (registry.deathTimers.has(enemy)) continue;
+        if (!registry.motions.has(enemy)) continue;
+
+        Enemy& edata = registry.enemies.get(enemy);
+        if (edata.current_attack_cooldown_ms > 0.f) continue;
         if (registry.hitInvincibilities.has(player_entity)) continue;
 
-        player.hp = std::max(0, player.hp - registry.enemies.get(entity_b).damage);
-        registry.hitInvincibilities.emplace(player_entity).duration_ms = 1000.f;
+        const Motion& em = registry.motions.get(enemy);
+        vec2 to_player = pm.position - em.position;
+        float dist = glm::length(to_player);
+
+        if (dist > edata.attack_range) continue;
+
+        player.hp = std::max(0, player.hp - edata.damage);
+        edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
+        registry.hitInvincibilities.emplace(player_entity).duration_ms = 600.f;
+
+        vec2 kb_dir = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};
+
+        if (player.hp <= 0) {
+            player.is_dying = true;
+
+            if (registry.colors.has(player_entity))
+                registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+            if (registry.hitFlashes.has(player_entity))
+                registry.hitFlashes.remove(player_entity);
+            if (registry.knockbacks.has(player_entity))
+                registry.knockbacks.remove(player_entity);
+            if (registry.motions.has(player_entity))
+                registry.motions.get(player_entity).velocity = {0.f, 0.f};
+
+            if (registry.spriteSheets.has(player_entity)) {
+                SpriteSheet& ss = registry.spriteSheets.get(player_entity);
+                ss.total_rows = 4;
+                ss.total_cols = 7;
+                ss.frame_count = 7;
+                ss.frame_time_ms = 110.f;
+                ss.loop = false;
+                ss.is_finished = false;
+                ss.col = 0;
+                ss.row = player.facing_row;
+                registry.renderRequests.get(player_entity).used_texture =
+                    TEXTURE_ASSET_ID::PLAYER_DEATH;
+            }
+        } else {
+            if (registry.colors.has(player_entity))
+                registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+            if (!registry.hitFlashes.has(player_entity))
+                registry.hitFlashes.emplace(player_entity).duration_ms = 200.f;
+            else
+                registry.hitFlashes.get(player_entity).duration_ms = 200.f;
+
+            if (!registry.knockbacks.has(player_entity)) {
+                Knockback& kb = registry.knockbacks.emplace(player_entity);
+                kb.duration_ms = 150.f;
+                kb.velocity = kb_dir * 70.f;
+            } else {
+                Knockback& kb = registry.knockbacks.get(player_entity);
+                kb.duration_ms = 150.f;
+                kb.velocity = kb_dir * 70.f;
+            }
+            registry.motions.get(player_entity).velocity =
+                registry.knockbacks.get(player_entity).velocity;
+        }
     }
 }
 
@@ -147,4 +206,10 @@ void CombatSystem::step(float elapsed_ms) {
     }
     for (Entity e : dead_entities)
         registry.remove_all_components_of(e);
+
+    for (uint i = 0; i < registry.enemies.components.size(); ++i) {
+        Enemy& e = registry.enemies.components[i];
+        if (e.current_attack_cooldown_ms > 0.f)
+            e.current_attack_cooldown_ms = std::max(0.f, e.current_attack_cooldown_ms - elapsed_ms);
+    }
 }

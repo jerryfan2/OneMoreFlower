@@ -148,6 +148,17 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   (void)elapsed_ms;
   if (registry.players.has(player_entity)) {
     Player &player = registry.players.get(player_entity);
+
+    if (player.is_dying) {
+      if (registry.spriteSheets.has(player_entity)) {
+        SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+        if (ss.is_finished) {
+          show_end_screen();
+        }
+      }
+      return;
+    }
+
     if (player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished) {
@@ -189,6 +200,7 @@ void WorldSystem::show_start_screen() {
       createButton(start_button_center, start_button_size, BUTTON_COLOR);
 
   renderer->text_draw_calls.clear();
+  renderer->hp_bar_draw_calls.clear();
 
   float title_scale = 1.2f;
   float title_w = renderer->getTextWidth("One More Flower", title_scale);
@@ -228,6 +240,7 @@ void WorldSystem::show_end_screen() {
 void WorldSystem::start_game() {
   clear_world_entities();
   renderer->text_draw_calls.clear();
+  renderer->hp_bar_draw_calls.clear();
   game_state = GameState::PLAYING;
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
@@ -301,6 +314,16 @@ void WorldSystem::update_player_movement() {
 
   Player &player = registry.players.get(player_entity);
   Motion &motion = registry.motions.get(player_entity);
+
+  if (player.is_dying) {
+    motion.velocity = {0.f, 0.f};
+    return;
+  }
+
+  if (registry.knockbacks.has(player_entity)) {
+    return;
+  }
+
   float x_dir = (movement_keys[3] ? 1.f : 0.f) - (movement_keys[2] ? 1.f : 0.f);
   float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
 
@@ -321,8 +344,7 @@ void WorldSystem::update_player_movement() {
           ss.row = 0;
         else
           ss.row = 3;
-      }
-      ss.frame_count = 6;
+      }      player.facing_row = ss.row;      ss.frame_count = 6;
     }
   } else {
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
@@ -352,12 +374,7 @@ void WorldSystem::handle_collisions() {
     }
   }
 
-  combat_system.handle_enemy_player_collisions(player_entity);
-
-  if (registry.players.has(player_entity) &&
-      registry.players.get(player_entity).hp <= 0) {
-    show_end_screen();
-  }
+  combat_system.handle_enemy_attacks(player_entity);
 
   registry.collisions.clear();
 }
@@ -452,6 +469,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
 
   if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
     Player &player = registry.players.get(player_entity);
+    if (player.is_dying) return;
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       player.is_attacking = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
@@ -474,6 +492,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
         ss.row = aim.x > 0.f ? 2 : 1;
       else
         ss.row = aim.y > 0.f ? 0 : 3;
+      player.facing_row = ss.row;
 
       combat_system.on_attack(player_entity, aim);
     }
@@ -488,9 +507,12 @@ void WorldSystem::update_hud_text() const {
 
   const Player &player = registry.players.get(player_entity);
   renderer->text_draw_calls.clear();
+  renderer->hp_bar_draw_calls.clear();
   renderer->text_draw_calls.push_back({"HP: " + std::to_string(player.hp),
                                        HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
                                        HUD_TEXT_COLOR});
+
+  renderer->hp_bar_draw_calls.push_back({WINDOW_WIDTH_PX - 120.f, HUD_TEXT_Y + 22.f, 80.f, 8.f, player.hp, 10});
   renderer->text_draw_calls.push_back(
       {"Level: " + std::to_string(current_level_number), HUD_TEXT_X,
        HUD_TEXT_Y + 24.f, 0.45f, HUD_TEXT_COLOR});

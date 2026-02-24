@@ -390,6 +390,18 @@ void RenderSystem::draw() {
     }
   }
 
+  if (!hp_bar_draw_calls.empty()) {
+    mat3 screen_proj = createProjectionMatrix(
+        vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f);
+    for (const auto &bar : hp_bar_draw_calls) {
+      drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f}, screen_proj);
+      float fill = (bar.max_hp > 0) ? (float)bar.hp / (float)bar.max_hp : 0.f;
+      fill = std::max(0.f, std::min(1.f, fill));
+      if (fill > 0.f)
+        drawFilledRect(bar.x, bar.y, bar.w * fill, bar.h, {0.15f, 0.8f, 0.2f}, screen_proj);
+    }
+  }
+
   // draw queued text
   for (const auto &td : text_draw_calls) {
     renderText(td.text, td.x, td.y, td.scale, td.color);
@@ -432,6 +444,35 @@ mat3 RenderSystem::createProjectionMatrix(vec2 camera_center, float zoom) {
 
 void RenderSystem::triggerVignette() {
   vignette_trigger_time = (float)glfwGetTime();
+}
+
+void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color, const mat3 &proj) {
+  const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
+  glUseProgram(program);
+
+  const GLuint vbo = vertex_buffers[(GLuint)GEOMETRY_BUFFER_ID::DEBUG_LINE];
+  const GLuint ibo = index_buffers[(GLuint)GEOMETRY_BUFFER_ID::DEBUG_LINE];
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+
+  GLint in_position_loc = glGetAttribLocation(program, "in_position");
+  GLint in_color_loc = glGetAttribLocation(program, "in_color");
+  glEnableVertexAttribArray(in_position_loc);
+  glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE, sizeof(ColoredVertex), (void *)0);
+  glEnableVertexAttribArray(in_color_loc);
+  glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE, sizeof(ColoredVertex), (void *)sizeof(vec3));
+
+  glUniform3fv(glGetUniformLocation(program, "fcolor"), 1, (float *)&color);
+
+  Transform transform;
+  transform.translate({x + w * 0.5f, y + h * 0.5f});
+  transform.scale({w, h});
+
+  glUniformMatrix3fv(glGetUniformLocation(program, "transform"), 1, GL_FALSE, (float *)&transform.mat);
+  glUniformMatrix3fv(glGetUniformLocation(program, "projection"), 1, GL_FALSE, (float *)&proj);
+
+  glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+  gl_has_errors();
 }
 
 void RenderSystem::renderText(const std::string &text, float x, float y,

@@ -28,7 +28,7 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
 Enemy get_mob_default_stats(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
-    return {EnemyType::BOAR, 5, 5, 5, 45.f, {0.35f, 0.35f}, ""};;
+    return {EnemyType::BOAR, 5, 5, 2, 45.f, {0.35f, 0.35f}, "", 0, 18.f, 900.f, 0.f};
   case EnemyType::WOLF:
     return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, ""};
   case EnemyType::MAMA_WOLF:

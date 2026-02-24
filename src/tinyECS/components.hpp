@@ -5,8 +5,10 @@
 #include <vector>
 
 struct Player {
-  int hp = 100;
+  int hp = 10;
   bool is_attacking = false;
+  bool is_dying = false;
+  int facing_row = 0;
   vec2 attack_aim_dir = {1.f, 0.f};
 };
 
@@ -29,6 +31,9 @@ struct Enemy {
   vec2 hitbox_scale = ENEMY_HITBOX_SCALE;
   std::string tag;
   int facing_row = 0;
+  float attack_range = 40.f;
+  float attack_cooldown_ms = 1000.f;
+  float current_attack_cooldown_ms = 0.f;
 };
 
 struct SpawnZone {
@@ -131,7 +136,8 @@ enum class TEXTURE_ASSET_ID {
   PLAYER_IDLE = TILESET_OBJECTS + 1,
   PLAYER_WALK = PLAYER_IDLE + 1,
   PLAYER_ATTACK = PLAYER_WALK + 1,
-  BOAR_WALK = PLAYER_ATTACK + 1,
+  PLAYER_DEATH = PLAYER_ATTACK + 1,
+  BOAR_WALK = PLAYER_DEATH + 1,
   BOAR_IDLE = BOAR_WALK + 1,
   BOAR_RUN = BOAR_IDLE + 1,
   BOAR_DEATH = BOAR_RUN + 1,
