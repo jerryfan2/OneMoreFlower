@@ -129,10 +129,6 @@ static void boar_behavior(Entity entity, float elapsed_ms) {
 	bool los = tilemap_system.has_line_of_sight(motion.position, player_motion.position);
     bool player_detected = dist <= BOAR_AGGRO_RADIUS && los;
     if (ai.state == MobState::CHASE || player_detected) {
-        if (ai.state != MobState::CHASE) {
-            ai.wander_timer_ms = 0.f;
-            ai.path_tiles.clear();
-        }
         ai.state = MobState::CHASE;
 
         ivec2 enemy_tile = tilemap_system.world_to_tile(motion.position.x, motion.position.y);
@@ -171,13 +167,6 @@ static void boar_behavior(Entity entity, float elapsed_ms) {
         }
         set_boar_run(entity, motion.velocity);
     } else {
-        if (ai.state == MobState::CHASE) {
-            motion.velocity = {0.f, 0.f};
-            ai.wander_target = {0.f, 0.f};
-            ai.path_tiles.clear();
-            ai.wander_timer_ms = 800.f + (float)(std::rand() % 800);
-        }
-        ai.state = MobState::IDLE;
         ai.wander_timer_ms -= elapsed_ms;
         if (ai.wander_timer_ms <= 0.f) {
             bool move = (std::rand() % 3) != 0;
