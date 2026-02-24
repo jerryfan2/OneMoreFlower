@@ -78,6 +78,7 @@ Entity createPlayer(vec2 position, vec2 size) {
   motion.velocity = {0, 0};
   motion.position = position;
   motion.scale = size;
+  motion.hitbox_scale = PLAYER_HITBOX_SCALE;
 
   registry.colors.emplace(entity, PLAYER_COLOR);
 
@@ -111,6 +112,7 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   motion.velocity = {0, 0};
   motion.position = position;
   motion.scale = size;
+  motion.hitbox_scale = enemy_data.hitbox_scale;
 
   registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
 
@@ -139,6 +141,35 @@ Entity createSpawnZone(const std::string &name, vec2 top_left, vec2 size) {
 Entity createFlower(vec2 position, vec2 size, vec3 color) {
   Entity entity = createColoredRect(position, size, color);
   registry.flowers.emplace(entity);
+  return entity;
+}
+
+Entity createPortal(vec2 position, vec2 size) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::PORTAL,
+                                          EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0, 0};
+  motion.position = position;
+  motion.scale = size;
+  motion.hitbox_scale = PORTAL_HITBOX_SCALE;
+
+  registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
+
+  SpriteSheet &ss = registry.spriteSheets.emplace(entity);
+  ss.total_rows = 1;
+  ss.total_cols = 8;
+  ss.row = 0;
+  ss.col = 0;
+  ss.frame_count = 8;
+  ss.frame_time_ms = 90.f;
+  ss.loop = true;
+  ss.is_finished = false;
+
   return entity;
 }
 

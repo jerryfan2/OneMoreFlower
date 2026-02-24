@@ -65,11 +65,12 @@ constexpr vec2 PLAYER_SIZE = { 48.f, 48.f };
 constexpr vec2 ENEMY_SIZE = { 32.f, 32.f };
 constexpr vec2 PLAYER_HITBOX_SCALE = { 0.25f, 0.38f };
 constexpr vec2 ENEMY_HITBOX_SCALE = { 0.85f, 0.85f };
+constexpr vec2 PORTAL_HITBOX_SCALE = { 0.2f, 0.25f };
 constexpr vec3 HITBOX_DEBUG_COLOR = { 0.05f, 1.0f, 0.2f };
 constexpr float CAMERA_ZOOM = 3.0f;
-constexpr vec3 FLOWER_COLOR = { 1.0f, 0.85f, 0.0f };
-constexpr vec2 FLOWER_SIZE = { 30.f, 30.f };
-constexpr float FLOWER_PICKUP_RADIUS = 60.f;
+
+constexpr float FLOWER_PICKUP_RADIUS = 14.f;
+constexpr vec2 PORTAL_SIZE = {48.f, 48.f};
 constexpr float HUD_TEXT_X = 20.f;
 constexpr float HUD_TEXT_Y = 36.f;
 constexpr float HUD_TEXT_SCALE = 0.6f;

@@ -14,20 +14,15 @@ vec2 get_bounding_box(const Motion &motion) {
   return {abs(motion.scale.x), abs(motion.scale.y)};
 }
 
-static vec2 get_collision_box(const Motion &motion, Entity entity) {
+static vec2 get_collision_box(const Motion &motion) {
   vec2 box = get_bounding_box(motion);
-  if (registry.players.has(entity)) {
-    box *= PLAYER_HITBOX_SCALE;
-  } else if (registry.enemies.has(entity)) {
-    box *= registry.enemies.get(entity).hitbox_scale;
-  }
+  box *= motion.hitbox_scale;
   return box;
 }
 
-bool collides(const Motion &motion1, Entity entity1, const Motion &motion2,
-              Entity entity2) {
-  const vec2 half1 = get_collision_box(motion1, entity1) * 0.5f;
-  const vec2 half2 = get_collision_box(motion2, entity2) * 0.5f;
+bool collides(const Motion &motion1, const Motion &motion2) {
+  const vec2 half1 = get_collision_box(motion1) * 0.5f;
+  const vec2 half2 = get_collision_box(motion2) * 0.5f;
   const vec2 delta = abs(motion1.position - motion2.position);
   return delta.x < (half1.x + half2.x) && delta.y < (half1.y + half2.y);
 }
@@ -120,7 +115,7 @@ void PhysicsSystem::step(float elapsed_ms) {
   if (!registry.players.entities.empty()) {
     Entity player_entity = registry.players.entities.front();
     Motion &motion = registry.motions.get(player_entity);
-    vec2 sprite_half = get_collision_box(motion, player_entity) * 0.5f;
+    vec2 sprite_half = get_collision_box(motion) * 0.5f;
 
     if (map_w >= 2.f * sprite_half.x && map_h >= 2.f * sprite_half.y) {
       motion.position.x =
@@ -138,10 +133,10 @@ void PhysicsSystem::step(float elapsed_ms) {
     for (uint j = i + 1; j < motion_container.components.size(); j++) {
       Motion &motion_j = motion_container.components[j];
       Entity entity_j = motion_container.entities[j];
-      if (collides(motion_i, entity_i, motion_j, entity_j)) {
+      if (collides(motion_i, motion_j)) {
         if (registry.enemies.has(entity_i) && registry.enemies.has(entity_j)) {
-          const vec2 half_i = get_collision_box(motion_i, entity_i) * 0.5f;
-          const vec2 half_j = get_collision_box(motion_j, entity_j) * 0.5f;
+          const vec2 half_i = get_collision_box(motion_i) * 0.5f;
+          const vec2 half_j = get_collision_box(motion_j) * 0.5f;
           vec2 delta = motion_i.position - motion_j.position;
           float len = glm::length(delta);
           vec2 push = (len > 0.01f) ? delta / len : vec2{1.f, 0.f};

@@ -43,6 +43,7 @@ struct Motion {
   float angle = 0;
   vec2 velocity = {0, 0};
   vec2 scale = {10, 10};
+  vec2 hitbox_scale = {1.f, 1.f};
 };
 
 // Stucture to store collision information
@@ -135,7 +136,8 @@ enum class TEXTURE_ASSET_ID {
   BOAR_RUN = BOAR_IDLE + 1,
   BOAR_DEATH = BOAR_RUN + 1,
   BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
-  TEXTURE_COUNT = BOAR_DEATH_SHADOW + 1
+  PORTAL = BOAR_DEATH_SHADOW + 1,
+  TEXTURE_COUNT = PORTAL + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 

@@ -345,6 +345,24 @@
                  "width":0,
                  "x":357.294167490467,
                  "y":408.13444428753
+                }, 
+                {
+                 "height":0,
+                 "id":54,
+                 "name":"portal",
+                 "point":true,
+                 "properties":[
+                        {
+                         "name":"isPortal",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":362.585034013605,
+                 "y":302.721088435374
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -390,7 +408,7 @@
          "y":0
         }],
  "nextlayerid":13,
- "nextobjectid":54,
+ "nextobjectid":55,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",

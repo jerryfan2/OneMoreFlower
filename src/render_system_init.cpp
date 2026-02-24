@@ -561,3 +561,34 @@ void RenderSystem::loadEnemyTextures() {
   load_to_id(boar_death_path, TEXTURE_ASSET_ID::BOAR_DEATH);
   load_to_id(boar_death_shadow_path, TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW);
 }
+
+void RenderSystem::loadPortalTexture() {
+  std::string portal_path = assets_path("textures/sprites/portal/portal.png");
+
+  stbi_set_flip_vertically_on_load(false);
+
+  int width, height, channels;
+  unsigned char *data =
+      stbi_load(portal_path.c_str(), &width, &height, &channels, 4);
+  if (!data) {
+    std::cerr << "failed to load portal texture: " << portal_path << std::endl;
+    return;
+  }
+
+  GLuint &tex_id = texture_gl_handles[(int)TEXTURE_ASSET_ID::PORTAL];
+  glBindTexture(GL_TEXTURE_2D, tex_id);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
+               GL_UNSIGNED_BYTE, data);
+
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+  texture_dimensions[(int)TEXTURE_ASSET_ID::PORTAL] = {width, height};
+
+  stbi_image_free(data);
+  gl_has_errors();
+  std::cout << "loaded portal texture: " << portal_path << " (" << width << "x"
+            << height << ")" << std::endl;
+}

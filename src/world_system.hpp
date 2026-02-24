@@ -8,6 +8,7 @@
 #include <random>
 #include <vector>
 
+#include "pickup_system.hpp"
 #include "render_system.hpp"
 
 enum class GameState {
@@ -61,9 +62,9 @@ private:
   void update_player_movement();
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
+  void spawn_portal();
   void update_combat_timers(float elapsed_ms);
   void try_pickup_flower();
-  void load_next_level();
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
 
@@ -76,7 +77,7 @@ private:
 
   // gameplay entities
   Entity player_entity;
-  Entity flower_entity;
+  Entity portal_entity;
   Entity button_entity;
   Entity weapon_hitbox_entity;
   bool weapon_hitbox_active = false;
@@ -87,8 +88,11 @@ private:
   float fps_display = 0.f;
   float fps_accum_ms = 0.f;
   int fps_frame_count = 0;
+  bool is_flower_picked_up = false;
+  bool is_portal_spawned = false;
   vec2 start_button_center = {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
+  PickupSystem pickup_system;
 
   // C++ random number generator
   std::default_random_engine rng;
