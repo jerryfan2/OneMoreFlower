@@ -273,3 +273,58 @@ bool TileMapSystem::in_bounds(int tile_x, int tile_y) const {
     return tile_x >= 0 && tile_x < current_map.width &&
            tile_y >= 0 && tile_y < current_map.height;
 }
+
+namespace {
+bool point_in_ellipse(float px, float py, float cx, float cy, float half_w, float half_h) {
+    if (half_w <= 0.f || half_h <= 0.f) return false;
+    float dx = (px - cx) / half_w;
+    float dy = (py - cy) / half_h;
+    return (dx * dx + dy * dy) <= 1.f;
+}
+
+bool point_in_collision(const TileMap& map, float world_x, float world_y) {
+    for (const auto& shape : map.collisions) {
+        // may need to add polygon support later
+        if (shape.type == CollisionShape::Type::ELLIPSE) {
+            float cx = shape.x + shape.width * 0.5f;
+            float cy = shape.y + shape.height * 0.5f;
+            float hw = shape.width * 0.5f;
+            float hh = shape.height * 0.5f;
+            if (point_in_ellipse(world_x, world_y, cx, cy, hw, hh))
+                return true;
+        }
+    }
+    return false;
+}
+}
+
+bool TileMapSystem::is_tile_walkable(int tile_x, int tile_y) const {
+    if (!in_bounds(tile_x, tile_y)) return false;
+    vec2 center = tile_to_world(tile_x, tile_y);
+    return !point_in_collision(current_map, center.x, center.y);
+}
+
+bool TileMapSystem::has_line_of_sight(vec2 world_from, vec2 world_to) const {
+    float dist = glm::distance(world_from, world_to);
+    if (dist < 0.1f) return true;
+
+    vec2 dir = (world_to - world_from) / dist;
+    vec2 perp = { -dir.y, dir.x };
+    const float step_size = 8.f;
+    const float thickness = 4.f;
+
+    vec2 current_pos = world_from;
+    float traveled = 0.f;
+
+    while (traveled < dist) {
+        // center and sides to avoid corners
+        if (point_in_collision(current_map, current_pos.x, current_pos.y) ||
+            point_in_collision(current_map, current_pos.x + perp.x * thickness, current_pos.y + perp.y * thickness) ||
+            point_in_collision(current_map, current_pos.x - perp.x * thickness, current_pos.y - perp.y * thickness)) {
+            return false;
+        }
+        current_pos += dir * step_size;
+        traveled += step_size;
+    }
+    return !point_in_collision(current_map, world_to.x, world_to.y);
+}

@@ -56,6 +56,12 @@ static Entity createColoredRect(vec2 position, vec2 scale, vec3 color) {
   return entity;
 }
 
+Entity createDebugRect(vec2 position, vec2 size, vec3 color) {
+	Entity entity = createColoredRect(position, size, color);
+    registry.debugComponents.emplace(entity);
+    return entity;
+}
+
 Entity createMap(vec2 position, vec2 size, vec3 color) {
   return createColoredRect(position, size, color);
 }

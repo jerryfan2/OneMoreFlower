@@ -197,6 +197,9 @@ struct AIState {
   MobState state = MobState::IDLE;
   vec2 wander_target = {0.f, 0.f};
   float wander_timer_ms = 0.f;
+
+  // A* pathfinding
+  std::vector<ivec2> path_tiles; // current path excluding current tile
 };
 
 struct SpriteSheet {

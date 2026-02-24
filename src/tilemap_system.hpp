@@ -75,6 +75,9 @@ public:
     vec2 tile_to_world(int tile_x, int tile_y) const;
     bool in_bounds(int tile_x, int tile_y) const;
     
+    bool is_tile_walkable(int tile_x, int tile_y) const;
+    bool has_line_of_sight(vec2 world_from, vec2 world_to) const;
+    
     void clear();
     
 private:
