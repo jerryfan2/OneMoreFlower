@@ -360,16 +360,15 @@ void WorldSystem::handle_collisions() {
 
   Player &player = registry.players.get(player_entity);
 
-  bool weapon_already_hit = false;
   for (uint i = 0; i < registry.collisions.components.size(); ++i) {
     Entity entity_a = registry.collisions.entities[i];
     Entity entity_b = registry.collisions.components[i].other;
 
     if (registry.weaponHitboxes.has(entity_a) && registry.enemies.has(entity_b)) {
+      WeaponHitbox &weapon_hb = registry.weaponHitboxes.get(entity_a);
       if (!registry.hitInvincibilities.has(entity_b) &&
           !registry.deathTimers.has(entity_b) &&
-          !weapon_already_hit) {
-        const WeaponHitbox &weapon_hb = registry.weaponHitboxes.get(entity_a);
+          !weapon_hb.has_hit) {
         if (registry.players.has(weapon_hb.owner) &&
             registry.weapons.has(weapon_hb.owner)) {
           const Weapon &wep = registry.weapons.get(weapon_hb.owner);
@@ -378,7 +377,7 @@ void WorldSystem::handle_collisions() {
 
           HitInvincibility &inv = registry.hitInvincibilities.emplace(entity_b);
           inv.duration_ms = 500.f;
-          weapon_already_hit = true;
+          weapon_hb.has_hit = true;
 
           if (enemy.current_hp <= 0) {
             if (registry.colors.has(entity_b)) {
@@ -414,6 +413,7 @@ void WorldSystem::handle_collisions() {
             DeathTimer &dt = registry.deathTimers.emplace(entity_b);
             dt.counter_ms = 800.f;
           } else {
+
             if (registry.colors.has(entity_b)) {
               registry.colors.get(entity_b) = {1.f, 0.2f, 0.2f};
             }

@@ -11,9 +11,9 @@ struct Player {
 
 struct Weapon {
   int damage = 2;
-  vec2 hitbox_size = {40.f, 40.f};
-  float reach = 30.f;
-  float knockback_force = 250.f;
+  vec2 hitbox_size = {25.f, 25.f};
+  float reach = 20.f;
+  float knockback_force = 120.f;
 };
 
 struct Flower {};
@@ -188,6 +188,7 @@ struct HitInvincibility {
 
 struct WeaponHitbox {
   Entity owner = {};
+  bool has_hit = false;
 };
 
 enum class MobState { IDLE, CHASE };
