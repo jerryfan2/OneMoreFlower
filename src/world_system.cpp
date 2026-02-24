@@ -26,6 +26,8 @@ void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
 
+bool is_zero_vec2(const vec2 &v) { return v.x == 0.f && v.y == 0.f; }
+
 vec2 spawn_in_zone(const SpawnZone &zone, vec2 entity_size,
                    std::default_random_engine &rng,
                    std::uniform_real_distribution<float> &dist) {
@@ -236,11 +238,10 @@ void WorldSystem::start_game() {
   }
 
   player_entity = createPlayer(spawn_pos, PLAYER_SIZE);
-
-  // Create flower at spawn point from map if available
-  vec2 flower_spawn = tilemap_system.get_spawn_position("flower");
-  if (flower_spawn.x != 0 || flower_spawn.y != 0) {
-    flower_entity = createFlower(flower_spawn, FLOWER_SIZE, FLOWER_COLOR);
+  is_portal_spawned = false;
+  is_flower_picked_up = pickup_system.is_flower_picked_up();
+  if (is_flower_picked_up) {
+    spawn_portal();
   }
 
   // TODO: THIS IS HARDCODED. we need to figure out a better way to define
@@ -282,6 +283,7 @@ void WorldSystem::load_current_map() {
   renderer->loadTilesetTextures();
   renderer->loadPlayerTexture();
   renderer->loadEnemyTextures();
+  renderer->loadPortalTexture();
 
   const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
   for (const auto &zone : spawn_zones) {
@@ -340,18 +342,34 @@ void WorldSystem::handle_collisions() {
 
   std::vector<Entity> enemies_to_remove;
   Player &player = registry.players.get(player_entity);
+  bool reached_portal = false;
 
   for (uint i = 0; i < registry.collisions.components.size(); ++i) {
     Entity entity_a = registry.collisions.entities[i];
     Entity entity_b = registry.collisions.components[i].other;
-    if ((unsigned int)entity_a != (unsigned int)player_entity ||
-        !registry.enemies.has(entity_b)) {
+    if ((unsigned int)entity_a != (unsigned int)player_entity) {
+      continue;
+    }
+
+    if (is_flower_picked_up && is_portal_spawned &&
+        (unsigned int)entity_b == (unsigned int)portal_entity) {
+      reached_portal = true;
+      continue;
+    }
+
+    if (!registry.enemies.has(entity_b)) {
       continue;
     }
 
     const Enemy &enemy = registry.enemies.get(entity_b);
     player.hp = std::max(0, player.hp - enemy.damage);
     enemies_to_remove.push_back(entity_b);
+  }
+
+  if (reached_portal) {
+    show_end_screen();
+    registry.collisions.clear();
+    return;
   }
 
   // just remove for now
@@ -412,7 +430,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
   if (key == GLFW_KEY_E && action == GLFW_PRESS) {
-    try_pickup_flower();
+    if (!is_flower_picked_up) {
+      try_pickup_flower();
+    }
     return;
   }
 
@@ -492,6 +512,12 @@ void WorldSystem::update_hud_text() const {
       {"t=" + std::to_string((int)(play_time_ms / 1000.f)) + "s", HUD_TEXT_X,
        HUD_TEXT_Y + 48.f, 0.45f, HUD_TEXT_COLOR});
 
+  if (!is_flower_picked_up && pickup_system.can_pickup(player_entity)) {
+    renderer->text_draw_calls.push_back({"Press E to pick flower", HUD_TEXT_X,
+                                         HUD_TEXT_Y + 72.f, 0.45f,
+                                         {0.95f, 0.9f, 0.2f}});
+  }
+
   if (show_fps) {
     std::string fps_str = "FPS: " + std::to_string((int)fps_display);
     renderer->text_draw_calls.push_back(
@@ -499,29 +525,27 @@ void WorldSystem::update_hud_text() const {
   }
 }
 
-void WorldSystem::try_pickup_flower() {
-  if (!registry.flowers.has(flower_entity) ||
-      !registry.motions.has(flower_entity) ||
-      !registry.motions.has(player_entity)) {
+void WorldSystem::spawn_portal() {
+  if (is_portal_spawned) {
     return;
   }
 
-  const vec2 player_pos = registry.motions.get(player_entity).position;
-  const vec2 flower_pos = registry.motions.get(flower_entity).position;
-  const vec2 diff = player_pos - flower_pos;
-  const float dist = sqrt(dot(diff, diff));
-
-  if (dist > FLOWER_PICKUP_RADIUS) {
+  vec2 portal_pos = tilemap_system.get_spawn_position("portal");
+  if (is_zero_vec2(portal_pos)) {
     return;
   }
 
-  registry.remove_all_components_of(flower_entity);
-  load_next_level();
+  portal_entity = createPortal(portal_pos, PORTAL_SIZE);
+  is_portal_spawned = true;
 }
 
-void WorldSystem::load_next_level() {
-  // TODO: Add multiple maps when ready
-  current_level_number++;
-  // For now, just restart the current map
-  start_game();
+void WorldSystem::try_pickup_flower() {
+  if (is_flower_picked_up) {
+    return;
+  }
+
+  if (pickup_system.try_pickup(player_entity)) {
+    is_flower_picked_up = true;
+    spawn_portal();
+  }
 }

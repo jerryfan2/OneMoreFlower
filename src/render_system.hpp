@@ -107,6 +107,7 @@ public:
   void loadTilesetTextures();
   void loadPlayerTexture();
   void loadEnemyTextures();
+  void loadPortalTexture();
   GLuint loadTextureFromFile(const std::string &path);
 
 private:
@@ -115,7 +116,7 @@ private:
   void drawHitboxOverlay(Entity entity, const mat3 &projection);
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
-  void drawTile(int gid, float x, float y, const mat3 &projection);
+  void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint);
 
   // Window handle
   GLFWwindow *window;

@@ -433,6 +433,16 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
   int tile_w = map.tile_width;
   int tile_h = map.tile_height;
 
+  vec2 player_pos = {0.f, 0.f};
+  bool has_player_pos = false;
+  if (!registry.players.entities.empty()) {
+    Entity player_entity = registry.players.entities.front();
+    if (registry.motions.has(player_entity)) {
+      player_pos = registry.motions.get(player_entity).position;
+      has_player_pos = true;
+    }
+  }
+
   for (int row = 0; row < layer.height; row++) {
     for (int col = 0; col < layer.width; col++) {
       int idx = row * layer.width + col;
@@ -442,12 +452,24 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
 
       float x = col * tile_w + tile_w * 0.5f;
       float y = row * tile_h + tile_h * 0.5f;
-      drawTile(gid, x, y, projection);
+
+      vec3 tint = {1.f, 1.f, 1.f};
+      if (layer.name == "flower" && has_player_pos) {
+        const vec2 flower_pos = {x, y};
+        const vec2 diff = player_pos - flower_pos;
+        const float dist = glm::length(diff);
+        if (dist <= FLOWER_PICKUP_RADIUS) {
+          tint = {1.f, 0.25f, 0.25f};
+        }
+      }
+
+      drawTile(gid, x, y, projection, tint);
     }
   }
 }
 
-void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection) {
+void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
+                            vec3 tint) {
   const TilesetInfo *ts = tilemap_system.get_tileset_for_gid(gid);
   if (!ts || ts->texture_id == 0)
     return;
@@ -499,8 +521,7 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection) {
   glBindTexture(GL_TEXTURE_2D, ts->texture_id);
 
   GLint color_loc = glGetUniformLocation(program, "fcolor");
-  vec3 color = {1.f, 1.f, 1.f};
-  glUniform3fv(color_loc, 1, (float *)&color);
+  glUniform3fv(color_loc, 1, (float *)&tint);
 
   GLuint transform_loc = glGetUniformLocation(program, "transform");
   glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);

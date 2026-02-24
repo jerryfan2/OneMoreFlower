@@ -14,20 +14,15 @@ vec2 get_bounding_box(const Motion &motion) {
   return {abs(motion.scale.x), abs(motion.scale.y)};
 }
 
-static vec2 get_collision_box(const Motion &motion, Entity entity) {
+static vec2 get_collision_box(const Motion &motion) {
   vec2 box = get_bounding_box(motion);
-  if (registry.players.has(entity)) {
-    box *= PLAYER_HITBOX_SCALE;
-  } else if (registry.enemies.has(entity)) {
-    box *= registry.enemies.get(entity).hitbox_scale;
-  }
+  box *= motion.hitbox_scale;
   return box;
 }
 
-bool collides(const Motion &motion1, Entity entity1, const Motion &motion2,
-              Entity entity2) {
-  const vec2 half1 = get_collision_box(motion1, entity1) * 0.5f;
-  const vec2 half2 = get_collision_box(motion2, entity2) * 0.5f;
+bool collides(const Motion &motion1, const Motion &motion2) {
+  const vec2 half1 = get_collision_box(motion1) * 0.5f;
+  const vec2 half2 = get_collision_box(motion2) * 0.5f;
   const vec2 delta = abs(motion1.position - motion2.position);
   return delta.x < (half1.x + half2.x) && delta.y < (half1.y + half2.y);
 }
@@ -137,7 +132,7 @@ void PhysicsSystem::step(float elapsed_ms) {
     for (uint j = i + 1; j < motion_container.components.size(); j++) {
       Motion &motion_j = motion_container.components[j];
       Entity entity_j = motion_container.entities[j];
-      if (collides(motion_i, entity_i, motion_j, entity_j)) {
+      if (collides(motion_i, motion_j)) {
         registry.collisions.emplace_with_duplicates(entity_i, entity_j);
         registry.collisions.emplace_with_duplicates(entity_j, entity_i);
       }
