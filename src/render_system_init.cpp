@@ -265,6 +265,13 @@ void RenderSystem::initializeGlGeometryBuffers() {
   meshes[geom_index].vertex_indices = line_indices;
   bindVBOandIBO(GEOMETRY_BUFFER_ID::DEBUG_LINE, line_vertices, line_indices);
 
+  std::vector<ColoredVertex> seg_vertices = {
+      {{-0.5f, 0.f, depth}, {1.f, 1.f, 1.f}},
+      {{ 0.5f, 0.f, depth}, {1.f, 1.f, 1.f}},
+  };
+  std::vector<uint16_t> seg_indices = {0, 1};
+  bindVBOandIBO(GEOMETRY_BUFFER_ID::LINE, seg_vertices, seg_indices);
+
   ///////////////////////////////////////////////////////
   // Initialize screen triangle (yes, triangle, not quad; its more efficient).
   std::vector<vec3> screen_vertices(3);

@@ -7,12 +7,12 @@
 struct Player {
   int hp = 100;
   bool is_attacking = false;
+  vec2 attack_aim_dir = {1.f, 0.f};
 };
 
 struct Weapon {
   int damage = 2;
-  vec2 hitbox_size = {25.f, 25.f};
-  float reach = 20.f;
+  float reach = 40.f;
   float knockback_force = 120.f;
 };
 
@@ -156,7 +156,8 @@ enum class GEOMETRY_BUFFER_ID {
   SPRITE = CHICKEN + 1,
   EGG = SPRITE + 1,
   DEBUG_LINE = EGG + 1,
-  SCREEN_TRIANGLE = DEBUG_LINE + 1,
+  LINE = DEBUG_LINE + 1,
+  SCREEN_TRIANGLE = LINE + 1,
   GEOMETRY_COUNT = SCREEN_TRIANGLE + 1
 };
 const int geometry_count = (int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;

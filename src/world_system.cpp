@@ -138,23 +138,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   update_player_state(elapsed_ms_since_last_update);
 
-  if (weapon_hitbox_active &&
-      registry.weaponHitboxes.has(weapon_hitbox_entity) &&
-      registry.motions.has(player_entity)) {
-    const Motion &pm = registry.motions.get(player_entity);
-    vec2 aim = {mouse_pos_x - WINDOW_WIDTH_PX * 0.5f,
-                mouse_pos_y - WINDOW_HEIGHT_PX * 0.5f};
-    float len = glm::length(aim);
-    if (len > 0.01f)
-      aim /= len;
-    const float reach = registry.weapons.has(player_entity)
-                            ? registry.weapons.get(player_entity).reach
-                            : 30.f;
-    registry.motions.get(weapon_hitbox_entity).position =
-        pm.position + aim * reach;
-  }
-
-  update_combat_timers(elapsed_ms_since_last_update);
+  combat_system.step(elapsed_ms_since_last_update);
 
   update_hud_text();
   return true;
@@ -168,11 +152,6 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished) {
         player.is_attacking = false;
-        if (weapon_hitbox_active &&
-            registry.weaponHitboxes.has(weapon_hitbox_entity)) {
-          registry.remove_all_components_of(weapon_hitbox_entity);
-          weapon_hitbox_active = false;
-        }
         ss.loop = true;
         ss.is_finished = false;
         ss.total_rows = 4;
@@ -248,7 +227,6 @@ void WorldSystem::show_end_screen() {
 
 void WorldSystem::start_game() {
   clear_world_entities();
-  weapon_hitbox_active = false;
   renderer->text_draw_calls.clear();
   game_state = GameState::PLAYING;
   play_time_ms = 0.f;
@@ -364,122 +342,20 @@ void WorldSystem::handle_collisions() {
     return;
   }
 
-  Player &player = registry.players.get(player_entity);
-  bool reached_portal = false;
-
   for (uint i = 0; i < registry.collisions.components.size(); ++i) {
-    Entity entity_a = registry.collisions.entities[i];
     Entity entity_b = registry.collisions.components[i].other;
-    
-    // --------FLOWER PICKUP && PORTAL ---------------
     if (is_flower_picked_up && is_portal_spawned &&
         (unsigned int)entity_b == (unsigned int)portal_entity) {
-      reached_portal = true;
-    }
-    if (reached_portal) {
       show_end_screen();
       registry.collisions.clear();
       return;
     }
-
-    // -------- COMBAT -------------
-    if (registry.weaponHitboxes.has(entity_a) &&
-        registry.enemies.has(entity_b)) {
-      WeaponHitbox &weapon_hb = registry.weaponHitboxes.get(entity_a);
-      if (!registry.hitInvincibilities.has(entity_b) &&
-          !registry.deathTimers.has(entity_b) && !weapon_hb.has_hit) {
-        if (registry.players.has(weapon_hb.owner) &&
-            registry.weapons.has(weapon_hb.owner)) {
-          const Weapon &wep = registry.weapons.get(weapon_hb.owner);
-          Enemy &enemy = registry.enemies.get(entity_b);
-          enemy.current_hp -= wep.damage;
-
-          HitInvincibility &inv = registry.hitInvincibilities.emplace(entity_b);
-          inv.duration_ms = 500.f;
-          weapon_hb.has_hit = true;
-
-          if (enemy.current_hp <= 0) {
-            if (registry.colors.has(entity_b)) {
-              registry.colors.get(entity_b) = {1.f, 0.2f, 0.2f};
-            }
-            if (registry.spriteSheets.has(entity_b)) {
-              SpriteSheet &ss = registry.spriteSheets.get(entity_b);
-              ss.total_rows = 4;
-              ss.total_cols = 6;
-              ss.frame_count = 5;
-              ss.frame_time_ms = 100.f;
-              ss.loop = false;
-              ss.is_finished = false;
-              ss.col = 2;
-              ss.row = enemy.facing_row;
-              registry.renderRequests.get(entity_b).used_texture =
-                  TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW;
-            }
-            if (registry.motions.has(entity_b) &&
-                registry.motions.has(weapon_hb.owner)) {
-              vec2 dir = registry.motions.get(entity_b).position -
-                         registry.motions.get(weapon_hb.owner).position;
-              float len = glm::length(dir);
-              if (len > 0.01f)
-                dir /= len;
-              Knockback &kb = registry.knockbacks.emplace(entity_b);
-              kb.duration_ms = 300.f;
-              kb.velocity = dir * wep.knockback_force;
-              registry.motions.get(entity_b).velocity = kb.velocity;
-            }
-            if (registry.aiStates.has(entity_b)) {
-              registry.aiStates.remove(entity_b);
-            }
-            DeathTimer &dt = registry.deathTimers.emplace(entity_b);
-            dt.counter_ms = 800.f;
-          } else {
-
-            if (registry.colors.has(entity_b)) {
-              registry.colors.get(entity_b) = {1.f, 0.2f, 0.2f};
-            }
-            if (!registry.hitFlashes.has(entity_b)) {
-              registry.hitFlashes.emplace(entity_b);
-            } else {
-              registry.hitFlashes.get(entity_b).duration_ms = 150.f;
-            }
-            if (registry.motions.has(entity_b) &&
-                registry.motions.has(weapon_hb.owner)) {
-              vec2 dir = registry.motions.get(entity_b).position -
-                         registry.motions.get(weapon_hb.owner).position;
-              float len = glm::length(dir);
-              if (len > 0.01f)
-                dir /= len;
-              if (!registry.knockbacks.has(entity_b)) {
-                Knockback &kb = registry.knockbacks.emplace(entity_b);
-                kb.duration_ms = 300.f;
-                kb.velocity = dir * wep.knockback_force;
-              } else {
-                Knockback &kb = registry.knockbacks.get(entity_b);
-                kb.duration_ms = 300.f;
-                kb.velocity = dir * wep.knockback_force;
-              }
-              registry.motions.get(entity_b).velocity =
-                  registry.knockbacks.get(entity_b).velocity;
-            }
-          }
-        }
-      }
-      continue;
-    }
-
-    if ((unsigned int)entity_a == (unsigned int)player_entity &&
-        registry.enemies.has(entity_b) && !registry.deathTimers.has(entity_b)) {
-      if (!registry.hitInvincibilities.has(player_entity)) {
-        const Enemy &enemy = registry.enemies.get(entity_b);
-        player.hp = std::max(0, player.hp - enemy.damage);
-        HitInvincibility &inv =
-            registry.hitInvincibilities.emplace(player_entity);
-        inv.duration_ms = 1000.f;
-      }
-    }
   }
 
-  if (player.hp <= 0) {
+  combat_system.handle_enemy_player_collisions(player_entity);
+
+  if (registry.players.has(player_entity) &&
+      registry.players.get(player_entity).hp <= 0) {
     show_end_screen();
   }
 
@@ -589,20 +465,17 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       registry.renderRequests.get(player_entity).used_texture =
           TEXTURE_ASSET_ID::PLAYER_ATTACK;
 
-      if (registry.motions.has(player_entity)) {
-        const Motion &pm = registry.motions.get(player_entity);
-        vec2 aim = {mouse_pos_x - WINDOW_WIDTH_PX * 0.5f,
-                    mouse_pos_y - WINDOW_HEIGHT_PX * 0.5f};
-        float len = glm::length(aim);
-        if (len > 0.01f)
-          aim /= len;
-        const Weapon &wep = registry.weapons.has(player_entity)
-                                ? registry.weapons.get(player_entity)
-                                : Weapon{};
-        weapon_hitbox_entity = createWeaponHitbox(
-            pm.position + aim * wep.reach, wep.hitbox_size, player_entity);
-        weapon_hitbox_active = true;
-      }
+      vec2 aim = {mouse_pos_x - WINDOW_WIDTH_PX * 0.5f,
+                  mouse_pos_y - WINDOW_HEIGHT_PX * 0.5f};
+      float len = glm::length(aim);
+      if (len > 0.01f) aim /= len;
+
+      if (std::abs(aim.x) > std::abs(aim.y))
+        ss.row = aim.x > 0.f ? 2 : 1;
+      else
+        ss.row = aim.y > 0.f ? 0 : 3;
+
+      combat_system.on_attack(player_entity, aim);
     }
   }
 }
@@ -665,57 +538,4 @@ void WorldSystem::try_pickup_flower() {
   }
 }
 
-void WorldSystem::update_combat_timers(float elapsed_ms) {
-  std::vector<Entity> flash_done;
-  for (uint i = 0; i < registry.hitFlashes.components.size(); ++i) {
-    HitFlash &hf = registry.hitFlashes.components[i];
-    hf.duration_ms -= elapsed_ms;
-    if (hf.duration_ms <= 0.f) {
-      flash_done.push_back(registry.hitFlashes.entities[i]);
-    }
-  }
-  for (Entity e : flash_done) {
-    if (registry.colors.has(e)) {
-      registry.colors.get(e) = {1.f, 1.f, 1.f};
-    }
-    registry.hitFlashes.remove(e);
-  }
-  std::vector<Entity> knockback_done;
-  for (uint i = 0; i < registry.knockbacks.components.size(); ++i) {
-    Knockback &kb = registry.knockbacks.components[i];
-    kb.duration_ms -= elapsed_ms;
-    if (kb.duration_ms <= 0.f) {
-      knockback_done.push_back(registry.knockbacks.entities[i]);
-    }
-  }
-  for (Entity e : knockback_done) {
-    if (registry.motions.has(e)) {
-      registry.motions.get(e).velocity = {0.f, 0.f};
-    }
-    registry.knockbacks.remove(e);
-  }
 
-  std::vector<Entity> inv_done;
-  for (uint i = 0; i < registry.hitInvincibilities.components.size(); ++i) {
-    HitInvincibility &inv = registry.hitInvincibilities.components[i];
-    inv.duration_ms -= elapsed_ms;
-    if (inv.duration_ms <= 0.f) {
-      inv_done.push_back(registry.hitInvincibilities.entities[i]);
-    }
-  }
-  for (Entity e : inv_done) {
-    registry.hitInvincibilities.remove(e);
-  }
-
-  std::vector<Entity> dead_entities;
-  for (uint i = 0; i < registry.deathTimers.components.size(); ++i) {
-    DeathTimer &dt = registry.deathTimers.components[i];
-    dt.counter_ms -= elapsed_ms;
-    if (dt.counter_ms <= 0.f) {
-      dead_entities.push_back(registry.deathTimers.entities[i]);
-    }
-  }
-  for (Entity e : dead_entities) {
-    registry.remove_all_components_of(e);
-  }
-}

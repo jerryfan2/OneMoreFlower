@@ -114,6 +114,7 @@ private:
   // Internal drawing functions for each entity type
   void drawTexturedMesh(Entity entity, const mat3 &projection);
   void drawHitboxOverlay(Entity entity, const mat3 &projection);
+  void drawDebugLine(vec2 from, vec2 to, vec3 color, const mat3 &projection);
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
   void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint);

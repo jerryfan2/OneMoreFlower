@@ -8,6 +8,7 @@
 #include <random>
 #include <vector>
 
+#include "combat_system.hpp"
 #include "pickup_system.hpp"
 #include "render_system.hpp"
 
@@ -63,7 +64,6 @@ private:
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
   void spawn_portal();
-  void update_combat_timers(float elapsed_ms);
   void try_pickup_flower();
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
@@ -79,8 +79,6 @@ private:
   Entity player_entity;
   Entity portal_entity;
   Entity button_entity;
-  Entity weapon_hitbox_entity;
-  bool weapon_hitbox_active = false;
   std::string current_map_path;
   int current_level_number = 1;
   float play_time_ms = 0.f;
@@ -92,6 +90,7 @@ private:
   bool is_portal_spawned = false;
   vec2 start_button_center = {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
+  CombatSystem combat_system;
   PickupSystem pickup_system;
 
   // C++ random number generator

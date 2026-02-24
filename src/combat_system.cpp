@@ -1,0 +1,150 @@
+#include "combat_system.hpp"
+#include "tinyECS/components.hpp"
+#include "tinyECS/registry.hpp"
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
+    if (!registry.motions.has(player_entity) || !registry.weapons.has(player_entity))
+        return;
+
+    const Motion& pm = registry.motions.get(player_entity);
+    const Weapon& wep = registry.weapons.get(player_entity);
+    const float cos_half = std::cos(ATTACK_CONE_HALF_ANGLE_RAD);
+
+    if (registry.players.has(player_entity))
+        registry.players.get(player_entity).attack_aim_dir = aim_dir;
+
+    for (uint i = 0; i < registry.enemies.components.size(); ++i) {
+        Entity enemy = registry.enemies.entities[i];
+        if (registry.deathTimers.has(enemy)) continue;
+        if (registry.hitInvincibilities.has(enemy)) continue;
+        if (!registry.motions.has(enemy)) continue;
+
+        vec2 to_enemy = registry.motions.get(enemy).position - pm.position;
+        float dist = glm::length(to_enemy);
+        if (dist < 0.01f || dist > wep.reach) continue;
+
+        if (glm::dot(aim_dir, to_enemy / dist) < cos_half) continue;
+
+        Enemy& edata = registry.enemies.get(enemy);
+        edata.current_hp -= wep.damage;
+
+        registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
+
+        vec2 kb_dir = to_enemy / dist;
+
+        if (edata.current_hp <= 0) {
+            if (registry.colors.has(enemy))
+                registry.colors.get(enemy) = {1.f, 0.2f, 0.2f};
+
+            if (registry.spriteSheets.has(enemy)) {
+                SpriteSheet& ss = registry.spriteSheets.get(enemy);
+                ss.total_rows = 4;
+                ss.total_cols = 6;
+                ss.frame_count = 5;
+                ss.frame_time_ms = 100.f;
+                ss.loop = false;
+                ss.is_finished = false;
+                ss.col = 2;
+                ss.row = edata.facing_row;
+                registry.renderRequests.get(enemy).used_texture =
+                    TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW;
+            }
+
+            Knockback& kb = registry.knockbacks.emplace(enemy);
+            kb.duration_ms = 300.f;
+            kb.velocity = kb_dir * wep.knockback_force;
+            registry.motions.get(enemy).velocity = kb.velocity;
+
+            if (registry.aiStates.has(enemy))
+                registry.aiStates.remove(enemy);
+
+            registry.deathTimers.emplace(enemy).counter_ms = 800.f;
+        } else {
+            if (registry.colors.has(enemy))
+                registry.colors.get(enemy) = {1.f, 0.2f, 0.2f};
+
+            if (!registry.hitFlashes.has(enemy))
+                registry.hitFlashes.emplace(enemy);
+            else
+                registry.hitFlashes.get(enemy).duration_ms = 150.f;
+
+            if (!registry.knockbacks.has(enemy)) {
+                Knockback& kb = registry.knockbacks.emplace(enemy);
+                kb.duration_ms = 300.f;
+                kb.velocity = kb_dir * wep.knockback_force;
+            } else {
+                Knockback& kb = registry.knockbacks.get(enemy);
+                kb.duration_ms = 300.f;
+                kb.velocity = kb_dir * wep.knockback_force;
+            }
+            registry.motions.get(enemy).velocity =
+                registry.knockbacks.get(enemy).velocity;
+        }
+    }
+}
+
+void CombatSystem::handle_enemy_player_collisions(Entity player_entity) {
+    if (!registry.players.has(player_entity)) return;
+    Player& player = registry.players.get(player_entity);
+
+    for (uint i = 0; i < registry.collisions.components.size(); ++i) {
+        Entity entity_a = registry.collisions.entities[i];
+        Entity entity_b = registry.collisions.components[i].other;
+
+        if ((unsigned int)entity_a != (unsigned int)player_entity) continue;
+        if (!registry.enemies.has(entity_b)) continue;
+        if (registry.deathTimers.has(entity_b)) continue;
+        if (registry.hitInvincibilities.has(player_entity)) continue;
+
+        player.hp = std::max(0, player.hp - registry.enemies.get(entity_b).damage);
+        registry.hitInvincibilities.emplace(player_entity).duration_ms = 1000.f;
+    }
+}
+
+void CombatSystem::step(float elapsed_ms) {
+
+    std::vector<Entity> flash_done;
+    for (uint i = 0; i < registry.hitFlashes.components.size(); ++i) {
+        registry.hitFlashes.components[i].duration_ms -= elapsed_ms;
+        if (registry.hitFlashes.components[i].duration_ms <= 0.f)
+            flash_done.push_back(registry.hitFlashes.entities[i]);
+    }
+    for (Entity e : flash_done) {
+        if (registry.colors.has(e))
+            registry.colors.get(e) = {1.f, 1.f, 1.f};
+        registry.hitFlashes.remove(e);
+    }
+
+    std::vector<Entity> knockback_done;
+    for (uint i = 0; i < registry.knockbacks.components.size(); ++i) {
+        registry.knockbacks.components[i].duration_ms -= elapsed_ms;
+        if (registry.knockbacks.components[i].duration_ms <= 0.f)
+            knockback_done.push_back(registry.knockbacks.entities[i]);
+    }
+    for (Entity e : knockback_done) {
+        if (registry.motions.has(e))
+            registry.motions.get(e).velocity = {0.f, 0.f};
+        registry.knockbacks.remove(e);
+    }
+
+    std::vector<Entity> inv_done;
+    for (uint i = 0; i < registry.hitInvincibilities.components.size(); ++i) {
+        registry.hitInvincibilities.components[i].duration_ms -= elapsed_ms;
+        if (registry.hitInvincibilities.components[i].duration_ms <= 0.f)
+            inv_done.push_back(registry.hitInvincibilities.entities[i]);
+    }
+    for (Entity e : inv_done)
+        registry.hitInvincibilities.remove(e);
+
+    std::vector<Entity> dead_entities;
+    for (uint i = 0; i < registry.deathTimers.components.size(); ++i) {
+        registry.deathTimers.components[i].counter_ms -= elapsed_ms;
+        if (registry.deathTimers.components[i].counter_ms <= 0.f)
+            dead_entities.push_back(registry.deathTimers.entities[i]);
+    }
+    for (Entity e : dead_entities)
+        registry.remove_all_components_of(e);
+}

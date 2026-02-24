@@ -1,6 +1,7 @@
 
 #include <SDL.h>
 #include <algorithm>
+#include <cmath>
 #include <glm/trigonometric.hpp>
 #include <iostream>
 
@@ -187,6 +188,41 @@ void RenderSystem::drawHitboxOverlay(Entity entity, const mat3 &projection) {
   gl_has_errors();
 }
 
+void RenderSystem::drawDebugLine(vec2 from, vec2 to, vec3 color, const mat3 &projection) {
+  vec2 mid = (from + to) * 0.5f;
+  float len = glm::length(to - from);
+  if (len < 0.01f) return;
+  vec2 dir = (to - from) / len;
+  float angle_rad = std::atan2(dir.y, dir.x);
+
+  Transform transform;
+  transform.translate(mid);
+  transform.rotate(angle_rad);
+  transform.scale({len, 1.f});
+
+  const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
+  glUseProgram(program);
+  const GLuint vbo = vertex_buffers[(GLuint)GEOMETRY_BUFFER_ID::LINE];
+  const GLuint ibo = index_buffers[(GLuint)GEOMETRY_BUFFER_ID::LINE];
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+  GLint in_position_loc = glGetAttribLocation(program, "in_position");
+  GLint in_color_loc    = glGetAttribLocation(program, "in_color");
+  glEnableVertexAttribArray(in_position_loc);
+  glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE, sizeof(ColoredVertex), (void*)0);
+  glEnableVertexAttribArray(in_color_loc);
+  glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE, sizeof(ColoredVertex), (void*)sizeof(vec3));
+  GLint color_uloc = glGetUniformLocation(program, "fcolor");
+  glUniform3fv(color_uloc, 1, (float*)&color);
+  GLuint transform_loc = glGetUniformLocation(program, "transform");
+  glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float*)&transform.mat);
+  GLuint projection_loc = glGetUniformLocation(program, "projection");
+  glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float*)&projection);
+  glLineWidth(1.0f);
+  glDrawArrays(GL_LINES, 0, 2);
+  gl_has_errors();
+}
+
 // first draw to an intermediate texture,
 // apply the "vignette" texture, when requested
 // then draw the intermediate texture
@@ -320,10 +356,37 @@ void RenderSystem::draw() {
     drawTexturedMesh(entity, projection_2D);
   }
 
-  // render hitbox overlays last
   if (debugging.in_debug_mode) {
     for (Entity entity : registry.motions.entities) {
       drawHitboxOverlay(entity, projection_2D);
+    }
+    if (!registry.players.entities.empty()) {
+      Entity player = registry.players.entities.front();
+      const Player& p = registry.players.get(player);
+      if (p.is_attacking && registry.motions.has(player) && registry.weapons.has(player)) {
+        const vec2 origin = registry.motions.get(player).position;
+        const float reach = registry.weapons.get(player).reach;
+        const float half = ATTACK_CONE_HALF_ANGLE_RAD;
+        const float s = std::sin(half);
+        const float c = std::cos(half);
+        vec2 aim = p.attack_aim_dir;
+        vec2 left  = {aim.x * c - aim.y * s,  aim.x * s + aim.y * c};
+        vec2 right = {aim.x * c + aim.y * s, -aim.x * s + aim.y * c};
+        vec2 left_end  = origin + left  * reach;
+        vec2 right_end = origin + right * reach;
+        vec3 cone_color = {0.05f, 1.f, 0.2f};
+        drawDebugLine(origin, left_end,  cone_color, projection_2D);
+        drawDebugLine(origin, right_end, cone_color, projection_2D);
+        const int ARC_SEGS = 20;
+        float base_angle = std::atan2(aim.y, aim.x);
+        for (int i = 0; i < ARC_SEGS; ++i) {
+          float a0 = base_angle + half - (2.f * half / ARC_SEGS) * i;
+          float a1 = base_angle + half - (2.f * half / ARC_SEGS) * (i + 1);
+          vec2 p0 = origin + vec2{std::cos(a0), std::sin(a0)} * reach;
+          vec2 p1 = origin + vec2{std::cos(a1), std::sin(a1)} * reach;
+          drawDebugLine(p0, p1, cone_color, projection_2D);
+        }
+      }
     }
   }
 
