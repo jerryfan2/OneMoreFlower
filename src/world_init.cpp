@@ -28,7 +28,7 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
 Enemy get_mob_default_stats(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
-    return {EnemyType::BOAR, 10, 10, 5, 45.f, {0.35f, 0.35f}, ""};
+    return {EnemyType::BOAR, 5, 5, 5, 45.f, {0.35f, 0.35f}, ""};;
   case EnemyType::WOLF:
     return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, ""};
   case EnemyType::MAMA_WOLF:
@@ -76,6 +76,8 @@ Entity createPlayer(vec2 position, vec2 size) {
   registry.colors.emplace(entity, PLAYER_COLOR);
 
   registry.players.emplace(entity);
+
+  registry.weapons.emplace(entity);
 
   SpriteSheet &ss = registry.spriteSheets.emplace(entity);
   ss.total_rows = 4;
@@ -136,4 +138,18 @@ Entity createFlower(vec2 position, vec2 size, vec3 color) {
 
 Entity createButton(vec2 position, vec2 size, vec3 color) {
   return createColoredRect(position, size, color);
+}
+
+Entity createWeaponHitbox(vec2 position, vec2 size, Entity owner) {
+  Entity entity = Entity();
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.position = position;
+  motion.velocity = {0.f, 0.f};
+  motion.scale = size;
+
+  WeaponHitbox &hitbox = registry.weaponHitboxes.emplace(entity);
+  hitbox.owner = owner;
+
+  return entity;
 }

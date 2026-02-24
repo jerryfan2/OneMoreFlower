@@ -139,8 +139,21 @@ void PhysicsSystem::step(float elapsed_ms) {
       Motion &motion_j = motion_container.components[j];
       Entity entity_j = motion_container.entities[j];
       if (collides(motion_i, entity_i, motion_j, entity_j)) {
-        registry.collisions.emplace_with_duplicates(entity_i, entity_j);
-        registry.collisions.emplace_with_duplicates(entity_j, entity_i);
+        if (registry.enemies.has(entity_i) && registry.enemies.has(entity_j)) {
+          const vec2 half_i = get_collision_box(motion_i, entity_i) * 0.5f;
+          const vec2 half_j = get_collision_box(motion_j, entity_j) * 0.5f;
+          vec2 delta = motion_i.position - motion_j.position;
+          float len = glm::length(delta);
+          vec2 push = (len > 0.01f) ? delta / len : vec2{1.f, 0.f};
+          float overlap_x = (half_i.x + half_j.x) - std::abs(delta.x);
+          float overlap_y = (half_i.y + half_j.y) - std::abs(delta.y);
+          float sep = std::min(overlap_x, overlap_y) * 0.5f;
+          motion_i.position += push * sep;
+          motion_j.position -= push * sep;
+        } else {
+          registry.collisions.emplace_with_duplicates(entity_i, entity_j);
+          registry.collisions.emplace_with_duplicates(entity_j, entity_i);
+        }
       }
     }
   }

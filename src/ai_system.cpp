@@ -30,7 +30,11 @@ static void set_boar_run(Entity entity, vec2 vel) {
     ss.total_cols = 5;
     ss.frame_count = 5;
     ss.frame_time_ms = 80.f;
-    ss.row = direction_row(vel);
+    int row = direction_row(vel);
+    ss.row = row;
+    if (registry.enemies.has(entity)) {
+        registry.enemies.get(entity).facing_row = row;
+    }
 }
 
 static void boar_behavior(Entity entity, float elapsed_ms) {
@@ -110,6 +114,9 @@ void AISystem::register_behavior(EnemyType etype, MobBehaviorFn fn) {
 
 void AISystem::step(float elapsed_ms) {
     for (Entity entity : registry.enemies.entities) {
+        if (registry.knockbacks.has(entity) || registry.deathTimers.has(entity)) {
+            continue;
+        }
         const Enemy& enemy = registry.enemies.get(entity);
         auto it = behaviors.find((int)enemy.etype);
         if (it != behaviors.end()) {

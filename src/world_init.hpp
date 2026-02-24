@@ -20,3 +20,5 @@ Entity createFlower(vec2 position, vec2 size, vec3 color);
 Enemy get_mob_default_stats(EnemyType etype);
 
 Entity createButton(vec2 position, vec2 size, vec3 color);
+
+Entity createWeaponHitbox(vec2 position, vec2 size, Entity owner);

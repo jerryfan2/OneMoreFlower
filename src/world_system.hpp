@@ -61,6 +61,7 @@ private:
   void update_player_movement();
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
+  void update_combat_timers(float elapsed_ms);
   void try_pickup_flower();
   void load_next_level();
   bool is_point_in_start_button(vec2 point) const;
@@ -77,6 +78,8 @@ private:
   Entity player_entity;
   Entity flower_entity;
   Entity button_entity;
+  Entity weapon_hitbox_entity;
+  bool weapon_hitbox_active = false;
   std::string current_map_path;
   int current_level_number = 1;
   float play_time_ms = 0.f;

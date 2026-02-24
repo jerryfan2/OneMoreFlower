@@ -3,9 +3,6 @@
 #include "tinyECS/registry.hpp"
 #include <vector>
 void AnimationSystem::step(float elapsed_ms) {
-  if (registry.deathTimers.entities.size() > 0)
-    return;
-
   std::vector<Entity> entities_to_remove;
   // update each enitity
   for (Entity &e : registry.animations.entities) {

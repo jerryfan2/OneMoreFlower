@@ -525,6 +525,7 @@ void RenderSystem::loadEnemyTextures() {
   std::string boar_walk_path = assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Walk.png");
   std::string boar_idle_path = assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Idle.png");
   std::string boar_run_path  = assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Run.png");
+  std::string boar_death_path = assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Death.png");
 
   stbi_set_flip_vertically_on_load(false);
 
@@ -553,6 +554,10 @@ void RenderSystem::loadEnemyTextures() {
   };
 
   load_to_id(boar_walk_path, TEXTURE_ASSET_ID::BOAR_WALK);
+  std::string boar_death_shadow_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Death_with_shadow.png");
+
   load_to_id(boar_idle_path, TEXTURE_ASSET_ID::BOAR_IDLE);
   load_to_id(boar_run_path,  TEXTURE_ASSET_ID::BOAR_RUN);
+  load_to_id(boar_death_path, TEXTURE_ASSET_ID::BOAR_DEATH);
+  load_to_id(boar_death_shadow_path, TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW);
 }
