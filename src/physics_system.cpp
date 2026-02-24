@@ -120,12 +120,13 @@ void PhysicsSystem::step(float elapsed_ms) {
   if (!registry.players.entities.empty()) {
     Entity player_entity = registry.players.entities.front();
     Motion &motion = registry.motions.get(player_entity);
-    const float half_w = motion.scale.x * 0.5f;
-    const float half_h = motion.scale.y * 0.5f;
+    vec2 sprite_half = get_collision_box(motion, player_entity) * 0.5f;
 
-    if (map_w > 0 && map_h > 0) {
-      motion.position.x = std::clamp(motion.position.x, half_w, map_w - half_w);
-      motion.position.y = std::clamp(motion.position.y, half_h, map_h - half_h);
+    if (map_w >= 2.f * sprite_half.x && map_h >= 2.f * sprite_half.y) {
+      motion.position.x =
+          std::clamp(motion.position.x, sprite_half.x, map_w - sprite_half.x);
+      motion.position.y =
+          std::clamp(motion.position.y, sprite_half.y, map_h - sprite_half.y);
     }
   }
 
