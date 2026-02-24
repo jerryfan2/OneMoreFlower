@@ -25,6 +25,11 @@ public:
   ComponentContainer<Animation> animations;
   ComponentContainer<SpriteSheet> spriteSheets;
   ComponentContainer<AIState> aiStates;
+  ComponentContainer<Knockback> knockbacks;
+  ComponentContainer<HitInvincibility> hitInvincibilities;
+  ComponentContainer<HitFlash> hitFlashes;
+  ComponentContainer<WeaponHitbox> weaponHitboxes;
+  ComponentContainer<Weapon> weapons;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -43,6 +48,11 @@ public:
     registry_list.push_back(&animations);
     registry_list.push_back(&spriteSheets);
     registry_list.push_back(&aiStates);
+    registry_list.push_back(&knockbacks);
+    registry_list.push_back(&hitInvincibilities);
+    registry_list.push_back(&hitFlashes);
+    registry_list.push_back(&weaponHitboxes);
+    registry_list.push_back(&weapons);
   }
 
   void clear_all_components() {

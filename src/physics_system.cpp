@@ -115,12 +115,13 @@ void PhysicsSystem::step(float elapsed_ms) {
   if (!registry.players.entities.empty()) {
     Entity player_entity = registry.players.entities.front();
     Motion &motion = registry.motions.get(player_entity);
-    const float half_w = motion.scale.x * 0.5f;
-    const float half_h = motion.scale.y * 0.5f;
+    vec2 sprite_half = get_collision_box(motion) * 0.5f;
 
-    if (map_w > 0 && map_h > 0) {
-      motion.position.x = std::clamp(motion.position.x, half_w, map_w - half_w);
-      motion.position.y = std::clamp(motion.position.y, half_h, map_h - half_h);
+    if (map_w >= 2.f * sprite_half.x && map_h >= 2.f * sprite_half.y) {
+      motion.position.x =
+          std::clamp(motion.position.x, sprite_half.x, map_w - sprite_half.x);
+      motion.position.y =
+          std::clamp(motion.position.y, sprite_half.y, map_h - sprite_half.y);
     }
   }
 
@@ -133,8 +134,21 @@ void PhysicsSystem::step(float elapsed_ms) {
       Motion &motion_j = motion_container.components[j];
       Entity entity_j = motion_container.entities[j];
       if (collides(motion_i, motion_j)) {
-        registry.collisions.emplace_with_duplicates(entity_i, entity_j);
-        registry.collisions.emplace_with_duplicates(entity_j, entity_i);
+        if (registry.enemies.has(entity_i) && registry.enemies.has(entity_j)) {
+          const vec2 half_i = get_collision_box(motion_i) * 0.5f;
+          const vec2 half_j = get_collision_box(motion_j) * 0.5f;
+          vec2 delta = motion_i.position - motion_j.position;
+          float len = glm::length(delta);
+          vec2 push = (len > 0.01f) ? delta / len : vec2{1.f, 0.f};
+          float overlap_x = (half_i.x + half_j.x) - std::abs(delta.x);
+          float overlap_y = (half_i.y + half_j.y) - std::abs(delta.y);
+          float sep = std::min(overlap_x, overlap_y) * 0.5f;
+          motion_i.position += push * sep;
+          motion_j.position -= push * sep;
+        } else {
+          registry.collisions.emplace_with_duplicates(entity_i, entity_j);
+          registry.collisions.emplace_with_duplicates(entity_j, entity_i);
+        }
       }
     }
   }

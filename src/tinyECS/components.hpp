@@ -9,6 +9,13 @@ struct Player {
   bool is_attacking = false;
 };
 
+struct Weapon {
+  int damage = 2;
+  vec2 hitbox_size = {25.f, 25.f};
+  float reach = 20.f;
+  float knockback_force = 120.f;
+};
+
 struct Flower {};
 
 enum EnemyType { BOAR, WOLF, MAMA_WOLF };
@@ -20,9 +27,8 @@ struct Enemy {
   int damage = 5;
   float move_speed = 100.f;
   vec2 hitbox_scale = ENEMY_HITBOX_SCALE;
-  // other fields: speed, abilities, etc...
-  std::string tag; // Tag for special abilities? we can loop over this and apply
-                   // the "tag" ability every world step
+  std::string tag;
+  int facing_row = 0;
 };
 
 struct SpawnZone {
@@ -128,7 +134,9 @@ enum class TEXTURE_ASSET_ID {
   BOAR_WALK = PLAYER_ATTACK + 1,
   BOAR_IDLE = BOAR_WALK + 1,
   BOAR_RUN = BOAR_IDLE + 1,
-  PORTAL = BOAR_RUN + 1,
+  BOAR_DEATH = BOAR_RUN + 1,
+  BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
+  PORTAL = BOAR_DEATH_SHADOW + 1,
   TEXTURE_COUNT = PORTAL + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -167,12 +175,33 @@ struct Animation {
   bool loop = false;
 };
 
+struct HitFlash {
+  float duration_ms = 150.f;
+};
+
+struct Knockback {
+  float duration_ms = 300.f;
+  vec2 velocity = {0.f, 0.f};
+};
+
+struct HitInvincibility {
+  float duration_ms = 500.f;
+};
+
+struct WeaponHitbox {
+  Entity owner = {};
+  bool has_hit = false;
+};
+
 enum class MobState { IDLE, CHASE };
 
 struct AIState {
   MobState state = MobState::IDLE;
   vec2 wander_target = {0.f, 0.f};
   float wander_timer_ms = 0.f;
+
+  // A* pathfinding
+  std::vector<ivec2> path_tiles; // current path excluding current tile
 };
 
 struct SpriteSheet {

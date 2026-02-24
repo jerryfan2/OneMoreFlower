@@ -21,3 +21,7 @@ Entity createPortal(vec2 position, vec2 size);
 Enemy get_mob_default_stats(EnemyType etype);
 
 Entity createButton(vec2 position, vec2 size, vec3 color);
+
+Entity createWeaponHitbox(vec2 position, vec2 size, Entity owner);
+
+Entity createDebugRect(vec2 position, vec2 size, vec3 color);
