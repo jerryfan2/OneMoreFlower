@@ -67,6 +67,8 @@ static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile) {
 			bool is_goal = (nx == goal_tile.x && ny == goal_tile.y);
             if (!tilemap_system.in_bounds(nx, ny) || (!tilemap_system.is_tile_walkable(nx, ny) && !is_goal))
                 continue;
+            if (i >= 4 && (!tilemap_system.is_tile_walkable(nx, cur.y) || !tilemap_system.is_tile_walkable(cur.x, ny)))
+                continue;
             int nk = key(nx, ny);
             if (closed.count(nk)) continue;
             int ng = (i < 4) ? cur.g + 10 : cur.g + 14; 
