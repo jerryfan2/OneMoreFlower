@@ -105,10 +105,20 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
   renderer = renderer_arg;
   debugging.in_debug_mode = false;
   
+  init_sounds();
+  
+  show_start_screen();
+}
+
+void WorldSystem::init_sounds() {
   audioSystem.loadMusic("background_music", "Debussy. Preludios. Libro I. Preludio nº 12 Minstrels [HX065QRAtPM].mp3");
   audioSystem.playMusic("background_music", -1);
   
-  show_start_screen();
+  audioSystem.loadSound("swordslash", "swordslash.mp3");
+  audioSystem.loadSound("pigsqueal", "pigsqueal.mp3");
+  audioSystem.loadSound("playerdamage", "playerdamage.mp3");
+  audioSystem.loadSound("pickingup", "pickingup.mp3");
+  audioSystem.loadSound("enteringportal", "enteringportal.mp3");
 }
 
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
@@ -374,6 +384,7 @@ void WorldSystem::handle_collisions() {
     Entity entity_b = registry.collisions.components[i].other;
     if (is_flower_picked_up && is_portal_spawned &&
         (unsigned int)entity_b == (unsigned int)portal_entity) {
+      audioSystem.playSound("enteringportal");
       show_end_screen();
       registry.collisions.clear();
       return;
@@ -501,6 +512,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       player.facing_row = ss.row;
 
       combat_system.on_attack(player_entity, aim);
+      audioSystem.playSound("swordslash");
     }
   }
 }
@@ -562,6 +574,7 @@ void WorldSystem::try_pickup_flower() {
 
   if (pickup_system.try_pickup(player_entity)) {
     is_flower_picked_up = true;
+    audioSystem.playSound("pickingup");
     spawn_portal();
   }
 }

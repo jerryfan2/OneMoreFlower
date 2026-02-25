@@ -65,6 +65,7 @@ private:
   void update_hud_text() const;
   void spawn_portal();
   void try_pickup_flower();
+  void init_sounds();
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
 

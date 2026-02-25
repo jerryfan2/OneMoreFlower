@@ -1,6 +1,7 @@
 #include "combat_system.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
+#include "audio_system.hpp"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -30,6 +31,8 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
 
         Enemy& edata = registry.enemies.get(enemy);
         edata.current_hp -= wep.damage;
+
+        audioSystem.playSound("pigsqueal");
 
         registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
 
@@ -110,6 +113,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         if (dist > edata.attack_range) continue;
 
         player.hp = std::max(0, player.hp - edata.damage);
+        audioSystem.playSound("playerdamage");
         edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
         registry.hitInvincibilities.emplace(player_entity).duration_ms = 600.f;
 

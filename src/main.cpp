@@ -23,8 +23,11 @@ int main() {
     fprintf(stderr, "Failed to initialize SDL audio");
     return EXIT_FAILURE;
   }
-  if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) < 0) {
-    fprintf(stderr, "Failed to initialize SDL_mixer");
+  if ((Mix_Init(MIX_INIT_MP3) & MIX_INIT_MP3) != MIX_INIT_MP3) {
+    fprintf(stderr, "Failed to initialize SDL_mixer MP3 support: %s", Mix_GetError());
+  }
+  if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 512) < 0) {
+    fprintf(stderr, "Failed to initialize SDL_mixer: %s", Mix_GetError());
     return EXIT_FAILURE;
   }
 
