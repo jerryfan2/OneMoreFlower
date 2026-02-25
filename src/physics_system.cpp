@@ -43,6 +43,23 @@ static bool rect_ellipse_collision(vec2 rect_center, vec2 rect_half,
   return (closest_x * closest_x + closest_y * closest_y) <= 1.0f;
 }
 
+static bool rect_polygon_collision(vec2 rect_center, vec2 rect_half,
+                                    const CollisionShape &shape) {
+  if (shape.polygon_points.empty()) return false;
+  float min_x = shape.x + shape.polygon_points[0].x;
+  float max_x = min_x;
+  float min_y = shape.y + shape.polygon_points[0].y;
+  float max_y = min_y;
+  for (const auto &pt : shape.polygon_points) {
+    min_x = std::min(min_x, shape.x + pt.x);
+    max_x = std::max(max_x, shape.x + pt.x);
+    min_y = std::min(min_y, shape.y + pt.y);
+    max_y = std::max(max_y, shape.y + pt.y);
+  }
+  return rect_center.x + rect_half.x > min_x && rect_center.x - rect_half.x < max_x &&
+         rect_center.y + rect_half.y > min_y && rect_center.y - rect_half.y < max_y;
+}
+
 static bool check_static_collision(const Motion &motion, vec2 feet_offset,
                                    vec2 feet_size) {
   vec2 feet_center = motion.position + feet_offset;
@@ -59,6 +76,10 @@ static bool check_static_collision(const Motion &motion, vec2 feet_offset,
 
       if (rect_ellipse_collision(feet_center, feet_half, ellipse_center, half_w,
                                  half_h)) {
+        return true;
+      }
+    } else if (shape.type == CollisionShape::Type::POLYGON) {
+      if (rect_polygon_collision(feet_center, feet_half, shape)) {
         return true;
       }
     }

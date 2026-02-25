@@ -282,15 +282,31 @@ bool point_in_ellipse(float px, float py, float cx, float cy, float half_w, floa
     return (dx * dx + dy * dy) <= 1.f;
 }
 
+bool point_in_polygon_shape(float px, float py, const CollisionShape& shape) {
+    const auto& pts = shape.polygon_points;
+    int n = (int)pts.size();
+    if (n < 3) return false;
+    bool inside = false;
+    for (int i = 0, j = n - 1; i < n; j = i++) {
+        float xi = shape.x + pts[i].x, yi = shape.y + pts[i].y;
+        float xj = shape.x + pts[j].x, yj = shape.y + pts[j].y;
+        if (((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi))
+            inside = !inside;
+    }
+    return inside;
+}
+
 bool point_in_collision(const TileMap& map, float world_x, float world_y) {
     for (const auto& shape : map.collisions) {
-        // may need to add polygon support later
         if (shape.type == CollisionShape::Type::ELLIPSE) {
             float cx = shape.x + shape.width * 0.5f;
             float cy = shape.y + shape.height * 0.5f;
             float hw = shape.width * 0.5f;
             float hh = shape.height * 0.5f;
             if (point_in_ellipse(world_x, world_y, cx, cy, hw, hh))
+                return true;
+        } else if (shape.type == CollisionShape::Type::POLYGON) {
+            if (point_in_polygon_shape(world_x, world_y, shape))
                 return true;
         }
     }
