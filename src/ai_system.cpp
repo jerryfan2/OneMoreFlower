@@ -111,105 +111,186 @@ static void set_boar_run(Entity entity, vec2 vel) {
     }
 }
 
-static void boar_behavior(Entity entity, float elapsed_ms) {
-    if (!registry.motions.has(entity) || !registry.aiStates.has(entity)) return;
-    if (registry.players.entities.empty()) return;
-
-    Entity player = registry.players.entities[0];
-    if (!registry.motions.has(player)) return;
-
-    Motion& motion = registry.motions.get(entity);
-    const Motion& player_motion = registry.motions.get(player);
-    const Enemy& enemy = registry.enemies.get(entity);
-    AIState& ai = registry.aiStates.get(entity);
-
-    vec2 to_player = player_motion.position - motion.position;
-    float dist = glm::length(to_player);
-
-	bool los = tilemap_system.has_line_of_sight(motion.position, player_motion.position);
-    bool player_detected = dist <= BOAR_AGGRO_RADIUS && los;
-    if (ai.state == MobState::CHASE || player_detected) {
-        ai.state = MobState::CHASE;
-
-        ivec2 enemy_tile = tilemap_system.world_to_tile(motion.position.x, motion.position.y);
-        ivec2 player_tile = tilemap_system.world_to_tile(player_motion.position.x, player_motion.position.y);
-
-        if (los) {
-            ai.path_tiles.clear();
-            // beeline
-            vec2 dir = to_player / dist;
-            motion.velocity = dir * enemy.move_speed;
-        } else {
-            if (ai.path_tiles.empty() || ai.path_tiles.front().x != player_tile.x || ai.path_tiles.front().y != player_tile.y) {
-                ai.path_tiles = astar_path(enemy_tile, player_tile);
-            }
-            if (!ai.path_tiles.empty()) {
-                vec2 waypoint = tilemap_system.tile_to_world(ai.path_tiles.back().x, ai.path_tiles.back().y);
-                vec2 to_waypoint = waypoint - motion.position;
-                float d_way = glm::length(to_waypoint);
-                if (d_way <= PATH_WAYPOINT_RADIUS) {
-                    ai.path_tiles.pop_back();
-                    if (!ai.path_tiles.empty()) {
-                        waypoint = tilemap_system.tile_to_world(ai.path_tiles.back().x, ai.path_tiles.back().y);
-                        to_waypoint = waypoint - motion.position;
-                        d_way = glm::length(to_waypoint);
-                    }
-                }
-                if (d_way > 0.f) {
-                    vec2 dir = to_waypoint / d_way;
-                    motion.velocity = dir * enemy.move_speed;
-                } else {
-                    motion.velocity = {0.f, 0.f};
-                }
-            } else {
-                motion.velocity = {0.f, 0.f};
-            }
-        }
-        set_boar_run(entity, motion.velocity);
+static void set_beeline(Entity entity, vec2 target_pos) {
+    if (!registry.motions.has(entity) || !registry.enemies.has(entity)) return;
+	Enemy& enemy = registry.enemies.get(entity);
+	Motion& motion = registry.motions.get(entity);
+	vec2 to_target = target_pos - motion.position;
+	float dist = glm::length(to_target);
+	if (dist > 0.f) {
+        motion.velocity = (to_target / dist) * enemy.move_speed;
     } else {
-        ai.wander_timer_ms -= elapsed_ms;
-        if (ai.wander_timer_ms <= 0.f) {
-            bool move = (std::rand() % 3) != 0;
-            if (move) {
-                float x = ((float)(std::rand() % 201) - 100) / 100.f;
-                float y = ((float)(std::rand() % 201) - 100) / 100.f;
-                vec2 dir = { x, y };
-                if (glm::length(dir) > 0.01f) dir = glm::normalize(dir);
-                ai.wander_target = dir * (enemy.move_speed * 0.35f);
-                ai.wander_timer_ms = 1500.f + (float)(std::rand() % 1000);
-            } else {
-                ai.wander_target = {0.f, 0.f};
-                ai.wander_timer_ms = 1000.f + (float)(std::rand() % 1000);
-            }
-        }
-        motion.velocity = ai.wander_target;
-        if (glm::length(motion.velocity) > 0.5f) {
-            set_boar_run(entity, motion.velocity);
-            SpriteSheet& ss = registry.spriteSheets.get(entity);
-            ss.frame_time_ms = 140.f;
-        } else {
-            motion.velocity = {0.f, 0.f};
-            set_boar_idle(entity);
-        }
+        motion.velocity = {0.f, 0.f};
     }
 }
 
-static void wolf_behavior(Entity entity, float elapsed_ms) {
-    (void)entity; (void)elapsed_ms;
+static void follow_tile_path(Entity entity) {
+	if (!registry.motions.has(entity) || !registry.aiStates.has(entity) || !registry.enemies.has(entity)) return;
+    Motion& motion = registry.motions.get(entity);
+    AIState& ai = registry.aiStates.get(entity);
+    Enemy& enemy = registry.enemies.get(entity);
+
+    if (ai.path_tiles.empty()) {
+        motion.velocity = { 0.f, 0.f };
+        return;
+    }
+
+    vec2 waypoint = tilemap_system.tile_to_world(ai.path_tiles.back().x, ai.path_tiles.back().y);
+    vec2 to_waypoint = waypoint - motion.position;
+    float d_way = glm::length(to_waypoint);
+    if (d_way <= PATH_WAYPOINT_RADIUS) {
+        ai.path_tiles.pop_back();
+        if (!ai.path_tiles.empty()) {
+            waypoint = tilemap_system.tile_to_world(ai.path_tiles.back().x, ai.path_tiles.back().y);
+            to_waypoint = waypoint - motion.position;
+            d_way = glm::length(to_waypoint);
+        }
+    }
+    if (d_way > 0.f) {
+        motion.velocity = (to_waypoint / d_way) * enemy.move_speed;
+    }
+    else {
+        motion.velocity = { 0.f, 0.f };
+    }
 }
 
-static void mama_wolf_behavior(Entity entity, float elapsed_ms) {
-    (void)entity; (void)elapsed_ms;
+static void enemy_wander(Entity entity, float elapsed_ms) {
+	if (!registry.aiStates.has(entity) || !registry.motions.has(entity) || !registry.enemies.has(entity)) return;
+    AIState& ai = registry.aiStates.get(entity);
+    Motion& motion = registry.motions.get(entity);
+    Enemy& enemy = registry.enemies.get(entity);
+    ai.wander_timer_ms -= elapsed_ms;
+    if (ai.wander_timer_ms <= 0.f) {
+        bool move = (std::rand() % 3) != 0;
+        if (move) {
+            float x = ((float)(std::rand() % 201) - 100) / 100.f;
+            float y = ((float)(std::rand() % 201) - 100) / 100.f;
+            vec2 dir = { x, y };
+            if (glm::length(dir) > 0.01f) dir = glm::normalize(dir);
+            ai.wander_target = dir * (enemy.move_speed * 0.35f);
+            ai.wander_timer_ms = 1500.f + (float)(std::rand() % 1000);
+        }
+        else {
+            ai.wander_target = { 0.f, 0.f };
+            ai.wander_timer_ms = 1000.f + (float)(std::rand() % 1000);
+        }
+    }
+    motion.velocity = ai.wander_target;
+}
+
+static bool in_range(Motion& m1, Motion& m2, float range) {
+    return glm::length(m2.position - m1.position) <= range;
+}
+
+namespace {
+    std::shared_ptr<DT::Decision> initialize_boar_dt() {
+        // Actions
+        auto set_chase_state = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).state = MobState::CHASE;
+            }
+        });
+
+        auto set_run_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            Motion& motion = registry.motions.get(entity);
+            set_boar_run(entity, motion.velocity);
+        });
+
+        auto beeline = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            AIState& ai = registry.aiStates.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            Entity player = registry.players.entities[0];
+            const Motion& player_motion = registry.motions.get(player);
+			set_beeline(entity, player_motion.position);
+
+            ai.path_tiles.clear();
+        });
+
+        auto calculate_astar = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            Motion& motion = registry.motions.get(entity);
+            AIState& ai = registry.aiStates.get(entity);
+            Entity player = registry.players.entities[0];
+            const Motion& player_motion = registry.motions.get(player);
+            
+            ivec2 enemy_tile = tilemap_system.world_to_tile(motion.position.x, motion.position.y);
+            ivec2 player_tile = tilemap_system.world_to_tile(player_motion.position.x, player_motion.position.y);
+            ai.path_tiles = astar_path(enemy_tile, player_tile);
+        });
+
+        auto follow_path = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            follow_tile_path(entity);
+        });
+
+        auto wander = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            enemy_wander(entity, elapsed_ms);
+        });
+
+        auto set_wander_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            Motion& motion = registry.motions.get(entity);
+            if (glm::length(motion.velocity) > 0.5f) {
+                set_boar_run(entity, motion.velocity);
+                if (registry.spriteSheets.has(entity)) {
+                    registry.spriteSheets.get(entity).frame_time_ms = 140.f;
+                }
+            } else {
+                motion.velocity = {0.f, 0.f};
+                set_boar_idle(entity);
+            }
+        });
+
+        // Decisions
+        auto path_needs_recalc = std::make_shared<DT::Decision>([](Entity entity) {
+            AIState& ai = registry.aiStates.get(entity);
+            if (registry.players.entities.empty()) return false;
+            Entity player = registry.players.entities[0];
+            const Motion& player_motion = registry.motions.get(player);
+            ivec2 player_tile = tilemap_system.world_to_tile(player_motion.position.x, player_motion.position.y);
+            return ai.path_tiles.empty() || ai.path_tiles.front().x != player_tile.x || ai.path_tiles.front().y != player_tile.y;
+        }, calculate_astar, nullptr);
+
+        auto pathfinding_sequence = std::make_shared<DT::Sequence>();
+        pathfinding_sequence->add_node(path_needs_recalc);
+        pathfinding_sequence->add_node(follow_path);
+
+        auto los_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            Motion& motion = registry.motions.get(entity);
+            if (registry.players.entities.empty()) return false;
+            Entity player = registry.players.entities[0];
+            const Motion& player_motion = registry.motions.get(player);
+            return tilemap_system.has_line_of_sight(motion.position, player_motion.position);
+        }, beeline, pathfinding_sequence);
+
+        auto chase_sequence = std::make_shared<DT::Sequence>();
+        chase_sequence->add_node(set_chase_state);
+        chase_sequence->add_node(los_decision);
+        chase_sequence->add_node(set_run_anim);
+
+        auto idle_sequence = std::make_shared<DT::Sequence>();
+        idle_sequence->add_node(wander);
+        idle_sequence->add_node(set_wander_anim);
+
+        auto detected_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            AIState& ai = registry.aiStates.get(entity);
+            if (ai.state == MobState::CHASE) return true;
+
+            Motion& motion = registry.motions.get(entity);
+            Entity player = registry.players.entities[0];
+            Motion& player_motion = registry.motions.get(player);
+			bool in_aggro_range = in_range(motion, player_motion, BOAR_AGGRO_RADIUS);
+            return in_aggro_range && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
+        }, chase_sequence, idle_sequence);
+
+		auto root = std::make_shared<DT::Decision>([](Entity entity) { 
+			return registry.motions.has(entity) && registry.aiStates.has(entity) && !registry.players.entities.empty();
+        }, detected_decision, nullptr);
+
+        return root;
+    }
 }
 
 AISystem::AISystem() {
-    register_behavior(EnemyType::BOAR, boar_behavior);
-    register_behavior(EnemyType::WOLF, wolf_behavior);
-    register_behavior(EnemyType::MAMA_WOLF, mama_wolf_behavior);
-}
-
-void AISystem::register_behavior(EnemyType etype, MobBehaviorFn fn) {
-    behaviors[(int)etype] = fn;
+    std::shared_ptr<DT::Decision> boar_dt_root = initialize_boar_dt();
+	decision_trees[(int)EnemyType::BOAR] = boar_dt_root;
 }
 
 void AISystem::step(float elapsed_ms) {
@@ -218,9 +299,9 @@ void AISystem::step(float elapsed_ms) {
             continue;
         }
         const Enemy& enemy = registry.enemies.get(entity);
-        auto it = behaviors.find((int)enemy.etype);
-        if (it != behaviors.end()) {
-            it->second(entity, elapsed_ms);
+		auto it = decision_trees.find((int)enemy.etype);
+		if (it != decision_trees.end()) {
+            it->second->process(entity, elapsed_ms);
         }
     }
 
