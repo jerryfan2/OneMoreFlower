@@ -5,6 +5,7 @@
 #include <chrono>
 #include <iostream>
 
+#define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <SDL_mixer.h>
 
@@ -19,6 +20,7 @@ using Clock = std::chrono::high_resolution_clock;
 
 // Entry point
 int main() {
+  SDL_SetMainReady();
   if (SDL_Init(SDL_INIT_AUDIO) < 0) {
     fprintf(stderr, "Failed to initialize SDL audio");
     return EXIT_FAILURE;
