@@ -198,7 +198,6 @@ namespace {
 
         auto beeline = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             AIState& ai = registry.aiStates.get(entity);
-            Motion& motion = registry.motions.get(entity);
             Entity player = registry.players.entities[0];
             const Motion& player_motion = registry.motions.get(player);
 			set_beeline(entity, player_motion.position);
@@ -253,6 +252,8 @@ namespace {
         pathfinding_sequence->add_node(follow_path);
 
         auto los_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            AIState& ai = registry.aiStates.get(entity);
+            if (ai.force_pathfinding) return false;
             Motion& motion = registry.motions.get(entity);
             if (registry.players.entities.empty()) return false;
             Entity player = registry.players.entities[0];
@@ -302,6 +303,27 @@ void AISystem::step(float elapsed_ms) {
 		auto it = decision_trees.find((int)enemy.etype);
 		if (it != decision_trees.end()) {
             it->second->process(entity, elapsed_ms);
+        }
+
+        if (registry.aiStates.has(entity) && registry.motions.has(entity)) {
+            AIState& ai = registry.aiStates.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            if (glm::length(motion.velocity) > 10.f) {
+                ai.stuck_check_timer_ms -= elapsed_ms;
+                if (ai.stuck_check_timer_ms <= 0.f) {
+                    float moved = glm::length(motion.position - ai.last_position);
+                    if (moved < 8.f) {
+                        ai.path_tiles.clear();
+                        ai.force_pathfinding = true;
+                    } else {
+                        ai.force_pathfinding = false;
+                    }
+                    ai.last_position = motion.position;
+                    ai.stuck_check_timer_ms = 350.f;
+                }
+            } else {
+                ai.last_position = motion.position;
+            }
         }
     }
 

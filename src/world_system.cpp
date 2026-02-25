@@ -241,6 +241,8 @@ void WorldSystem::show_start_screen() {
 
 void WorldSystem::show_end_screen() {
   clear_world_entities();
+  renderer->hp_bar_draw_calls.clear();
+  renderer->text_draw_calls.clear();
   game_state = GameState::END_SCREEN;
   movement_keys = {false, false, false, false};
 
