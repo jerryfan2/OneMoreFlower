@@ -396,7 +396,7 @@ void RenderSystem::draw() {
 
   if (!hp_bar_draw_calls.empty()) {
     mat3 screen_proj = createProjectionMatrix(
-        vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f);
+        vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f, false);
     for (const auto &bar : hp_bar_draw_calls) {
       drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f}, screen_proj);
       float fill = (bar.max_hp > 0) ? (float)bar.hp / (float)bar.max_hp : 0.f;
@@ -447,11 +447,11 @@ CameraView RenderSystem::getCameraView(vec2 camera_center, float zoom, bool clam
 
 mat3 RenderSystem::createProjectionMatrix() {
   return createProjectionMatrix(
-      vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f);
+      vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f, false);
 }
 
 mat3 RenderSystem::createProjectionMatrix(vec2 camera_center) {
-  return createProjectionMatrix(camera_center, CAMERA_ZOOM);
+  return createProjectionMatrix(camera_center, CAMERA_ZOOM, false);
 }
 
 mat3 RenderSystem::createProjectionMatrix(vec2 camera_center, float zoom, bool clamp_to_map) {
@@ -509,7 +509,7 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
               color.z);
 
   mat3 projection = createProjectionMatrix(
-      vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f);
+      vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f, false);
   glUniformMatrix3fv(glGetUniformLocation(text_shader, "projection"), 1,
                      GL_FALSE, (float *)&projection);
 

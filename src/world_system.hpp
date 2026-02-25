@@ -69,6 +69,8 @@ private:
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
 
+  vec2 mouse_to_world();
+
   // OpenGL window handle
   GLFWwindow *window = nullptr;
 
