@@ -1,6 +1,7 @@
 #include "world_system.hpp"
 
 #include "GLFW/glfw3.h"
+#include "audio_system.hpp"
 #include "tilemap_system.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
@@ -19,6 +20,7 @@ WorldSystem::~WorldSystem() {
   if (window != nullptr) {
     glfwDestroyWindow(window);
   }
+  audioSystem.cleanup();
 }
 
 namespace {
@@ -102,6 +104,10 @@ GLFWwindow *WorldSystem::create_window() {
 void WorldSystem::init(RenderSystem *renderer_arg) {
   renderer = renderer_arg;
   debugging.in_debug_mode = false;
+  
+  audioSystem.loadMusic("background_music", "Debussy. Preludios. Libro I. Preludio nº 12 Minstrels [HX065QRAtPM].mp3");
+  audioSystem.playMusic("background_music", -1);
+  
   show_start_screen();
 }
 

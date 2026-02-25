@@ -5,6 +5,9 @@
 #include <chrono>
 #include <iostream>
 
+#include <SDL.h>
+#include <SDL_mixer.h>
+
 // internal
 #include "ai_system.hpp"
 #include "animation_system.hpp"
@@ -16,6 +19,15 @@ using Clock = std::chrono::high_resolution_clock;
 
 // Entry point
 int main() {
+  if (SDL_Init(SDL_INIT_AUDIO) < 0) {
+    fprintf(stderr, "Failed to initialize SDL audio");
+    return EXIT_FAILURE;
+  }
+  if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) < 0) {
+    fprintf(stderr, "Failed to initialize SDL_mixer");
+    return EXIT_FAILURE;
+  }
+
   // global systems
   AISystem ai_system;
   WorldSystem world_system;
@@ -63,6 +75,9 @@ int main() {
 
     renderer_system.draw();
   }
+
+  Mix_CloseAudio();
+  SDL_Quit();
 
   return EXIT_SUCCESS;
 }
