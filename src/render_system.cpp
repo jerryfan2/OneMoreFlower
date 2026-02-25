@@ -425,21 +425,35 @@ mat3 RenderSystem::createProjectionMatrix(vec2 camera_center) {
   return createProjectionMatrix(camera_center, CAMERA_ZOOM);
 }
 
-mat3 RenderSystem::createProjectionMatrix(vec2 camera_center, float zoom) {
-  float view_w = (float)WINDOW_WIDTH_PX / zoom;
-  float view_h = (float)WINDOW_HEIGHT_PX / zoom;
+mat3 RenderSystem::createProjectionMatrix(vec2 camera_center)
+{
+	float half_w = (float)WINDOW_WIDTH_PX * 0.5f;
+	float half_h = (float)WINDOW_HEIGHT_PX * 0.5f;
 
-  float left = camera_center.x - view_w * 0.5f;
-  float right = camera_center.x + view_w * 0.5f;
-  float top = camera_center.y - view_h * 0.5f;
-  float bottom = camera_center.y + view_h * 0.5f;
+	float map_min_x = 0.f;
+	float map_max_x = (float)MAP_WIDTH_TILES * GRID_CELL_SIZE;
+	float map_min_y = 0.f;
+	float map_max_y = (float)MAP_HEIGHT_TILES * GRID_CELL_SIZE;
 
-  float sx = 2.f / (right - left);
-  float sy = 2.f / (top - bottom);
-  float tx = -(right + left) / (right - left);
-  float ty = -(top + bottom) / (top - bottom);
+	// at least half a screen of the map should be visible in each direction
+	float clamped_x = std::clamp(camera_center.x, map_min_x + half_w, map_max_x - half_w);
+	float clamped_y = std::clamp(camera_center.y, map_min_y + half_h, map_max_y - half_h);
 
-  return {{sx, 0.f, 0.f}, {0.f, sy, 0.f}, {tx, ty, 1.f}};
+	float left = clamped_x - half_w;
+	float right = clamped_x + half_w;
+	float top = clamped_y - half_h;
+	float bottom = clamped_y + half_h;
+
+	float sx = 2.f / (right - left);
+	float sy = 2.f / (top - bottom);
+	float tx = -(right + left) / (right - left);
+	float ty = -(top + bottom) / (top - bottom);
+
+	return {
+		{ sx, 0.f, 0.f},
+		{0.f,  sy, 0.f},
+		{ tx,  ty, 1.f}
+	};
 }
 
 void RenderSystem::triggerVignette() {
