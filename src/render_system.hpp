@@ -16,6 +16,11 @@ struct Character {
   unsigned int advance;
 };
 
+struct CameraView {
+    vec2 center;
+    float left, top, right, bottom;
+};
+
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
 class RenderSystem {
@@ -83,12 +88,13 @@ public:
   // Draw all entities
   void draw();
 
+  CameraView getCameraView(vec2 camera_center, float zoom, bool clamp_to_map = false);
   // Create projection matrix. With no args, uses full window (for
   // HUD/screen-space). With camera_center, the view is centered on that world
   // position (for following the player).
   mat3 createProjectionMatrix();
   mat3 createProjectionMatrix(vec2 camera_center);
-  mat3 createProjectionMatrix(vec2 camera_center, float zoom);
+  mat3 createProjectionMatrix(vec2 camera_center, float zoom, bool clamp_to_map = false);
 
   Entity get_screen_state_entity() { return screen_state_entity; }
 

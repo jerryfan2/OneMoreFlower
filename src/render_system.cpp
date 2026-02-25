@@ -332,14 +332,18 @@ void RenderSystem::draw() {
 
   vec2 camera_center(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f);
   float world_zoom = 1.f;
+  mat3 projection_2D;
   if (!registry.players.entities.empty()) {
     Entity player_entity = registry.players.entities.front();
     if (registry.motions.has(player_entity)) {
       camera_center = registry.motions.get(player_entity).position;
       world_zoom = CAMERA_ZOOM;
     }
+    projection_2D = createProjectionMatrix(camera_center, world_zoom, true);
   }
-  mat3 projection_2D = createProjectionMatrix(camera_center, world_zoom);
+  else {
+	projection_2D = createProjectionMatrix();
+  }
 
   const TileMap &map = tilemap_system.get_map();
 
@@ -416,6 +420,31 @@ void RenderSystem::draw() {
   gl_has_errors();
 }
 
+CameraView RenderSystem::getCameraView(vec2 camera_center, float zoom, bool clamp_to_map) {
+    float view_w = (float)WINDOW_WIDTH_PX / zoom;
+    float view_h = (float)WINDOW_HEIGHT_PX / zoom;
+    if (clamp_to_map) {
+        const TileMap& map = tilemap_system.get_map();
+        float map_w = (float)(map.width * map.tile_width);
+        float map_h = (float)(map.height * map.tile_height);
+        float min_x = view_w * 0.5f;
+        float max_x = map_w - view_w * 0.5f;
+        float min_y = view_h * 0.5f;
+        float max_y = map_h - view_h * 0.5f;
+        if (map_w > 0 && map_h > 0) {
+            camera_center.x = (max_x < min_x) ? map_w * 0.5f : std::clamp(camera_center.x, min_x, max_x);
+            camera_center.y = (max_y < min_y) ? map_h * 0.5f : std::clamp(camera_center.y, min_y, max_y);
+        }
+    }
+    return {
+        camera_center,
+        camera_center.x - view_w * 0.5f,
+        camera_center.y - view_h * 0.5f,
+        camera_center.x + view_w * 0.5f,
+        camera_center.y + view_h * 0.5f
+    };
+}
+
 mat3 RenderSystem::createProjectionMatrix() {
   return createProjectionMatrix(
       vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f);
@@ -425,29 +454,13 @@ mat3 RenderSystem::createProjectionMatrix(vec2 camera_center) {
   return createProjectionMatrix(camera_center, CAMERA_ZOOM);
 }
 
-mat3 RenderSystem::createProjectionMatrix(vec2 camera_center)
-{
-	float half_w = (float)WINDOW_WIDTH_PX * 0.5f;
-	float half_h = (float)WINDOW_HEIGHT_PX * 0.5f;
+mat3 RenderSystem::createProjectionMatrix(vec2 camera_center, float zoom, bool clamp_to_map) {
+	CameraView view = getCameraView(camera_center, zoom, clamp_to_map);
 
-	float map_min_x = 0.f;
-	float map_max_x = (float)MAP_WIDTH_TILES * GRID_CELL_SIZE;
-	float map_min_y = 0.f;
-	float map_max_y = (float)MAP_HEIGHT_TILES * GRID_CELL_SIZE;
-
-	// at least half a screen of the map should be visible in each direction
-	float clamped_x = std::clamp(camera_center.x, map_min_x + half_w, map_max_x - half_w);
-	float clamped_y = std::clamp(camera_center.y, map_min_y + half_h, map_max_y - half_h);
-
-	float left = clamped_x - half_w;
-	float right = clamped_x + half_w;
-	float top = clamped_y - half_h;
-	float bottom = clamped_y + half_h;
-
-	float sx = 2.f / (right - left);
-	float sy = 2.f / (top - bottom);
-	float tx = -(right + left) / (right - left);
-	float ty = -(top + bottom) / (top - bottom);
+	float sx = 2.f / (view.right - view.left);
+	float sy = 2.f / (view.top - view.bottom);
+	float tx = -(view.right + view.left) / (view.right - view.left);
+	float ty = -(view.top + view.bottom) / (view.top - view.bottom);
 
 	return {
 		{ sx, 0.f, 0.f},

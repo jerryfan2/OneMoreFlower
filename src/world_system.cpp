@@ -502,8 +502,14 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       registry.renderRequests.get(player_entity).used_texture =
           TEXTURE_ASSET_ID::PLAYER_ATTACK;
 
-      vec2 aim = {mouse_pos_x - WINDOW_WIDTH_PX * 0.5f,
-                  mouse_pos_y - WINDOW_HEIGHT_PX * 0.5f};
+	  Motion& player_motion = registry.motions.get(player_entity);
+	  CameraView camera_view = renderer->getCameraView(player_motion.position, CAMERA_ZOOM, true);
+
+      vec2 mouse_world = {
+          camera_view.left + (mouse_pos_x / (float)WINDOW_WIDTH_PX) * (camera_view.right - camera_view.left), // camera_left + screen percentage * camera width
+          camera_view.top + (mouse_pos_y / (float)WINDOW_HEIGHT_PX) * (camera_view.bottom - camera_view.top)
+      };
+      vec2 aim = mouse_world - player_motion.position;
       float len = glm::length(aim);
       if (len > 0.01f) aim /= len;
 
