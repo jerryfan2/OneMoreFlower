@@ -111,14 +111,14 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 }
 
 void WorldSystem::init_sounds() {
-  audioSystem.loadMusic("background_music", "Debussy. Preludios. Libro I. Preludio nº 12 Minstrels [HX065QRAtPM].mp3");
+  audioSystem.loadMusic("background_music", "Debussy. Preludios. Libro I. Preludio nº 12 Minstrels [HX065QRAtPM].wav");
   audioSystem.playMusic("background_music", -1);
   
-  audioSystem.loadSound("swordslash", "swordslash.mp3");
-  audioSystem.loadSound("pigsqueal", "pigsqueal.mp3");
-  audioSystem.loadSound("playerdamage", "playerdamage.mp3");
-  audioSystem.loadSound("pickingup", "pickingup.mp3");
-  audioSystem.loadSound("enteringportal", "enteringportal.mp3");
+  audioSystem.loadSound("swordslash", "swordslash.wav");
+  audioSystem.loadSound("pigsqueal", "pigsqueal.wav");
+  audioSystem.loadSound("playerdamage", "playerdamage.wav");
+  audioSystem.loadSound("pickingup", "pickingup.wav");
+  audioSystem.loadSound("enteringportal", "enteringportal.wav");
 }
 
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
