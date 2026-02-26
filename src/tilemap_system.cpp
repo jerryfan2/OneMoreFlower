@@ -15,7 +15,9 @@ bool has_true_bool_property(const json& obj, const std::string& property_name) {
     }
 
     for (const auto& prop : obj["properties"]) {
-        if (prop.value("name", "") == property_name && prop.value("value", false)) {
+        if (prop.value("name", "") == property_name &&
+            prop.value("type", "") == "bool" &&
+            prop.value("value", false)) {
             return true;
         }
     }
@@ -131,12 +133,7 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                             const bool is_point = obj.value("point", false);
                             const float width = obj.value("width", 0.f);
                             const float height = obj.value("height", 0.f);
-
-                            const bool is_spawn_zone =
-                                has_true_bool_property(obj, "spawn_zone") ||
-                                obj.value("type", "") == "spawn_zone" ||
-                                (width > 0.f && height > 0.f &&
-                                 obj.value("name", "").find("spawn_zone") != std::string::npos);
+                            const bool is_spawn_zone = has_true_bool_property(obj, "isSpawnZone");
 
                             if (is_spawn_zone) {
                                 SpawnZoneArea zone;

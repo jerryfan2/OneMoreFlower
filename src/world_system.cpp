@@ -104,16 +104,16 @@ GLFWwindow *WorldSystem::create_window() {
 void WorldSystem::init(RenderSystem *renderer_arg) {
   renderer = renderer_arg;
   debugging.in_debug_mode = false;
-  
+
   init_sounds();
-  
+
   show_start_screen();
 }
 
 void WorldSystem::init_sounds() {
   audioSystem.loadMusic("background_music", "Debussy. Preludios. Libro I. Preludio nº 12 Minstrels [HX065QRAtPM].wav");
   audioSystem.playMusic("background_music", -1);
-  
+
   audioSystem.loadSound("swordslash", "swordslash.wav");
   audioSystem.loadSound("pigsqueal", "pigsqueal.wav");
   audioSystem.loadSound("playerdamage", "playerdamage.wav");
@@ -596,5 +596,3 @@ void WorldSystem::try_pickup_flower() {
     spawn_portal();
   }
 }
-
-

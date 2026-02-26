@@ -394,6 +394,23 @@
                  "width":0,
                  "x":362.585034013605,
                  "y":302.721088435374
+                }, 
+                {
+                 "height":304.044820989341,
+                 "id":63,
+                 "name":"spawn_zone",
+                 "properties":[
+                        {
+                         "name":"isSpawnZone",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":464.607816343263,
+                 "x":9.5654550423613,
+                 "y":10.2487018311014
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -439,7 +456,7 @@
          "y":0
         }],
  "nextlayerid":13,
- "nextobjectid":63,
+ "nextobjectid":64,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",
@@ -456,10 +473,6 @@
         {
          "firstgid":1414,
          "source":"..\/tilesets\/Ground_grass.tsj"
-        }, 
-        {
-         "firstgid":2065,
-         "source":"..\/tilesets\/flowers.tsx"
         }, 
         {
          "firstgid":2065,
