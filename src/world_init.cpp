@@ -28,13 +28,19 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
 Enemy get_mob_default_stats(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
-    return {EnemyType::BOAR, 5, 5, 2, 45.f, {0.35f, 0.35f}, "", 0, 18.f, 900.f, 0.f};
+    // Debug setup: boars can currently drop all loot types.
+    return {EnemyType::BOAR, 5, 5, 2, 45.f, {0.35f, 0.35f}, "", 0, 18.f, 900.f, 0.f,
+            {{LootType::STRENGTH, 0.90f},
+             {LootType::SPEED, 0.10f},
+             {LootType::HP_REGEN, 0.10f}}};
   case EnemyType::WOLF:
-    return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, ""};
+    return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, "", 0, 40.f, 1000.f, 0.f,
+            {{LootType::SPEED, 0.20f}}};
   case EnemyType::MAMA_WOLF:
-    return {EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, {0.90f, 0.90f}, ""};
+    return {EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, {0.90f, 0.90f}, "", 0, 45.f, 900.f, 0.f,
+            {{LootType::HP_REGEN, 0.30f}, {LootType::STRENGTH, 0.30f}}};
   default:
-    return {EnemyType::BOAR, 10, 10, 5, 80.f, ENEMY_HITBOX_SCALE, ""};
+    return {EnemyType::BOAR, 10, 10, 5, 80.f, ENEMY_HITBOX_SCALE, "", 0, 40.f, 1000.f, 0.f, {}};
   }
 }
 
@@ -169,6 +175,38 @@ Entity createPortal(vec2 position, vec2 size) {
   ss.frame_time_ms = 90.f;
   ss.loop = true;
   ss.is_finished = false;
+
+  return entity;
+}
+
+Entity createLootDrop(vec2 position, LootType loot_type) {
+  Entity entity = Entity();
+
+  TEXTURE_ASSET_ID texture_id = TEXTURE_ASSET_ID::LOOT_STRENGTH;
+  switch (loot_type) {
+  case LootType::STRENGTH:
+    texture_id = TEXTURE_ASSET_ID::LOOT_STRENGTH;
+    break;
+  case LootType::SPEED:
+    texture_id = TEXTURE_ASSET_ID::LOOT_SPEED;
+    break;
+  case LootType::HP_REGEN:
+    texture_id = TEXTURE_ASSET_ID::LOOT_HP_REGEN;
+    break;
+  }
+
+  registry.renderRequests.insert(entity, {texture_id, EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0.f, 0.f};
+  motion.position = position;
+  motion.scale = {7.f, 7.f};
+  motion.hitbox_scale = {0.75f, 0.75f};
+
+  registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
+  registry.lootDrops.emplace(entity, LootDrop{loot_type});
 
   return entity;
 }

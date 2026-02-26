@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "combat_system.hpp"
+#include "loot_system.hpp"
 #include "pickup_system.hpp"
 #include "render_system.hpp"
 
@@ -94,6 +95,7 @@ private:
   vec2 start_button_center = {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
   CombatSystem combat_system;
+  LootSystem loot_system;
   PickupSystem pickup_system;
 
   // C++ random number generator

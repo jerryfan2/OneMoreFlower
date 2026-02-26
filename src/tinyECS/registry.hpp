@@ -16,6 +16,7 @@ public:
   ComponentContainer<Player> players;
   ComponentContainer<Enemy> enemies;
   ComponentContainer<SpawnZone> spawnZones;
+  ComponentContainer<LootDrop> lootDrops;
   ComponentContainer<Mesh *> meshPtrs;
   ComponentContainer<RenderRequest> renderRequests;
   ComponentContainer<ScreenState> screenStates;
@@ -39,6 +40,7 @@ public:
     registry_list.push_back(&players);
     registry_list.push_back(&enemies);
     registry_list.push_back(&spawnZones);
+    registry_list.push_back(&lootDrops);
     registry_list.push_back(&meshPtrs);
     registry_list.push_back(&renderRequests);
     registry_list.push_back(&screenStates);

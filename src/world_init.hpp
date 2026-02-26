@@ -17,6 +17,7 @@ Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size);
 
 Entity createFlower(vec2 position, vec2 size, vec3 color);
 Entity createPortal(vec2 position, vec2 size);
+Entity createLootDrop(vec2 position, LootType loot_type);
 
 Enemy get_mob_default_stats(EnemyType etype);
 

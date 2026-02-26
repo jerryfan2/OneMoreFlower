@@ -2,9 +2,28 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "audio_system.hpp"
+#include "loot_system.hpp"
+#include "world_init.hpp"
 #include <algorithm>
 #include <cmath>
 #include <vector>
+
+namespace {
+int get_strength_bonus(Entity player_entity) {
+    if (!registry.players.has(player_entity))
+        return 0;
+
+    const Player &player = registry.players.get(player_entity);
+    for (const auto &effect : player.active_effects) {
+        if (effect.type == Player::ActiveEffect::Type::STRENGTH &&
+            effect.remaining_ms > 0.f) {
+            return 2;
+        }
+    }
+    return 0;
+}
+
+}
 
 void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
     if (!registry.motions.has(player_entity) || !registry.weapons.has(player_entity))
@@ -12,6 +31,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
 
     const Motion& pm = registry.motions.get(player_entity);
     const Weapon& wep = registry.weapons.get(player_entity);
+    const int damage = wep.damage + get_strength_bonus(player_entity);
     const float cos_half = std::cos(ATTACK_CONE_HALF_ANGLE_RAD);
 
     if (registry.players.has(player_entity))
@@ -30,7 +50,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         if (glm::dot(aim_dir, to_enemy / dist) < cos_half) continue;
 
         Enemy& edata = registry.enemies.get(enemy);
-        edata.current_hp -= wep.damage;
+        edata.current_hp -= damage;
 
         audioSystem.playSound("pigsqueal");
 
@@ -39,6 +59,11 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         vec2 kb_dir = to_enemy / dist;
 
         if (edata.current_hp <= 0) {
+            LootType loot_type;
+            if (LootSystem::roll_drop_type(edata, loot_type)) {
+                createLootDrop(registry.motions.get(enemy).position, loot_type);
+            }
+
             if (registry.colors.has(enemy))
                 registry.colors.get(enemy) = {1.f, 0.2f, 0.2f};
 

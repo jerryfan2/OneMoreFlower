@@ -12,11 +12,21 @@
 
 void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
   Motion &motion = registry.motions.get(entity);
+  vec2 draw_position = motion.position;
+
+  if (registry.lootDrops.has(entity)) {
+    const float t = (float)glfwGetTime();
+    const float phase = (float)((unsigned int)entity % 17) * 0.35f;
+    const float bob_amplitude_px = 2.5f;
+    const float bob_speed = 3.2f;
+    draw_position.y += std::sin(t * bob_speed + phase) * bob_amplitude_px;
+  }
+
   // Transformation code, see Rendering and Transformation in the template
   // specification for more info Incrementally updates transformation matrix,
   // thus ORDER IS IMPORTANT
   Transform transform;
-  transform.translate(motion.position);
+  transform.translate(draw_position);
   transform.scale(motion.scale);
   transform.rotate(radians(motion.angle));
 

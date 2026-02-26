@@ -109,7 +109,7 @@ struct Transform {
 
 bool gl_has_errors();
 
-constexpr float ATTACK_CONE_HALF_ANGLE_RAD = 0.872f;
+constexpr float ATTACK_CONE_HALF_ANGLE_RAD = 0.6f;
 
 inline ivec2 get_grid_position_from_world(vec2 world_position) {
     return { (int)(world_position.x / GRID_CELL_SIZE),

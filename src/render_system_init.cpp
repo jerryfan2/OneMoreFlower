@@ -601,3 +601,43 @@ void RenderSystem::loadPortalTexture() {
   std::cout << "loaded portal texture: " << portal_path << " (" << width << "x"
             << height << ")" << std::endl;
 }
+
+void RenderSystem::loadLootTextures() {
+  std::string strength_path =
+      assets_path("textures/sprites/loot/1 Icons/Icons_19.png");
+  std::string speed_path =
+      assets_path("textures/sprites/loot/1 Icons/Icons_11.png");
+  std::string hp_regen_path =
+      assets_path("textures/sprites/loot/1 Icons/Icons_22.png");
+
+  stbi_set_flip_vertically_on_load(false);
+
+  auto load_to_id = [&](const std::string &path, TEXTURE_ASSET_ID id) {
+    int width, height, channels;
+    unsigned char *data = stbi_load(path.c_str(), &width, &height, &channels, 4);
+    if (!data) {
+      std::cerr << "failed to load loot texture: " << path << std::endl;
+      return;
+    }
+
+    GLuint &tex_id = texture_gl_handles[(int)id];
+    glBindTexture(GL_TEXTURE_2D, tex_id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, data);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    texture_dimensions[(int)id] = {width, height};
+    stbi_image_free(data);
+    gl_has_errors();
+    std::cout << "loaded loot texture: " << path << " (" << width << "x"
+              << height << ")" << std::endl;
+  };
+
+  load_to_id(strength_path, TEXTURE_ASSET_ID::LOOT_STRENGTH);
+  load_to_id(speed_path, TEXTURE_ASSET_ID::LOOT_SPEED);
+  load_to_id(hp_regen_path, TEXTURE_ASSET_ID::LOOT_HP_REGEN);
+}

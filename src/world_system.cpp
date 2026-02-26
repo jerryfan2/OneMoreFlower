@@ -8,6 +8,7 @@
 #include "world_init.hpp"
 
 #include <cassert>
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -49,6 +50,7 @@ vec2 spawn_in_zone(const SpawnZone &zone, vec2 entity_size,
   return {min_x + (max_x - min_x) * dist(rng),
           min_y + (max_y - min_y) * dist(rng)};
 }
+
 } // namespace
 
 void WorldSystem::close_window() {
@@ -153,6 +155,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   update_player_state(elapsed_ms_since_last_update);
+  loot_system.step(player_entity, elapsed_ms_since_last_update);
+  update_player_movement();
+  loot_system.collect_nearby_loot(player_entity);
 
   combat_system.step(elapsed_ms_since_last_update);
 
@@ -283,7 +288,7 @@ void WorldSystem::start_game() {
     Enemy enemy_data = get_mob_default_stats(EnemyType::BOAR);
     enemy_data.tag = "level1";
 
-    const int enemy_count = 4;
+    const int enemy_count = 5;
     if (!registry.spawnZones.entities.empty()) {
       for (int i = 0; i < enemy_count; ++i) {
         const int zone_i = i % (int)registry.spawnZones.entities.size();
@@ -317,6 +322,7 @@ void WorldSystem::load_current_map() {
   renderer->loadPlayerTexture();
   renderer->loadEnemyTextures();
   renderer->loadPortalTexture();
+  renderer->loadLootTextures();
 
   const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
   for (const auto &zone : spawn_zones) {
@@ -372,7 +378,8 @@ void WorldSystem::update_player_movement() {
     }
   }
 
-  motion.velocity = dir_vec * PLAYER_SPEED;
+  float speed_mult = loot_system.get_speed_multiplier(player_entity);
+  motion.velocity = dir_vec * (PLAYER_SPEED * speed_mult);
 }
 
 void WorldSystem::handle_collisions() {
@@ -391,6 +398,7 @@ void WorldSystem::handle_collisions() {
       registry.collisions.clear();
       return;
     }
+
   }
 
   combat_system.handle_enemy_attacks(player_entity);
@@ -556,10 +564,25 @@ void WorldSystem::update_hud_text() const {
       {"t=" + std::to_string((int)(play_time_ms / 1000.f)) + "s", HUD_TEXT_X,
        HUD_TEXT_Y + 48.f, 0.45f, HUD_TEXT_COLOR});
 
+  float status_y = HUD_TEXT_Y + 72.f;
+  if (!player.active_effects.empty()) {
+    renderer->text_draw_calls.push_back(
+        {"Effects:", HUD_TEXT_X, status_y, 0.45f, {0.1f, 0.25f, 0.1f}});
+    status_y += 20.f;
+    for (const auto &effect : player.active_effects) {
+      const int sec_left = (int)std::ceil(effect.remaining_ms / 1000.f);
+      renderer->text_draw_calls.push_back(
+          {std::string("- ") + LootSystem::effect_name(effect.type) + " (" +
+               std::to_string(std::max(0, sec_left)) + "s)",
+           HUD_TEXT_X, status_y, 0.42f, {0.18f, 0.32f, 0.18f}});
+      status_y += 18.f;
+    }
+  }
+
   if (!is_flower_picked_up && pickup_system.can_pickup(player_entity)) {
     renderer->text_draw_calls.push_back({"Press E to pick flower",
                                          HUD_TEXT_X,
-                                         HUD_TEXT_Y + 72.f,
+                                         status_y,
                                          0.45f,
                                          {0.95f, 0.9f, 0.2f}});
   }

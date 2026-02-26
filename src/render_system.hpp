@@ -120,6 +120,7 @@ public:
   void loadPlayerTexture();
   void loadEnemyTextures();
   void loadPortalTexture();
+  void loadLootTextures();
   GLuint loadTextureFromFile(const std::string &path);
 
 private:
