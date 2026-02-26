@@ -101,30 +101,7 @@ void PhysicsSystem::step(float elapsed_ms) {
     new_pos.x += motion.velocity.x * step_seconds;
     new_pos.y += motion.velocity.y * step_seconds;
 
-    if (registry.players.has(entity)) {
-      vec2 feet_offset = {0.f, motion.scale.y * 0.25f};
-      vec2 feet_size = {motion.scale.x * 0.6f, motion.scale.y * 0.5f};
-
-      Motion test_motion = motion;
-      test_motion.position = new_pos;
-
-      if (check_static_collision(test_motion, feet_offset, feet_size)) {
-        test_motion.position = {motion.position.x +
-                                    motion.velocity.x * step_seconds,
-                                motion.position.y};
-        if (check_static_collision(test_motion, feet_offset, feet_size)) {
-          test_motion.position.x = motion.position.x;
-        }
-
-        test_motion.position.y =
-            motion.position.y + motion.velocity.y * step_seconds;
-        if (check_static_collision(test_motion, feet_offset, feet_size)) {
-          test_motion.position.y = motion.position.y;
-        }
-
-        new_pos = test_motion.position;
-      }
-    } else if (registry.enemies.has(entity)) {
+    if (registry.players.has(entity) || registry.enemies.has(entity)) {
       vec2 feet_offset = {0.f, motion.scale.y * 0.25f};
       vec2 feet_size = {motion.scale.x * 0.6f, motion.scale.y * 0.5f};
 
