@@ -9,12 +9,14 @@
 #include <vector>
 
 #include "combat_system.hpp"
+#include "level_manager.hpp"
 #include "loot_system.hpp"
 #include "pickup_system.hpp"
 #include "render_system.hpp"
 
 enum class GameState {
   START_SCREEN,
+  LEVEL_SELECT,
   PLAYING,
   END_SCREEN
 };
@@ -59,8 +61,10 @@ private:
 
   void start_game();
   void show_start_screen();
+  void show_level_select();
   void show_end_screen();
   void clear_world_entities();
+  int level_button_index_at(vec2 point) const;
   void update_player_movement();
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
@@ -94,6 +98,9 @@ private:
   bool is_portal_spawned = false;
   vec2 start_button_center = {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
+  std::vector<vec2> level_button_centers;
+  vec2 level_button_size = {120.f, 120.f};
+  LevelManager level_manager;
   CombatSystem combat_system;
   LootSystem loot_system;
   PickupSystem pickup_system;
