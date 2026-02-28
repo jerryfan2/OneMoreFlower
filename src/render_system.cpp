@@ -309,6 +309,12 @@ void RenderSystem::drawDebugLine(vec2 from, vec2 to, vec3 color, const mat3 &pro
   glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE, sizeof(ColoredVertex), (void*)sizeof(vec3));
   GLint color_uloc = glGetUniformLocation(program, "fcolor");
   glUniform3fv(color_uloc, 1, (float*)&color);
+
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+    glUniform1f(opacity_uloc, 1.0f);
+  }
+
   GLuint transform_loc = glGetUniformLocation(program, "transform");
   glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float*)&transform.mat);
   GLuint projection_loc = glGetUniformLocation(program, "projection");
@@ -455,44 +461,6 @@ void RenderSystem::draw() {
     drawTexturedMesh(entity, projection_2D);
   }
 
-  if (debugging.in_debug_mode) {
-    for (Entity entity : registry.motions.entities) {
-      drawHitboxOverlay(entity, projection_2D);
-    }
-    for (Entity entity : registry.enemies.entities) {
-        drawTriggerRadius(entity, projection_2D);
-    }
-
-    if (!registry.players.entities.empty()) {
-      Entity player = registry.players.entities.front();
-      const Player& p = registry.players.get(player);
-      if (p.is_attacking && registry.motions.has(player) && registry.weapons.has(player)) {
-        const vec2 origin = registry.motions.get(player).position;
-        const float reach = registry.weapons.get(player).reach;
-        const float half = ATTACK_CONE_HALF_ANGLE_RAD;
-        const float s = std::sin(half);
-        const float c = std::cos(half);
-        vec2 aim = p.attack_aim_dir;
-        vec2 left  = {aim.x * c - aim.y * s,  aim.x * s + aim.y * c};
-        vec2 right = {aim.x * c + aim.y * s, -aim.x * s + aim.y * c};
-        vec2 left_end  = origin + left  * reach;
-        vec2 right_end = origin + right * reach;
-        vec3 cone_color = {0.05f, 1.f, 0.2f};
-        drawDebugLine(origin, left_end,  cone_color, projection_2D);
-        drawDebugLine(origin, right_end, cone_color, projection_2D);
-        const int ARC_SEGS = 20;
-        float base_angle = std::atan2(aim.y, aim.x);
-        for (int i = 0; i < ARC_SEGS; ++i) {
-          float a0 = base_angle + half - (2.f * half / ARC_SEGS) * i;
-          float a1 = base_angle + half - (2.f * half / ARC_SEGS) * (i + 1);
-          vec2 p0 = origin + vec2{std::cos(a0), std::sin(a0)} * reach;
-          vec2 p1 = origin + vec2{std::cos(a1), std::sin(a1)} * reach;
-          drawDebugLine(p0, p1, cone_color, projection_2D);
-        }
-      }
-    }
-  }
-
   if (!hp_bar_draw_calls.empty()) {
     mat3 screen_proj = createProjectionMatrix(
         vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f, false);
@@ -508,6 +476,44 @@ void RenderSystem::draw() {
   // draw queued text
   for (const auto &td : text_draw_calls) {
     renderText(td.text, td.x, td.y, td.scale, td.color);
+  }
+
+  if (debugging.in_debug_mode) {
+      for (Entity entity : registry.motions.entities) {
+          drawHitboxOverlay(entity, projection_2D);
+      }
+      for (Entity entity : registry.enemies.entities) {
+          drawTriggerRadius(entity, projection_2D);
+      }
+
+      if (!registry.players.entities.empty()) {
+          Entity player = registry.players.entities.front();
+          const Player& p = registry.players.get(player);
+          if (p.is_attacking && registry.motions.has(player) && registry.weapons.has(player)) {
+              const vec2 origin = registry.motions.get(player).position;
+              const float reach = registry.weapons.get(player).reach;
+              const float half = ATTACK_CONE_HALF_ANGLE_RAD;
+              const float s = std::sin(half);
+              const float c = std::cos(half);
+              vec2 aim = p.attack_aim_dir;
+              vec2 left = { aim.x * c - aim.y * s,  aim.x * s + aim.y * c };
+              vec2 right = { aim.x * c + aim.y * s, -aim.x * s + aim.y * c };
+              vec2 left_end = origin + left * reach;
+              vec2 right_end = origin + right * reach;
+              vec3 cone_color = { 0.05f, 1.f, 0.2f };
+              drawDebugLine(origin, left_end, cone_color, projection_2D);
+              drawDebugLine(origin, right_end, cone_color, projection_2D);
+              const int ARC_SEGS = 20;
+              float base_angle = std::atan2(aim.y, aim.x);
+              for (int i = 0; i < ARC_SEGS; ++i) {
+                  float a0 = base_angle + half - (2.f * half / ARC_SEGS) * i;
+                  float a1 = base_angle + half - (2.f * half / ARC_SEGS) * (i + 1);
+                  vec2 p0 = origin + vec2{ std::cos(a0), std::sin(a0) } * reach;
+                  vec2 p1 = origin + vec2{ std::cos(a1), std::sin(a1) } * reach;
+                  drawDebugLine(p0, p1, cone_color, projection_2D);
+              }
+          }
+      }
   }
 
   // draw framebuffer to screen
@@ -589,6 +595,11 @@ void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color
   glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE, sizeof(ColoredVertex), (void *)sizeof(vec3));
 
   glUniform3fv(glGetUniformLocation(program, "fcolor"), 1, (float *)&color);
+
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+    glUniform1f(opacity_uloc, 1.0f);
+  }
 
   Transform transform;
   transform.translate({x + w * 0.5f, y + h * 0.5f});
