@@ -176,7 +176,8 @@ enum class EFFECT_ASSET_ID {
   CHICKEN = EGG + 1,
   TEXTURED = CHICKEN + 1,
   VIGNETTE = TEXTURED + 1,
-  EFFECT_COUNT = VIGNETTE + 1
+  PARTICLE = VIGNETTE + 1,
+  EFFECT_COUNT = PARTICLE + 1
 };
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 
@@ -250,4 +251,10 @@ struct SpriteSheet {
   float elapsed_time_ms = 0.f;
   bool loop = true;
   bool is_finished = false;
+};
+
+struct Particle {
+  float life_ms = 0.f;
+  float max_life_ms = 0.f;
+  vec3 color = {1.f, 1.f, 1.f};
 };

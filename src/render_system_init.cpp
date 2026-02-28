@@ -68,6 +68,7 @@ bool RenderSystem::init(GLFWwindow *window_arg) {
 
   glGenVertexArrays(1, &tile_vao);
   glGenBuffers(1, &tile_vbo);
+  glGenBuffers(1, &particle_vbo);
   
   glBindVertexArray(global_vao);
 

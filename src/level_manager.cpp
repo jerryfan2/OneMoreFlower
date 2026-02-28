@@ -25,8 +25,7 @@ void LevelManager::init() {
     level2.level_number = 2;
     level2.display_name = "Level 2";
     level2.map_path = maps_path("map2.tmj");
-    level2.enemy_spawns.push_back({EnemyType::BOAR, 3, ""});
-    level2.enemy_spawns.push_back({EnemyType::WOLF, 2, ""});
+    level2.enemy_spawns.push_back({EnemyType::BOAR, 5, ""});
     level2.completed = false;
     levels.push_back(level2);
 }
@@ -67,4 +66,9 @@ void LevelManager::mark_level_completed(int index) {
     if (index >= 0 && index < (int)levels.size()) {
         levels[index].completed = true;
     }
+}
+
+bool LevelManager::is_level_unlocked(int index) const {
+    if (index <= 0) return true;
+    return levels[index - 1].completed;
 }

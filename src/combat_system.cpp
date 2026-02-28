@@ -4,6 +4,7 @@
 #include "audio_system.hpp"
 #include "loot_system.hpp"
 #include "world_init.hpp"
+#include "particle_system.hpp"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -53,6 +54,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         edata.current_hp -= damage;
 
         audioSystem.playSound("pigsqueal");
+        particle_system.createHitParticles(registry.motions.get(enemy).position);
 
         registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
 
@@ -139,6 +141,8 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
 
         player.hp = std::max(0, player.hp - edata.damage);
         audioSystem.playSound("playerdamage");
+        particle_system.createHitParticles(pm.position);
+
         edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
         registry.hitInvincibilities.emplace(player_entity).duration_ms = 600.f;
 
