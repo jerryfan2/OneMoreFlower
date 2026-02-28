@@ -44,7 +44,7 @@ class RenderSystem {
   // Make sure these paths remain in sync with the associated enumerators.
   const std::array<std::string, effect_count> effect_paths = {
       shader_path("coloured"), shader_path("egg"), shader_path("chicken"),
-      shader_path("textured"), shader_path("vignette")};
+      shader_path("textured"), shader_path("vignette"), shader_path("particle")};
 
   std::array<GLuint, geometry_count> vertex_buffers;
   std::array<GLuint, geometry_count> index_buffers;
@@ -133,6 +133,14 @@ private:
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
   void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint);
+  void drawParticles(const mat3 &projection);
+
+  struct ParticleInstance {
+      vec2 pos;
+      vec2 scale;
+      vec3 color;
+      float life;
+  };
 
   // Window handle
   GLFWwindow *window;
@@ -147,6 +155,7 @@ private:
   GLuint global_vao = 0;
   GLuint tile_vao = 0;
   GLuint tile_vbo = 0;
+  GLuint particle_vbo = 0;
 };
 
 bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,

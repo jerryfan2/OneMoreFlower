@@ -449,6 +449,8 @@ void RenderSystem::draw() {
     drawTileLayer(layer, projection_2D);
   }
 
+  drawParticles(projection_2D);
+
   for (Entity entity : registry.renderRequests.entities) {
     if (!registry.motions.has(entity))
       continue;
@@ -760,6 +762,77 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
   glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
 
   glDrawArrays(GL_TRIANGLES, 0, 6);
+
+  glBindVertexArray(global_vao);
+  gl_has_errors();
+}
+
+void RenderSystem::drawParticles(const mat3 &projection) {
+  if (registry.particles.entities.empty())
+    return;
+
+  GLuint program = effects[(GLuint)EFFECT_ASSET_ID::PARTICLE];
+  glUseProgram(program);
+
+  std::vector<ParticleInstance> instances;
+  for (Entity entity : registry.particles.entities) {
+    if (!registry.motions.has(entity))
+      continue;
+    const Motion &motion = registry.motions.get(entity);
+    const Particle &particle = registry.particles.get(entity);
+    instances.push_back({motion.position, motion.scale, particle.color,
+                         particle.life_ms / particle.max_life_ms});
+  }
+
+  if (instances.empty())
+    return;
+
+  glBindBuffer(GL_ARRAY_BUFFER, particle_vbo);
+  glBufferData(GL_ARRAY_BUFFER, instances.size() * sizeof(ParticleInstance),
+               instances.data(), GL_DYNAMIC_DRAW);
+
+  const GLuint vbo = vertex_buffers[(GLuint)GEOMETRY_BUFFER_ID::SPRITE];
+  const GLuint ibo = index_buffers[(GLuint)GEOMETRY_BUFFER_ID::SPRITE];
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+
+  GLint pos_loc = glGetAttribLocation(program, "in_position");
+  glEnableVertexAttribArray(pos_loc);
+  glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, sizeof(TexturedVertex),
+                        (void *)0);
+
+  glBindBuffer(GL_ARRAY_BUFFER, particle_vbo);
+
+  glEnableVertexAttribArray(1);
+  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(ParticleInstance),
+                        (void *)offsetof(ParticleInstance, pos));
+  glVertexAttribDivisor(1, 1);
+
+  glEnableVertexAttribArray(2);
+  glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(ParticleInstance),
+                        (void *)offsetof(ParticleInstance, scale));
+  glVertexAttribDivisor(2, 1);
+
+  glEnableVertexAttribArray(3);
+  glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(ParticleInstance),
+                        (void *)offsetof(ParticleInstance, color));
+  glVertexAttribDivisor(3, 1);
+
+  glEnableVertexAttribArray(4);
+  glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, sizeof(ParticleInstance),
+                        (void *)offsetof(ParticleInstance, life));
+  glVertexAttribDivisor(4, 1);
+
+  GLuint projection_loc = glGetUniformLocation(program, "projection");
+  glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
+
+  glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr,
+                          (GLsizei)instances.size());
+
+  glVertexAttribDivisor(1, 0);
+  glVertexAttribDivisor(2, 0);
+  glVertexAttribDivisor(3, 0);
+  glVertexAttribDivisor(4, 0);
 
   glBindVertexArray(global_vao);
   gl_has_errors();

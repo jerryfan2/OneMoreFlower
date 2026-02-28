@@ -6,6 +6,7 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
+#include "particle_system.hpp"
 
 #include <cassert>
 #include <algorithm>
@@ -166,6 +167,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   loot_system.collect_nearby_loot(player_entity);
 
   combat_system.step(elapsed_ms_since_last_update);
+  particle_system.step(elapsed_ms_since_last_update);
+
+  if (registry.motions.has(player_entity)) {
+      const Motion& m = registry.motions.get(player_entity);
+      if (glm::length(m.velocity) > 0.1f) {
+          particle_system.createTrailParticle(m.position, m.velocity);
+      }
+  }
 
   update_hud_text();
   return true;

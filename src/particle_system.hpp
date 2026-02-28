@@ -1,0 +1,19 @@
+#pragma once
+
+#include "common.hpp"
+#include "tinyECS/tiny_ecs.hpp"
+#include "tinyECS/components.hpp"
+#include "tinyECS/registry.hpp"
+
+class ParticleSystem {
+public:
+    void step(float elapsed_ms);
+    
+    void createHitParticles(vec2 position);
+    void createTrailParticle(vec2 position, vec2 velocity);
+
+private:
+    void createParticle(vec2 pos, vec2 velocity, vec2 scale, vec3 color, float life_ms);
+};
+
+extern ParticleSystem particle_system;
