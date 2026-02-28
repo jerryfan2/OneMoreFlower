@@ -296,14 +296,17 @@ void WorldSystem::show_level_select() {
     int row = i / cols;
     vec2 btn_center = {grid_start_x + col * col_spacing, grid_start_y + row * row_spacing};
     level_button_centers.push_back(btn_center);
-    vec3 btn_color = all_lvls[i].completed ? vec3(0.2f, 0.8f, 0.3f) : BUTTON_COLOR;
+    bool unlocked = level_manager.is_level_unlocked(i);
+    vec3 btn_color = !unlocked ? vec3(0.4f, 0.4f, 0.4f) : (all_lvls[i].completed ? vec3(0.2f, 0.8f, 0.3f) : BUTTON_COLOR);
     createButton(btn_center, level_button_size, btn_color);
 
     float label_scale = 0.5f;
-    float label_w = renderer->getTextWidth(all_lvls[i].display_name, label_scale);
+    std::string label = unlocked ? all_lvls[i].display_name : "Locked";
+    float label_w = renderer->getTextWidth(label, label_scale);
     float label_x = btn_center.x - label_w / 2.f;
     float label_y = btn_center.y - 8.f;
-    renderer->text_draw_calls.push_back({all_lvls[i].display_name, label_x, label_y, label_scale, {0.1f, 0.1f, 0.1f}});
+    vec3 label_color = unlocked ? vec3(0.1f, 0.1f, 0.1f) : vec3(0.7f, 0.7f, 0.7f);
+    renderer->text_draw_calls.push_back({label, label_x, label_y, label_scale, label_color});
 
 
   }
@@ -583,7 +586,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
 
   if (game_state == GameState::LEVEL_SELECT) {
     int idx = level_button_index_at({mouse_pos_x, mouse_pos_y});
-    if (idx >= 0) {
+    if (idx >= 0 && level_manager.is_level_unlocked(idx)) {
       level_manager.set_level(idx);
       start_game();
     }

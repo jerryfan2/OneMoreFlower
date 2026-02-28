@@ -67,3 +67,8 @@ void LevelManager::mark_level_completed(int index) {
         levels[index].completed = true;
     }
 }
+
+bool LevelManager::is_level_unlocked(int index) const {
+    if (index <= 0) return true;
+    return levels[index - 1].completed;
+}

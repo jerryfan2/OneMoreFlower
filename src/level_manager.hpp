@@ -31,6 +31,7 @@ public:
     int total_levels() const;
     const std::vector<LevelConfig>& all_levels() const;
     void mark_level_completed(int index);
+    bool is_level_unlocked(int index) const;
 
 private:
     std::vector<LevelConfig> levels;
