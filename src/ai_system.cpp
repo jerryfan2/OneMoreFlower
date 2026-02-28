@@ -8,7 +8,6 @@
 #include <unordered_set>
 #include <vector>
 
-static const float BOAR_AGGRO_RADIUS   = 180.f;
 static const float PATH_WAYPOINT_RADIUS = 12.f; 
 
 static int octile_dist(int ax, int ay, int bx, int by) {

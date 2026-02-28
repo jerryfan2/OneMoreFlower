@@ -28,6 +28,7 @@ struct Weapon {
 struct Flower {};
 
 enum EnemyType { BOAR, WOLF, MAMA_WOLF };
+const float BOAR_AGGRO_RADIUS = 90.f;
 
 enum class LootType { STRENGTH, SPEED, HP_REGEN };
 

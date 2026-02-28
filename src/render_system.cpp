@@ -10,6 +10,66 @@
 #include "tilemap_system.hpp"
 #include "tinyECS/registry.hpp"
 
+void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
+  if (!registry.motions.has(entity) || !registry.enemies.has(entity) || !registry.aiStates.has(entity))
+    return;
+
+  const Enemy &enemy = registry.enemies.get(entity);
+  if (enemy.etype != EnemyType::BOAR)
+    return;
+
+  if (registry.aiStates.get(entity).state != MobState::IDLE)
+    return;
+
+  const Motion &motion = registry.motions.get(entity);
+
+  Transform transform;
+  transform.translate(motion.position);
+  
+  transform.scale({BOAR_AGGRO_RADIUS * 2.f, BOAR_AGGRO_RADIUS * 2.f});
+
+  const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
+  glUseProgram(program);
+  gl_has_errors();
+
+  const GLuint vbo = vertex_buffers[(GLuint)GEOMETRY_BUFFER_ID::EGG];
+  const GLuint ibo = index_buffers[(GLuint)GEOMETRY_BUFFER_ID::EGG];
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+  gl_has_errors();
+
+  GLint in_position_loc = glGetAttribLocation(program, "in_position");
+  GLint in_color_loc = glGetAttribLocation(program, "in_color");
+  glEnableVertexAttribArray(in_position_loc);
+  glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
+                        sizeof(ColoredVertex), (void *)0);
+  glEnableVertexAttribArray(in_color_loc);
+  glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE,
+                        sizeof(ColoredVertex), (void *)sizeof(vec3));
+  gl_has_errors();
+
+  vec3 color = {0.2f, 0.2f, 0.8f};
+  GLint color_uloc = glGetUniformLocation(program, "fcolor");
+  glUniform3fv(color_uloc, 1, (float *)&color);
+  
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+      float opacity = 0.2f;
+      glUniform1f(opacity_uloc, opacity);
+  }
+
+  GLuint transform_loc = glGetUniformLocation(program, "transform");
+  glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
+  GLuint projection_loc = glGetUniformLocation(program, "projection");
+  glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
+  gl_has_errors();
+
+  Mesh &mesh = meshes[(int)GEOMETRY_BUFFER_ID::EGG];
+  glDrawElements(GL_TRIANGLES, (GLsizei)mesh.vertex_indices.size(),
+                 GL_UNSIGNED_SHORT, nullptr);
+  gl_has_errors();
+}
+
 void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
   Motion &motion = registry.motions.get(entity);
   vec2 draw_position = motion.position;
@@ -121,6 +181,11 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
   const vec3 color =
       registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1);
   glUniform3fv(color_uloc, 1, (float *)&color);
+
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+    glUniform1f(opacity_uloc, 1.0f);
+  }
   gl_has_errors();
 
   // Get number of indices from index buffer, which has elements uint16_t
@@ -187,6 +252,12 @@ void RenderSystem::drawHitboxOverlay(Entity entity, const mat3 &projection) {
 
   GLint color_uloc = glGetUniformLocation(program, "fcolor");
   glUniform3fv(color_uloc, 1, (float *)&HITBOX_DEBUG_COLOR);
+
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+    glUniform1f(opacity_uloc, 1.0f);
+  }
+
   GLuint transform_loc = glGetUniformLocation(program, "transform");
   glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
   GLuint projection_loc = glGetUniformLocation(program, "projection");
@@ -374,6 +445,10 @@ void RenderSystem::draw() {
     for (Entity entity : registry.motions.entities) {
       drawHitboxOverlay(entity, projection_2D);
     }
+    for (Entity entity : registry.enemies.entities) {
+        drawTriggerRadius(entity, projection_2D);
+    }
+
     if (!registry.players.entities.empty()) {
       Entity player = registry.players.entities.front();
       const Player& p = registry.players.get(player);
