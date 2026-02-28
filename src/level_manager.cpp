@@ -25,8 +25,7 @@ void LevelManager::init() {
     level2.level_number = 2;
     level2.display_name = "Level 2";
     level2.map_path = maps_path("map2.tmj");
-    level2.enemy_spawns.push_back({EnemyType::BOAR, 3, ""});
-    level2.enemy_spawns.push_back({EnemyType::WOLF, 2, ""});
+    level2.enemy_spawns.push_back({EnemyType::BOAR, 5, ""});
     level2.completed = false;
     levels.push_back(level2);
 }
