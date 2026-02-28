@@ -92,6 +92,15 @@ Entity createPlayer(vec2 position, vec2 size) {
 
   registry.weapons.emplace(entity);
 
+  CollisionMesh &cmesh = registry.collisionMeshes.emplace(entity);
+  cmesh.vertices = {
+    {-0.15f, -0.5f},  { 0.15f, -0.5f},
+    { 0.4f,  -0.3f},  { 0.5f,   0.0f},
+    { 0.35f,  0.35f}, { 0.15f,  0.5f},
+    {-0.15f,  0.5f},  {-0.35f,  0.35f},
+    {-0.5f,   0.0f},  {-0.4f,  -0.3f}
+  };
+
   SpriteSheet &ss = registry.spriteSheets.emplace(entity);
   ss.total_rows = 4;
   ss.total_cols = 6;

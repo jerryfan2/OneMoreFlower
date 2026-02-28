@@ -223,6 +223,10 @@ struct WeaponHitbox {
   bool has_hit = false;
 };
 
+struct CollisionMesh {
+  std::vector<vec2> vertices;
+};
+
 enum class MobState { IDLE, CHASE };
 
 struct AIState {

@@ -31,6 +31,7 @@ public:
   ComponentContainer<HitFlash> hitFlashes;
   ComponentContainer<WeaponHitbox> weaponHitboxes;
   ComponentContainer<Weapon> weapons;
+  ComponentContainer<CollisionMesh> collisionMeshes;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -55,6 +56,7 @@ public:
     registry_list.push_back(&hitFlashes);
     registry_list.push_back(&weaponHitboxes);
     registry_list.push_back(&weapons);
+    registry_list.push_back(&collisionMeshes);
   }
 
   void clear_all_components() {

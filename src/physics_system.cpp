@@ -6,6 +6,7 @@
 #include "common.hpp"
 
 #include <algorithm>
+#include <limits>
 
 // Returns the local bounding coordinates scaled by the current size of the
 // entity
@@ -58,6 +59,52 @@ static bool rect_polygon_collision(vec2 rect_center, vec2 rect_half,
   }
   return rect_center.x + rect_half.x > min_x && rect_center.x - rect_half.x < max_x &&
          rect_center.y + rect_half.y > min_y && rect_center.y - rect_half.y < max_y;
+}
+
+static std::vector<vec2> get_world_mesh(const Motion &motion,
+                                        const std::vector<vec2> &local_verts) {
+  vec2 box = get_collision_box(motion);
+  std::vector<vec2> world;
+  world.reserve(local_verts.size());
+  for (const auto &v : local_verts)
+    world.push_back(motion.position + vec2{v.x * box.x, v.y * box.y});
+  return world;
+}
+
+static bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
+                          vec2 box_half) {
+  int n = (int)poly.size();
+  for (int i = 0; i < n; i++) {
+    vec2 edge = poly[(i + 1) % n] - poly[i];
+    vec2 axis = {-edge.y, edge.x};
+    float len = glm::length(axis);
+    if (len < 0.0001f) continue;
+    axis /= len;
+    float poly_min = std::numeric_limits<float>::max();
+    float poly_max = -poly_min;
+    for (const auto &v : poly) {
+      float p = glm::dot(axis, v);
+      poly_min = std::min(poly_min, p);
+      poly_max = std::max(poly_max, p);
+    }
+    float c = glm::dot(axis, box_center);
+    float r = box_half.x * std::abs(axis.x) + box_half.y * std::abs(axis.y);
+    if (poly_max < c - r || c + r < poly_min) return false;
+  }
+  for (int a = 0; a < 2; a++) {
+    vec2 axis = (a == 0) ? vec2{1, 0} : vec2{0, 1};
+    float poly_min = std::numeric_limits<float>::max();
+    float poly_max = -poly_min;
+    for (const auto &v : poly) {
+      float p = glm::dot(axis, v);
+      poly_min = std::min(poly_min, p);
+      poly_max = std::max(poly_max, p);
+    }
+    float c = glm::dot(axis, box_center);
+    float r = (a == 0) ? box_half.x : box_half.y;
+    if (poly_max < c - r || c + r < poly_min) return false;
+  }
+  return true;
 }
 
 static bool check_static_collision(const Motion &motion, vec2 feet_offset,
@@ -154,8 +201,8 @@ void PhysicsSystem::step(float elapsed_ms) {
     for (uint j = i + 1; j < motion_container.components.size(); j++) {
       Motion &motion_j = motion_container.components[j];
       Entity entity_j = motion_container.entities[j];
-      if (collides(motion_i, motion_j)) {
-        if (registry.enemies.has(entity_i) && registry.enemies.has(entity_j)) {
+      if (registry.enemies.has(entity_i) && registry.enemies.has(entity_j)) {
+        if (collides(motion_i, motion_j)) {
           const vec2 half_i = get_collision_box(motion_i) * 0.5f;
           const vec2 half_j = get_collision_box(motion_j) * 0.5f;
           vec2 delta = motion_i.position - motion_j.position;
@@ -166,7 +213,23 @@ void PhysicsSystem::step(float elapsed_ms) {
           float sep = std::min(overlap_x, overlap_y) * 0.5f;
           motion_i.position += push * sep;
           motion_j.position -= push * sep;
+        }
+      } else {
+        bool did_collide = false;
+        if (registry.collisionMeshes.has(entity_i)) {
+          auto world_verts = get_world_mesh(
+              motion_i, registry.collisionMeshes.get(entity_i).vertices);
+          did_collide = sat_mesh_aabb(world_verts, motion_j.position,
+                                      get_collision_box(motion_j) * 0.5f);
+        } else if (registry.collisionMeshes.has(entity_j)) {
+          auto world_verts = get_world_mesh(
+              motion_j, registry.collisionMeshes.get(entity_j).vertices);
+          did_collide = sat_mesh_aabb(world_verts, motion_i.position,
+                                      get_collision_box(motion_i) * 0.5f);
         } else {
+          did_collide = collides(motion_i, motion_j);
+        }
+        if (did_collide) {
           registry.collisions.emplace_with_duplicates(entity_i, entity_j);
           registry.collisions.emplace_with_duplicates(entity_j, entity_i);
         }

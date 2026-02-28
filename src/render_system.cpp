@@ -265,7 +265,21 @@ void RenderSystem::drawHitboxOverlay(Entity entity, const mat3 &projection) {
   gl_has_errors();
 
   glLineWidth(1.0f);
-  glDrawArrays(GL_LINE_LOOP, 0, 4);
+  if (registry.collisionMeshes.has(entity)) {
+    const CollisionMesh &cmesh = registry.collisionMeshes.get(entity);
+    vec2 box = {abs(motion.scale.x) * PLAYER_HITBOX_SCALE.x,
+                abs(motion.scale.y) * PLAYER_HITBOX_SCALE.y};
+    int n = (int)cmesh.vertices.size();
+    for (int i = 0; i < n; i++) {
+      const vec2 &a = cmesh.vertices[i];
+      const vec2 &b = cmesh.vertices[(i + 1) % n];
+      vec2 wa = motion.position + vec2{a.x * box.x, a.y * box.y};
+      vec2 wb = motion.position + vec2{b.x * box.x, b.y * box.y};
+      drawDebugLine(wa, wb, HITBOX_DEBUG_COLOR, projection);
+    }
+  } else {
+    glDrawArrays(GL_LINE_LOOP, 0, 4);
+  }
   gl_has_errors();
 }
 
