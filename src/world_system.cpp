@@ -107,6 +107,7 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
   renderer = renderer_arg;
   debugging.in_debug_mode = false;
 
+  level_manager.init();
   init_sounds();
 
   show_start_screen();
@@ -131,6 +132,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   if (game_state == GameState::START_SCREEN) {
     glfwSetWindowTitle(window, "Start Screen: Click button or press SPACE");
+    return true;
+  }
+
+  if (game_state == GameState::LEVEL_SELECT) {
+    glfwSetWindowTitle(window, "Level Select: Click a level or SPACE for Tutorial");
     return true;
   }
 
@@ -260,6 +266,67 @@ void WorldSystem::show_end_screen() {
                                        {0.7f, 0.7f, 0.7f}});
 }
 
+void WorldSystem::show_level_select() {
+  clear_world_entities();
+  renderer->text_draw_calls.clear();
+  renderer->hp_bar_draw_calls.clear();
+  game_state = GameState::LEVEL_SELECT;
+  movement_keys = {false, false, false, false};
+
+  createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
+            {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, START_BG_COLOR);
+
+  float title_scale = 0.9f;
+  float title_w = renderer->getTextWidth("Select Level", title_scale);
+  float title_x = (WINDOW_WIDTH_PX - title_w) / 2.f;
+  renderer->text_draw_calls.push_back({"Select Level", title_x, 120.f, title_scale, {1.f, 1.f, 1.f}});
+
+  level_button_centers.clear();
+  const auto& all_lvls = level_manager.all_levels();
+
+  const int cols = 5;
+  const float col_spacing = 150.f;
+  const float row_spacing = 160.f;
+  const float grid_w = (cols - 1) * col_spacing;
+  const float grid_start_x = WINDOW_WIDTH_PX * 0.5f - grid_w * 0.5f;
+  const float grid_start_y = 220.f;
+
+  for (int i = 0; i < (int)all_lvls.size(); ++i) {
+    int col = i % cols;
+    int row = i / cols;
+    vec2 btn_center = {grid_start_x + col * col_spacing, grid_start_y + row * row_spacing};
+    level_button_centers.push_back(btn_center);
+    vec3 btn_color = all_lvls[i].completed ? vec3(0.2f, 0.8f, 0.3f) : BUTTON_COLOR;
+    createButton(btn_center, level_button_size, btn_color);
+
+    float label_scale = 0.5f;
+    float label_w = renderer->getTextWidth(all_lvls[i].display_name, label_scale);
+    float label_x = btn_center.x - label_w / 2.f;
+    float label_y = btn_center.y - 8.f;
+    renderer->text_draw_calls.push_back({all_lvls[i].display_name, label_x, label_y, label_scale, {0.1f, 0.1f, 0.1f}});
+
+
+  }
+
+  float hint_scale = 0.45f;
+  float hint_w = renderer->getTextWidth("Press SPACE to start Tutorial", hint_scale);
+  float hint_x = (WINDOW_WIDTH_PX - hint_w) / 2.f;
+  renderer->text_draw_calls.push_back({"Press SPACE to start Tutorial", hint_x, grid_start_y + 2 * row_spacing, hint_scale, {0.7f, 0.7f, 0.7f}});
+}
+
+int WorldSystem::level_button_index_at(vec2 point) const {
+  const vec2 half = level_button_size * 0.5f;
+  for (int i = 0; i < (int)level_button_centers.size(); ++i) {
+    const vec2 min = level_button_centers[i] - half;
+    const vec2 max = level_button_centers[i] + half;
+    if (point.x >= min.x && point.x <= max.x &&
+        point.y >= min.y && point.y <= max.y) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 void WorldSystem::start_game() {
   clear_world_entities();
   renderer->text_draw_calls.clear();
@@ -267,6 +334,9 @@ void WorldSystem::start_game() {
   game_state = GameState::PLAYING;
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
+
+  const LevelConfig& cfg = level_manager.current_level();
+  current_level_number = cfg.level_number;
 
   load_current_map();
 
@@ -282,26 +352,20 @@ void WorldSystem::start_game() {
     spawn_portal();
   }
 
-  // TODO: THIS IS HARDCODED. we need to figure out a better way to define
-  // // level specific spawning (maybe another json)
-  if (current_level_number == 1) {
-    Enemy enemy_data = get_mob_default_stats(EnemyType::BOAR);
-    enemy_data.tag = "level1";
-
-    const int enemy_count = 5;
-    if (!registry.spawnZones.entities.empty()) {
-      for (int i = 0; i < enemy_count; ++i) {
-        const int zone_i = i % (int)registry.spawnZones.entities.size();
-        const SpawnZone &zone = registry.spawnZones.components[zone_i];
+  int spawn_counter = 0;
+  for (const auto& spawn_cfg : cfg.enemy_spawns) {
+    Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
+    enemy_data.tag = cfg.display_name;
+    for (int i = 0; i < spawn_cfg.count; ++i) {
+      if (!registry.spawnZones.entities.empty()) {
+        const int zone_i = spawn_counter % (int)registry.spawnZones.entities.size();
+        const SpawnZone& zone = registry.spawnZones.components[zone_i];
         vec2 enemy_pos = spawn_in_zone(zone, ENEMY_SIZE, rng, uniform_dist);
         createEnemy(enemy_pos, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+      } else {
+        createEnemy({140.f + spawn_counter * 30.f, 140.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
       }
-    } else {
-      // fallback
-      createEnemy({140.f, 140.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
-      createEnemy({220.f, 140.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
-      createEnemy({140.f, 220.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
-      createEnemy({220.f, 220.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+      ++spawn_counter;
     }
   }
 
@@ -309,9 +373,7 @@ void WorldSystem::start_game() {
 }
 
 void WorldSystem::load_current_map() {
-  if (current_map_path.empty()) {
-    current_map_path = maps_path("m1_sample.tmj");
-  }
+  current_map_path = level_manager.current_level().map_path;
 
   if (!tilemap_system.load_map(current_map_path)) {
     std::cerr << "failed to load map: " << current_map_path << std::endl;
@@ -394,7 +456,13 @@ void WorldSystem::handle_collisions() {
     if (is_flower_picked_up && is_portal_spawned &&
         (unsigned int)entity_b == (unsigned int)portal_entity) {
       audioSystem.playSound("enteringportal");
-      show_end_screen();
+      level_manager.mark_level_completed(level_manager.current_index());
+      if (level_manager.has_next_level()) {
+        level_manager.advance_level();
+        start_game();
+      } else {
+        show_end_screen();
+      }
       registry.collisions.clear();
       return;
     }
@@ -421,15 +489,21 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
     if (game_state == GameState::START_SCREEN ||
         game_state == GameState::END_SCREEN) {
-      current_level_number = 1;
+      show_level_select();
+    } else if (game_state == GameState::LEVEL_SELECT) {
+      level_manager.set_level(0);
       start_game();
     }
     return;
   }
 
   if (key == GLFW_KEY_R && action == GLFW_PRESS) {
-    current_level_number = 1;
-    start_game();
+    show_level_select();
+    return;
+  }
+
+  if (key == GLFW_KEY_M && action == GLFW_PRESS) {
+    show_level_select();
     return;
   }
 
@@ -502,7 +576,15 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   if (game_state == GameState::START_SCREEN ||
       game_state == GameState::END_SCREEN) {
     if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
-      current_level_number = 1;
+      show_level_select();
+    }
+    return;
+  }
+
+  if (game_state == GameState::LEVEL_SELECT) {
+    int idx = level_button_index_at({mouse_pos_x, mouse_pos_y});
+    if (idx >= 0) {
+      level_manager.set_level(idx);
       start_game();
     }
     return;

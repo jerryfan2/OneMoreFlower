@@ -1,0 +1,70 @@
+#include "level_manager.hpp"
+
+void LevelManager::init() {
+    levels.clear();
+    active_index = 0;
+
+    LevelConfig tutorial;
+    tutorial.level_number = 0;
+    tutorial.display_name = "Tutorial";
+    tutorial.map_path = maps_path("m1_sample.tmj");
+    tutorial.is_tutorial = true;
+    tutorial.enemy_spawns.push_back({EnemyType::BOAR, 2, ""});
+    tutorial.completed = false;
+    levels.push_back(tutorial);
+
+    LevelConfig level1;
+    level1.level_number = 1;
+    level1.display_name = "Level 1";
+    level1.map_path = maps_path("m1_sample.tmj");
+    level1.enemy_spawns.push_back({EnemyType::BOAR, 5, ""});
+    level1.completed = false;
+    levels.push_back(level1);
+
+    LevelConfig level2;
+    level2.level_number = 2;
+    level2.display_name = "Level 2";
+    level2.map_path = maps_path("map2.tmj");
+    level2.enemy_spawns.push_back({EnemyType::BOAR, 3, ""});
+    level2.enemy_spawns.push_back({EnemyType::WOLF, 2, ""});
+    level2.completed = false;
+    levels.push_back(level2);
+}
+
+const LevelConfig& LevelManager::current_level() const {
+    return levels[active_index];
+}
+
+bool LevelManager::has_next_level() const {
+    return active_index + 1 < (int)levels.size();
+}
+
+void LevelManager::advance_level() {
+    if (has_next_level()) {
+        ++active_index;
+    }
+}
+
+void LevelManager::set_level(int index) {
+    if (index >= 0 && index < (int)levels.size()) {
+        active_index = index;
+    }
+}
+
+int LevelManager::current_index() const {
+    return active_index;
+}
+
+int LevelManager::total_levels() const {
+    return (int)levels.size();
+}
+
+const std::vector<LevelConfig>& LevelManager::all_levels() const {
+    return levels;
+}
+
+void LevelManager::mark_level_completed(int index) {
+    if (index >= 0 && index < (int)levels.size()) {
+        levels[index].completed = true;
+    }
+}
