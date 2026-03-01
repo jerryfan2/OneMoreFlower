@@ -357,9 +357,11 @@ namespace {
 
         auto retreat_to_mama_decision = std::make_shared<DT::Decision>([](Entity entity) {
             if (registry.specialAbilities.entities.empty()) return false; // for now, mama boar is only one with special ability
+            Entity mama = registry.specialAbilities.entities[0];
+            AIState& mama_ai = registry.aiStates.get(mama);
             AIState& ai = registry.aiStates.get(entity);
             Enemy& enemy = registry.enemies.get(entity);
-            return ai.state == MobState::RETREATING || enemy.current_hp * 10 <= enemy.max_hp * 4; // current hp <= 40% max hp
+            return mama_ai.state == MobState::IDLE && (ai.state == MobState::RETREATING || enemy.current_hp * 10 <= enemy.max_hp * 4); // current hp <= 40% max hp
             },
             return_to_chase_decision,
             detected_decision);
@@ -383,7 +385,7 @@ namespace {
                 Enemy& enemy = registry.enemies.get(other);
                 if (enemy.etype != EnemyType::BOAR) continue;
                 Motion& other_motion = registry.motions.get(other);
-                if (in_range(other_motion, motion, mama_boar.heal_radius)) {
+                if (in_range(other_motion, motion, mama_boar.heal_radius) && enemy.current_hp < enemy.max_hp) {
                     enemy.current_hp = std::min(enemy.current_hp + (int)MAMA_BOAR_HEAL_AMOUNT, enemy.max_hp);
 					particle_system.createRegenParticle(other_motion.position);
                 }
@@ -527,7 +529,7 @@ namespace {
                 Enemy& enemy = registry.enemies.get(other);
                 if (enemy.etype != EnemyType::BOAR) continue;
                 Motion& other_motion = registry.motions.get(other);
-                if (in_range(other_motion, motion, mama_boar.heal_radius)) {
+                if (in_range(other_motion, motion, mama_boar.heal_radius) && enemy.current_hp < enemy.max_hp) {
                     return true;
                 }
             }
