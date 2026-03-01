@@ -594,23 +594,25 @@ void RenderSystem::draw() {
     return lower_name.find("object") != std::string::npos;
   };
 
-  // Render non-obstacle tile layers first.
-  for (const auto &layer : map.layers) {
-    if (!layer.visible || is_obstacle_layer(layer))
-      continue;
-    drawTileLayer(layer, projection_2D);
-  }
-
-  drawParticles(projection_2D);
-
   Entity *player_entity_ptr = registry.players.entities.empty()
                                   ? nullptr
                                   : &registry.players.entities.front();
   const bool has_player_entity = player_entity_ptr != nullptr &&
                                  registry.motions.has(*player_entity_ptr) &&
                                  registry.renderRequests.has(*player_entity_ptr);
+  const bool draw_world_layers = has_player_entity;
+
+  if (draw_world_layers) {
+    for (const auto &layer : map.layers) {
+      if (!layer.visible || is_obstacle_layer(layer))
+        continue;
+      drawTileLayer(layer, projection_2D);
+    }
+    drawParticles(projection_2D);
+  }
+
   const bool draw_obstacles_before_player =
-      has_player_entity &&
+      draw_world_layers &&
       player_top_three_quarters_overlaps_obstacle(
           registry.motions.get(*player_entity_ptr), map);
   std::vector<Entity> render_after_obstacles;
@@ -637,10 +639,12 @@ void RenderSystem::draw() {
     drawTexturedMesh(*player_entity_ptr, projection_2D);
   }
 
-  for (const auto &layer : map.layers) {
-    if (!layer.visible || !is_obstacle_layer(layer))
-      continue;
-    drawTileLayer(layer, projection_2D);
+  if (draw_world_layers) {
+    for (const auto &layer : map.layers) {
+      if (!layer.visible || !is_obstacle_layer(layer))
+        continue;
+      drawTileLayer(layer, projection_2D);
+    }
   }
 
   for (Entity entity : render_after_obstacles) {
