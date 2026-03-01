@@ -44,11 +44,18 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         if (registry.hitInvincibilities.has(enemy)) continue;
         if (!registry.motions.has(enemy)) continue;
 
-        vec2 to_enemy = registry.motions.get(enemy).position - pm.position;
-        float dist = glm::length(to_enemy);
-        if (dist < 0.01f || dist > wep.reach) continue;
+        const Motion& em = registry.motions.get(enemy);
+        vec2 to_enemy = em.position - pm.position;
+        float dist_to_center = glm::length(to_enemy);
+        
+        vec2 half_size = em.scale * em.hitbox_scale * 0.5f;
+        float dx = std::max(0.f, std::abs(to_enemy.x) - half_size.x);
+        float dy = std::max(0.f, std::abs(to_enemy.y) - half_size.y);
+        float dist = std::sqrt(dx * dx + dy * dy);
 
-        if (glm::dot(aim_dir, to_enemy / dist) < cos_half) continue;
+        if (dist > wep.reach) continue;
+
+        if (dist_to_center > 0.01f && glm::dot(aim_dir, to_enemy / dist_to_center) < cos_half) continue;
 
         Enemy& edata = registry.enemies.get(enemy);
         edata.current_hp -= damage;
@@ -59,6 +66,8 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
 
         vec2 kb_dir = to_enemy / dist;
+
+        float knockback_mult = (edata.etype == EnemyType::MAMA_BOAR) ? 0.25f : 1.0f;
 
         if (edata.current_hp <= 0) {
             LootType loot_type;
@@ -85,7 +94,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
 
             Knockback& kb = registry.knockbacks.emplace(enemy);
             kb.duration_ms = 300.f;
-            kb.velocity = kb_dir * wep.knockback_force;
+            kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
             registry.motions.get(enemy).velocity = kb.velocity;
 
             if (registry.aiStates.has(enemy))
@@ -104,11 +113,11 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
             if (!registry.knockbacks.has(enemy)) {
                 Knockback& kb = registry.knockbacks.emplace(enemy);
                 kb.duration_ms = 300.f;
-                kb.velocity = kb_dir * wep.knockback_force;
+                kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
             } else {
                 Knockback& kb = registry.knockbacks.get(enemy);
                 kb.duration_ms = 300.f;
-                kb.velocity = kb_dir * wep.knockback_force;
+                kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
             }
             registry.motions.get(enemy).velocity =
                 registry.knockbacks.get(enemy).velocity;

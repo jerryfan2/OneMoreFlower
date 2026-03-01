@@ -15,7 +15,7 @@ void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
     return;
 
   const Enemy &enemy = registry.enemies.get(entity);
-  if (enemy.etype != EnemyType::BOAR)
+  if (enemy.etype != EnemyType::BOAR && enemy.etype != EnemyType::MAMA_BOAR)
     return;
 
   if (registry.aiStates.get(entity).state != MobState::IDLE)
@@ -26,7 +26,7 @@ void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
   Transform transform;
   transform.translate(motion.position);
   
-  transform.scale({BOAR_AGGRO_RADIUS * 2.f, BOAR_AGGRO_RADIUS * 2.f});
+  transform.scale({enemy.detection_radius * 2.f, enemy.detection_radius * 2.f});
 
   const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
   glUseProgram(program);

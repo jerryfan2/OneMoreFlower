@@ -27,8 +27,7 @@ struct Weapon {
 
 struct Flower {};
 
-enum EnemyType { BOAR, WOLF, MAMA_WOLF };
-const float BOAR_AGGRO_RADIUS = 90.f;
+enum EnemyType { BOAR, MAMA_BOAR, WOLF, MAMA_WOLF };
 
 enum class LootType { STRENGTH, SPEED, HP_REGEN };
 
@@ -49,7 +48,43 @@ struct Enemy {
   float attack_range = 40.f;
   float attack_cooldown_ms = 1000.f;
   float current_attack_cooldown_ms = 0.f;
+  float detection_radius = BOAR_AGGRO_RADIUS;
   std::vector<EnemyDropEntry> drop_table;
+};
+
+struct Healer {
+    float heal_cooldown_ms = 1000.f;
+	float current_heal_cooldown_ms = 0.f;
+    float heal_radius = MAMA_BOAR_HEAL_RADIUS;
+	float heal_amount = MAMA_BOAR_HEAL_AMOUNT;
+};
+
+enum class AbilityType { NONE, STOMP, CHARGE };
+
+enum class AbilityPhase { READY, WINDUP, ACTIVE, RECOVERY };
+
+struct SpecialAbility {
+    AbilityType current_type = AbilityType::NONE;
+	AbilityPhase current_phase = AbilityPhase::READY;
+    float curr_phase_timer_ms = 0.f;
+
+	float windup_duration_ms = 1500.f;
+	float active_duration_ms = 800.f;
+	float recovery_duration_ms = 1000.f;
+
+	// ability randomized between these 2 cooldown values after each use
+    float ability_cooldown_low_ms = 3000.f;
+    float ability_cooldown_high_ms = 7000.f;
+    float current_cooldown_timer = 0.f; // should be a random value
+
+    // Charge
+	float charge_range = 100.f;
+	vec2 direction = { 0.f, 0.f };
+	float charge_speed = 150.f;
+
+    // Stomp
+	float stomp_radius = 40.f;
+	float knockback_force = 80.f;
 };
 
 struct LootDrop {
@@ -228,7 +263,7 @@ struct CollisionMesh {
   std::vector<vec2> vertices;
 };
 
-enum class MobState { IDLE, CHASE };
+enum class MobState { IDLE, CHASE, RETREATING };
 
 struct AIState {
   MobState state = MobState::IDLE;
@@ -236,6 +271,8 @@ struct AIState {
   float wander_timer_ms = 0.f;
 
   std::vector<ivec2> path_tiles;
+  Entity target_entity;
+
   vec2 last_position = {0.f, 0.f};
   float stuck_check_timer_ms = 350.f;
   bool force_pathfinding = false;

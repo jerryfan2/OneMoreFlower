@@ -13,6 +13,9 @@ Entity createPlayer(vec2 position, vec2 size);
 Entity createEnemy(vec2 position, vec2 size, vec3 color,
                    const Enemy &enemy_data);
 
+Entity createMamaBoar(vec2 position, vec2 size, vec3 color,
+	const Enemy& enemy_data);
+
 Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size);
 
 Entity createFlower(vec2 position, vec2 size, vec3 color);

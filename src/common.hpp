@@ -63,7 +63,10 @@ constexpr vec3 END_BG_COLOR = { 0.1f, 0.05f, 0.05f };
 constexpr vec3 BUTTON_COLOR = { 0.95f, 0.95f, 0.95f };
 constexpr vec2 PLAYER_SIZE = { 48.f, 48.f };
 constexpr vec2 ENEMY_SIZE = { 32.f, 32.f };
+constexpr vec2 MAMA_BOAR_SIZE = { 64.f, 64.f };
 constexpr vec2 PLAYER_HITBOX_SCALE = { 0.25f, 0.38f };
+constexpr vec2 BOAR_HITBOX_SCALE = { 0.35f, 0.35f };
+constexpr vec2 MAMA_BOAR_HITBOX_SCALE = { 0.6f, 0.6f };
 constexpr vec2 ENEMY_HITBOX_SCALE = { 0.85f, 0.85f };
 constexpr vec2 PORTAL_HITBOX_SCALE = { 0.2f, 0.25f };
 constexpr vec3 HITBOX_DEBUG_COLOR = { 0.05f, 1.0f, 0.2f };
@@ -85,6 +88,12 @@ const int MAP_WIDTH_PX = MAP_WIDTH_TILES * GRID_CELL_SIZE;
 const int MAP_HEIGHT_PX = MAP_HEIGHT_TILES * GRID_CELL_SIZE;
 
 const vec2 PLAYER_SPAWN_POSITION = { MAP_WIDTH_PX * 0.5f, MAP_HEIGHT_PX * 0.5f };
+
+const float BOAR_AGGRO_RADIUS = 90.f;
+const float MAMA_BOAR_AGGRO_RADIUS = 150.f;
+const float MAMA_BOAR_HEAL_RADIUS = (MAMA_BOAR_SIZE.x / 2) * MAMA_BOAR_HITBOX_SCALE.x + (float)(GRID_CELL_SIZE) / 2;
+const float MAMA_BOAR_HEAL_AMOUNT = 1.f;
+const float MAMA_BOAR_STOMP_RADIUS = 50.f;
 
 
 // player constants

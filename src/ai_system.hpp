@@ -5,6 +5,7 @@
 #include <functional>
 #include <unordered_map>
 #include <memory>
+#include <random>
 
 namespace DT {
     class Node {
@@ -40,6 +41,12 @@ namespace DT {
     class Sequence : public Node {
         std::vector<std::shared_ptr<Node>> children;
     public:
+        Sequence(std::vector<std::shared_ptr<Node>> nodes)
+            : children(std::move(nodes)) {
+        }
+
+        Sequence() = default;
+
         void add_node(std::shared_ptr<Node> node) { children.push_back(std::move(node)); }
         void process(Entity entity, float elapsed_ms) override {
             for (auto& child : children) {

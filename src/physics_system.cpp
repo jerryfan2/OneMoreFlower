@@ -139,6 +139,10 @@ void PhysicsSystem::step(float elapsed_ms) {
   // Move each entity that has motion based on velocity
   auto &motion_registry = registry.motions;
 
+  const TileMap& map = tilemap_system.get_map();
+  float map_w = (float)(map.width * map.tile_width);
+  float map_h = (float)(map.height * map.tile_height);
+
   for (uint i = 0; i < motion_registry.size(); i++) {
     Motion &motion = motion_registry.components[i];
     Entity entity = motion_registry.entities[i];
@@ -174,22 +178,14 @@ void PhysicsSystem::step(float elapsed_ms) {
     }
 
     motion.position = new_pos;
-  }
 
-  const TileMap &map = tilemap_system.get_map();
-  float map_w = (float)(map.width * map.tile_width);
-  float map_h = (float)(map.height * map.tile_height);
-
-  if (!registry.players.entities.empty()) {
-    Entity player_entity = registry.players.entities.front();
-    Motion &motion = registry.motions.get(player_entity);
     vec2 sprite_half = get_collision_box(motion) * 0.5f;
 
     if (map_w >= 2.f * sprite_half.x && map_h >= 2.f * sprite_half.y) {
-      motion.position.x =
-          std::clamp(motion.position.x, sprite_half.x, map_w - sprite_half.x);
-      motion.position.y =
-          std::clamp(motion.position.y, sprite_half.y, map_h - sprite_half.y);
+        motion.position.x =
+            std::clamp(motion.position.x, sprite_half.x, map_w - sprite_half.x);
+        motion.position.y =
+            std::clamp(motion.position.y, sprite_half.y, map_h - sprite_half.y);
     }
   }
 

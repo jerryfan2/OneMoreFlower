@@ -33,6 +33,8 @@ public:
   ComponentContainer<Weapon> weapons;
   ComponentContainer<CollisionMesh> collisionMeshes;
   ComponentContainer<Particle> particles;
+  ComponentContainer<Healer> healers;
+  ComponentContainer<SpecialAbility> specialAbilities;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -59,6 +61,8 @@ public:
     registry_list.push_back(&weapons);
     registry_list.push_back(&collisionMeshes);
     registry_list.push_back(&particles);
+    registry_list.push_back(&healers);
+    registry_list.push_back(&specialAbilities);
   }
 
   void clear_all_components() {

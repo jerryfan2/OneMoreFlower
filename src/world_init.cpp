@@ -16,6 +16,8 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
     return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
+  case EnemyType::MAMA_BOAR:
+      return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
   case EnemyType::WOLF:
     return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
   case EnemyType::MAMA_WOLF:
@@ -29,18 +31,20 @@ Enemy get_mob_default_stats(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
     // Debug setup: boars can currently drop all loot types.
-    return {EnemyType::BOAR, 5, 5, 2, 45.f, {0.35f, 0.35f}, "", 0, 18.f, 900.f, 0.f,
+    return {EnemyType::BOAR, 5, 5, 2, 45.f, BOAR_HITBOX_SCALE, "", 0, 18.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
             {{LootType::STRENGTH, 0.90f},
              {LootType::SPEED, 0.10f},
              {LootType::HP_REGEN, 0.10f}}};
-  case EnemyType::WOLF:
-    return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, "", 0, 40.f, 1000.f, 0.f,
+  case EnemyType::MAMA_BOAR:
+    return {EnemyType::MAMA_BOAR, 20, 20, 4, 30.f, MAMA_BOAR_HITBOX_SCALE, "", 0, 30.f, 1500.f, 0.f, MAMA_BOAR_AGGRO_RADIUS,
+  {{LootType::STRENGTH, 0.40f}, {LootType::SPEED, 0.20f}, {LootType::HP_REGEN, 0.40f}} };  case EnemyType::WOLF:
+    return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS,
             {{LootType::SPEED, 0.20f}}};
   case EnemyType::MAMA_WOLF:
-    return {EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, {0.90f, 0.90f}, "", 0, 45.f, 900.f, 0.f,
+    return {EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, {0.90f, 0.90f}, "", 0, 45.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
             {{LootType::HP_REGEN, 0.30f}, {LootType::STRENGTH, 0.30f}}};
   default:
-    return {EnemyType::BOAR, 10, 10, 5, 80.f, ENEMY_HITBOX_SCALE, "", 0, 40.f, 1000.f, 0.f, {}};
+    return {EnemyType::BOAR, 10, 10, 5, 80.f, ENEMY_HITBOX_SCALE, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS, {}};
   }
 }
 
@@ -145,6 +149,14 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   ss.loop = true;
 
   return entity;
+}
+
+Entity createMamaBoar(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data) {
+    Entity entity = createEnemy(position, size, color, enemy_data);
+	registry.healers.emplace(entity);
+	registry.specialAbilities.emplace(entity);
+    return entity;
 }
 
 Entity createSpawnZone(const std::string &name, vec2 top_left, vec2 size) {

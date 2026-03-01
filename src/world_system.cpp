@@ -368,14 +368,18 @@ void WorldSystem::start_game() {
   for (const auto& spawn_cfg : cfg.enemy_spawns) {
     Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
     enemy_data.tag = cfg.display_name;
+    vec2 size = (spawn_cfg.type == EnemyType::MAMA_BOAR) ? MAMA_BOAR_SIZE : ENEMY_SIZE;
     for (int i = 0; i < spawn_cfg.count; ++i) {
+        Entity entity;
       if (!registry.spawnZones.entities.empty()) {
         const int zone_i = spawn_counter % (int)registry.spawnZones.entities.size();
         const SpawnZone& zone = registry.spawnZones.components[zone_i];
-        vec2 enemy_pos = spawn_in_zone(zone, ENEMY_SIZE, rng, uniform_dist);
-        createEnemy(enemy_pos, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+        vec2 enemy_pos = spawn_in_zone(zone, size, rng, uniform_dist);
+        (spawn_cfg.type == EnemyType::MAMA_BOAR) ? createMamaBoar(enemy_pos, size, ENEMY_COLOR, enemy_data) : 
+                                                   createEnemy(enemy_pos, size, ENEMY_COLOR, enemy_data);
       } else {
-        createEnemy({140.f + spawn_counter * 30.f, 140.f}, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+        (spawn_cfg.type == EnemyType::MAMA_BOAR) ? createMamaBoar({ 140.f + spawn_counter * 30.f, 140.f }, size, ENEMY_COLOR, enemy_data) : 
+                                                   createEnemy({140.f + spawn_counter * 30.f, 140.f}, size, ENEMY_COLOR, enemy_data);
       }
       ++spawn_counter;
     }
