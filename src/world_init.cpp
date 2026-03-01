@@ -20,6 +20,8 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
     return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
   case EnemyType::MAMA_WOLF:
     return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
+  case EnemyType::HARE:
+    return {TEXTURE_ASSET_ID::HARE_RUN, 4, 6, 6, 100.f};
   default:
     return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
   }
@@ -39,6 +41,9 @@ Enemy get_mob_default_stats(EnemyType etype) {
   case EnemyType::MAMA_WOLF:
     return {EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, {0.90f, 0.90f}, "", 0, 45.f, 900.f, 0.f,
             {{LootType::HP_REGEN, 0.30f}, {LootType::STRENGTH, 0.30f}}};
+  case EnemyType::HARE:
+    return {EnemyType::HARE, 1, 1, 1, 250.f, {0.25f, 0.25f}, "", 0, 30.f, 2000.f, 0.f,
+            {{LootType::SPEED, 1.0f}}};
   default:
     return {EnemyType::BOAR, 10, 10, 5, 80.f, ENEMY_HITBOX_SCALE, "", 0, 40.f, 1000.f, 0.f, {}};
   }
@@ -134,6 +139,7 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   registry.enemies.emplace(entity, enemy_data);
 
   registry.aiStates.emplace(entity);
+
 
   SpriteSheet &ss = registry.spriteSheets.emplace(entity);
   ss.total_rows = cfg.total_rows;

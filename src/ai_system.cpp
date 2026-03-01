@@ -110,6 +110,21 @@ static void set_boar_run(Entity entity, vec2 vel) {
     }
 }
 
+static void set_hare_run(Entity entity, vec2 vel) {
+    if (!registry.spriteSheets.has(entity)) return;
+    SpriteSheet& ss = registry.spriteSheets.get(entity);
+    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::HARE_RUN;
+    ss.total_rows = 4;
+    ss.total_cols = 6;
+    ss.frame_count = 6;
+    ss.frame_time_ms = 60.f;
+    int row = direction_row(vel);
+    ss.row = row;
+    if (registry.enemies.has(entity)) {
+        registry.enemies.get(entity).facing_row = row;
+    }
+}
+
 static void set_beeline(Entity entity, vec2 target_pos) {
     if (!registry.motions.has(entity) || !registry.enemies.has(entity)) return;
 	Enemy& enemy = registry.enemies.get(entity);
@@ -280,9 +295,39 @@ namespace {
             return in_aggro_range && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
         }, chase_sequence, idle_sequence);
 
-		auto root = std::make_shared<DT::Decision>([](Entity entity) { 
-			return registry.motions.has(entity) && registry.aiStates.has(entity) && !registry.players.entities.empty();
+        auto root = std::make_shared<DT::Decision>([](Entity entity) { 
+            return registry.motions.has(entity) && registry.aiStates.has(entity) && !registry.players.entities.empty();
         }, detected_decision, nullptr);
+
+        return root;
+    }
+
+    std::shared_ptr<DT::Node> initialize_hare_dt() {
+        auto hare_dash = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.aiStates.has(entity) || !registry.motions.has(entity) || !registry.enemies.has(entity)) return;
+            AIState& ai = registry.aiStates.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            Enemy& enemy = registry.enemies.get(entity);
+
+            ai.hare_timer_ms -= elapsed_ms;
+            if (ai.hare_timer_ms <= 0.f) {
+                float angle = ((float)std::rand() / (float)RAND_MAX) * 2.f * M_PI;
+                vec2 dir = { std::cos(angle), std::sin(angle) };
+                motion.velocity = dir * enemy.move_speed;
+                ai.hare_timer_ms = 2000.f;
+                
+                set_hare_run(entity, motion.velocity);
+            } else if (ai.hare_timer_ms < 1500.f) {
+                motion.velocity = {0.f, 0.f};
+                if (registry.spriteSheets.has(entity)) {
+                    registry.spriteSheets.get(entity).frame_count = 1;
+                }
+            }
+        });
+
+        auto root = std::make_shared<DT::Decision>([](Entity entity) { 
+            return registry.motions.has(entity) && registry.aiStates.has(entity);
+        }, hare_dash, nullptr);
 
         return root;
     }
@@ -291,6 +336,10 @@ namespace {
 AISystem::AISystem() {
     std::shared_ptr<DT::Decision> boar_dt_root = initialize_boar_dt();
 	decision_trees[(int)EnemyType::BOAR] = boar_dt_root;
+    decision_trees[(int)EnemyType::WOLF] = boar_dt_root;
+    decision_trees[(int)EnemyType::MAMA_WOLF] = boar_dt_root;
+
+    decision_trees[(int)EnemyType::HARE] = initialize_hare_dt();
 }
 
 void AISystem::step(float elapsed_ms) {

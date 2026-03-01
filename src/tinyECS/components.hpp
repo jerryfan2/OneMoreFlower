@@ -27,7 +27,7 @@ struct Weapon {
 
 struct Flower {};
 
-enum EnemyType { BOAR, WOLF, MAMA_WOLF };
+enum EnemyType { BOAR, WOLF, MAMA_WOLF, HARE };
 const float BOAR_AGGRO_RADIUS = 90.f;
 
 enum class LootType { STRENGTH, SPEED, HP_REGEN };
@@ -162,7 +162,9 @@ enum class TEXTURE_ASSET_ID {
   BOAR_RUN = BOAR_IDLE + 1,
   BOAR_DEATH = BOAR_RUN + 1,
   BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
-  PORTAL = BOAR_DEATH_SHADOW + 1,
+  HARE_RUN = BOAR_DEATH_SHADOW + 1,
+  HARE_DEATH = HARE_RUN + 1,
+  PORTAL = HARE_DEATH + 1,
   LOOT_STRENGTH = PORTAL + 1,
   LOOT_SPEED = LOOT_STRENGTH + 1,
   LOOT_HP_REGEN = LOOT_SPEED + 1,
@@ -237,6 +239,7 @@ struct AIState {
   vec2 last_position = {0.f, 0.f};
   float stuck_check_timer_ms = 350.f;
   bool force_pathfinding = false;
+  float hare_timer_ms = 0.f;
 };
 
 struct SpriteSheet {
