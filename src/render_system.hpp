@@ -128,6 +128,7 @@ private:
   void drawTexturedMesh(Entity entity, const mat3 &projection);
   void drawHitboxOverlay(Entity entity, const mat3 &projection);
   void drawTriggerRadius(Entity entity, const mat3 &projection);
+  void drawMapCollisionOverlay(const mat3 &projection);
   void drawDebugLine(vec2 from, vec2 to, vec3 color, const mat3 &projection);
   void drawFilledRect(float x, float y, float w, float h, vec3 color, const mat3 &proj);
   void drawToScreen();
