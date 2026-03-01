@@ -11,6 +11,7 @@
 #include <cassert>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <iostream>
 
 WorldSystem::WorldSystem() {
@@ -651,17 +652,27 @@ void WorldSystem::update_hud_text() const {
   const Player &player = registry.players.get(player_entity);
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
-  renderer->text_draw_calls.push_back({"HP: " + std::to_string(player.hp) + "/10",
-                                       HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
-                                       HUD_TEXT_COLOR});
-  renderer->text_draw_calls.push_back(
-      {"Level: " + std::to_string(current_level_number), HUD_TEXT_X,
-       HUD_TEXT_Y + 24.f, 0.45f, HUD_TEXT_COLOR});
-  renderer->text_draw_calls.push_back(
-      {"t=" + std::to_string((int)(play_time_ms / 1000.f)) + "s", HUD_TEXT_X,
-       HUD_TEXT_Y + 48.f, 0.45f, HUD_TEXT_COLOR});
+  renderer->hp_bar_draw_calls.push_back({HUD_TEXT_X, HUD_TEXT_Y - 7.f, 100.f, 14.f, player.hp, 10});
 
-  float status_y = HUD_TEXT_Y + 72.f;
+  {
+    int total_s = (int)(play_time_ms / 1000.f);
+    int mm = total_s / 60;
+    int ss = total_s % 60;
+    char buf[8];
+    std::snprintf(buf, sizeof(buf), "%02d:%02d", mm, ss);
+    float clock_w = renderer->getTextWidth(buf, 0.55f);
+    float clock_x = (WINDOW_WIDTH_PX - clock_w) * 0.5f;
+    renderer->text_draw_calls.push_back({buf, clock_x, HUD_TEXT_Y, 0.55f, HUD_TEXT_COLOR});
+  }
+
+  {
+    std::string lvl_str = "Level: " + std::to_string(current_level_number);
+    float lvl_w = renderer->getTextWidth(lvl_str, 0.45f);
+    float lvl_x = WINDOW_WIDTH_PX - lvl_w - HUD_TEXT_X;
+    renderer->text_draw_calls.push_back({lvl_str, lvl_x, HUD_TEXT_Y, 0.45f, HUD_TEXT_COLOR});
+  }
+
+  float status_y = HUD_TEXT_Y + 24.f;
   if (!player.active_effects.empty()) {
     renderer->text_draw_calls.push_back(
         {"Effects:", HUD_TEXT_X, status_y, 0.45f, {0.1f, 0.25f, 0.1f}});

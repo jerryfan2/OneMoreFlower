@@ -466,6 +466,8 @@ void RenderSystem::draw() {
     mat3 screen_proj = createProjectionMatrix(
         vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f, false);
     for (const auto &bar : hp_bar_draw_calls) {
+      const float b = 2.f;
+      drawFilledRect(bar.x - b, bar.y - b, bar.w + b * 2.f, bar.h + b * 2.f, {1.f, 1.f, 0.85f}, screen_proj);
       drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f}, screen_proj);
       float fill = (bar.max_hp > 0) ? (float)bar.hp / (float)bar.max_hp : 0.f;
       fill = std::max(0.f, std::min(1.f, fill));
