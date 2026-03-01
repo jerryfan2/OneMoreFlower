@@ -18,7 +18,8 @@ enum class GameState {
   START_SCREEN,
   LEVEL_SELECT,
   PLAYING,
-  END_SCREEN
+  END_SCREEN,
+  CONTROLS
 };
 
 // Container for all our entities and game logic.
@@ -63,6 +64,7 @@ private:
   void show_start_screen();
   void show_level_select();
   void show_end_screen();
+  void show_controls_page();
   void clear_world_entities();
   int level_button_index_at(vec2 point) const;
   void update_player_movement();
@@ -82,6 +84,7 @@ private:
   // Game state
   RenderSystem *renderer = nullptr;
   GameState game_state = GameState::START_SCREEN;
+  GameState pre_controls_state = GameState::START_SCREEN;
 
   // gameplay entities
   Entity player_entity;
@@ -108,6 +111,8 @@ private:
   bool tutorial_has_moved = false;
   bool tutorial_has_attacked = false;
   float tutorial_welcome_ms = 4000.f;
+  int tutorial_display_step = 0;
+  float tutorial_step_shown_ms = 0.f;
 
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;
