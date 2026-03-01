@@ -185,6 +185,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
       if (loot_system.has_effect(player_entity, Player::ActiveEffect::Type::STRENGTH)) {
           particle_system.createStrengthParticle(m.position);
       }
+
+      if (loot_system.has_effect(player_entity, Player::ActiveEffect::Type::HP_REGEN)) {
+          particle_system.createRegenParticle(m.position);
+      }
   }
 
   update_hud_text();

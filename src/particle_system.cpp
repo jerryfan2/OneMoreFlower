@@ -82,3 +82,16 @@ void ParticleSystem::createStrengthParticle(vec2 position) {
     float vy = vel_dist(rng);
     createParticle(pos, {0.f, vy}, {s, s}, {1.0f, 0.0f, 0.0f}, life);
 }
+
+void ParticleSystem::createRegenParticle(vec2 position) {
+    std::uniform_real_distribution<float> offset_dist(-15.f, 15.f);
+    std::uniform_real_distribution<float> life_dist(400.f, 800.f);
+    std::uniform_real_distribution<float> scale_dist(2.f, 4.f);
+    std::uniform_real_distribution<float> vel_dist(-10.f, -30.f);
+
+    vec2 pos = position + vec2{ offset_dist(rng), offset_dist(rng) };
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    float vy = vel_dist(rng);
+    createParticle(pos, {0.f, vy}, {s, s}, {0.0f, 1.0f, 0.0f}, life);
+}
