@@ -646,11 +646,9 @@ void WorldSystem::update_hud_text() const {
   const Player &player = registry.players.get(player_entity);
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
-  renderer->text_draw_calls.push_back({"HP: " + std::to_string(player.hp),
+  renderer->text_draw_calls.push_back({"HP: " + std::to_string(player.hp) + "/10",
                                        HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
                                        HUD_TEXT_COLOR});
-
-  renderer->hp_bar_draw_calls.push_back({WINDOW_WIDTH_PX - 120.f, HUD_TEXT_Y + 22.f, 80.f, 8.f, player.hp, 10});
   renderer->text_draw_calls.push_back(
       {"Level: " + std::to_string(current_level_number), HUD_TEXT_X,
        HUD_TEXT_Y + 24.f, 0.45f, HUD_TEXT_COLOR});

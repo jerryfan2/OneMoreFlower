@@ -157,8 +157,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
       glUniform2fv(uv_scale_loc, 1, (float *)&uv_scale);
   }
   // .obj entities
-  else if (render_request.used_effect == EFFECT_ASSET_ID::CHICKEN ||
-           render_request.used_effect == EFFECT_ASSET_ID::EGG) {
+  else if (render_request.used_effect == EFFECT_ASSET_ID::EGG) {
     GLint in_position_loc = glGetAttribLocation(program, "in_position");
     GLint in_color_loc = glGetAttribLocation(program, "in_color");
     gl_has_errors();
