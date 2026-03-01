@@ -1,14 +1,117 @@
 
 #include <SDL.h>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <glm/trigonometric.hpp>
 #include <iostream>
+#include <limits>
 
 // internal
 #include "render_system.hpp"
 #include "tilemap_system.hpp"
 #include "tinyECS/registry.hpp"
+
+namespace {
+bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
+                   vec2 box_half) {
+  int n = (int)poly.size();
+  for (int i = 0; i < n; ++i) {
+    vec2 edge = poly[(i + 1) % n] - poly[i];
+    vec2 axis = {-edge.y, edge.x};
+    float len = glm::length(axis);
+    if (len < 0.0001f)
+      continue;
+    axis /= len;
+
+    float poly_min = std::numeric_limits<float>::max();
+    float poly_max = -poly_min;
+    for (const auto &v : poly) {
+      float p = glm::dot(axis, v);
+      poly_min = std::min(poly_min, p);
+      poly_max = std::max(poly_max, p);
+    }
+
+    float c = glm::dot(axis, box_center);
+    float r = box_half.x * std::abs(axis.x) + box_half.y * std::abs(axis.y);
+    if (poly_max < c - r || c + r < poly_min)
+      return false;
+  }
+
+  for (int a = 0; a < 2; ++a) {
+    vec2 axis = (a == 0) ? vec2{1.f, 0.f} : vec2{0.f, 1.f};
+    float poly_min = std::numeric_limits<float>::max();
+    float poly_max = -poly_min;
+    for (const auto &v : poly) {
+      float p = glm::dot(axis, v);
+      poly_min = std::min(poly_min, p);
+      poly_max = std::max(poly_max, p);
+    }
+
+    float c = glm::dot(axis, box_center);
+    float r = (a == 0) ? box_half.x : box_half.y;
+    if (poly_max < c - r || c + r < poly_min)
+      return false;
+  }
+
+  return true;
+}
+
+bool rect_ellipse_collision(vec2 rect_center, vec2 rect_half, vec2 ellipse_center,
+                            float half_w, float half_h) {
+  vec2 rel_rect_center = rect_center - ellipse_center;
+  float low_x = (rel_rect_center.x - rect_half.x) / half_w;
+  float high_x = (rel_rect_center.x + rect_half.x) / half_w;
+  float low_y = (rel_rect_center.y - rect_half.y) / half_h;
+  float high_y = (rel_rect_center.y + rect_half.y) / half_h;
+  float closest_x = std::clamp(0.0f, low_x, high_x);
+  float closest_y = std::clamp(0.0f, low_y, high_y);
+  return (closest_x * closest_x + closest_y * closest_y) <= 1.0f;
+}
+
+bool rect_polygon_collision(vec2 rect_center, vec2 rect_half,
+                            const CollisionShape &shape) {
+  if (shape.polygon_points.empty())
+    return false;
+
+  std::vector<vec2> poly;
+  poly.reserve(shape.polygon_points.size());
+  for (const auto &pt : shape.polygon_points) {
+    poly.push_back({shape.x + pt.x, shape.y + pt.y});
+  }
+  return sat_mesh_aabb(poly, rect_center, rect_half);
+}
+
+// if the player top 3/4 overlaps with an obstacle, we assume it's below it, so render player last. otherwise, the player is behind it
+bool player_top_three_quarters_overlaps_obstacle(const Motion &motion,
+                                                 const TileMap &map) {
+  const vec2 collision_box = {std::abs(motion.scale.x) * motion.hitbox_scale.x,
+                              std::abs(motion.scale.y) * motion.hitbox_scale.y};
+  const vec2 top_region_half = {collision_box.x * 0.5f, collision_box.y * 0.375f};
+  const vec2 top_region_center = motion.position - vec2{0.f, collision_box.y * 0.125f};
+
+  for (const auto &shape : map.collisions) {
+    if (shape.type == CollisionShape::Type::ELLIPSE) {
+      const vec2 ellipse_center = {shape.x + shape.width * 0.5f,
+                                   shape.y + shape.height * 0.5f};
+      const float half_w = shape.width * 0.5f;
+      const float half_h = shape.height * 0.5f;
+      if (half_w > 0.f && half_h > 0.f &&
+          rect_ellipse_collision(top_region_center, top_region_half, ellipse_center,
+                                 half_w, half_h)) {
+        return true;
+      }
+    } else if (shape.type == CollisionShape::Type::POLYGON) {
+      if (rect_polygon_collision(top_region_center, top_region_half, shape)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+}
 
 void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
   if (!registry.motions.has(entity) || !registry.enemies.has(entity) || !registry.aiStates.has(entity))
@@ -25,7 +128,7 @@ void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
 
   Transform transform;
   transform.translate(motion.position);
-  
+
   transform.scale({BOAR_AGGRO_RADIUS * 2.f, BOAR_AGGRO_RADIUS * 2.f});
 
   const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
@@ -51,7 +154,7 @@ void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
   vec3 color = {0.2f, 0.2f, 0.8f};
   GLint color_uloc = glGetUniformLocation(program, "fcolor");
   glUniform3fv(color_uloc, 1, (float *)&color);
-  
+
   GLint opacity_uloc = glGetUniformLocation(program, "opacity");
   if (opacity_uloc >= 0) {
       float opacity = 0.2f;
@@ -282,6 +385,44 @@ void RenderSystem::drawHitboxOverlay(Entity entity, const mat3 &projection) {
   gl_has_errors();
 }
 
+void RenderSystem::drawMapCollisionOverlay(const mat3 &projection) {
+  const TileMap &map = tilemap_system.get_map();
+  const vec3 obstacle_debug_color = {1.f, 0.65f, 0.1f};
+  const int ellipse_segments = 24;
+
+  for (const CollisionShape &shape : map.collisions) {
+    if (shape.type == CollisionShape::Type::ELLIPSE) {
+      const vec2 center = {shape.x + shape.width * 0.5f,
+                           shape.y + shape.height * 0.5f};
+      const float radius_x = shape.width * 0.5f;
+      const float radius_y = shape.height * 0.5f;
+
+      if (radius_x <= 0.f || radius_y <= 0.f)
+        continue;
+
+      for (int i = 0; i < ellipse_segments; ++i) {
+        const float a0 = (2.f * M_PI * i) / ellipse_segments;
+        const float a1 = (2.f * M_PI * (i + 1)) / ellipse_segments;
+        const vec2 p0 = {center.x + radius_x * std::cos(a0),
+                         center.y + radius_y * std::sin(a0)};
+        const vec2 p1 = {center.x + radius_x * std::cos(a1),
+                         center.y + radius_y * std::sin(a1)};
+        drawDebugLine(p0, p1, obstacle_debug_color, projection);
+      }
+    } else if (shape.type == CollisionShape::Type::POLYGON &&
+               !shape.polygon_points.empty()) {
+      const int n = (int)shape.polygon_points.size();
+      for (int i = 0; i < n; ++i) {
+        const vec2 p0 = {shape.x + shape.polygon_points[i].x,
+                         shape.y + shape.polygon_points[i].y};
+        const vec2 p1 = {shape.x + shape.polygon_points[(i + 1) % n].x,
+                         shape.y + shape.polygon_points[(i + 1) % n].y};
+        drawDebugLine(p0, p1, obstacle_debug_color, projection);
+      }
+    }
+  }
+}
+
 void RenderSystem::drawDebugLine(vec2 from, vec2 to, vec3 color, const mat3 &projection) {
   vec2 mid = (from + to) * 0.5f;
   float len = glm::length(to - from);
@@ -446,18 +587,64 @@ void RenderSystem::draw() {
   }
 
   const TileMap &map = tilemap_system.get_map();
+  auto is_obstacle_layer = [](const TileLayer &layer) {
+    std::string lower_name = layer.name;
+    std::transform(lower_name.begin(), lower_name.end(), lower_name.begin(),
+                   [](unsigned char c) { return (char)std::tolower(c); });
+    return lower_name.find("object") != std::string::npos;
+  };
 
-  // render all tile layers in order (ground first, then objects)
+  // Render non-obstacle tile layers first.
   for (const auto &layer : map.layers) {
-    if (!layer.visible)
+    if (!layer.visible || is_obstacle_layer(layer))
       continue;
     drawTileLayer(layer, projection_2D);
   }
 
   drawParticles(projection_2D);
 
+  Entity *player_entity_ptr = registry.players.entities.empty()
+                                  ? nullptr
+                                  : &registry.players.entities.front();
+  const bool has_player_entity = player_entity_ptr != nullptr &&
+                                 registry.motions.has(*player_entity_ptr) &&
+                                 registry.renderRequests.has(*player_entity_ptr);
+  const bool draw_obstacles_before_player =
+      has_player_entity &&
+      player_top_three_quarters_overlaps_obstacle(
+          registry.motions.get(*player_entity_ptr), map);
+  std::vector<Entity> render_after_obstacles;
+
   for (Entity entity : registry.renderRequests.entities) {
     if (!registry.motions.has(entity))
+      continue;
+    if (has_player_entity && entity == *player_entity_ptr)
+      continue;
+
+    if (registry.enemies.has(entity) &&
+        player_top_three_quarters_overlaps_obstacle(registry.motions.get(entity),
+                                                    map)) {
+      render_after_obstacles.push_back(entity);
+      continue;
+    }
+
+    drawTexturedMesh(entity, projection_2D);
+  }
+
+  if (has_player_entity && draw_obstacles_before_player) {
+    render_after_obstacles.push_back(*player_entity_ptr);
+  } else if (has_player_entity) {
+    drawTexturedMesh(*player_entity_ptr, projection_2D);
+  }
+
+  for (const auto &layer : map.layers) {
+    if (!layer.visible || !is_obstacle_layer(layer))
+      continue;
+    drawTileLayer(layer, projection_2D);
+  }
+
+  for (Entity entity : render_after_obstacles) {
+    if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
     drawTexturedMesh(entity, projection_2D);
   }
@@ -485,6 +672,7 @@ void RenderSystem::draw() {
       for (Entity entity : registry.motions.entities) {
           drawHitboxOverlay(entity, projection_2D);
       }
+      drawMapCollisionOverlay(projection_2D);
       for (Entity entity : registry.enemies.entities) {
           drawTriggerRadius(entity, projection_2D);
       }

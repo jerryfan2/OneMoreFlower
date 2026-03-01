@@ -24,6 +24,17 @@ int get_strength_bonus(Entity player_entity) {
     return 0;
 }
 
+bool entities_collided_this_frame(Entity a, Entity b) {
+    for (uint i = 0; i < registry.collisions.components.size(); ++i) {
+        Entity lhs = registry.collisions.entities[i];
+        Entity rhs = registry.collisions.components[i].other;
+        if ((lhs == a && rhs == b) || (lhs == b && rhs == a)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }
 
 void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
@@ -152,6 +163,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         vec2 to_player = pm.position - em.position;
         float dist = glm::length(to_player);
 
+        if (!entities_collided_this_frame(player_entity, enemy)) continue;
         if (dist > edata.attack_range) continue;
 
         if (edata.etype != EnemyType::HARE) {
