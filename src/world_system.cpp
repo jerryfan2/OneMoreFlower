@@ -336,9 +336,23 @@ void WorldSystem::show_level_select() {
   }
 
   float hint_scale = 0.45f;
-  float hint_w = renderer->getTextWidth("Press SPACE to start Tutorial", hint_scale);
+  bool tut_done = all_lvls[0].completed;
+  std::string hint_text;
+  if (!tut_done) {
+    hint_text = "Press SPACE to start Tutorial";
+  } else {
+    int next_idx = ((int)all_lvls.size() > 1) ? 1 : 0;
+    for (int i = 1; i < (int)all_lvls.size(); ++i) {
+      if (level_manager.is_level_unlocked(i)) {
+        next_idx = i;
+        if (!all_lvls[i].completed) break;
+      }
+    }
+    hint_text = "Press SPACE to start " + all_lvls[next_idx].display_name;
+  }
+  float hint_w = renderer->getTextWidth(hint_text, hint_scale);
   float hint_x = (WINDOW_WIDTH_PX - hint_w) / 2.f;
-  renderer->text_draw_calls.push_back({"Press SPACE to start Tutorial", hint_x, grid_start_y + 2 * row_spacing, hint_scale, {0.7f, 0.7f, 0.7f}});
+  renderer->text_draw_calls.push_back({hint_text, hint_x, grid_start_y + 2 * row_spacing, hint_scale, {0.7f, 0.7f, 0.7f}});
 }
 
 int WorldSystem::level_button_index_at(vec2 point) const {
@@ -383,12 +397,20 @@ void WorldSystem::start_game() {
     spawn_portal();
   }
 
+  const TileMap& tmap = tilemap_system.get_map();
+  const vec2 map_center = {
+      (tmap.width * tmap.tile_width) * 0.5f,
+      (tmap.height * tmap.tile_height) * 0.5f
+  };
+
   int spawn_counter = 0;
   for (const auto& spawn_cfg : cfg.enemy_spawns) {
     Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
     enemy_data.tag = cfg.display_name;
     for (int i = 0; i < spawn_cfg.count; ++i) {
-      if (!registry.spawnZones.entities.empty()) {
+      if (cfg.is_tutorial) {
+        createEnemy(map_center, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+      } else if (!registry.spawnZones.entities.empty()) {
         const int zone_i = spawn_counter % (int)registry.spawnZones.entities.size();
         const SpawnZone& zone = registry.spawnZones.components[zone_i];
         vec2 enemy_pos = spawn_in_zone(zone, ENEMY_SIZE, rng, uniform_dist);
@@ -521,7 +543,19 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         game_state == GameState::END_SCREEN) {
       show_level_select();
     } else if (game_state == GameState::LEVEL_SELECT) {
-      level_manager.set_level(0);
+      const auto& lvls = level_manager.all_levels();
+      if (!lvls[0].completed) {
+        level_manager.set_level(0);
+      } else {
+        int next_idx = ((int)lvls.size() > 1) ? 1 : 0;
+        for (int i = 1; i < (int)lvls.size(); ++i) {
+          if (level_manager.is_level_unlocked(i)) {
+            next_idx = i;
+            if (!lvls[i].completed) break;
+          }
+        }
+        level_manager.set_level(next_idx);
+      }
       start_game();
     }
     return;
@@ -757,8 +791,10 @@ void WorldSystem::update_hud_text() const {
 
   if (show_fps) {
     std::string fps_str = "FPS: " + std::to_string((int)fps_display);
+    float fps_w = renderer->getTextWidth(fps_str, 0.45f);
+    float fps_x = WINDOW_WIDTH_PX - fps_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back(
-        {fps_str, WINDOW_WIDTH_PX - 120.f, HUD_TEXT_Y, 0.45f, {1.f, 1.f, 0.f}});
+        {fps_str, fps_x, HUD_TEXT_Y + 20.f, 0.45f, {1.f, 1.f, 0.f}});
   }
 }
 
