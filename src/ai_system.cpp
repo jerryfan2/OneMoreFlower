@@ -2,13 +2,12 @@
 #include "tilemap_system.hpp"
 #include "world_init.hpp"
 #include "tinyECS/registry.hpp"
+#include "particle_system.hpp"
 #include <cmath>
 #include <cstdlib>
 #include <queue>
 #include <unordered_set>
 #include <vector>
-
-#include <iostream>
 
 static const float PATH_WAYPOINT_RADIUS = 12.f; 
 
@@ -386,6 +385,7 @@ namespace {
                 Motion& other_motion = registry.motions.get(other);
                 if (in_range(other_motion, motion, mama_boar.heal_radius)) {
                     enemy.current_hp = std::min(enemy.current_hp + (int)MAMA_BOAR_HEAL_AMOUNT, enemy.max_hp);
+					particle_system.createRegenParticle(other_motion.position);
                 }
             }
 			});
