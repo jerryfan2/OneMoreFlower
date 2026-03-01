@@ -147,6 +147,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     return true;
   }
 
+  if (game_state == GameState::CONTROLS) {
+    glfwSetWindowTitle(window, "Controls - press C to close");
+    return true;
+  }
+
   glfwSetWindowTitle(window,
                      "Playing: WASD move, mouse aims, survive for 30 seconds");
 
@@ -155,6 +160,30 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   if (level_manager.current_level().is_tutorial && tutorial_welcome_ms > 0.f) {
     tutorial_welcome_ms -= elapsed_ms_since_last_update;
     if (tutorial_welcome_ms < 0.f) tutorial_welcome_ms = 0.f;
+  }
+
+  if (level_manager.current_level().is_tutorial && tutorial_welcome_ms <= 0.f) {
+    bool enemies_alive = !registry.enemies.entities.empty();
+    bool loot_on_ground = !registry.lootDrops.entities.empty();
+    int natural_step;
+    if (!tutorial_has_moved) natural_step = 0;
+    else if (!tutorial_has_attacked) natural_step = 1;
+    else if (enemies_alive) natural_step = 2;
+    else if (loot_on_ground) natural_step = 3;
+    else if (!is_flower_picked_up) natural_step = 4;
+    else natural_step = 5;
+
+    if (natural_step > tutorial_display_step) {
+      const float min_hold = (tutorial_display_step == 1) ? 3500.f : 2500.f;
+      if (tutorial_step_shown_ms >= min_hold) {
+        tutorial_display_step++;
+        tutorial_step_shown_ms = 0.f;
+      } else {
+        tutorial_step_shown_ms += elapsed_ms_since_last_update;
+      }
+    } else {
+      tutorial_step_shown_ms += elapsed_ms_since_last_update;
+    }
   }
 
   if (elapsed_ms_since_last_update > 0.f) {
@@ -274,6 +303,46 @@ void WorldSystem::show_start_screen() {
       {"Press SPACE to start", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
 }
 
+void WorldSystem::show_controls_page() {
+  renderer->text_draw_calls.clear();
+  renderer->hp_bar_draw_calls.clear();
+  game_state = GameState::CONTROLS;
+  movement_keys = {false, false, false, false};
+
+  float title_scale = 0.9f;
+  float title_w = renderer->getTextWidth("Controls", title_scale);
+  float title_x = (WINDOW_WIDTH_PX - title_w) / 2.f;
+  renderer->text_draw_calls.push_back({"Controls", title_x, 80.f, title_scale, {1.f, 1.f, 1.f}});
+
+  const float key_x = WINDOW_WIDTH_PX * 0.5f - 220.f;
+  const float val_x = WINDOW_WIDTH_PX * 0.5f + 20.f;
+  const float row_h = 38.f;
+  float y = 160.f;
+  const float s = 0.48f;
+  const vec3 key_col = {1.f, 0.95f, 0.3f};
+  const vec3 val_col = {0.88f, 0.88f, 0.88f};
+
+  auto row = [&](const std::string& k, const std::string& v) {
+    renderer->text_draw_calls.push_back({k, key_x, y, s, key_col});
+    renderer->text_draw_calls.push_back({v, val_x, y, s, val_col});
+    y += row_h;
+  };
+
+  row("WASD",        "Move");
+  row("Left click",  "Swing sword toward cursor");
+  row("E",           "Pick up flower");
+  row("SPACE",       "Quick start next level");
+  row("R  or  M",    "Level select");
+  row("F",           "Toggle FPS display");
+  row("C",           "Controls this page");
+  row("ESC",         "Quit");
+
+  float close_scale = 0.42f;
+  float close_w = renderer->getTextWidth("Press C to close", close_scale);
+  float close_x = (WINDOW_WIDTH_PX - close_w) / 2.f;
+  renderer->text_draw_calls.push_back({"Press C to close", close_x, y + 18.f, close_scale, {0.55f, 0.55f, 0.55f}});
+}
+
 void WorldSystem::show_end_screen() {
   clear_world_entities();
   renderer->hp_bar_draw_calls.clear();
@@ -353,6 +422,11 @@ void WorldSystem::show_level_select() {
   float hint_w = renderer->getTextWidth(hint_text, hint_scale);
   float hint_x = (WINDOW_WIDTH_PX - hint_w) / 2.f;
   renderer->text_draw_calls.push_back({hint_text, hint_x, grid_start_y + 2 * row_spacing, hint_scale, {0.7f, 0.7f, 0.7f}});
+
+  float c_scale = 0.38f;
+  float c_w = renderer->getTextWidth("Press C for controls", c_scale);
+  float c_x = (WINDOW_WIDTH_PX - c_w) / 2.f;
+  renderer->text_draw_calls.push_back({"Press C for controls", c_x, WINDOW_HEIGHT_PX - 22.f, c_scale, {0.5f, 0.5f, 0.5f}});
 }
 
 int WorldSystem::level_button_index_at(vec2 point) const {
@@ -379,6 +453,8 @@ void WorldSystem::start_game() {
   tutorial_has_moved = false;
   tutorial_has_attacked = false;
   tutorial_welcome_ms = 4000.f;
+  tutorial_display_step = 0;
+  tutorial_step_shown_ms = 0.f;
 
   const LevelConfig& cfg = level_manager.current_level();
   current_level_number = cfg.level_number;
@@ -579,6 +655,25 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (key == GLFW_KEY_C && action == GLFW_PRESS) {
+    if (game_state == GameState::CONTROLS) {
+      if (pre_controls_state == GameState::PLAYING) {
+        game_state = GameState::PLAYING;
+        update_hud_text();
+      } else if (pre_controls_state == GameState::LEVEL_SELECT) {
+        show_level_select();
+      } else if (pre_controls_state == GameState::START_SCREEN) {
+        show_start_screen();
+      } else {
+        show_end_screen();
+      }
+    } else {
+      pre_controls_state = game_state;
+      show_controls_page();
+    }
+    return;
+  }
+
   if (key == GLFW_KEY_MINUS && action == GLFW_PRESS) {
     debugging.in_debug_mode = !debugging.in_debug_mode;
     return;
@@ -771,25 +866,46 @@ void WorldSystem::update_hud_text() const {
       float sw = renderer->getTextWidth(sub, 0.42f);
       renderer->text_draw_calls.push_back({sub, tx - sw * 0.5f, ty_base + 10.f, 0.42f, t_color_dim});
     } else {
-      bool enemies_alive = !registry.enemies.entities.empty();
-
-      if (!tutorial_has_moved) {
-        hint = "Step 1 of 4 - Move: use WASD to walk";
-      } else if (!tutorial_has_attacked) {
-        hint = "Step 2 of 4 - Attack: left-click to swing your sword";
-      } else if (enemies_alive) {
-        hint = "Step 3 of 4 - Defeat all enemies!";
-      } else if (!is_flower_picked_up) {
-        hint = "Step 4 of 4 - Walk to the flower and press E";
+      if (tutorial_display_step == 0) {
+        hint = "Step 1 of 5 - Move: use WASD to walk";
+      } else if (tutorial_display_step == 1) {
+        hint = "Step 2 of 5 - Attack: left-click to swing your sword";
+        float hw2 = renderer->getTextWidth(hint, t_scale);
+        renderer->text_draw_calls.push_back({hint, tx - hw2 * 0.5f, ty_base - 18.f, t_scale, hint_col});
+        std::string sub2 = "the sword swings toward wherever you click!";
+        float sw2 = renderer->getTextWidth(sub2, 0.42f);
+        renderer->text_draw_calls.push_back({sub2, tx - sw2 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
+        hint = "";
+      } else if (tutorial_display_step == 2) {
+        hint = "Step 3 of 5 - Defeat all enemies!";
+      } else if (tutorial_display_step == 3) {
+        hint = "Step 4 of 5 - Walk over the meat to collect it!";
+        float hw4 = renderer->getTextWidth(hint, t_scale);
+        renderer->text_draw_calls.push_back({hint, tx - hw4 * 0.5f, ty_base - 18.f, t_scale, hint_col});
+        std::string sub4 = "loot gives buffs like strength, speed, or health regen";
+        float sw4 = renderer->getTextWidth(sub4, 0.42f);
+        renderer->text_draw_calls.push_back({sub4, tx - sw4 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
+        hint = "";
+      } else if (tutorial_display_step == 4) {
+        hint = "Step 5 of 5 - Walk to the flower and press E";
         hint_col = {0.4f, 1.f, 0.4f};
       } else {
-        hint = "  Step through the portal to complete the tutorial!  ";
+        hint = "Step through the portal to complete the tutorial!";
         hint_col = {0.4f, 0.8f, 1.f};
       }
 
-      float hw = renderer->getTextWidth(hint, t_scale);
-      renderer->text_draw_calls.push_back({hint, tx - hw * 0.5f, ty_base, t_scale, hint_col});
+      if (!hint.empty()) {
+        float hw = renderer->getTextWidth(hint, t_scale);
+        renderer->text_draw_calls.push_back({hint, tx - hw * 0.5f, ty_base, t_scale, hint_col});
+      }
     }
+  }
+
+  if (level_manager.current_level().is_tutorial) {
+    float hint_scale = 0.38f;
+    float hint_w = renderer->getTextWidth("Press C for controls", hint_scale);
+    float hint_x = (WINDOW_WIDTH_PX - hint_w) / 2.f;
+    renderer->text_draw_calls.push_back({"Press C for controls", hint_x, WINDOW_HEIGHT_PX - 22.f, hint_scale, {0.5f, 0.5f, 0.5f}});
   }
 
   if (show_fps) {
