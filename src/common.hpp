@@ -77,7 +77,7 @@ constexpr vec2 PORTAL_SIZE = {48.f, 48.f};
 constexpr float HUD_TEXT_X = 20.f;
 constexpr float HUD_TEXT_Y = 36.f;
 constexpr float HUD_TEXT_SCALE = 0.6f;
-constexpr vec3 HUD_TEXT_COLOR = { 0.1f, 0.1f, 0.1f };
+constexpr vec3 HUD_TEXT_COLOR = { 1.f, 1.f, 0.85f };
 
 const int MAP_WIDTH_TILES = 25;
 const int MAP_HEIGHT_TILES = 20;

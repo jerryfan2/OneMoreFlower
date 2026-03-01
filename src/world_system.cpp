@@ -11,6 +11,7 @@
 #include <cassert>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <iostream>
 
 WorldSystem::WorldSystem() {
@@ -151,6 +152,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   play_time_ms += elapsed_ms_since_last_update;
 
+  if (level_manager.current_level().is_tutorial && tutorial_welcome_ms > 0.f) {
+    tutorial_welcome_ms -= elapsed_ms_since_last_update;
+    if (tutorial_welcome_ms < 0.f) tutorial_welcome_ms = 0.f;
+  }
+
   if (elapsed_ms_since_last_update > 0.f) {
     fps_accum_ms += elapsed_ms_since_last_update;
     fps_frame_count++;
@@ -171,8 +177,17 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   if (registry.motions.has(player_entity)) {
       const Motion& m = registry.motions.get(player_entity);
-      if (glm::length(m.velocity) > 0.1f) {
+      float speed_mult = loot_system.get_speed_multiplier(player_entity);
+      if (speed_mult > 1.0f && glm::length(m.velocity) > 0.1f) {
           particle_system.createTrailParticle(m.position, m.velocity);
+      }
+
+      if (loot_system.has_effect(player_entity, Player::ActiveEffect::Type::STRENGTH)) {
+          particle_system.createStrengthParticle(m.position);
+      }
+
+      if (loot_system.has_effect(player_entity, Player::ActiveEffect::Type::HP_REGEN)) {
+          particle_system.createRegenParticle(m.position);
       }
   }
 
@@ -321,9 +336,23 @@ void WorldSystem::show_level_select() {
   }
 
   float hint_scale = 0.45f;
-  float hint_w = renderer->getTextWidth("Press SPACE to start Tutorial", hint_scale);
+  bool tut_done = all_lvls[0].completed;
+  std::string hint_text;
+  if (!tut_done) {
+    hint_text = "Press SPACE to start Tutorial";
+  } else {
+    int next_idx = ((int)all_lvls.size() > 1) ? 1 : 0;
+    for (int i = 1; i < (int)all_lvls.size(); ++i) {
+      if (level_manager.is_level_unlocked(i)) {
+        next_idx = i;
+        if (!all_lvls[i].completed) break;
+      }
+    }
+    hint_text = "Press SPACE to start " + all_lvls[next_idx].display_name;
+  }
+  float hint_w = renderer->getTextWidth(hint_text, hint_scale);
   float hint_x = (WINDOW_WIDTH_PX - hint_w) / 2.f;
-  renderer->text_draw_calls.push_back({"Press SPACE to start Tutorial", hint_x, grid_start_y + 2 * row_spacing, hint_scale, {0.7f, 0.7f, 0.7f}});
+  renderer->text_draw_calls.push_back({hint_text, hint_x, grid_start_y + 2 * row_spacing, hint_scale, {0.7f, 0.7f, 0.7f}});
 }
 
 int WorldSystem::level_button_index_at(vec2 point) const {
@@ -347,6 +376,10 @@ void WorldSystem::start_game() {
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
 
+  tutorial_has_moved = false;
+  tutorial_has_attacked = false;
+  tutorial_welcome_ms = 4000.f;
+
   const LevelConfig& cfg = level_manager.current_level();
   current_level_number = cfg.level_number;
 
@@ -364,14 +397,21 @@ void WorldSystem::start_game() {
     spawn_portal();
   }
 
+  const TileMap& tmap = tilemap_system.get_map();
+  const vec2 map_center = {
+      (tmap.width * tmap.tile_width) * 0.5f,
+      (tmap.height * tmap.tile_height) * 0.5f
+  };
+
   int spawn_counter = 0;
   for (const auto& spawn_cfg : cfg.enemy_spawns) {
     Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
     enemy_data.tag = cfg.display_name;
     vec2 size = (spawn_cfg.type == EnemyType::MAMA_BOAR) ? MAMA_BOAR_SIZE : ENEMY_SIZE;
     for (int i = 0; i < spawn_cfg.count; ++i) {
-        Entity entity;
-      if (!registry.spawnZones.entities.empty()) {
+      if (cfg.is_tutorial) {
+        createEnemy(map_center, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+      } else if (!registry.spawnZones.entities.empty()) {
         const int zone_i = spawn_counter % (int)registry.spawnZones.entities.size();
         const SpawnZone& zone = registry.spawnZones.components[zone_i];
         vec2 enemy_pos = spawn_in_zone(zone, size, rng, uniform_dist);
@@ -474,8 +514,7 @@ void WorldSystem::handle_collisions() {
       audioSystem.playSound("enteringportal");
       level_manager.mark_level_completed(level_manager.current_index());
       if (level_manager.has_next_level()) {
-        level_manager.advance_level();
-        start_game();
+        show_level_select();
       } else {
         show_end_screen();
       }
@@ -507,7 +546,19 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         game_state == GameState::END_SCREEN) {
       show_level_select();
     } else if (game_state == GameState::LEVEL_SELECT) {
-      level_manager.set_level(0);
+      const auto& lvls = level_manager.all_levels();
+      if (!lvls[0].completed) {
+        level_manager.set_level(0);
+      } else {
+        int next_idx = ((int)lvls.size() > 1) ? 1 : 0;
+        for (int i = 1; i < (int)lvls.size(); ++i) {
+          if (level_manager.is_level_unlocked(i)) {
+            next_idx = i;
+            if (!lvls[i].completed) break;
+          }
+        }
+        level_manager.set_level(next_idx);
+      }
       start_game();
     }
     return;
@@ -553,6 +604,12 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     movement_keys[2] = pressed;
   else if (key == GLFW_KEY_D)
     movement_keys[3] = pressed;
+
+  if (pressed && level_manager.current_level().is_tutorial &&
+      (key == GLFW_KEY_W || key == GLFW_KEY_A ||
+       key == GLFW_KEY_S || key == GLFW_KEY_D)) {
+    tutorial_has_moved = true;
+  }
 
   update_player_movement();
 }
@@ -611,6 +668,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (player.is_dying) return;
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       player.is_attacking = true;
+      if (level_manager.current_level().is_tutorial)
+        tutorial_has_attacked = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       ss.total_rows = 4;
       ss.total_cols = 8;
@@ -650,19 +709,27 @@ void WorldSystem::update_hud_text() const {
   const Player &player = registry.players.get(player_entity);
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
-  renderer->text_draw_calls.push_back({"HP: " + std::to_string(player.hp),
-                                       HUD_TEXT_X, HUD_TEXT_Y, HUD_TEXT_SCALE,
-                                       HUD_TEXT_COLOR});
+  renderer->hp_bar_draw_calls.push_back({HUD_TEXT_X, HUD_TEXT_Y - 7.f, 100.f, 14.f, player.hp, 10});
 
-  renderer->hp_bar_draw_calls.push_back({WINDOW_WIDTH_PX - 120.f, HUD_TEXT_Y + 22.f, 80.f, 8.f, player.hp, 10});
-  renderer->text_draw_calls.push_back(
-      {"Level: " + std::to_string(current_level_number), HUD_TEXT_X,
-       HUD_TEXT_Y + 24.f, 0.45f, HUD_TEXT_COLOR});
-  renderer->text_draw_calls.push_back(
-      {"t=" + std::to_string((int)(play_time_ms / 1000.f)) + "s", HUD_TEXT_X,
-       HUD_TEXT_Y + 48.f, 0.45f, HUD_TEXT_COLOR});
+  {
+    int total_s = (int)(play_time_ms / 1000.f);
+    int mm = total_s / 60;
+    int ss = total_s % 60;
+    char buf[8];
+    std::snprintf(buf, sizeof(buf), "%02d:%02d", mm, ss);
+    float clock_w = renderer->getTextWidth(buf, 0.55f);
+    float clock_x = (WINDOW_WIDTH_PX - clock_w) * 0.5f;
+    renderer->text_draw_calls.push_back({buf, clock_x, HUD_TEXT_Y, 0.55f, HUD_TEXT_COLOR});
+  }
 
-  float status_y = HUD_TEXT_Y + 72.f;
+  {
+    std::string lvl_str = level_manager.current_level().is_tutorial ? "TUTORIAL" : "Level: " + std::to_string(current_level_number);
+    float lvl_w = renderer->getTextWidth(lvl_str, 0.45f);
+    float lvl_x = WINDOW_WIDTH_PX - lvl_w - HUD_TEXT_X;
+    renderer->text_draw_calls.push_back({lvl_str, lvl_x, HUD_TEXT_Y, 0.45f, HUD_TEXT_COLOR});
+  }
+
+  float status_y = HUD_TEXT_Y + 24.f;
   if (!player.active_effects.empty()) {
     renderer->text_draw_calls.push_back(
         {"Effects:", HUD_TEXT_X, status_y, 0.45f, {0.1f, 0.25f, 0.1f}});
@@ -670,8 +737,8 @@ void WorldSystem::update_hud_text() const {
     for (const auto &effect : player.active_effects) {
       const int sec_left = (int)std::ceil(effect.remaining_ms / 1000.f);
       renderer->text_draw_calls.push_back(
-          {std::string("- ") + LootSystem::effect_name(effect.type) + " (" +
-               std::to_string(std::max(0, sec_left)) + "s)",
+          {std::string("- ") + LootSystem::effect_name(effect.type) + ": " +
+               std::to_string(std::max(0, sec_left)) + "s",
            HUD_TEXT_X, status_y, 0.42f, {0.18f, 0.32f, 0.18f}});
       status_y += 18.f;
     }
@@ -683,12 +750,54 @@ void WorldSystem::update_hud_text() const {
                                          status_y,
                                          0.45f,
                                          {0.95f, 0.9f, 0.2f}});
+    status_y += 20.f;
+  }
+
+  if (level_manager.current_level().is_tutorial) {
+    const float tx = WINDOW_WIDTH_PX * 0.5f;
+    const float ty_base = WINDOW_HEIGHT_PX - 80.f;
+    const float t_scale = 0.52f;
+    const vec3 t_color_hi = {1.f, 0.95f, 0.3f};
+    const vec3 t_color_dim = {0.85f, 0.85f, 0.85f};
+
+    std::string hint;
+    vec3 hint_col = t_color_hi;
+
+    if (tutorial_welcome_ms > 0.f) {
+      hint = "Welcome! Find the flower and escape!";
+      float w = renderer->getTextWidth(hint, t_scale);
+      renderer->text_draw_calls.push_back({hint, tx - w * 0.5f, ty_base - 20.f, t_scale, hint_col});
+      std::string sub = "hints will appear here - keep playing!";
+      float sw = renderer->getTextWidth(sub, 0.42f);
+      renderer->text_draw_calls.push_back({sub, tx - sw * 0.5f, ty_base + 10.f, 0.42f, t_color_dim});
+    } else {
+      bool enemies_alive = !registry.enemies.entities.empty();
+
+      if (!tutorial_has_moved) {
+        hint = "Step 1 of 4 - Move: use WASD to walk";
+      } else if (!tutorial_has_attacked) {
+        hint = "Step 2 of 4 - Attack: left-click to swing your sword";
+      } else if (enemies_alive) {
+        hint = "Step 3 of 4 - Defeat all enemies!";
+      } else if (!is_flower_picked_up) {
+        hint = "Step 4 of 4 - Walk to the flower and press E";
+        hint_col = {0.4f, 1.f, 0.4f};
+      } else {
+        hint = "  Step through the portal to complete the tutorial!  ";
+        hint_col = {0.4f, 0.8f, 1.f};
+      }
+
+      float hw = renderer->getTextWidth(hint, t_scale);
+      renderer->text_draw_calls.push_back({hint, tx - hw * 0.5f, ty_base, t_scale, hint_col});
+    }
   }
 
   if (show_fps) {
     std::string fps_str = "FPS: " + std::to_string((int)fps_display);
+    float fps_w = renderer->getTextWidth(fps_str, 0.45f);
+    float fps_x = WINDOW_WIDTH_PX - fps_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back(
-        {fps_str, WINDOW_WIDTH_PX - 120.f, HUD_TEXT_Y, 0.45f, {1.f, 1.f, 0.f}});
+        {fps_str, fps_x, HUD_TEXT_Y + 20.f, 0.45f, {1.f, 1.f, 0.f}});
   }
 }
 

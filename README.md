@@ -12,14 +12,10 @@ brew install glfw sdl2 sdl2_mixer glm cmake
 
 ### Build and Run
 ```bash
-# Create build directory and configure (from root)
+
 mkdir -p build && cd build
 cmake ..
-
-# Build the project
 make
-
-# Run the game
 ./one_more_flower
 ```
 

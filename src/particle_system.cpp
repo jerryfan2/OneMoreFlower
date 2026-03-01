@@ -2,6 +2,8 @@
 #include <random>
 
 ParticleSystem particle_system;
+static std::default_random_engine rng(std::random_device{}());
+
 
 void ParticleSystem::step(float elapsed_ms) {
     auto& particles_container = registry.particles;
@@ -37,26 +39,22 @@ void ParticleSystem::createParticle(vec2 pos, vec2 velocity, vec2 scale, vec3 co
 }
 
 void ParticleSystem::createHitParticles(vec2 position) {
-    std::random_device rd;
-    std::mt19937 gen(rd());
     std::uniform_real_distribution<float> angle_dist(0.f, 2.f * M_PI);
     std::uniform_real_distribution<float> speed_dist(50.f, 150.f);
     std::uniform_real_distribution<float> life_dist(300.f, 600.f);
     std::uniform_real_distribution<float> scale_dist(3.f, 6.f);
 
     for (int i = 0; i < 10; ++i) {
-        float angle = angle_dist(gen);
-        float speed = speed_dist(gen);
+        float angle = angle_dist(rng);
+        float speed = speed_dist(rng);
         vec2 velocity = { cos(angle) * speed, sin(angle) * speed };
-        float life = life_dist(gen);
-        float s = scale_dist(gen);
+        float life = life_dist(rng);
+        float s = scale_dist(rng);
         createParticle(position, velocity, {s, s}, {1.f, 0.2f, 0.2f}, life);
     }
 }
 
 void ParticleSystem::createTrailParticle(vec2 position, vec2 velocity) {
-    std::random_device rd;
-    std::mt19937 gen(rd());
     std::uniform_real_distribution<float> offset_dist(-5.f, 5.f);
     std::uniform_real_distribution<float> life_dist(200.f, 400.f);
     std::uniform_real_distribution<float> scale_dist(2.f, 4.f);
@@ -66,8 +64,34 @@ void ParticleSystem::createTrailParticle(vec2 position, vec2 velocity) {
         back_offset = -glm::normalize(velocity) * 15.f;
     }
 
-    vec2 pos = position + back_offset + vec2{ offset_dist(gen), offset_dist(gen) };
-    float life = life_dist(gen);
-    float s = scale_dist(gen);
+    vec2 pos = position + back_offset + vec2{ offset_dist(rng), offset_dist(rng) };
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
     createParticle(pos, {0.f, 0.f}, {s, s}, {0.8f, 0.8f, 0.8f}, life);
+}
+
+void ParticleSystem::createStrengthParticle(vec2 position) {
+    std::uniform_real_distribution<float> offset_dist(-15.f, 15.f);
+    std::uniform_real_distribution<float> life_dist(400.f, 800.f);
+    std::uniform_real_distribution<float> scale_dist(2.f, 4.f);
+    std::uniform_real_distribution<float> vel_dist(-30.f, -10.f);
+
+    vec2 pos = position + vec2{ offset_dist(rng), offset_dist(rng) };
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    float vy = vel_dist(rng);
+    createParticle(pos, {0.f, vy}, {s, s}, {1.0f, 0.0f, 0.0f}, life);
+}
+
+void ParticleSystem::createRegenParticle(vec2 position) {
+    std::uniform_real_distribution<float> offset_dist(-15.f, 15.f);
+    std::uniform_real_distribution<float> life_dist(400.f, 800.f);
+    std::uniform_real_distribution<float> scale_dist(2.f, 4.f);
+    std::uniform_real_distribution<float> vel_dist(-30.f, -10.f);
+
+    vec2 pos = position + vec2{ offset_dist(rng), offset_dist(rng) };
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    float vy = vel_dist(rng);
+    createParticle(pos, {0.f, vy}, {s, s}, {0.0f, 1.0f, 0.0f}, life);
 }

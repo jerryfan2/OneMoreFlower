@@ -27,7 +27,7 @@ struct Weapon {
 
 struct Flower {};
 
-enum EnemyType { BOAR, MAMA_BOAR, WOLF, MAMA_WOLF };
+enum EnemyType { BOAR, MAMA_BOAR, WOLF, MAMA_WOLF, HARE };
 
 enum class LootType { STRENGTH, SPEED, HP_REGEN };
 
@@ -197,7 +197,9 @@ enum class TEXTURE_ASSET_ID {
   BOAR_RUN = BOAR_IDLE + 1,
   BOAR_DEATH = BOAR_RUN + 1,
   BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
-  PORTAL = BOAR_DEATH_SHADOW + 1,
+  HARE_RUN = BOAR_DEATH_SHADOW + 1,
+  HARE_DEATH = HARE_RUN + 1,
+  PORTAL = HARE_DEATH + 1,
   LOOT_STRENGTH = PORTAL + 1,
   LOOT_SPEED = LOOT_STRENGTH + 1,
   LOOT_HP_REGEN = LOOT_SPEED + 1,
@@ -208,8 +210,7 @@ const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 enum class EFFECT_ASSET_ID {
   COLOURED = 0,
   EGG = COLOURED + 1,
-  CHICKEN = EGG + 1,
-  TEXTURED = CHICKEN + 1,
+  TEXTURED = EGG + 1,
   VIGNETTE = TEXTURED + 1,
   PARTICLE = VIGNETTE + 1,
   EFFECT_COUNT = PARTICLE + 1
@@ -217,8 +218,7 @@ enum class EFFECT_ASSET_ID {
 const int effect_count = (int)EFFECT_ASSET_ID::EFFECT_COUNT;
 
 enum class GEOMETRY_BUFFER_ID {
-  CHICKEN = 0,
-  SPRITE = CHICKEN + 1,
+  SPRITE = 0,
   EGG = SPRITE + 1,
   DEBUG_LINE = EGG + 1,
   LINE = DEBUG_LINE + 1,
@@ -276,6 +276,7 @@ struct AIState {
   vec2 last_position = {0.f, 0.f};
   float stuck_check_timer_ms = 350.f;
   bool force_pathfinding = false;
+  float hare_timer_ms = 0.f;
 };
 
 struct SpriteSheet {

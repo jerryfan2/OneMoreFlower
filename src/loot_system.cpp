@@ -8,10 +8,34 @@
 #include <random>
 
 namespace {
-constexpr float EFFECT_DURATION_MS = 10000.f;
+struct LootEffectConfig {
+  Player::ActiveEffect::Type effect_type;
+  float duration_ms;
+};
+
+constexpr LootEffectConfig STRENGTH_EFFECT_CONFIG = {
+    Player::ActiveEffect::Type::STRENGTH, 3000.f};
+constexpr LootEffectConfig SPEED_EFFECT_CONFIG = {
+    Player::ActiveEffect::Type::SPEED, 4000.f};
+constexpr LootEffectConfig HP_REGEN_EFFECT_CONFIG = {
+    Player::ActiveEffect::Type::HP_REGEN, 5000.f};
+
 constexpr float SPEED_MULTIPLIER = 1.5f;
 constexpr int PLAYER_MAX_HP = 10;
 constexpr float LOOT_PICKUP_RADIUS = 14.f;
+
+const LootEffectConfig &get_effect_config(LootType loot_type) {
+  switch (loot_type) {
+  case LootType::STRENGTH:
+    return STRENGTH_EFFECT_CONFIG;
+  case LootType::SPEED:
+    return SPEED_EFFECT_CONFIG;
+  case LootType::HP_REGEN:
+    return HP_REGEN_EFFECT_CONFIG;
+  default:
+    return STRENGTH_EFFECT_CONFIG;
+  }
+}
 } // namespace
 
 void LootSystem::step(Entity player_entity, float elapsed_ms) {
@@ -90,6 +114,20 @@ float LootSystem::get_speed_multiplier(Entity player_entity) const {
   return 1.f;
 }
 
+bool LootSystem::has_effect(Entity player_entity, Player::ActiveEffect::Type type) const {
+  if (!registry.players.has(player_entity)) {
+    return false;
+  }
+
+  const Player &player = registry.players.get(player_entity);
+  for (const auto &effect : player.active_effects) {
+    if (effect.type == type && effect.remaining_ms > 0.f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool LootSystem::roll_drop_type(const Enemy &enemy, LootType &out_type) {
   if (enemy.drop_table.empty()) {
     return false;
@@ -134,26 +172,17 @@ void LootSystem::apply_loot_effect(Entity player_entity, LootType loot_type) {
   }
 
   Player &player = registry.players.get(player_entity);
-  Player::ActiveEffect::Type effect_type = Player::ActiveEffect::Type::STRENGTH;
-  switch (loot_type) {
-  case LootType::STRENGTH:
-    effect_type = Player::ActiveEffect::Type::STRENGTH;
-    break;
-  case LootType::SPEED:
-    effect_type = Player::ActiveEffect::Type::SPEED;
-    break;
-  case LootType::HP_REGEN:
-    effect_type = Player::ActiveEffect::Type::HP_REGEN;
-    break;
-  }
+  const LootEffectConfig &effect_config = get_effect_config(loot_type);
 
   for (auto &effect : player.active_effects) {
-    if (effect.type == effect_type) {
-      effect.remaining_ms = std::max(effect.remaining_ms, EFFECT_DURATION_MS);
+    if (effect.type == effect_config.effect_type) {
+      effect.remaining_ms =
+          std::max(effect.remaining_ms, effect_config.duration_ms);
       effect.tick_ms = 0.f;
       return;
     }
   }
 
-  player.active_effects.push_back({effect_type, EFFECT_DURATION_MS, 0.f});
+  player.active_effects.push_back(
+      {effect_config.effect_type, effect_config.duration_ms, 0.f});
 }

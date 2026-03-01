@@ -105,7 +105,10 @@ private:
   LootSystem loot_system;
   PickupSystem pickup_system;
 
-  // C++ random number generator
+  bool tutorial_has_moved = false;
+  bool tutorial_has_attacked = false;
+  float tutorial_welcome_ms = 4000.f;
+
   std::default_random_engine rng;
-  std::uniform_real_distribution<float> uniform_dist; // number between 0..1
+  std::uniform_real_distribution<float> uniform_dist;
 };
