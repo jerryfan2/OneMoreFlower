@@ -171,8 +171,13 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   if (registry.motions.has(player_entity)) {
       const Motion& m = registry.motions.get(player_entity);
-      if (glm::length(m.velocity) > 0.1f) {
+      float speed_mult = loot_system.get_speed_multiplier(player_entity);
+      if (speed_mult > 1.0f && glm::length(m.velocity) > 0.1f) {
           particle_system.createTrailParticle(m.position, m.velocity);
+      }
+
+      if (loot_system.has_effect(player_entity, Player::ActiveEffect::Type::STRENGTH)) {
+          particle_system.createStrengthParticle(m.position);
       }
   }
 
