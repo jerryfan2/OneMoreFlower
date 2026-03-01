@@ -358,6 +358,7 @@ namespace {
         auto retreat_to_mama_decision = std::make_shared<DT::Decision>([](Entity entity) {
             if (registry.specialAbilities.entities.empty()) return false; // for now, mama boar is only one with special ability
             Entity mama = registry.specialAbilities.entities[0];
+            if (!registry.aiStates.has(mama)) return false;
             AIState& mama_ai = registry.aiStates.get(mama);
             AIState& ai = registry.aiStates.get(entity);
             Enemy& enemy = registry.enemies.get(entity);
