@@ -9,7 +9,7 @@ void LevelManager::init() {
     tutorial.display_name = "Tutorial";
     tutorial.map_path = maps_path("m1_sample.tmj");
     tutorial.is_tutorial = true;
-    tutorial.enemy_spawns.push_back({EnemyType::BOAR, 2, ""});
+    tutorial.enemy_spawns.push_back({EnemyType::BOAR, 1, ""});
     tutorial.completed = false;
     levels.push_back(tutorial);
 

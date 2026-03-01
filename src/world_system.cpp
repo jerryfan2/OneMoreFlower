@@ -152,6 +152,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   play_time_ms += elapsed_ms_since_last_update;
 
+  if (level_manager.current_level().is_tutorial && tutorial_welcome_ms > 0.f) {
+    tutorial_welcome_ms -= elapsed_ms_since_last_update;
+    if (tutorial_welcome_ms < 0.f) tutorial_welcome_ms = 0.f;
+  }
+
   if (elapsed_ms_since_last_update > 0.f) {
     fps_accum_ms += elapsed_ms_since_last_update;
     fps_frame_count++;
@@ -352,6 +357,10 @@ void WorldSystem::start_game() {
   game_state = GameState::PLAYING;
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
+
+  tutorial_has_moved = false;
+  tutorial_has_attacked = false;
+  tutorial_welcome_ms = 4000.f;
 
   const LevelConfig& cfg = level_manager.current_level();
   current_level_number = cfg.level_number;
@@ -556,6 +565,12 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   else if (key == GLFW_KEY_D)
     movement_keys[3] = pressed;
 
+  if (pressed && level_manager.current_level().is_tutorial &&
+      (key == GLFW_KEY_W || key == GLFW_KEY_A ||
+       key == GLFW_KEY_S || key == GLFW_KEY_D)) {
+    tutorial_has_moved = true;
+  }
+
   update_player_movement();
 }
 
@@ -613,6 +628,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (player.is_dying) return;
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       player.is_attacking = true;
+      if (level_manager.current_level().is_tutorial)
+        tutorial_has_attacked = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       ss.total_rows = 4;
       ss.total_cols = 8;
@@ -666,7 +683,7 @@ void WorldSystem::update_hud_text() const {
   }
 
   {
-    std::string lvl_str = "Level: " + std::to_string(current_level_number);
+    std::string lvl_str = level_manager.current_level().is_tutorial ? "TUTORIAL" : "Level: " + std::to_string(current_level_number);
     float lvl_w = renderer->getTextWidth(lvl_str, 0.45f);
     float lvl_x = WINDOW_WIDTH_PX - lvl_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back({lvl_str, lvl_x, HUD_TEXT_Y, 0.45f, HUD_TEXT_COLOR});
@@ -680,8 +697,8 @@ void WorldSystem::update_hud_text() const {
     for (const auto &effect : player.active_effects) {
       const int sec_left = (int)std::ceil(effect.remaining_ms / 1000.f);
       renderer->text_draw_calls.push_back(
-          {std::string("- ") + LootSystem::effect_name(effect.type) + " (" +
-               std::to_string(std::max(0, sec_left)) + "s)",
+          {std::string("- ") + LootSystem::effect_name(effect.type) + ": " +
+               std::to_string(std::max(0, sec_left)) + "s",
            HUD_TEXT_X, status_y, 0.42f, {0.18f, 0.32f, 0.18f}});
       status_y += 18.f;
     }
@@ -693,6 +710,46 @@ void WorldSystem::update_hud_text() const {
                                          status_y,
                                          0.45f,
                                          {0.95f, 0.9f, 0.2f}});
+    status_y += 20.f;
+  }
+
+  if (level_manager.current_level().is_tutorial) {
+    const float tx = WINDOW_WIDTH_PX * 0.5f;
+    const float ty_base = WINDOW_HEIGHT_PX - 80.f;
+    const float t_scale = 0.52f;
+    const vec3 t_color_hi = {1.f, 0.95f, 0.3f};
+    const vec3 t_color_dim = {0.85f, 0.85f, 0.85f};
+
+    std::string hint;
+    vec3 hint_col = t_color_hi;
+
+    if (tutorial_welcome_ms > 0.f) {
+      hint = "Welcome! Find the flower and escape!";
+      float w = renderer->getTextWidth(hint, t_scale);
+      renderer->text_draw_calls.push_back({hint, tx - w * 0.5f, ty_base - 20.f, t_scale, hint_col});
+      std::string sub = "hints will appear here - keep playing!";
+      float sw = renderer->getTextWidth(sub, 0.42f);
+      renderer->text_draw_calls.push_back({sub, tx - sw * 0.5f, ty_base + 10.f, 0.42f, t_color_dim});
+    } else {
+      bool enemies_alive = !registry.enemies.entities.empty();
+
+      if (!tutorial_has_moved) {
+        hint = "Step 1 of 4 - Move: use WASD to walk";
+      } else if (!tutorial_has_attacked) {
+        hint = "Step 2 of 4 - Attack: left-click to swing your sword";
+      } else if (enemies_alive) {
+        hint = "Step 3 of 4 - Defeat all enemies!";
+      } else if (!is_flower_picked_up) {
+        hint = "Step 4 of 4 - Walk to the flower and press E";
+        hint_col = {0.4f, 1.f, 0.4f};
+      } else {
+        hint = "  Step through the portal to complete the tutorial!  ";
+        hint_col = {0.4f, 0.8f, 1.f};
+      }
+
+      float hw = renderer->getTextWidth(hint, t_scale);
+      renderer->text_draw_calls.push_back({hint, tx - hw * 0.5f, ty_base, t_scale, hint_col});
+    }
   }
 
   if (show_fps) {
