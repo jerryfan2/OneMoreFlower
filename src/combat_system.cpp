@@ -53,7 +53,9 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         Enemy& edata = registry.enemies.get(enemy);
         edata.current_hp -= damage;
 
-        audioSystem.playSound("pigsqueal");
+        if (edata.etype == EnemyType::BOAR) {
+          audioSystem.playSound("pigsqueal");
+        }
         particle_system.createHitParticles(registry.motions.get(enemy).position);
 
         registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
@@ -71,16 +73,29 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
 
             if (registry.spriteSheets.has(enemy)) {
                 SpriteSheet& ss = registry.spriteSheets.get(enemy);
-                ss.total_rows = 4;
-                ss.total_cols = 6;
-                ss.frame_count = 5;
-                ss.frame_time_ms = 100.f;
-                ss.loop = false;
-                ss.is_finished = false;
-                ss.col = 2;
-                ss.row = edata.facing_row;
-                registry.renderRequests.get(enemy).used_texture =
-                    TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW;
+                if (edata.etype == EnemyType::HARE) {
+                    ss.total_rows = 4;
+                    ss.total_cols = 6;
+                    ss.frame_count = 6;
+                    ss.frame_time_ms = 100.f;
+                    ss.loop = false;
+                    ss.is_finished = false;
+                    ss.col = 0;
+                    ss.row = edata.facing_row;
+                    registry.renderRequests.get(enemy).used_texture =
+                        TEXTURE_ASSET_ID::HARE_DEATH;
+                } else {
+                    ss.total_rows = 4;
+                    ss.total_cols = 6;
+                    ss.frame_count = 5;
+                    ss.frame_time_ms = 100.f;
+                    ss.loop = false;
+                    ss.is_finished = false;
+                    ss.col = 2;
+                    ss.row = edata.facing_row;
+                    registry.renderRequests.get(enemy).used_texture =
+                        TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW;
+                }
             }
 
             Knockback& kb = registry.knockbacks.emplace(enemy);
@@ -139,9 +154,11 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
 
         if (dist > edata.attack_range) continue;
 
-        player.hp = std::max(0, player.hp - edata.damage);
-        audioSystem.playSound("playerdamage");
-        particle_system.createHitParticles(pm.position);
+        if (edata.etype != EnemyType::HARE) {
+            player.hp = std::max(0, player.hp - edata.damage);
+            audioSystem.playSound("playerdamage");
+            particle_system.createHitParticles(pm.position);
+        }
 
         edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
         registry.hitInvincibilities.emplace(player_entity).duration_ms = 600.f;

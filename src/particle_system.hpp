@@ -11,6 +11,8 @@ public:
     
     void createHitParticles(vec2 position);
     void createTrailParticle(vec2 position, vec2 velocity);
+    void createStrengthParticle(vec2 position);
+    void createRegenParticle(vec2 position);
 
 private:
     void createParticle(vec2 pos, vec2 velocity, vec2 scale, vec3 color, float life_ms);

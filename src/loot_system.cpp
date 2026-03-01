@@ -114,6 +114,20 @@ float LootSystem::get_speed_multiplier(Entity player_entity) const {
   return 1.f;
 }
 
+bool LootSystem::has_effect(Entity player_entity, Player::ActiveEffect::Type type) const {
+  if (!registry.players.has(player_entity)) {
+    return false;
+  }
+
+  const Player &player = registry.players.get(player_entity);
+  for (const auto &effect : player.active_effects) {
+    if (effect.type == type && effect.remaining_ms > 0.f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool LootSystem::roll_drop_type(const Enemy &enemy, LootType &out_type) {
   if (enemy.drop_table.empty()) {
     return false;

@@ -9,7 +9,7 @@ void LevelManager::init() {
     tutorial.display_name = "Tutorial";
     tutorial.map_path = maps_path("m1_sample.tmj");
     tutorial.is_tutorial = true;
-    tutorial.enemy_spawns.push_back({EnemyType::BOAR, 2, ""});
+    tutorial.enemy_spawns.push_back({EnemyType::BOAR, 1, ""});
     tutorial.completed = false;
     levels.push_back(tutorial);
 
@@ -17,7 +17,8 @@ void LevelManager::init() {
     level1.level_number = 1;
     level1.display_name = "Level 1";
     level1.map_path = maps_path("m1_sample.tmj");
-    level1.enemy_spawns.push_back({EnemyType::BOAR, 5, ""});
+    level1.enemy_spawns.push_back({EnemyType::BOAR, 3, ""});
+    level1.enemy_spawns.push_back({EnemyType::HARE, 2, ""});
     level1.completed = false;
     levels.push_back(level1);
 
@@ -25,7 +26,8 @@ void LevelManager::init() {
     level2.level_number = 2;
     level2.display_name = "Level 2";
     level2.map_path = maps_path("map2.tmj");
-    level2.enemy_spawns.push_back({EnemyType::BOAR, 5, ""});
+    level2.enemy_spawns.push_back({EnemyType::BOAR, 4, ""});
+    level2.enemy_spawns.push_back({EnemyType::HARE, 3, ""});
     level2.completed = false;
     levels.push_back(level2);
 }
