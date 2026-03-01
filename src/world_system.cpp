@@ -485,8 +485,7 @@ void WorldSystem::handle_collisions() {
       audioSystem.playSound("enteringportal");
       level_manager.mark_level_completed(level_manager.current_index());
       if (level_manager.has_next_level()) {
-        level_manager.advance_level();
-        start_game();
+        show_level_select();
       } else {
         show_end_screen();
       }
