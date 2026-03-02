@@ -35,9 +35,17 @@ void LevelManager::init() {
     level3.level_number = 3;
 	level3.display_name = "Level 3";
 	level3.map_path = maps_path("map3_mama_boar.tmj");
-    level3.enemy_spawns.push_back({ EnemyType::BOAR, 18, "" });
-	level3.enemy_spawns.push_back({ EnemyType::MAMA_BOAR, 1, "" });
-	level3.enemy_spawns.push_back({ EnemyType::HARE, 5, "" });
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_1"});
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_2"});
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_3"});
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_4"});
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_5"});
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_6"});
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_7"});
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 2, "spawn_zone_8"});
+    level3.enemy_spawns.push_back({EnemyType::BOAR, 2, "spawn_zone_9"});
+	level3.enemy_spawns.push_back({EnemyType::MAMA_BOAR, 1, "spawn_zone_10"});
+	level3.enemy_spawns.push_back({EnemyType::HARE, 5, "spawn_zone_5"});
     level3.completed = false;
     levels.push_back(level3);
 }

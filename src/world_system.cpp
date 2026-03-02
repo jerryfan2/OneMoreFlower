@@ -484,18 +484,37 @@ void WorldSystem::start_game() {
     Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
     enemy_data.tag = cfg.display_name;
     vec2 size = (spawn_cfg.type == EnemyType::MAMA_BOAR) ? MAMA_BOAR_SIZE : ENEMY_SIZE;
+
+    std::vector<const SpawnZone*> eligible_zones;
+    if (!registry.spawnZones.entities.empty()) {
+      for (size_t zone_i = 0; zone_i < registry.spawnZones.entities.size(); ++zone_i) {
+        const SpawnZone& zone = registry.spawnZones.components[zone_i];
+        if (spawn_cfg.spawn_zone_tag.empty() || zone.name == spawn_cfg.spawn_zone_tag) {
+          eligible_zones.push_back(&zone);
+        }
+      }
+      if (eligible_zones.empty()) {
+        for (size_t zone_i = 0; zone_i < registry.spawnZones.entities.size(); ++zone_i) {
+          eligible_zones.push_back(&registry.spawnZones.components[zone_i]);
+        }
+      }
+    }
+
     for (int i = 0; i < spawn_cfg.count; ++i) {
       if (cfg.is_tutorial) {
         createEnemy(map_center, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
-      }
-      else if (spawn_cfg.type == EnemyType::MAMA_BOAR) {
-		  vec2 mama_boar_spawn_pos = tilemap_system.get_spawn_position("mama_boar_spawn");
-          createMamaBoar(mama_boar_spawn_pos, size, ENEMY_COLOR, enemy_data);
-      } else if (!registry.spawnZones.entities.empty()) {
-        const int zone_i = spawn_counter % (int)registry.spawnZones.entities.size();
-        const SpawnZone& zone = registry.spawnZones.components[zone_i];
+      } else if (!eligible_zones.empty()) {
+        const int zone_i = i % (int)eligible_zones.size();
+        const SpawnZone& zone = *eligible_zones[zone_i];
         vec2 enemy_pos = spawn_in_zone(zone, size, rng, uniform_dist);
-        createEnemy(enemy_pos, size, ENEMY_COLOR, enemy_data);
+        if (spawn_cfg.type == EnemyType::MAMA_BOAR) {
+          createMamaBoar(enemy_pos, size, ENEMY_COLOR, enemy_data);
+        } else {
+          createEnemy(enemy_pos, size, ENEMY_COLOR, enemy_data);
+        }
+      } else if (spawn_cfg.type == EnemyType::MAMA_BOAR) {
+        vec2 mama_boar_spawn_pos = tilemap_system.get_spawn_position("mama_boar_spawn");
+        createMamaBoar(mama_boar_spawn_pos, size, ENEMY_COLOR, enemy_data);
       } else {
         createEnemy({140.f + spawn_counter * 30.f, 140.f}, size, ENEMY_COLOR, enemy_data);
       }
@@ -586,8 +605,10 @@ void WorldSystem::handle_collisions() {
   }
 
   for (uint i = 0; i < registry.collisions.components.size(); ++i) {
+    Entity entity_a = registry.collisions.entities[i];
     Entity entity_b = registry.collisions.components[i].other;
-    if (is_flower_picked_up && is_portal_spawned &&
+    if ((unsigned int)entity_a == (unsigned int)player_entity &&
+        is_flower_picked_up && is_portal_spawned &&
         (unsigned int)entity_b == (unsigned int)portal_entity) {
       audioSystem.playSound("enteringportal");
       level_manager.mark_level_completed(level_manager.current_index());
