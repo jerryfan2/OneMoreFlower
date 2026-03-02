@@ -672,7 +672,7 @@ void RenderSystem::draw() {
     renderText(td.text, td.x, td.y, td.scale, td.color);
   }
 
-  if (debugging.in_debug_mode) {
+  if (debugging.in_debug_mode && !registry.players.entities.empty()) {
       for (Entity entity : registry.motions.entities) {
           drawHitboxOverlay(entity, projection_2D);
       }
