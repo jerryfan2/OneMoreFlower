@@ -37,7 +37,7 @@ and ``Sequence`` (a sequence of decision subtrees and action nodes to execute), 
 creating the specific actions and decisions to be processed, then piecing together the decision tree nodes together. 
 A pathfinding sub-tree was implemented so that any enemy  that wanted to navigate towards a target could do so using the A* graph search algorithm, without causing duplication across different decision trees. Boars wander around until they see 
 the player, at which point they will chase the player. If a mama boar exists, the boars will return to the mama boar if to heal if the boar is low on health. The mama boar will heal nearby boars
-when she is idle. When she detects the p  non-trivial layer, she will call all boars to attack the player with her. The mama boar also has special attacks that depend on her range to the player, as well as
+when she is idle. When she detects the player, she will call all boars to attack the player with her. The mama boar also has special attacks that depend on her range to the player, as well as
 the attacks' cooldown. The hare will simply just dash around quickly.
 - Mesh-based Collision:
 The player entity has a CollisionMesh with a 10-sided convex polygon. When checking player-vs-enemy each frame, the polygon vertices are scaled by the player's collision box and offset to world space. SAT is then run between that polygon and the enemy's AABB, and if no separating axis exists across all polygon edge normals, a collision is registered and the combat and knockback logic triggers.
