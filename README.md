@@ -42,7 +42,7 @@ the attacks' cooldown. The hare will simply just dash around quickly.
 - Mesh-based Collision:
 - Tutorial: A tutorial level that includes one boar. Instructions to learn the mechanics of the game are shown at the bottom of the screen, with controls being available to be shown by clicking "C."
 Tutorial goals include WASD movement, swinging of the sword, attacking the boar, picking up its meat for a powerup, picking up the flower, and going to the exit portal.
-- Animation:
+- Animation: Sprite sheets are used. For each sprite, based on which part of the sprite sheet we want, we zoom in on that section of the sheet when rendering.
 - Assets: Assets have been provided for all obstacles, enemies, the player, the sword, and the flower, as well as forest foliage to decorate the environment.
 - FPS Counter: FPS is shown on the top-right corner of the screen when toggled on using the F key. We calculate FPS by counting the number of frames rendered since we last updated the FPS counter, and divide that number 
 by the time that has passed (at least half a second), then update the FPS counter.
