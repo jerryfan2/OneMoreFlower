@@ -44,7 +44,7 @@ void LevelManager::init() {
     level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_7"});
     level3.enemy_spawns.push_back({EnemyType::BOAR, 2, "spawn_zone_8"});
     level3.enemy_spawns.push_back({EnemyType::BOAR, 2, "spawn_zone_9"});
-	level3.enemy_spawns.push_back({EnemyType::MAMA_BOAR, 1, "spawn_zone_10"});
+	level3.enemy_spawns.push_back({EnemyType::MAMA_BOAR, 1, "mama_boar"});
 	level3.enemy_spawns.push_back({EnemyType::HARE, 5, "spawn_zone_5"});
     level3.completed = false;
     levels.push_back(level3);

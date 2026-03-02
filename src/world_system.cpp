@@ -493,7 +493,7 @@ void WorldSystem::start_game() {
           eligible_zones.push_back(&zone);
         }
       }
-      if (eligible_zones.empty()) {
+      if (eligible_zones.empty() && spawn_cfg.spawn_zone_tag.empty()) {
         for (size_t zone_i = 0; zone_i < registry.spawnZones.entities.size(); ++zone_i) {
           eligible_zones.push_back(&registry.spawnZones.components[zone_i]);
         }
@@ -513,8 +513,11 @@ void WorldSystem::start_game() {
           createEnemy(enemy_pos, size, ENEMY_COLOR, enemy_data);
         }
       } else if (spawn_cfg.type == EnemyType::MAMA_BOAR) {
-        vec2 mama_boar_spawn_pos = tilemap_system.get_spawn_position("mama_boar_spawn");
+        vec2 mama_boar_spawn_pos = tilemap_system.get_spawn_position(spawn_cfg.spawn_zone_tag);
         createMamaBoar(mama_boar_spawn_pos, size, ENEMY_COLOR, enemy_data);
+      } else if (!spawn_cfg.spawn_zone_tag.empty()) {
+        vec2 spawn_pos = tilemap_system.get_spawn_position(spawn_cfg.spawn_zone_tag);
+        createEnemy(spawn_pos, size, ENEMY_COLOR, enemy_data);
       } else {
         createEnemy({140.f + spawn_counter * 30.f, 140.f}, size, ENEMY_COLOR, enemy_data);
       }
