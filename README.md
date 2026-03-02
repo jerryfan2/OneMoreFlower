@@ -27,6 +27,9 @@ The game is set in a small forest area, surrounded by trees, bushes, and all kin
 
 ## Milestone 2
 ### Milestone Engagement Criteria
+- Smooth combat: the player's sword attack swings in a cone in front of them, making hitting satisfying
+- Enemy AI: Enemies have different behaviours and attack patterns, including complex decision trees of boars and mama boars, making them feel unique and interesting to fight against
+- Powerups: The player can pick up drops from defeated boars and rabbits to gain temporary powerups, such as increased attack damage or movement speed, adding an extra layer of interaction and strategy to combat
 
 ### Milestone Required Elements
 - Game AI: Decision trees were implemented for each enemy type to determine their behaviour. Node classes include ``Decision`` (decide which child node to go to), ``Action`` (do an action),
