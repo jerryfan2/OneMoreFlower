@@ -37,7 +37,8 @@ the player, at which point they will chase the player. If a mama boar exists, th
 when she is idle. When she detects the player, she will call all boars to attack the player with her. The mama boar also has special attacks that depend on her range to the player, as well as
 the attacks' cooldown. The hare will simply just dash around quickly.
 - Mesh-based Collision:
-- Tutorial:
+- Tutorial: A tutorial level that includes one boar. Instructions to learn the mechanics of the game are shown at the bottom of the screen, with controls being available to be shown by clicking "C."
+Tutorial goals include WASD movement, swinging of the sword, attacking the boar, picking up its meat for a powerup, picking up the flower, and going to the exit portal.
 - Animation:
 - Assets: Assets have been provided for all obstacles, enemies, the player, the sword, and the flower, as well as forest foliage to decorate the environment.
 - FPS Counter: FPS is shown on the top-right corner of the screen when toggled on using the F key. We calculate FPS by counting the number of frames rendered since we last updated the FPS counter, and divide that number 
@@ -50,6 +51,15 @@ In RenderSystem::drawParticles, we use glVertexAttribDivisor to advance the draw
 player or boars returning to mama boar. Use beeline pathfinding if in line of sight.
 
 ### Milestone Screenshots
+![Milestone 2 Screenshot](doc/m2screenshot1.png)
+A screenshot showing level 1 of the game, where the player is fighting a boar. The red particles on the player show the player's strength effect is active, which increases the player's attack damage.
+In the distance, another boar, who is next to the level's flower, is also running towards the player. In the top left corner, the player's health bar is shown, as well as the current active effects.
+Trees and rocks are scattered around the map as obstacles.
+
+![Milestone 2 Screenshot 2](doc/m2screenshot2.png)
+A screenshot showing level 3 of the game in debug mode. FPS has also been toggled, shown in the upper right corner. The camera isn't currently centred on the player, since the player is in the bottom-left corner
+of the map, causing the camera to be clamped on the map. The player is being chased by a mama boar and other boars. The green lines show the collision boxes of each entity, the orange lines show the collision
+boundaries for objects in the game, and the blue squares show the A* pathfinding path that is currently being followed.
 
 # Proposal
 [Proposal](doc/proposal.pdf)
