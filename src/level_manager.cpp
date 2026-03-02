@@ -28,7 +28,6 @@ void LevelManager::init() {
     level2.map_path = maps_path("map2.tmj");
     level2.enemy_spawns.push_back({EnemyType::BOAR, 4, ""});
     level2.enemy_spawns.push_back({EnemyType::HARE, 3, ""});
-    level2.enemy_spawns.push_back({ EnemyType::MAMA_BOAR, 1, "" });
     level2.completed = false;
     levels.push_back(level2);
 }
