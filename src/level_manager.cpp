@@ -30,6 +30,16 @@ void LevelManager::init() {
     level2.enemy_spawns.push_back({EnemyType::HARE, 3, ""});
     level2.completed = false;
     levels.push_back(level2);
+
+    LevelConfig level3;
+    level3.level_number = 3;
+	level3.display_name = "Level 3";
+	level3.map_path = maps_path("map3_mama_boar.tmj");
+    level3.enemy_spawns.push_back({ EnemyType::BOAR, 18, "" });
+	level3.enemy_spawns.push_back({ EnemyType::MAMA_BOAR, 1, "" });
+	level3.enemy_spawns.push_back({ EnemyType::HARE, 5, "" });
+    level3.completed = false;
+    levels.push_back(level3);
 }
 
 const LevelConfig& LevelManager::current_level() const {
