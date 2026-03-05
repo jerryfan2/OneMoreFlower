@@ -3,4 +3,4 @@ compile_commands.json
 build/
 ext/project_path.hpp
 .vscode/
-
+.DS_Store
