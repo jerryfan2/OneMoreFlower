@@ -52,8 +52,8 @@ inline std::string maps_path(const std::string &name) {
 //
 // game constants
 //
-const int WINDOW_WIDTH_PX = 840;
-const int WINDOW_HEIGHT_PX = 600;
+const int VIRTUAL_W = 840;
+const int VIRTUAL_H = 600;
 
 constexpr vec3 MAP_COLOR = { 0.2f, 0.75f, 0.25f };
 constexpr vec3 PLAYER_COLOR = { 1.0f, 1.0f, 1.0f };

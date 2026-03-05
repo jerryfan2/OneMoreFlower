@@ -74,10 +74,10 @@ GLFWwindow *WorldSystem::create_window() {
 #if __APPLE__
   glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
-  glfwWindowHint(GLFW_RESIZABLE, GL_FALSE);
+  glfwWindowHint(GLFW_RESIZABLE, GL_TRUE);
   glfwWindowHint(GLFW_SCALE_TO_MONITOR, GL_FALSE);
 
-  window = glfwCreateWindow(WINDOW_WIDTH_PX, WINDOW_HEIGHT_PX,
+  window = glfwCreateWindow(VIRTUAL_W, VIRTUAL_H,
                             "One More Flower", nullptr, nullptr);
   if (window == nullptr) {
     std::cerr << "ERROR: Failed to glfwCreateWindow in world_system.cpp"
@@ -274,8 +274,8 @@ void WorldSystem::show_start_screen() {
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
 
-  createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
-            {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, START_BG_COLOR);
+  createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
+            {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
   button_entity =
       createButton(start_button_center, start_button_size, BUTTON_COLOR);
 
@@ -284,7 +284,7 @@ void WorldSystem::show_start_screen() {
 
   float title_scale = 1.2f;
   float title_w = renderer->getTextWidth("One More Flower", title_scale);
-  float title_x = (WINDOW_WIDTH_PX - title_w) / 2.f;
+  float title_x = (VIRTUAL_W - title_w) / 2.f;
   renderer->text_draw_calls.push_back(
       {"One More Flower", title_x, 180.f, title_scale, {1.f, 1.f, 1.f}});
 
@@ -311,11 +311,11 @@ void WorldSystem::show_controls_page() {
 
   float title_scale = 0.9f;
   float title_w = renderer->getTextWidth("Controls", title_scale);
-  float title_x = (WINDOW_WIDTH_PX - title_w) / 2.f;
+  float title_x = (VIRTUAL_W - title_w) / 2.f;
   renderer->text_draw_calls.push_back({"Controls", title_x, 80.f, title_scale, {1.f, 1.f, 1.f}});
 
-  const float key_x = WINDOW_WIDTH_PX * 0.5f - 220.f;
-  const float val_x = WINDOW_WIDTH_PX * 0.5f + 20.f;
+  const float key_x = VIRTUAL_W * 0.5f - 220.f;
+  const float val_x = VIRTUAL_W * 0.5f + 20.f;
   const float row_h = 38.f;
   float y = 160.f;
   const float s = 0.48f;
@@ -339,7 +339,7 @@ void WorldSystem::show_controls_page() {
 
   float close_scale = 0.42f;
   float close_w = renderer->getTextWidth("Press C to close", close_scale);
-  float close_x = (WINDOW_WIDTH_PX - close_w) / 2.f;
+  float close_x = (VIRTUAL_W - close_w) / 2.f;
   renderer->text_draw_calls.push_back({"Press C to close", close_x, y + 18.f, close_scale, {0.55f, 0.55f, 0.55f}});
 }
 
@@ -350,11 +350,11 @@ void WorldSystem::show_end_screen() {
   game_state = GameState::END_SCREEN;
   movement_keys = {false, false, false, false};
 
-  createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
-            {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, END_BG_COLOR);
+  createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
+            {(float)VIRTUAL_W, (float)VIRTUAL_H}, END_BG_COLOR);
   renderer->text_draw_calls.push_back({"Game Over",
-                                       WINDOW_WIDTH_PX * 0.5f,
-                                       WINDOW_HEIGHT_PX * 0.5f,
+                                       VIRTUAL_W * 0.5f,
+                                       VIRTUAL_H * 0.5f,
                                        0.7f,
                                        {0.7f, 0.7f, 0.7f}});
 }
@@ -366,12 +366,12 @@ void WorldSystem::show_level_select() {
   game_state = GameState::LEVEL_SELECT;
   movement_keys = {false, false, false, false};
 
-  createMap({WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f},
-            {(float)WINDOW_WIDTH_PX, (float)WINDOW_HEIGHT_PX}, START_BG_COLOR);
+  createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
+            {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
 
   float title_scale = 0.9f;
   float title_w = renderer->getTextWidth("Select Level", title_scale);
-  float title_x = (WINDOW_WIDTH_PX - title_w) / 2.f;
+  float title_x = (VIRTUAL_W - title_w) / 2.f;
   renderer->text_draw_calls.push_back({"Select Level", title_x, 120.f, title_scale, {1.f, 1.f, 1.f}});
 
   level_button_centers.clear();
@@ -381,7 +381,7 @@ void WorldSystem::show_level_select() {
   const float col_spacing = 150.f;
   const float row_spacing = 160.f;
   const float grid_w = (cols - 1) * col_spacing;
-  const float grid_start_x = WINDOW_WIDTH_PX * 0.5f - grid_w * 0.5f;
+  const float grid_start_x = VIRTUAL_W * 0.5f - grid_w * 0.5f;
   const float grid_start_y = 220.f;
 
   for (int i = 0; i < (int)all_lvls.size(); ++i) {
@@ -420,13 +420,13 @@ void WorldSystem::show_level_select() {
     hint_text = "Press SPACE to start " + all_lvls[next_idx].display_name;
   }
   float hint_w = renderer->getTextWidth(hint_text, hint_scale);
-  float hint_x = (WINDOW_WIDTH_PX - hint_w) / 2.f;
+  float hint_x = (VIRTUAL_W - hint_w) / 2.f;
   renderer->text_draw_calls.push_back({hint_text, hint_x, grid_start_y + 2 * row_spacing, hint_scale, {0.7f, 0.7f, 0.7f}});
 
   float c_scale = 0.38f;
   float c_w = renderer->getTextWidth("Press C for controls", c_scale);
-  float c_x = (WINDOW_WIDTH_PX - c_w) / 2.f;
-  renderer->text_draw_calls.push_back({"Press C for controls", c_x, WINDOW_HEIGHT_PX - 22.f, c_scale, {0.5f, 0.5f, 0.5f}});
+  float c_x = (VIRTUAL_W - c_w) / 2.f;
+  renderer->text_draw_calls.push_back({"Press C for controls", c_x, VIRTUAL_H - 22.f, c_scale, {0.5f, 0.5f, 0.5f}});
 }
 
 int WorldSystem::level_button_index_at(vec2 point) const {
@@ -741,8 +741,10 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position) {
-  mouse_pos_x = mouse_position.x;
-  mouse_pos_y = mouse_position.y;
+  int win_w, win_h;
+  glfwGetWindowSize(window, &win_w, &win_h);
+  mouse_pos_x = mouse_position.x * (float)VIRTUAL_W / (float)win_w;
+  mouse_pos_y = mouse_position.y * (float)VIRTUAL_H / (float)win_h;
 }
 
 bool WorldSystem::is_point_in_start_button(vec2 point) const {
@@ -757,12 +759,12 @@ vec2 WorldSystem::mouse_to_world() {
         !registry.players.has(player_entity)) {
         return {0.f, 0.f};
 	}
-    Motion& player_motion = registry.motions.get(player_entity);
-    CameraView camera_view = renderer->getCameraView(player_motion.position, CAMERA_ZOOM, true);
+
+    CameraView camera_view = renderer->getCameraView(renderer->camera_position, CAMERA_ZOOM, true);
 
     return {
-        camera_view.left + (mouse_pos_x / (float)WINDOW_WIDTH_PX) * (camera_view.right - camera_view.left), // camera_left + screen percentage * camera width
-        camera_view.top + (mouse_pos_y / (float)WINDOW_HEIGHT_PX) * (camera_view.bottom - camera_view.top)
+        camera_view.left + (mouse_pos_x / (float)VIRTUAL_W) * (camera_view.right - camera_view.left),
+        camera_view.top  + (mouse_pos_y / (float)VIRTUAL_H) * (camera_view.bottom - camera_view.top)
     };
 }
 
@@ -844,14 +846,14 @@ void WorldSystem::update_hud_text() const {
     char buf[8];
     std::snprintf(buf, sizeof(buf), "%02d:%02d", mm, ss);
     float clock_w = renderer->getTextWidth(buf, 0.55f);
-    float clock_x = (WINDOW_WIDTH_PX - clock_w) * 0.5f;
+    float clock_x = (VIRTUAL_W - clock_w) * 0.5f;
     renderer->text_draw_calls.push_back({buf, clock_x, HUD_TEXT_Y, 0.55f, HUD_TEXT_COLOR});
   }
 
   {
     std::string lvl_str = level_manager.current_level().is_tutorial ? "TUTORIAL" : "Level: " + std::to_string(current_level_number);
     float lvl_w = renderer->getTextWidth(lvl_str, 0.45f);
-    float lvl_x = WINDOW_WIDTH_PX - lvl_w - HUD_TEXT_X;
+    float lvl_x = VIRTUAL_W - lvl_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back({lvl_str, lvl_x, HUD_TEXT_Y, 0.45f, HUD_TEXT_COLOR});
   }
 
@@ -880,8 +882,8 @@ void WorldSystem::update_hud_text() const {
   }
 
   if (level_manager.current_level().is_tutorial) {
-    const float tx = WINDOW_WIDTH_PX * 0.5f;
-    const float ty_base = WINDOW_HEIGHT_PX - 80.f;
+    const float tx = VIRTUAL_W * 0.5f;
+    const float ty_base = VIRTUAL_H - 80.f;
     const float t_scale = 0.52f;
     const vec3 t_color_hi = {1.f, 0.95f, 0.3f};
     const vec3 t_color_dim = {0.85f, 0.85f, 0.85f};
@@ -935,14 +937,14 @@ void WorldSystem::update_hud_text() const {
   if (level_manager.current_level().is_tutorial) {
     float hint_scale = 0.38f;
     float hint_w = renderer->getTextWidth("Press C for controls", hint_scale);
-    float hint_x = (WINDOW_WIDTH_PX - hint_w) / 2.f;
-    renderer->text_draw_calls.push_back({"Press C for controls", hint_x, WINDOW_HEIGHT_PX - 22.f, hint_scale, {0.5f, 0.5f, 0.5f}});
+    float hint_x = (VIRTUAL_W - hint_w) / 2.f;
+    renderer->text_draw_calls.push_back({"Press C for controls", hint_x, VIRTUAL_H - 22.f, hint_scale, {0.5f, 0.5f, 0.5f}});
   }
 
   if (show_fps) {
     std::string fps_str = "FPS: " + std::to_string((int)fps_display);
     float fps_w = renderer->getTextWidth(fps_str, 0.45f);
-    float fps_x = WINDOW_WIDTH_PX - fps_w - HUD_TEXT_X;
+    float fps_x = VIRTUAL_W - fps_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back(
         {fps_str, fps_x, HUD_TEXT_Y + 20.f, 0.45f, {1.f, 1.f, 0.f}});
   }
