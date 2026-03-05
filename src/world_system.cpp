@@ -571,7 +571,6 @@ void WorldSystem::update_player_movement() {
 
   vec2 dir_vec = {x_dir, y_dir};
 
-  // Set damping for player
   motion.linear_damping = PLAYER_LINEAR_DAMPING;
 
   if (glm::length(dir_vec) > 0.f) {
@@ -593,7 +592,6 @@ void WorldSystem::update_player_movement() {
       }      player.facing_row = ss.row;      ss.frame_count = 6;
     }
 
-    // Instant acceleration: set velocity directly to target speed
     float speed_mult = loot_system.get_speed_multiplier(player_entity);
     motion.velocity = dir_vec * (PLAYER_SPEED * speed_mult);
   } else {
@@ -604,7 +602,6 @@ void WorldSystem::update_player_movement() {
       ss.col = 0;
       ss.frame_count = 1;
     }
-    // Don't set velocity to zero - let damping handle deceleration
   }
 }
 

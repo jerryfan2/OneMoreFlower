@@ -221,14 +221,10 @@ void PhysicsSystem::step(float elapsed_ms) {
     Entity entity = motion_registry.entities[i];
     float step_seconds = elapsed_ms / 1000.f;
 
-    // Apply linear damping when entity is not receiving input
-    // Formula: v_next = v * clamp(1 - dt * damping, 0, 1)
-    // This creates a smooth deceleration when movement keys are released
     if (!motion.is_receiving_input && motion.linear_damping > 0.f) {
       float damping_factor = std::clamp(1.f - step_seconds * motion.linear_damping, 0.f, 1.f);
       motion.velocity *= damping_factor;
       
-      // Stop completely when velocity is very small to avoid floating point drift
       if (glm::length(motion.velocity) < 1.f) {
         motion.velocity = {0.f, 0.f};
       }
