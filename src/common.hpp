@@ -98,8 +98,8 @@ const float MAMA_BOAR_STOMP_RADIUS = 50.f;
 
 
 // player constants
-const float PLAYER_SPEED = 90.0f;
-const float PLAYER_LINEAR_DAMPING = 12.0f; 
+const float PLAYER_SPEED = 75.0f;
+const float PLAYER_LINEAR_DAMPING = 11.0f; 
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
