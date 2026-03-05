@@ -57,9 +57,13 @@ class RenderSystem {
 
 public:
   float vignette_trigger_time = -1.0f;
+  vec2 camera_position = {0.f, 0.f};
+  bool camera_initialized = false;
+  double last_frame_time = 0.0;
 
   // Initialize the window
   bool init(GLFWwindow *window);
+  void updateCamera(vec2 target, float zoom);
 
   template <class T>
   void bindVBOandIBO(GEOMETRY_BUFFER_ID gid, std::vector<T> vertices,

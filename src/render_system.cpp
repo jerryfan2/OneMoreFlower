@@ -577,12 +577,15 @@ void RenderSystem::draw() {
   if (!registry.players.entities.empty()) {
     Entity player_entity = registry.players.entities.front();
     if (registry.motions.has(player_entity)) {
-      camera_center = registry.motions.get(player_entity).position;
+      vec2 player_pos = registry.motions.get(player_entity).position;
       world_zoom = CAMERA_ZOOM;
+      updateCamera(player_pos, world_zoom);
+      camera_center = camera_position;
     }
     projection_2D = createProjectionMatrix(camera_center, world_zoom, true);
   }
   else {
+    camera_initialized = false;
 	projection_2D = createProjectionMatrix();
   }
 
@@ -767,6 +770,24 @@ mat3 RenderSystem::createProjectionMatrix(vec2 camera_center, float zoom, bool c
 		{0.f,  sy, 0.f},
 		{ tx,  ty, 1.f}
 	};
+}
+
+void RenderSystem::updateCamera(vec2 target, float zoom) {
+  double current_time = glfwGetTime();
+  float dt = last_frame_time > 0.0 ? (float)(current_time - last_frame_time) : 0.016f;
+  last_frame_time = current_time;
+
+  CameraView view = getCameraView(target, zoom, true);
+  vec2 clamped_target = view.center;
+
+  if (!camera_initialized) {
+    camera_position = clamped_target;
+    camera_initialized = true;
+    return;
+  }
+
+  vec2 delta = clamped_target - camera_position;
+  camera_position += delta * dt * CAMERA_STIFFNESS;
 }
 
 void RenderSystem::triggerVignette() {

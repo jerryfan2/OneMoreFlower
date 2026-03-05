@@ -70,7 +70,8 @@ constexpr vec2 MAMA_BOAR_HITBOX_SCALE = { 0.6f, 0.6f };
 constexpr vec2 ENEMY_HITBOX_SCALE = { 0.85f, 0.85f };
 constexpr vec2 PORTAL_HITBOX_SCALE = { 0.2f, 0.25f };
 constexpr vec3 HITBOX_DEBUG_COLOR = { 0.05f, 1.0f, 0.2f };
-constexpr float CAMERA_ZOOM = 3.0f;
+constexpr float CAMERA_ZOOM = 3.5f;
+constexpr float CAMERA_STIFFNESS = 8.0f;
 
 constexpr float FLOWER_PICKUP_RADIUS = 14.f;
 constexpr vec2 PORTAL_SIZE = {48.f, 48.f};
