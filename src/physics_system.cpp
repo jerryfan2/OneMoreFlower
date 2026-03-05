@@ -221,6 +221,15 @@ void PhysicsSystem::step(float elapsed_ms) {
     Entity entity = motion_registry.entities[i];
     float step_seconds = elapsed_ms / 1000.f;
 
+    if (!motion.is_receiving_input && motion.linear_damping > 0.f) {
+      float damping_factor = std::clamp(1.f - step_seconds * motion.linear_damping, 0.f, 1.f);
+      motion.velocity *= damping_factor;
+      
+      if (glm::length(motion.velocity) < 1.f) {
+        motion.velocity = {0.f, 0.f};
+      }
+    }
+
     vec2 new_pos = motion.position;
     new_pos.x += motion.velocity.x * step_seconds;
     new_pos.y += motion.velocity.y * step_seconds;

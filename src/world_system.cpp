@@ -571,8 +571,11 @@ void WorldSystem::update_player_movement() {
 
   vec2 dir_vec = {x_dir, y_dir};
 
+  motion.linear_damping = PLAYER_LINEAR_DAMPING;
+
   if (glm::length(dir_vec) > 0.f) {
     dir_vec = glm::normalize(dir_vec);
+    motion.is_receiving_input = true;
 
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
@@ -588,16 +591,18 @@ void WorldSystem::update_player_movement() {
           ss.row = 3;
       }      player.facing_row = ss.row;      ss.frame_count = 6;
     }
+
+    float speed_mult = loot_system.get_speed_multiplier(player_entity);
+    motion.velocity = dir_vec * (PLAYER_SPEED * speed_mult);
   } else {
+    motion.is_receiving_input = false;
+
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       ss.col = 0;
       ss.frame_count = 1;
     }
   }
-
-  float speed_mult = loot_system.get_speed_multiplier(player_entity);
-  motion.velocity = dir_vec * (PLAYER_SPEED * speed_mult);
 }
 
 void WorldSystem::handle_collisions() {

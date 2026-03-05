@@ -104,6 +104,8 @@ struct Motion {
   vec2 velocity = {0, 0};
   vec2 scale = {10, 10};
   vec2 hitbox_scale = {1.f, 1.f};
+  float linear_damping = 0.f;       // velocity decay rate (0 = no damping)
+  bool is_receiving_input = false;  // true when actively receiving movement input
 };
 
 // Stucture to store collision information
