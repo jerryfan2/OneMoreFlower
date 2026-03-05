@@ -37,15 +37,15 @@ bool RenderSystem::init(GLFWwindow *window_arg) {
       window, &frame_buffer_width_px,
       &frame_buffer_height_px); // Note, this will be 2x the resolution given to
                                 // glfwCreateWindow on retina displays
-  if (frame_buffer_width_px != WINDOW_WIDTH_PX) {
+  if (frame_buffer_width_px != VIRTUAL_W) {
     printf("WARNING: retina display! "
            "https://stackoverflow.com/questions/36672935/"
            "why-retina-screen-coordinate-value-is-twice-the-value-of-pixel-"
            "value\n");
     printf("glfwGetFramebufferSize = %d,%d\n", frame_buffer_width_px,
            frame_buffer_height_px);
-    printf("requested window width,height = %d,%d\n", WINDOW_WIDTH_PX,
-           WINDOW_HEIGHT_PX);
+    printf("requested window width,height = %d,%d\n", VIRTUAL_W,
+           VIRTUAL_H);
   }
 
   // Hint: Ask your TA for how to setup pretty OpenGL error callbacks.
@@ -338,6 +338,9 @@ bool RenderSystem::initScreenTexture() {
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
   gl_has_errors();
+
+  fb_width = framebuffer_width;
+  fb_height = framebuffer_height;
 
   glGenRenderbuffers(1, &off_screen_render_buffer_depth);
   glBindRenderbuffer(GL_RENDERBUFFER, off_screen_render_buffer_depth);

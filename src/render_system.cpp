@@ -551,6 +551,17 @@ void RenderSystem::draw() {
                          &h); // Note, this will be 2x the resolution given to
                               // glfwCreateWindow on retina displays
 
+  // Resize off-screen render target if the window was resized
+  if (w != fb_width || h != fb_height) {
+    fb_width = w;
+    fb_height = h;
+    glBindTexture(GL_TEXTURE_2D, off_screen_render_buffer_color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+    glBindRenderbuffer(GL_RENDERBUFFER, off_screen_render_buffer_depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, w, h);
+    gl_has_errors();
+  }
+
   // First render to the custom framebuffer
   glBindFramebuffer(GL_FRAMEBUFFER, frame_buffer);
   gl_has_errors();
@@ -571,7 +582,7 @@ void RenderSystem::draw() {
                             // sprites back to front
   gl_has_errors();
 
-  vec2 camera_center(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f);
+  vec2 camera_center(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f);
   float world_zoom = 1.f;
   mat3 projection_2D;
   if (!registry.players.entities.empty()) {
@@ -658,7 +669,7 @@ void RenderSystem::draw() {
 
   if (!hp_bar_draw_calls.empty()) {
     mat3 screen_proj = createProjectionMatrix(
-        vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f, false);
+        vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
     for (const auto &bar : hp_bar_draw_calls) {
       const float b = 2.f;
       drawFilledRect(bar.x - b, bar.y - b, bar.w + b * 2.f, bar.h + b * 2.f, {1.f, 1.f, 0.85f}, screen_proj);
@@ -724,8 +735,8 @@ void RenderSystem::draw() {
 }
 
 CameraView RenderSystem::getCameraView(vec2 camera_center, float zoom, bool clamp_to_map) {
-    float view_w = (float)WINDOW_WIDTH_PX / zoom;
-    float view_h = (float)WINDOW_HEIGHT_PX / zoom;
+    float view_w = (float)VIRTUAL_W / zoom;
+    float view_h = (float)VIRTUAL_H / zoom;
     if (clamp_to_map) {
         const TileMap& map = tilemap_system.get_map();
         float map_w = (float)(map.width * map.tile_width);
@@ -750,7 +761,7 @@ CameraView RenderSystem::getCameraView(vec2 camera_center, float zoom, bool clam
 
 mat3 RenderSystem::createProjectionMatrix() {
   return createProjectionMatrix(
-      vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f, false);
+      vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
 }
 
 mat3 RenderSystem::createProjectionMatrix(vec2 camera_center) {
@@ -835,7 +846,7 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
               color.z);
 
   mat3 projection = createProjectionMatrix(
-      vec2(WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.5f), 1.f, false);
+      vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
   glUniformMatrix3fv(glGetUniformLocation(text_shader, "projection"), 1,
                      GL_FALSE, (float *)&projection);
 

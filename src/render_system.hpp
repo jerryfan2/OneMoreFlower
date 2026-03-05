@@ -154,6 +154,7 @@ private:
   GLuint frame_buffer;
   GLuint off_screen_render_buffer_color;
   GLuint off_screen_render_buffer_depth;
+  int fb_width = 0, fb_height = 0;
 
   Entity screen_state_entity;
 

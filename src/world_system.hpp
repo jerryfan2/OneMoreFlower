@@ -99,7 +99,7 @@ private:
   int fps_frame_count = 0;
   bool is_flower_picked_up = false;
   bool is_portal_spawned = false;
-  vec2 start_button_center = {WINDOW_WIDTH_PX * 0.5f, WINDOW_HEIGHT_PX * 0.6f};
+  vec2 start_button_center = {VIRTUAL_W * 0.5f, VIRTUAL_H * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
   std::vector<vec2> level_button_centers;
   vec2 level_button_size = {120.f, 120.f};
