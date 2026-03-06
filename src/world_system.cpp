@@ -77,8 +77,10 @@ GLFWwindow *WorldSystem::create_window() {
   glfwWindowHint(GLFW_RESIZABLE, GL_TRUE);
   glfwWindowHint(GLFW_SCALE_TO_MONITOR, GL_FALSE);
 
-  window = glfwCreateWindow(VIRTUAL_W, VIRTUAL_H,
-                            "One More Flower", nullptr, nullptr);
+  GLFWmonitor *monitor = glfwGetPrimaryMonitor();
+  const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+  window = glfwCreateWindow(mode->width, mode->height,
+                            "One More Flower", monitor, nullptr);
   if (window == nullptr) {
     std::cerr << "ERROR: Failed to glfwCreateWindow in world_system.cpp"
               << std::endl;
