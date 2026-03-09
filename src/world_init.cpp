@@ -109,12 +109,13 @@ Entity createPlayer(vec2 position, vec2 size) {
   };
 
   SpriteSheet &ss = registry.spriteSheets.emplace(entity);
-  ss.total_rows = 4;
-  ss.total_cols = 6;
+  ss.total_rows = 2;
+  ss.total_cols = 3;
   ss.row = 0;
   ss.col = 0;
-  ss.frame_count = 6;
-  ss.frame_time_ms = 100.f;
+  ss.frame_count = 3;
+  ss.frame_time_ms = 140.f;
+  ss.flip_x = false;
 
   return entity;
 }

@@ -90,7 +90,7 @@ const int MAP_HEIGHT_PX = MAP_HEIGHT_TILES * GRID_CELL_SIZE;
 
 const vec2 PLAYER_SPAWN_POSITION = { MAP_WIDTH_PX * 0.5f, MAP_HEIGHT_PX * 0.5f };
 
-const float BOAR_AGGRO_RADIUS = 90.f;
+const float BOAR_AGGRO_RADIUS = 60.f;
 const float MAMA_BOAR_AGGRO_RADIUS = 100.f;
 const float MAMA_BOAR_HEAL_RADIUS = (MAMA_BOAR_SIZE.x / 2) * MAMA_BOAR_HITBOX_SCALE.x + (float)(GRID_CELL_SIZE) / 2;
 const float MAMA_BOAR_HEAL_AMOUNT = 1.f;
@@ -98,7 +98,7 @@ const float MAMA_BOAR_STOMP_RADIUS = 50.f;
 
 
 // player constants
-const float PLAYER_SPEED = 60.0f;
+const float PLAYER_SPEED = 50.0f;
 const float PLAYER_LINEAR_DAMPING = 11.0f; 
 
 #ifndef M_PI

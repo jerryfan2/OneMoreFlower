@@ -5,9 +5,16 @@
 #include "progression_system.hpp"
 #include "world_init.hpp"
 #include "particle_system.hpp"
+#include "world_system.hpp"
+#include "render_system.hpp"
 #include <algorithm>
 #include <cmath>
 #include <vector>
+
+void CombatSystem::init(WorldSystem* world, RenderSystem* render) {
+    world_system = world;
+    render_system = render;
+}
 
 namespace {
 bool entities_collided_this_frame(Entity a, Entity b) {
@@ -80,11 +87,36 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         if (edata.etype == EnemyType::BOAR) {
           audioSystem.playSound("pigsqueal");
         }
-        particle_system.createHitParticles(registry.motions.get(enemy).position);
+        
+        vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy / dist_to_center : aim_dir;
+        
+        vec2 particle_spawn_pos = registry.motions.get(enemy).position + kb_dir * 12.f;
+        particle_system.createDirectionalHitParticles(particle_spawn_pos, kb_dir);
+        
+        if (render_system) {
+            render_system->startScreenShake(100.f, 1.f, 50.f);
+        }
+        
+        if (world_system) {
+            world_system->triggerHitstop(50.f);
+        }
+        
+        
+        if (registry.motions.has(player_entity)) {
+            vec2 recoil_dir = -kb_dir;
+            float recoil_speed = 80.f;
+            
+            if (registry.knockbacks.has(player_entity)) {
+                registry.knockbacks.remove(player_entity);
+            }
+            
+            Knockback& kb = registry.knockbacks.emplace(player_entity);
+            kb.duration_ms = 150.f;
+            kb.velocity = recoil_dir * recoil_speed;
+            registry.motions.get(player_entity).velocity = kb.velocity;
+        }
 
         registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
-
-        vec2 kb_dir = to_enemy / dist;
 
         float knockback_mult = (edata.etype == EnemyType::MAMA_BOAR) ? 0.25f : 1.0f;
 
@@ -143,10 +175,16 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
                 Knockback& kb = registry.knockbacks.emplace(enemy);
                 kb.duration_ms = 300.f;
                 kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
+                kb.stun_duration_ms = 150.f;
+                kb.hurt_anim_delay_ms = 50.f;
+                kb.hurt_anim_played = false;
             } else {
                 Knockback& kb = registry.knockbacks.get(enemy);
                 kb.duration_ms = 300.f;
                 kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
+                kb.stun_duration_ms = 200.f;
+                kb.hurt_anim_delay_ms = 50.f;
+                kb.hurt_anim_played = false;
             }
             registry.motions.get(enemy).velocity =
                 registry.knockbacks.get(enemy).velocity;
@@ -186,11 +224,14 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
             create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
                                     {1.f, 0.55f, 0.55f});
             audioSystem.playSound("playerdamage");
-            particle_system.createHitParticles(pm.position);
+            
+            if (render_system) {
+                render_system->startScreenShake(100.f, 2.f, 33.f);
+            }
         }
 
         edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
-        registry.hitInvincibilities.emplace(player_entity).duration_ms = 600.f;
+        registry.hitInvincibilities.emplace(player_entity).duration_ms = 2000.f;
 
         vec2 kb_dir = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};
 
@@ -258,20 +299,72 @@ void CombatSystem::step(float elapsed_ms) {
 
     std::vector<Entity> knockback_done;
     for (uint i = 0; i < registry.knockbacks.components.size(); ++i) {
-        registry.knockbacks.components[i].duration_ms -= elapsed_ms;
-        if (registry.knockbacks.components[i].duration_ms <= 0.f)
-            knockback_done.push_back(registry.knockbacks.entities[i]);
+        Knockback& kb = registry.knockbacks.components[i];
+        Entity e = registry.knockbacks.entities[i];
+        
+        // Handle hurt animation delay
+        if (!kb.hurt_anim_played && kb.hurt_anim_delay_ms > 0.f) {
+            kb.hurt_anim_delay_ms -= elapsed_ms;
+            if (kb.hurt_anim_delay_ms <= 0.f) {
+                kb.hurt_anim_played = true;
+                // Play hurt animation for boars
+                if (registry.enemies.has(e)) {
+                    Enemy& edata = registry.enemies.get(e);
+                    if (edata.etype == EnemyType::BOAR && registry.spriteSheets.has(e)) {
+                        SpriteSheet& ss = registry.spriteSheets.get(e);
+                        registry.renderRequests.get(e).used_texture = TEXTURE_ASSET_ID::BOAR_HURT;
+                        ss.total_rows = 4;
+                        ss.total_cols = 4;
+                        ss.frame_count = 4;
+                        ss.frame_time_ms = 75.f;
+                        ss.loop = false;
+                        ss.is_finished = false;
+                        ss.col = 0;
+                        ss.elapsed_time_ms = 0.f;
+                        ss.row = edata.facing_row;
+                    }
+                }
+            }
+        }
+        
+        kb.duration_ms -= elapsed_ms;
+        
+        if (kb.duration_ms <= 0.f) {
+            if (kb.stun_duration_ms > 0.f) {
+                kb.stun_duration_ms -= elapsed_ms;
+                if (registry.motions.has(e)) {
+                    registry.motions.get(e).velocity = {0.f, 0.f};
+                }
+                if (kb.stun_duration_ms <= 0.f) {
+                    knockback_done.push_back(e);
+                }
+            } else {
+                knockback_done.push_back(e);
+            }
+        }
     }
     for (Entity e : knockback_done) {
-        if (registry.motions.has(e))
+        if (registry.motions.has(e)) {
             registry.motions.get(e).velocity = {0.f, 0.f};
+            if (registry.aiStates.has(e)) {
+                registry.aiStates.get(e).target_velocity = {0.f, 0.f};
+            }
+        }
         registry.knockbacks.remove(e);
     }
 
     std::vector<Entity> inv_done;
     for (uint i = 0; i < registry.hitInvincibilities.components.size(); ++i) {
-        registry.hitInvincibilities.components[i].duration_ms -= elapsed_ms;
-        if (registry.hitInvincibilities.components[i].duration_ms <= 0.f)
+        HitInvincibility& inv = registry.hitInvincibilities.components[i];
+        inv.duration_ms -= elapsed_ms;
+        
+        inv.flicker_timer_ms += elapsed_ms;
+        if (inv.flicker_timer_ms >= 50.f) {
+            inv.flicker_timer_ms -= 50.f;
+            inv.flicker_visible = !inv.flicker_visible;
+        }
+        
+        if (inv.duration_ms <= 0.f)
             inv_done.push_back(registry.hitInvincibilities.entities[i]);
     }
     for (Entity e : inv_done)

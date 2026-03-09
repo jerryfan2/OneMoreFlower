@@ -49,6 +49,10 @@ public:
   // should the game be over ?
   bool is_over() const;
 
+  // Hitstop functions for hit impact feel
+  void triggerHitstop(float duration_ms);
+  bool isHitstopActive() const { return hitstop_timer_ms > 0.f; }
+
 private:
   float mouse_pos_x = 0.0f;
   float mouse_pos_y = 0.0f;
@@ -112,6 +116,9 @@ private:
   CombatSystem combat_system;
   ProgressionSystem progression_system;
   PickupSystem pickup_system;
+
+  // Hitstop (global freeze) for hit impact feel
+  float hitstop_timer_ms = 0.f;
 
   bool tutorial_has_moved = false;
   bool tutorial_has_attacked = false;

@@ -89,21 +89,72 @@ static int direction_row(vec2 vel) {
 static void set_boar_idle_anim(Entity entity) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
+    // Don't override if non-looping animation is still playing
+    if (!ss.loop && !ss.is_finished) return;
+    // Reset if previous animation was non-looping and finished
+    if (!ss.loop && ss.is_finished) {
+        ss.is_finished = false;
+        ss.col = 0;
+    }
     registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_IDLE;
     ss.total_rows = 4;
     ss.total_cols = 4;
     ss.frame_count = 4;
     ss.frame_time_ms = 150.f;
+    ss.loop = true;
 }
 
 static void set_boar_run_anim(Entity entity, vec2 vel) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
+    if (!ss.loop && !ss.is_finished) return;
+    if (!ss.loop && !ss.is_finished) return;
+    // Reset if previous animation was non-looping and finished
+    if (!ss.loop && ss.is_finished) {
+        ss.is_finished = false;
+        ss.col = 0;
+    }
     registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_RUN;
     ss.total_rows = 4;
     ss.total_cols = 5;
     ss.frame_count = 5;
     ss.frame_time_ms = 80.f;
+    ss.loop = true;
+    int row = direction_row(vel);
+    ss.row = row;
+    if (registry.enemies.has(entity)) {
+        registry.enemies.get(entity).facing_row = row;
+    }
+}
+
+static void set_boar_hurt_anim(Entity entity) {
+    if (!registry.spriteSheets.has(entity)) return;
+    SpriteSheet& ss = registry.spriteSheets.get(entity);
+    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_HURT;
+    ss.total_rows = 4;
+    ss.total_cols = 4;
+    ss.frame_count = 4;
+    ss.frame_time_ms = 100.f;
+    ss.loop = false;
+    // Keep the current facing direction
+    if (registry.enemies.has(entity)) {
+        ss.row = registry.enemies.get(entity).facing_row;
+    }
+}
+
+static void set_boar_walk_anim(Entity entity, vec2 vel) {
+    if (!registry.spriteSheets.has(entity)) return;
+    SpriteSheet& ss = registry.spriteSheets.get(entity);
+    if (!ss.loop && ss.is_finished) {
+        ss.is_finished = false;
+        ss.col = 0;
+    }
+    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_WALK;
+    ss.total_rows = 4;
+    ss.total_cols = 6;
+    ss.frame_count = 6;
+    ss.frame_time_ms = 120.f;
+    ss.loop = true;
     int row = direction_row(vel);
     ss.row = row;
     if (registry.enemies.has(entity)) {
@@ -112,15 +163,14 @@ static void set_boar_run_anim(Entity entity, vec2 vel) {
 }
 
 static void set_boar_wander_anim(Entity entity) {
+    if (!registry.aiStates.has(entity)) return;
+    AIState& ai = registry.aiStates.get(entity);
     Motion& motion = registry.motions.get(entity);
-    if (glm::length(motion.velocity) > 0.5f) {
-        set_boar_run_anim(entity, motion.velocity);
-        if (registry.spriteSheets.has(entity)) {
-            registry.spriteSheets.get(entity).frame_time_ms = 140.f;
-        }
+    if (glm::length(ai.target_velocity) > 0.5f) {
+        set_boar_walk_anim(entity, motion.velocity);
     }
     else {
-        motion.velocity = { 0.f, 0.f };
+        ai.target_velocity = { 0.f, 0.f };
         set_boar_idle_anim(entity);
     }
 }
@@ -141,15 +191,16 @@ static void set_hare_run(Entity entity, vec2 vel) {
 }
 
 static void set_beeline(Entity entity, vec2 target_pos) {
-    if (!registry.motions.has(entity) || !registry.enemies.has(entity)) return;
+    if (!registry.motions.has(entity) || !registry.enemies.has(entity) || !registry.aiStates.has(entity)) return;
 	Enemy& enemy = registry.enemies.get(entity);
 	Motion& motion = registry.motions.get(entity);
+	AIState& ai = registry.aiStates.get(entity);
 	vec2 to_target = target_pos - motion.position;
 	float dist = glm::length(to_target);
 	if (dist > 0.f) {
-        motion.velocity = (to_target / dist) * enemy.move_speed;
+        ai.target_velocity = (to_target / dist) * enemy.move_speed;
     } else {
-        motion.velocity = {0.f, 0.f};
+        ai.target_velocity = {0.f, 0.f};
     }
 }
 
@@ -160,7 +211,7 @@ static void follow_tile_path(Entity entity) {
     Enemy& enemy = registry.enemies.get(entity);
 
     if (ai.path_tiles.empty()) {
-        motion.velocity = { 0.f, 0.f };
+        ai.target_velocity = { 0.f, 0.f };
         return;
     }
 
@@ -176,10 +227,10 @@ static void follow_tile_path(Entity entity) {
         }
     }
     if (d_way > 0.f) {
-        motion.velocity = (to_waypoint / d_way) * enemy.move_speed;
+        ai.target_velocity = (to_waypoint / d_way) * enemy.move_speed;
     }
     else {
-        motion.velocity = { 0.f, 0.f };
+        ai.target_velocity = {0.f, 0.f};
     }
 }
 
@@ -204,7 +255,7 @@ static void enemy_wander(Entity entity, float elapsed_ms) {
             ai.wander_timer_ms = 1000.f + (float)(std::rand() % 1000);
         }
     }
-    motion.velocity = ai.wander_target;
+    ai.target_velocity = ai.wander_target;
 }
 
 static bool in_range(Motion& m1, Motion& m2, float range) {
@@ -300,8 +351,9 @@ namespace {
             });
 
         auto set_stay_still = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
-            Motion& motion = registry.motions.get(entity);
-            motion.velocity = { 0.f, 0.f };
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
+            }
 			set_boar_idle_anim(entity);
 			});
 
@@ -394,8 +446,9 @@ namespace {
 			});
 
         auto set_stay_still = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
-            Motion& motion = registry.motions.get(entity);
-            motion.velocity = { 0.f, 0.f };
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
+            }
 			});
 
         auto wander = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
@@ -467,6 +520,9 @@ namespace {
 
             if (ability.current_phase == AbilityPhase::WINDUP) {
 				motion.velocity = { 0.f, 0.f };
+                if (registry.aiStates.has(entity)) {
+                    registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
+                }
                 set_boar_idle_anim(entity);
 				// TODO: add windup telegraph, maybe separate animation for both stomp and charge
 			}
@@ -476,12 +532,19 @@ namespace {
                 else if (ability.current_type == AbilityType::CHARGE) {
                     Entity player = registry.players.entities[0];
                     const Motion& player_motion = registry.motions.get(player);
-                    motion.velocity = ability.direction * ability.charge_speed;
+                    vec2 charge_vel = ability.direction * ability.charge_speed;
+                    motion.velocity = charge_vel;
+                    if (registry.aiStates.has(entity)) {
+                        registry.aiStates.get(entity).target_velocity = charge_vel;
+                    }
                     set_boar_run_anim(entity, motion.velocity);
                 }
 			}
             else if (ability.current_phase == AbilityPhase::RECOVERY) {
 				motion.velocity = { 0.f, 0.f };
+                if (registry.aiStates.has(entity)) {
+                    registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
+                }
                 set_boar_idle_anim(entity);
             }
             });
@@ -665,6 +728,25 @@ void AISystem::step(float elapsed_ms) {
 		auto it = decision_trees.find((int)enemy.etype);
 		if (it != decision_trees.end()) {
             it->second->process(entity, elapsed_ms);
+        }
+        
+        // Accelerate towards target velocity
+        if (registry.aiStates.has(entity) && registry.motions.has(entity)) {
+            AIState& ai = registry.aiStates.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            
+            vec2 velocity_diff = ai.target_velocity - motion.velocity;
+            float diff_len = glm::length(velocity_diff);
+            
+            if (diff_len > 0.01f) {
+                float max_delta = enemy.acceleration * (elapsed_ms / 1000.f);
+                if (diff_len <= max_delta) {
+                    motion.velocity = ai.target_velocity;
+                } else {
+                    // Accelerate toward target
+                    motion.velocity += (velocity_diff / diff_len) * max_delta;
+                }
+            }
         }
 
         if (registry.aiStates.has(entity) && registry.motions.has(entity)) {

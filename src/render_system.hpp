@@ -61,6 +61,15 @@ public:
   bool camera_initialized = false;
   double last_frame_time = 0.0;
 
+  // Screen shake state
+  float shake_duration_ms = 0.f;
+  float shake_intensity = 0.f;
+  float shake_frequency = 50.f;
+  float shake_timer_ms = 0.f;
+
+  void startScreenShake(float duration_ms, float intensity, float frequency);
+  vec2 getShakeOffset() const;
+
   // Initialize the window
   bool init(GLFWwindow *window);
   void updateCamera(vec2 target, float zoom);
@@ -130,11 +139,14 @@ public:
   void loadEnemyTextures();
   void loadPortalTexture();
   void loadLootTextures();
+  void loadPlayerShadowTexture();
+  void loadSwordTextures();
   GLuint loadTextureFromFile(const std::string &path);
 
 private:
   // Internal drawing functions for each entity type
   void drawTexturedMesh(Entity entity, const mat3 &projection);
+  void drawPlayerShadow(Entity player_entity, const mat3 &projection);
   void drawHitboxOverlay(Entity entity, const mat3 &projection);
   void drawTriggerRadius(Entity entity, const mat3 &projection);
   void drawMapCollisionOverlay(const mat3 &projection);

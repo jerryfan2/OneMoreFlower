@@ -112,6 +112,9 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
   renderer = renderer_arg;
   debugging.in_debug_mode = false;
 
+  // Initialize combat system with references to world and render systems
+  combat_system.init(this, renderer);
+
   level_manager.init();
   init_sounds();
 
@@ -120,7 +123,7 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 
 void WorldSystem::init_sounds() {
   audioSystem.loadMusic("background_music", "Debussy. Preludios. Libro I. Preludio nº 12 Minstrels [HX065QRAtPM].wav");
-  audioSystem.playMusic("background_music", -1);
+  // audioSystem.playMusic("background_music", -1); // Disabled for now
 
   audioSystem.loadSound("swordslash", "swordslash.wav");
   audioSystem.loadSound("pigsqueal", "pigsqueal.wav");
@@ -204,6 +207,22 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   glfwSetWindowTitle(window,
                      "Playing: WASD move, mouse aims, U upgrades");
 
+  // Update hitstop timer (counts down even during hitstop)
+  if (hitstop_timer_ms > 0.f) {
+    hitstop_timer_ms -= elapsed_ms_since_last_update;
+    if (hitstop_timer_ms < 0.f) hitstop_timer_ms = 0.f;
+  }
+
+  // Update screen shake timer in renderer
+  if (renderer->shake_duration_ms > 0.f) {
+    renderer->shake_timer_ms += elapsed_ms_since_last_update;
+    renderer->shake_duration_ms -= elapsed_ms_since_last_update;
+    if (renderer->shake_duration_ms < 0.f) {
+      renderer->shake_duration_ms = 0.f;
+      renderer->shake_timer_ms = 0.f;
+    }
+  }
+
   play_time_ms += elapsed_ms_since_last_update;
 
   if (level_manager.current_level().is_tutorial && tutorial_welcome_ms > 0.f) {
@@ -259,35 +278,237 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 }
 
 void WorldSystem::update_player_state(float elapsed_ms) {
-  (void)elapsed_ms;
-  if (registry.players.has(player_entity)) {
-    Player &player = registry.players.get(player_entity);
+  if (!registry.players.has(player_entity)) return;
+  
+  Player &player = registry.players.get(player_entity);
 
-    if (player.is_dying) {
-      if (registry.spriteSheets.has(player_entity)) {
-        SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-        if (ss.is_finished) {
-          show_end_screen();
-        }
-      }
-      return;
-    }
-
-    if (player.is_attacking && registry.spriteSheets.has(player_entity)) {
+  if (player.is_dying) {
+    if (registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished) {
-        player.is_attacking = false;
-        ss.loop = true;
-        ss.is_finished = false;
-        ss.total_rows = 4;
-        ss.total_cols = 6;
-        ss.frame_count = 6;
-        ss.col = 0;
-        registry.renderRequests.get(player_entity).used_texture =
-            TEXTURE_ASSET_ID::PLAYER_WALK;
-        update_player_movement();
+        show_end_screen();
       }
     }
+    return;
+  }
+
+  // Handle sword attack animation phases
+  if (registry.swordAttacks.has(player_entity)) {
+    SwordAttack &attack = registry.swordAttacks.get(player_entity);
+    attack.phase_timer_ms += elapsed_ms;
+
+    switch (attack.phase) {
+      case AttackPhase::WINDUP: {
+        // During windup, freeze the player animation (don't advance frames)
+        if (registry.spriteSheets.has(player_entity)) {
+          SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+          ss.elapsed_time_ms = 0.f;
+        }
+        
+        // Lunge toward mouse at 90 px/s
+        if (registry.motions.has(player_entity)) {
+          Motion &pm = registry.motions.get(player_entity);
+          pm.velocity = attack.aim_dir * 90.f;
+        }
+        
+        if (attack.phase_timer_ms >= SwordAttack::WINDUP_DURATION_MS) {
+          // === HIT MOMENT ===
+          attack.phase = AttackPhase::HOLD;
+          attack.phase_timer_ms = 0.f;
+          
+          // Stop movement
+          if (registry.motions.has(player_entity)) {
+            registry.motions.get(player_entity).velocity = {0.f, 0.f};
+          }
+          
+          // Lock player to frame 2 (col 1 in 0-indexed)
+          if (registry.spriteSheets.has(player_entity)) {
+            SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+            ss.col = 1;
+            ss.elapsed_time_ms = 0.f;
+          }
+          
+          // Trigger damage
+          combat_system.on_attack(player_entity, attack.aim_dir);
+          
+          // Spawn sword and slice
+          if (registry.motions.has(player_entity)) {
+            Motion &pm = registry.motions.get(player_entity);
+            
+            // === SWORD ===
+            // Perpendicular direction: +90 or -90 degrees based on combo
+            // comboCount % 2 == 0 -> rotate attack direction by +90 degrees
+            // comboCount % 2 == 1 -> rotate attack direction by -90 degrees
+            vec2 perp;
+            if (player.combo_count % 2 == 0) {
+              perp = {-attack.aim_dir.y, attack.aim_dir.x};   // +90 degrees
+            } else {
+              perp = {attack.aim_dir.y, -attack.aim_dir.x};   // -90 degrees
+            }
+            
+            vec2 sword_pos = pm.position + perp * 8.5f;
+            
+            // Sword rotation: blade points along perpendicular (spec: atan2(perp.y, perp.x))
+            float sword_angle_deg = std::atan2(perp.y, perp.x) * 180.f / (float)M_PI;
+            
+            Entity sword = Entity();
+            registry.motions.emplace(sword);
+            Motion &sm = registry.motions.get(sword);
+            sm.position = sword_pos;
+            sm.angle = sword_angle_deg;
+            sm.scale = {15.f, 6.f};  // sword.png is 15x6 (horizontal blade)
+            
+            registry.renderRequests.emplace(sword);
+            RenderRequest &srr = registry.renderRequests.get(sword);
+            srr.used_texture = TEXTURE_ASSET_ID::SWORD;
+            srr.used_effect = EFFECT_ASSET_ID::TEXTURED;
+            srr.used_geometry = GEOMETRY_BUFFER_ID::SPRITE;
+            
+            attack.sword_entity = sword;
+            
+            // === SLICE ===
+            vec2 slice_pos = pm.position + attack.aim_dir * 3.f;
+            float slice_angle_deg = std::atan2(attack.aim_dir.y, attack.aim_dir.x) * 180.f / (float)M_PI;
+            
+            Entity slice = Entity();
+            registry.motions.emplace(slice);
+            Motion &slm = registry.motions.get(slice);
+            slm.position = slice_pos;
+            slm.angle = slice_angle_deg;
+            slm.scale = {18.f, 30.f};
+            
+            registry.renderRequests.emplace(slice);
+            RenderRequest &slrr = registry.renderRequests.get(slice);
+            slrr.used_texture = TEXTURE_ASSET_ID::SLICE_ANIM;
+            slrr.used_effect = EFFECT_ASSET_ID::TEXTURED;
+            slrr.used_geometry = GEOMETRY_BUFFER_ID::SPRITE;
+            
+            // 2-frame animation at 0.06s per frame
+            registry.spriteSheets.emplace(slice);
+            SpriteSheet &slss = registry.spriteSheets.get(slice);
+            slss.total_rows = 1;
+            slss.total_cols = 2;
+            slss.row = 0;
+            slss.col = 0;
+            slss.frame_count = 2;
+            slss.frame_time_ms = 60.f;
+            slss.loop = false;
+            slss.is_finished = false;
+            // Alternate arc direction via UV flip (clockwise <-> counter-clockwise)
+            slss.flip_y = (player.combo_count % 2 == 0);
+            
+            SliceEffect &se = registry.sliceEffects.emplace(slice);
+            se.timer_ms = 0.f;
+            se.total_duration_ms = 120.f;
+            
+            attack.slice_entity = slice;
+          }
+        }
+        break;
+      }
+      
+      case AttackPhase::HOLD: {
+        // Keep player frozen on frame 2, velocity = 0 (unless in knockback/recoil)
+        if (registry.spriteSheets.has(player_entity)) {
+          SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+          ss.col = 1;
+          ss.elapsed_time_ms = 0.f;
+        }
+        // Only zero velocity if NOT in knockback (recoil should continue)
+        if (registry.motions.has(player_entity) && !registry.knockbacks.has(player_entity)) {
+          registry.motions.get(player_entity).velocity = {0.f, 0.f};
+        }
+        
+        // Update sword position to follow player (in case of knockback, etc.)
+        if (attack.sword_entity != Entity() && registry.motions.has(attack.sword_entity) && 
+            registry.motions.has(player_entity)) {
+          Motion &pm = registry.motions.get(player_entity);
+          Motion &sm = registry.motions.get(attack.sword_entity);
+          vec2 perp;
+          if (player.combo_count % 2 == 0) {
+            perp = {-attack.aim_dir.y, attack.aim_dir.x};
+          } else {
+            perp = {attack.aim_dir.y, -attack.aim_dir.x};
+          }
+          sm.position = pm.position + perp * 10.f;
+        }
+        
+        // Update slice position to follow player
+        if (attack.slice_entity != Entity() && registry.motions.has(attack.slice_entity) &&
+            registry.motions.has(player_entity)) {
+          Motion &pm = registry.motions.get(player_entity);
+          Motion &slm = registry.motions.get(attack.slice_entity);
+          slm.position = pm.position + attack.aim_dir * 8.5f;
+        }
+        
+        if (attack.phase_timer_ms >= SwordAttack::HOLD_DURATION_MS) {
+          attack.phase = AttackPhase::DONE;
+        }
+        break;
+      }
+      
+      case AttackPhase::DONE: {
+        // Cleanup sword and slice entities
+        if (attack.sword_entity != Entity()) {
+          registry.remove_all_components_of(attack.sword_entity);
+        }
+        if (attack.slice_entity != Entity()) {
+          registry.remove_all_components_of(attack.slice_entity);
+        }
+        
+        // Remove attack component and reset player state
+        registry.swordAttacks.remove(player_entity);
+        player.is_attacking = false;
+        player.combo_count++;
+        
+        if (registry.spriteSheets.has(player_entity)) {
+          SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+          ss.loop = true;
+          ss.is_finished = false;
+          ss.total_rows = 2;
+          ss.total_cols = 3;
+          ss.frame_count = 3;
+          ss.frame_time_ms = 140.f;
+          ss.col = 0;
+        }
+        update_player_movement();
+        return;
+      }
+      
+      case AttackPhase::HIT: {
+        // Unused - we go directly from WINDUP to HOLD
+        attack.phase = AttackPhase::HOLD;
+        break;
+      }
+    }
+  }
+  // Legacy fallback: check if attacking without SwordAttack component
+  else if (player.is_attacking && registry.spriteSheets.has(player_entity)) {
+    SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+    if (ss.is_finished) {
+      player.is_attacking = false;
+      ss.loop = true;
+      ss.is_finished = false;
+      ss.total_rows = 2;
+      ss.total_cols = 3;
+      ss.frame_count = 3;
+      ss.frame_time_ms = 140.f;
+      ss.col = 0;
+      update_player_movement();
+    }
+  }
+  
+  // Update slice effects (remove when finished)
+  std::vector<Entity> slices_to_remove;
+  for (Entity e : registry.sliceEffects.entities) {
+    SliceEffect &se = registry.sliceEffects.get(e);
+    se.timer_ms += elapsed_ms;
+    if (se.timer_ms >= se.total_duration_ms) {
+      slices_to_remove.push_back(e);
+    }
+  }
+  for (Entity e : slices_to_remove) {
+    registry.remove_all_components_of(e);
   }
 }
 
@@ -587,6 +808,8 @@ void WorldSystem::load_current_map() {
   renderer->loadEnemyTextures();
   renderer->loadPortalTexture();
   renderer->loadLootTextures();
+  renderer->loadPlayerShadowTexture();
+  renderer->loadSwordTextures();
 
   const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
   for (const auto &zone : spawn_zones) {
@@ -608,6 +831,10 @@ void WorldSystem::update_player_movement() {
     return;
   }
 
+  if (player.is_attacking) {
+    return;
+  }
+
   if (registry.knockbacks.has(player_entity)) {
     return;
   }
@@ -625,17 +852,21 @@ void WorldSystem::update_player_movement() {
 
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-      if (abs(x_dir) > abs(y_dir)) {
-        if (x_dir > 0)
-          ss.row = 2;
-        else
-          ss.row = 1;
+      
+      if (abs(x_dir) > 0.01f) {
+        player.facing_left = (x_dir < 0);
+      }
+      
+      if (y_dir < 0) {
+        ss.row = 1;
+        ss.frame_count = 2;
       } else {
-        if (y_dir > 0)
-          ss.row = 0;
-        else
-          ss.row = 3;
-      }      player.facing_row = ss.row;      ss.frame_count = 6;
+        ss.row = 0;
+        ss.frame_count = 3;
+      }
+      
+      ss.flip_x = player.facing_left;
+      player.facing_row = ss.row;
     }
 
     float speed_mult = progression_system.get_speed_multiplier(player_entity);
@@ -685,6 +916,10 @@ void WorldSystem::handle_collisions() {
 
 bool WorldSystem::is_over() const {
   return bool(glfwWindowShouldClose(window));
+}
+
+void WorldSystem::triggerHitstop(float duration_ms) {
+  hitstop_timer_ms = std::max(hitstop_timer_ms, duration_ms);
 }
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
@@ -879,15 +1114,14 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       if (level_manager.current_level().is_tutorial)
         tutorial_has_attacked = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-      ss.total_rows = 4;
-      ss.total_cols = 8;
-      ss.frame_count = 8;
+      ss.total_rows = 2;
+      ss.total_cols = 3;
+      ss.frame_count = 3;
       ss.col = 0;
       ss.loop = false;
       ss.is_finished = false;
       ss.frame_time_ms = 60.f;
-      registry.renderRequests.get(player_entity).used_texture =
-          TEXTURE_ASSET_ID::PLAYER_ATTACK;
+      // Stay on walk sheet - no texture swap
 
 	  Motion& player_motion = registry.motions.get(player_entity);
 
@@ -896,13 +1130,26 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       float len = glm::length(aim);
       if (len > 0.01f) aim /= len;
 
-      if (std::abs(aim.x) > std::abs(aim.y))
-        ss.row = aim.x > 0.f ? 2 : 1;
-      else
-        ss.row = aim.y > 0.f ? 0 : 3;
+      // Determine facing direction based on attack quadrant
+      // Row 0 = down-facing, Row 1 = up-facing
+      // flip_x = true when attacking left
+      if (aim.y >= 0) {
+        ss.row = 0;  // down-facing (attacking downward)
+      } else {
+        ss.row = 1;
+      }
+      ss.flip_x = (aim.x < 0.f);
       player.facing_row = ss.row;
+      player.facing_left = ss.flip_x;
+      player.attack_aim_dir = aim;
 
-      combat_system.on_attack(player_entity, aim);
+      // Create sword attack component for animation phases
+      SwordAttack& attack = registry.swordAttacks.emplace(player_entity);
+      attack.phase = AttackPhase::WINDUP;
+      attack.phase_timer_ms = 0.f;
+      attack.aim_dir = aim;
+      attack.hit_triggered = false;
+
       audioSystem.playSound("swordslash");
     }
   }

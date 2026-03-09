@@ -12,11 +12,44 @@ struct Player {
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
+  bool facing_left = false;  // tracks horizontal facing direction
   vec2 attack_aim_dir = {1.f, 0.f};
+  int combo_count = 0; // alternates slice direction each attack
+  struct ActiveEffect {
+    enum class Type { STRENGTH, SPEED, HP_REGEN };
+    Type type = Type::STRENGTH;
+    float remaining_ms = 0.f;
+    float tick_ms = 0.f; // used by periodic effects such as HP regen
+  };
+  std::vector<ActiveEffect> active_effects;
   int strength_points = 0;
   int defense_points = 0;
   int speed_points = 0;
   int max_hp_points = 0;
+};
+
+enum class AttackPhase { WINDUP, HIT, HOLD, DONE };
+
+struct SwordAttack {
+  AttackPhase phase = AttackPhase::WINDUP;
+  float phase_timer_ms = 0.f;
+  vec2 aim_dir = {1.f, 0.f};
+  bool hit_triggered = false;
+  Entity sword_entity = {};
+  Entity slice_entity = {};
+  
+  static constexpr float WINDUP_DURATION_MS = 75.f;
+  static constexpr float HOLD_DURATION_MS = 250.f;
+  static constexpr float SLICE_DURATION_MS = 120.f;
+  static constexpr float SWORD_OFFSET_PERPENDICULAR = 12.f;
+  static constexpr float SLICE_OFFSET_FORWARD = 11.f;
+};
+
+struct SliceEffect {
+  float timer_ms = 0.f;
+  float total_duration_ms = 120.f;
+  int frame_count = 2;
+  bool flip_y = false; // alternates based on combo count
 };
 
 struct Weapon {
@@ -50,6 +83,7 @@ struct Enemy {
   float current_attack_cooldown_ms = 0.f;
   float detection_radius = BOAR_AGGRO_RADIUS;
   std::vector<EnemyDropEntry> drop_table;
+  float acceleration = 400.f;
   float hp_bar_visible_ms = 0.f;
 };
 
@@ -198,15 +232,26 @@ enum class TEXTURE_ASSET_ID {
   BOAR_WALK = PLAYER_DEATH + 1,
   BOAR_IDLE = BOAR_WALK + 1,
   BOAR_RUN = BOAR_IDLE + 1,
-  BOAR_DEATH = BOAR_RUN + 1,
+  BOAR_HURT = BOAR_RUN + 1,
+  BOAR_DEATH = BOAR_HURT + 1,
   BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
   HARE_RUN = BOAR_DEATH_SHADOW + 1,
   HARE_DEATH = HARE_RUN + 1,
   PORTAL = HARE_DEATH + 1,
-  LOOT_BOAR = PORTAL + 1,
+  LOOT_STRENGTH = PORTAL + 1,
+  LOOT_SPEED = LOOT_STRENGTH + 1,
+  LOOT_HP_REGEN = LOOT_SPEED + 1,
+  LOOT_BOAR = LOOT_HP_REGEN + 1,
   LOOT_HARE = LOOT_BOAR + 1,
   LOOT_MAMA_BOAR = LOOT_HARE + 1,
-  TEXTURE_COUNT = LOOT_MAMA_BOAR + 1
+  PLAYER_SHADOW = LOOT_MAMA_BOAR + 1,
+  SWORD = PLAYER_SHADOW + 1,
+  SLICE_ANIM = SWORD + 1,
+  BLOB1 = SLICE_ANIM + 1,
+  BLOB2 = BLOB1 + 1,
+  BLOB3 = BLOB2 + 1,
+  BLOB4 = BLOB3 + 1,
+  TEXTURE_COUNT = BLOB4 + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -245,16 +290,21 @@ struct Animation {
 };
 
 struct HitFlash {
-  float duration_ms = 150.f;
+  float duration_ms = 175.f;
 };
 
 struct Knockback {
   float duration_ms = 300.f;
   vec2 velocity = {0.f, 0.f};
+  float stun_duration_ms = 0.f;
+  float hurt_anim_delay_ms = 0.f;
+  bool hurt_anim_played = false;
 };
 
 struct HitInvincibility {
   float duration_ms = 500.f;
+  float flicker_timer_ms = 0.f;
+  bool flicker_visible = true;
 };
 
 struct WeaponHitbox {
@@ -280,6 +330,8 @@ struct AIState {
   float stuck_check_timer_ms = 350.f;
   bool force_pathfinding = false;
   float hare_timer_ms = 0.f;
+  
+  vec2 target_velocity = {0.f, 0.f};
 };
 
 struct SpriteSheet {
@@ -292,12 +344,16 @@ struct SpriteSheet {
   float elapsed_time_ms = 0.f;
   bool loop = true;
   bool is_finished = false;
+  bool flip_x = false;
+  bool flip_y = false;
 };
 
 struct Particle {
   float life_ms = 0.f;
   float max_life_ms = 0.f;
   vec3 color = {1.f, 1.f, 1.f};
+  vec2 initial_scale = {1.f, 1.f};
+  int blob_texture_index = -1;
 };
 
 struct DamageIndicator {

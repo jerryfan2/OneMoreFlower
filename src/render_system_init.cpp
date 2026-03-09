@@ -498,7 +498,7 @@ void RenderSystem::loadTilesetTextures() {
 
 void RenderSystem::loadPlayerTexture() {
   std::string player_idle_path = assets_path("textures/sprites/player/PNG/Unarmed/Without_shadow/Unarmed_Idle_without_shadow.png");
-  std::string player_walk_path = assets_path("textures/sprites/player/PNG/Sword/With_shadow/Sword_Walk_with_shadow.png");
+  std::string player_walk_path = assets_path("textures/sprites/player/player_walk_combined.png");
   std::string player_attack_path = assets_path("textures/sprites/player/PNG/Sword/With_shadow/Sword_attack_with_shadow.png");
   std::string player_death_path = assets_path("textures/sprites/player/PNG/Unarmed/Without_shadow/Unarmed_Death_without_shadow.png");
   
@@ -535,10 +535,11 @@ void RenderSystem::loadPlayerTexture() {
 }
 
 void RenderSystem::loadEnemyTextures() {
-  std::string boar_walk_path = assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Walk.png");
-  std::string boar_idle_path = assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Idle.png");
-  std::string boar_run_path  = assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Run.png");
-  std::string boar_death_path = assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Death.png");
+  std::string boar_walk_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Walk_with_shadow.png");
+  std::string boar_idle_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Idle_with_shadow.png");
+  std::string boar_run_path  = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Run_with_shadow.png");
+  std::string boar_hurt_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Hurt_with_shadow.png");
+  std::string boar_death_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Death_with_shadow.png");
   std::string hare_run_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Hare/Hare_Run_with_shadow.png");
   std::string hare_death_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Hare/Hare_Death_with_shadow.png");
 
@@ -573,6 +574,7 @@ void RenderSystem::loadEnemyTextures() {
 
   load_to_id(boar_idle_path, TEXTURE_ASSET_ID::BOAR_IDLE);
   load_to_id(boar_run_path,  TEXTURE_ASSET_ID::BOAR_RUN);
+  load_to_id(boar_hurt_path, TEXTURE_ASSET_ID::BOAR_HURT);
   load_to_id(boar_death_path, TEXTURE_ASSET_ID::BOAR_DEATH);
   load_to_id(boar_death_shadow_path, TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW);
   load_to_id(hare_run_path, TEXTURE_ASSET_ID::HARE_RUN);
@@ -648,4 +650,69 @@ void RenderSystem::loadLootTextures() {
   load_to_id(strength_path, TEXTURE_ASSET_ID::LOOT_BOAR);
   load_to_id(speed_path, TEXTURE_ASSET_ID::LOOT_HARE);
   load_to_id(hp_regen_path, TEXTURE_ASSET_ID::LOOT_MAMA_BOAR);
+}
+
+void RenderSystem::loadPlayerShadowTexture() {
+  std::string shadow_path = assets_path("textures/sprites/misc/playerShadow.png");
+  
+  stbi_set_flip_vertically_on_load(false);
+  
+  int width, height, channels;
+  unsigned char *data = stbi_load(shadow_path.c_str(), &width, &height, &channels, 4);
+  if (!data) {
+    std::cerr << "failed to load player shadow texture: " << shadow_path << std::endl;
+    return;
+  }
+  
+  GLuint &tex_id = texture_gl_handles[(int)TEXTURE_ASSET_ID::PLAYER_SHADOW];
+  glBindTexture(GL_TEXTURE_2D, tex_id);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+  
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  
+  texture_dimensions[(int)TEXTURE_ASSET_ID::PLAYER_SHADOW] = {width, height};
+  stbi_image_free(data);
+  gl_has_errors();
+  std::cout << "loaded player shadow texture: " << shadow_path << " (" << width << "x" << height << ")" << std::endl;
+}
+
+void RenderSystem::loadSwordTextures() {
+  stbi_set_flip_vertically_on_load(false);
+
+  auto load_to_id = [&](const std::string &path, TEXTURE_ASSET_ID id) {
+    int width, height, channels;
+    unsigned char *data = stbi_load(path.c_str(), &width, &height, &channels, 4);
+    if (!data) {
+      std::cerr << "failed to load sword/slice texture: " << path << std::endl;
+      return;
+    }
+
+    GLuint &tex_id = texture_gl_handles[(int)id];
+    glBindTexture(GL_TEXTURE_2D, tex_id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, data);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    texture_dimensions[(int)id] = {width, height};
+    stbi_image_free(data);
+    gl_has_errors();
+    std::cout << "loaded sword texture: " << path << " (" << width << "x"
+              << height << ")" << std::endl;
+  };
+
+  load_to_id(assets_path("textures/sprites/misc/sword.png"), TEXTURE_ASSET_ID::SWORD);
+  load_to_id(assets_path("textures/sprites/misc/sliceAnim.png"), TEXTURE_ASSET_ID::SLICE_ANIM);
+  
+  // Load blob textures for hit particles
+  load_to_id(assets_path("textures/sprites/misc/blob1.png"), TEXTURE_ASSET_ID::BLOB1);
+  load_to_id(assets_path("textures/sprites/misc/blob2.png"), TEXTURE_ASSET_ID::BLOB2);
+  load_to_id(assets_path("textures/sprites/misc/blob3.png"), TEXTURE_ASSET_ID::BLOB3);
+  load_to_id(assets_path("textures/sprites/misc/blob4.png"), TEXTURE_ASSET_ID::BLOB4);
 }
