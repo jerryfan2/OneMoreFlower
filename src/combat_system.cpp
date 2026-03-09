@@ -21,6 +21,20 @@ bool entities_collided_this_frame(Entity a, Entity b) {
     return false;
 }
 
+void create_damage_indicator(vec2 position, int amount, vec3 color) {
+    Entity indicator = Entity();
+    Motion &motion = registry.motions.emplace(indicator);
+    motion.position = position;
+    motion.velocity = {0.f, 0.f};
+    motion.scale = {1.f, 1.f};
+
+    DamageIndicator &di = registry.damageIndicators.emplace(indicator);
+    di.amount = amount;
+    di.life_ms = 700.f;
+    di.max_life_ms = 700.f;
+    di.color = color;
+}
+
 }
 
 void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
@@ -58,6 +72,10 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
 
         Enemy& edata = registry.enemies.get(enemy);
         edata.current_hp -= damage;
+        edata.hp_bar_visible_ms = 1500.f;
+        create_damage_indicator(registry.motions.get(enemy).position +
+                                    vec2{0.f, -10.f},
+                                damage, {1.f, 0.95f, 0.8f});
 
         if (edata.etype == EnemyType::BOAR) {
           audioSystem.playSound("pigsqueal");
@@ -165,6 +183,8 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
             const int damage_taken = std::max(
                 1, (int)std::round(edata.damage * progression_system.get_defense_multiplier(player_entity)));
             player.hp = std::max(0, player.hp - damage_taken);
+            create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
+                                    {1.f, 0.55f, 0.55f});
             audioSystem.playSound("playerdamage");
             particle_system.createHitParticles(pm.position);
         }
@@ -257,6 +277,22 @@ void CombatSystem::step(float elapsed_ms) {
     for (Entity e : inv_done)
         registry.hitInvincibilities.remove(e);
 
+    std::vector<Entity> indicator_done;
+    for (uint i = 0; i < registry.damageIndicators.components.size(); ++i) {
+        DamageIndicator &di = registry.damageIndicators.components[i];
+        di.life_ms -= elapsed_ms;
+        Entity e = registry.damageIndicators.entities[i];
+        if (registry.motions.has(e)) {
+            registry.motions.get(e).position.y -= elapsed_ms * 0.03f;
+        }
+        if (di.life_ms <= 0.f) {
+            indicator_done.push_back(e);
+        }
+    }
+    for (Entity e : indicator_done) {
+        registry.remove_all_components_of(e);
+    }
+
     std::vector<Entity> dead_entities;
     for (uint i = 0; i < registry.deathTimers.components.size(); ++i) {
         registry.deathTimers.components[i].counter_ms -= elapsed_ms;
@@ -270,5 +306,7 @@ void CombatSystem::step(float elapsed_ms) {
         Enemy& e = registry.enemies.components[i];
         if (e.current_attack_cooldown_ms > 0.f)
             e.current_attack_cooldown_ms = std::max(0.f, e.current_attack_cooldown_ms - elapsed_ms);
+        if (e.hp_bar_visible_ms > 0.f)
+            e.hp_bar_visible_ms = std::max(0.f, e.hp_bar_visible_ms - elapsed_ms);
     }
 }

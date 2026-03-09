@@ -33,6 +33,7 @@ public:
   ComponentContainer<Weapon> weapons;
   ComponentContainer<CollisionMesh> collisionMeshes;
   ComponentContainer<Particle> particles;
+  ComponentContainer<DamageIndicator> damageIndicators;
   ComponentContainer<Healer> healers;
   ComponentContainer<SpecialAbility> specialAbilities;
 
@@ -61,6 +62,7 @@ public:
     registry_list.push_back(&weapons);
     registry_list.push_back(&collisionMeshes);
     registry_list.push_back(&particles);
+    registry_list.push_back(&damageIndicators);
     registry_list.push_back(&healers);
     registry_list.push_back(&specialAbilities);
   }

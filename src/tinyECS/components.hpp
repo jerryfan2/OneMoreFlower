@@ -50,6 +50,7 @@ struct Enemy {
   float current_attack_cooldown_ms = 0.f;
   float detection_radius = BOAR_AGGRO_RADIUS;
   std::vector<EnemyDropEntry> drop_table;
+  float hp_bar_visible_ms = 0.f;
 };
 
 struct Healer {
@@ -294,6 +295,13 @@ struct SpriteSheet {
 };
 
 struct Particle {
+  float life_ms = 0.f;
+  float max_life_ms = 0.f;
+  vec3 color = {1.f, 1.f, 1.f};
+};
+
+struct DamageIndicator {
+  int amount = 0;
   float life_ms = 0.f;
   float max_life_ms = 0.f;
   vec3 color = {1.f, 1.f, 1.f};

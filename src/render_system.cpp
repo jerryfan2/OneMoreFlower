@@ -667,6 +667,8 @@ void RenderSystem::draw() {
     drawTexturedMesh(entity, projection_2D);
   }
 
+  drawEnemyHealthBars(projection_2D);
+
   if (!hp_bar_draw_calls.empty() || !ui_rect_draw_calls.empty()) {
     mat3 screen_proj = createProjectionMatrix(
         vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
@@ -840,6 +842,56 @@ void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color
 
   glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
   gl_has_errors();
+}
+
+void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
+  const bool has_player = !registry.players.entities.empty() &&
+                          registry.motions.has(registry.players.entities.front());
+  vec2 player_pos = {0.f, 0.f};
+  if (has_player) {
+    player_pos = registry.motions.get(registry.players.entities.front()).position;
+  }
+  constexpr float ENEMY_HP_BAR_RADIUS = 110.f;
+
+  for (Entity enemy_entity : registry.enemies.entities) {
+    if (!registry.motions.has(enemy_entity) || !registry.enemies.has(enemy_entity))
+      continue;
+    if (registry.deathTimers.has(enemy_entity))
+      continue;
+
+    const Enemy &enemy = registry.enemies.get(enemy_entity);
+    if (enemy.max_hp <= 0 || enemy.current_hp <= 0)
+      continue;
+
+    const Motion &motion = registry.motions.get(enemy_entity);
+    const bool near_player =
+        has_player && glm::length(motion.position - player_pos) <= ENEMY_HP_BAR_RADIUS;
+    const bool recently_hit = enemy.hp_bar_visible_ms > 0.f;
+    if (!near_player || !recently_hit) {
+      continue;
+    }
+
+    const float width = std::max(10.f, std::abs(motion.scale.x) * 0.45f);
+    const float height = 2.f;
+    const float x = motion.position.x - width * 0.5f;
+    const float y = motion.position.y - std::abs(motion.scale.y) * 0.62f;
+
+    float ratio = (float)enemy.current_hp / (float)enemy.max_hp;
+    ratio = std::max(0.f, std::min(1.f, ratio));
+    vec3 fill_color = {0.2f, 0.85f, 0.2f};
+    if (ratio < 0.25f) {
+      fill_color = {0.9f, 0.2f, 0.2f};
+    } else if (ratio < 0.75f) {
+      fill_color = {0.95f, 0.85f, 0.2f};
+    }
+
+    drawFilledRect(x - 0.6f, y - 0.6f, width + 1.2f, height + 1.2f, {0.f, 0.f, 0.f},
+                   projection);
+    drawFilledRect(x, y, width, height, {0.25f, 0.2f, 0.2f}, projection);
+    if (ratio > 0.f) {
+      drawFilledRect(x, y, width * ratio, height, fill_color, projection);
+    }
+  }
 }
 
 void RenderSystem::renderText(const std::string &text, float x, float y,

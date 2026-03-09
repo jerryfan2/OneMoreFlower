@@ -948,6 +948,9 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + 1.5f,
        hp_text_scale, {1.f, 1.f, 0.95f}});
+  renderer->text_draw_calls.push_back(
+      {"Stat Points: " + std::to_string(player.unspent_points),
+       hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
 
   {
     std::string lvl_str = level_manager.current_level().is_tutorial ? "TUTORIAL" : "Level: " + std::to_string(current_level_number);
@@ -957,11 +960,6 @@ void WorldSystem::update_hud_text() const {
   }
 
   float status_y = HUD_TEXT_Y + 24.f;
-  renderer->text_draw_calls.push_back(
-      {"LVL " + std::to_string(player.level) + " | Stat Points: " +
-           std::to_string(player.unspent_points),
-       HUD_TEXT_X, status_y, 0.42f, {0.85f, 1.f, 0.85f}});
-  status_y += 20.f;
 
   if (upgrade_feedback_ms > 0.f && !upgrade_feedback.empty()) {
     renderer->text_draw_calls.push_back(
@@ -1042,6 +1040,37 @@ void WorldSystem::update_hud_text() const {
     float fps_x = VIRTUAL_W - fps_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back(
         {fps_str, fps_x, HUD_TEXT_Y + 20.f, 0.45f, {1.f, 1.f, 0.f}});
+  }
+
+  {
+    CameraView view =
+        renderer->getCameraView(renderer->camera_position, CAMERA_ZOOM, true);
+    const float world_w = view.right - view.left;
+    const float world_h = view.bottom - view.top;
+    if (world_w > 0.001f && world_h > 0.001f) {
+      for (Entity e : registry.damageIndicators.entities) {
+        if (!registry.damageIndicators.has(e) || !registry.motions.has(e))
+          continue;
+        const DamageIndicator &di = registry.damageIndicators.get(e);
+        const vec2 pos = registry.motions.get(e).position;
+
+        const float sx = (pos.x - view.left) / world_w * VIRTUAL_W;
+        const float sy = (pos.y - view.top) / world_h * VIRTUAL_H;
+        if (sx < -40.f || sx > VIRTUAL_W + 40.f || sy < -20.f ||
+            sy > VIRTUAL_H + 20.f) {
+          continue;
+        }
+
+        const float life_ratio =
+            (di.max_life_ms > 0.f) ? std::max(0.f, di.life_ms / di.max_life_ms)
+                                   : 0.f;
+        const vec3 c = di.color * (0.4f + 0.6f * life_ratio);
+        std::string txt = std::to_string(di.amount);
+        const float scale = 0.34f;
+        float tw = renderer->getTextWidth(txt, scale);
+        renderer->text_draw_calls.push_back({txt, sx - tw * 0.5f, sy, scale, c});
+      }
+    }
   }
 
   if (show_upgrade_menu) {
