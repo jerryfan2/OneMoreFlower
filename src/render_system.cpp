@@ -173,6 +173,83 @@ void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
   gl_has_errors();
 }
 
+void RenderSystem::drawPlayerShadow(Entity player_entity, const mat3 &projection) {
+  if (!registry.motions.has(player_entity)) {
+    return;
+  }
+
+  Motion &motion = registry.motions.get(player_entity);
+  static bool printed = false;
+  if (!printed) {
+    printf("Shadow debug: pos=(%.1f,%.1f) scale=(%.1f,%.1f)\n",
+      motion.position.x, motion.position.y, motion.scale.x, motion.scale.y);
+    printed = true;
+  }
+  
+  vec2 shadow_pos = motion.position;
+  shadow_pos.y += abs(motion.scale.y) * 0.12f;
+  
+  vec2 shadow_scale = {10.f, 3.f};
+  
+  Transform transform;
+  transform.translate(shadow_pos);
+  transform.scale(shadow_scale);
+  
+  const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::TEXTURED];
+  glUseProgram(program);
+  gl_has_errors();
+  
+  const GLuint vbo = vertex_buffers[(GLuint)GEOMETRY_BUFFER_ID::SPRITE];
+  const GLuint ibo = index_buffers[(GLuint)GEOMETRY_BUFFER_ID::SPRITE];
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+  gl_has_errors();
+  
+  GLint in_position_loc = glGetAttribLocation(program, "in_position");
+  GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
+  gl_has_errors();
+  
+  glEnableVertexAttribArray(in_position_loc);
+  glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
+                        sizeof(TexturedVertex), (void *)0);
+  gl_has_errors();
+  
+  glEnableVertexAttribArray(in_texcoord_loc);
+  glVertexAttribPointer(in_texcoord_loc, 2, GL_FLOAT, GL_FALSE,
+                        sizeof(TexturedVertex), (void *)sizeof(vec3));
+  gl_has_errors();
+  
+  glActiveTexture(GL_TEXTURE0);
+  GLuint shadow_tex = texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::PLAYER_SHADOW];
+  glBindTexture(GL_TEXTURE_2D, shadow_tex);
+  gl_has_errors();
+  
+  vec2 uv_offset = {0.f, 0.f};
+  vec2 uv_scale = {1.f, 1.f};
+  GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
+  GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
+  if (uv_offset_loc >= 0) glUniform2fv(uv_offset_loc, 1, (float *)&uv_offset);
+  if (uv_scale_loc >= 0) glUniform2fv(uv_scale_loc, 1, (float *)&uv_scale);
+  gl_has_errors();
+  
+  GLint color_uloc = glGetUniformLocation(program, "fcolor");
+  vec3 white = {1.f, 1.f, 1.f};
+  glUniform3fv(color_uloc, 1, (float *)&white);
+  gl_has_errors();
+  
+  GLint transform_uloc = glGetUniformLocation(program, "transform");
+  GLint projection_uloc = glGetUniformLocation(program, "projection");
+  glUniformMatrix3fv(transform_uloc, 1, GL_FALSE, (float *)&transform.mat);
+  glUniformMatrix3fv(projection_uloc, 1, GL_FALSE, (float *)&projection);
+  gl_has_errors();
+  
+  GLint size = 0;
+  glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
+  GLsizei num_indices = size / sizeof(uint16_t);
+  glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
+  gl_has_errors();
+}
+
 void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
   Motion &motion = registry.motions.get(entity);
   vec2 draw_position = motion.position;
@@ -247,9 +324,18 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
     vec2 uv_scale = {1.f, 1.f};
     if (registry.spriteSheets.has(entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(entity);
-      uv_scale = {1.f / (float)ss.total_cols, 1.f / (float)ss.total_rows};
-      uv_offset = {(float)ss.col / (float)ss.total_cols,
-                   (float)ss.row / (float)ss.total_rows};
+      float cell_w = 1.f / (float)ss.total_cols;
+      float cell_h = 1.f / (float)ss.total_rows;
+      if (ss.flip_x) {
+        // Flip horizontally: negate scale and shift offset to right edge
+        uv_scale = {-cell_w, cell_h};
+        uv_offset = {(float)(ss.col + 1) / (float)ss.total_cols,
+                     (float)ss.row / (float)ss.total_rows};
+      } else {
+        uv_scale = {cell_w, cell_h};
+        uv_offset = {(float)ss.col / (float)ss.total_cols,
+                     (float)ss.row / (float)ss.total_rows};
+      }
     }
 
     GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
@@ -650,6 +736,7 @@ void RenderSystem::draw() {
   if (has_player_entity && draw_obstacles_before_player) {
     render_after_obstacles.push_back(*player_entity_ptr);
   } else if (has_player_entity) {
+    drawPlayerShadow(*player_entity_ptr, projection_2D);
     drawTexturedMesh(*player_entity_ptr, projection_2D);
   }
 
@@ -664,6 +751,9 @@ void RenderSystem::draw() {
   for (Entity entity : render_after_obstacles) {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
+    if (has_player_entity && entity == *player_entity_ptr) {
+      drawPlayerShadow(entity, projection_2D);
+    }
     drawTexturedMesh(entity, projection_2D);
   }
 

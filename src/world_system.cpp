@@ -247,12 +247,11 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         player.is_attacking = false;
         ss.loop = true;
         ss.is_finished = false;
-        ss.total_rows = 4;
-        ss.total_cols = 6;
-        ss.frame_count = 6;
+        ss.total_rows = 2;
+        ss.total_cols = 3;
+        ss.frame_count = 3;
+        ss.frame_time_ms = 140.f;
         ss.col = 0;
-        registry.renderRequests.get(player_entity).used_texture =
-            TEXTURE_ASSET_ID::PLAYER_WALK;
         update_player_movement();
       }
     }
@@ -543,6 +542,7 @@ void WorldSystem::load_current_map() {
   renderer->loadEnemyTextures();
   renderer->loadPortalTexture();
   renderer->loadLootTextures();
+  renderer->loadPlayerShadowTexture();
 
   const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
   for (const auto &zone : spawn_zones) {
@@ -581,17 +581,21 @@ void WorldSystem::update_player_movement() {
 
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-      if (abs(x_dir) > abs(y_dir)) {
-        if (x_dir > 0)
-          ss.row = 2;
-        else
-          ss.row = 1;
+      
+      if (abs(x_dir) > 0.01f) {
+        player.facing_left = (x_dir < 0);
+      }
+      
+      if (y_dir < 0) {
+        ss.row = 1;
+        ss.frame_count = 2;
       } else {
-        if (y_dir > 0)
-          ss.row = 0;
-        else
-          ss.row = 3;
-      }      player.facing_row = ss.row;      ss.frame_count = 6;
+        ss.row = 0;
+        ss.frame_count = 3;
+      }
+      
+      ss.flip_x = player.facing_left;
+      player.facing_row = ss.row;
     }
 
     float speed_mult = loot_system.get_speed_multiplier(player_entity);
@@ -801,15 +805,14 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       if (level_manager.current_level().is_tutorial)
         tutorial_has_attacked = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-      ss.total_rows = 4;
-      ss.total_cols = 8;
-      ss.frame_count = 8;
+      ss.total_rows = 2;
+      ss.total_cols = 3;
+      ss.frame_count = 3;
       ss.col = 0;
       ss.loop = false;
       ss.is_finished = false;
       ss.frame_time_ms = 60.f;
-      registry.renderRequests.get(player_entity).used_texture =
-          TEXTURE_ASSET_ID::PLAYER_ATTACK;
+      // Stay on walk sheet - no texture swap
 
 	  Motion& player_motion = registry.motions.get(player_entity);
 
@@ -818,10 +821,13 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       float len = glm::length(aim);
       if (len > 0.01f) aim /= len;
 
-      if (std::abs(aim.x) > std::abs(aim.y))
-        ss.row = aim.x > 0.f ? 2 : 1;
-      else
-        ss.row = aim.y > 0.f ? 0 : 3;
+      if (std::abs(aim.x) > std::abs(aim.y)) {
+        ss.row = 0;
+        ss.flip_x = (aim.x < 0.f);
+      } else {
+        ss.row = 1;
+        ss.flip_x = false;
+      }
       player.facing_row = ss.row;
 
       combat_system.on_attack(player_entity, aim);

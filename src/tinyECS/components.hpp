@@ -9,6 +9,7 @@ struct Player {
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
+  bool facing_left = false;  // tracks horizontal facing direction
   vec2 attack_aim_dir = {1.f, 0.f};
   struct ActiveEffect {
     enum class Type { STRENGTH, SPEED, HP_REGEN };
@@ -205,7 +206,8 @@ enum class TEXTURE_ASSET_ID {
   LOOT_STRENGTH = PORTAL + 1,
   LOOT_SPEED = LOOT_STRENGTH + 1,
   LOOT_HP_REGEN = LOOT_SPEED + 1,
-  TEXTURE_COUNT = LOOT_HP_REGEN + 1
+  PLAYER_SHADOW = LOOT_HP_REGEN + 1,
+  TEXTURE_COUNT = PLAYER_SHADOW + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -291,6 +293,7 @@ struct SpriteSheet {
   float elapsed_time_ms = 0.f;
   bool loop = true;
   bool is_finished = false;
+  bool flip_x = false;
 };
 
 struct Particle {

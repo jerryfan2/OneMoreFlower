@@ -125,11 +125,13 @@ public:
   void loadEnemyTextures();
   void loadPortalTexture();
   void loadLootTextures();
+  void loadPlayerShadowTexture();
   GLuint loadTextureFromFile(const std::string &path);
 
 private:
   // Internal drawing functions for each entity type
   void drawTexturedMesh(Entity entity, const mat3 &projection);
+  void drawPlayerShadow(Entity player_entity, const mat3 &projection);
   void drawHitboxOverlay(Entity entity, const mat3 &projection);
   void drawTriggerRadius(Entity entity, const mat3 &projection);
   void drawMapCollisionOverlay(const mat3 &projection);
