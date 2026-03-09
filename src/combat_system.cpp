@@ -5,9 +5,16 @@
 #include "loot_system.hpp"
 #include "world_init.hpp"
 #include "particle_system.hpp"
+#include "world_system.hpp"
+#include "render_system.hpp"
 #include <algorithm>
 #include <cmath>
 #include <vector>
+
+void CombatSystem::init(WorldSystem* world, RenderSystem* render) {
+    world_system = world;
+    render_system = render;
+}
 
 namespace {
 int get_strength_bonus(Entity player_entity) {
@@ -74,11 +81,44 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         if (edata.etype == EnemyType::BOAR) {
           audioSystem.playSound("pigsqueal");
         }
-        particle_system.createHitParticles(registry.motions.get(enemy).position);
+        
+        vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy / dist_to_center : aim_dir;
+        
+        // === HIT REACTION EFFECTS ===
+        // 1. Directional particles with blob textures
+        // Offset spawn position outward from enemy center in knockback direction
+        vec2 particle_spawn_pos = registry.motions.get(enemy).position + kb_dir * 12.f;
+        particle_system.createDirectionalHitParticles(particle_spawn_pos, kb_dir);
+        
+        // 2. Screen shake (1px intensity, 50Hz, 100ms for enemy hit)
+        if (render_system) {
+            render_system->startScreenShake(100.f, 1.f, 50.f);
+        }
+        
+        // 3. Hitstop (50ms freeze)
+        if (world_system) {
+            world_system->triggerHitstop(50.f);
+        }
+        
+        // 4. Whiteout flash - handled via HitFlash component
+        
+        // 5. Player recoil (knockback in opposite direction using Knockback component)
+        if (registry.motions.has(player_entity)) {
+            vec2 recoil_dir = -kb_dir; // Opposite of knockback direction (away from enemy)
+            float recoil_speed = 80.f; // Subtle recoil
+            
+            // Remove any existing knockback first
+            if (registry.knockbacks.has(player_entity)) {
+                registry.knockbacks.remove(player_entity);
+            }
+            
+            Knockback& kb = registry.knockbacks.emplace(player_entity);
+            kb.duration_ms = 150.f;
+            kb.velocity = recoil_dir * recoil_speed;
+            registry.motions.get(player_entity).velocity = kb.velocity;
+        }
 
         registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
-
-        vec2 kb_dir = to_enemy / dist;
 
         float knockback_mult = (edata.etype == EnemyType::MAMA_BOAR) ? 0.25f : 1.0f;
 
@@ -178,11 +218,14 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         if (edata.etype != EnemyType::HARE) {
             player.hp = std::max(0, player.hp - edata.damage);
             audioSystem.playSound("playerdamage");
-            particle_system.createHitParticles(pm.position);
+            
+            if (render_system) {
+                render_system->startScreenShake(100.f, 2.f, 33.f);
+            }
         }
 
         edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
-        registry.hitInvincibilities.emplace(player_entity).duration_ms = 600.f;
+        registry.hitInvincibilities.emplace(player_entity).duration_ms = 2000.f;
 
         vec2 kb_dir = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};
 
@@ -262,8 +305,16 @@ void CombatSystem::step(float elapsed_ms) {
 
     std::vector<Entity> inv_done;
     for (uint i = 0; i < registry.hitInvincibilities.components.size(); ++i) {
-        registry.hitInvincibilities.components[i].duration_ms -= elapsed_ms;
-        if (registry.hitInvincibilities.components[i].duration_ms <= 0.f)
+        HitInvincibility& inv = registry.hitInvincibilities.components[i];
+        inv.duration_ms -= elapsed_ms;
+        
+        inv.flicker_timer_ms += elapsed_ms;
+        if (inv.flicker_timer_ms >= 50.f) {
+            inv.flicker_timer_ms -= 50.f;
+            inv.flicker_visible = !inv.flicker_visible;
+        }
+        
+        if (inv.duration_ms <= 0.f)
             inv_done.push_back(registry.hitInvincibilities.entities[i]);
     }
     for (Entity e : inv_done)

@@ -234,7 +234,11 @@ enum class TEXTURE_ASSET_ID {
   PLAYER_SHADOW = LOOT_HP_REGEN + 1,
   SWORD = PLAYER_SHADOW + 1,
   SLICE_ANIM = SWORD + 1,
-  TEXTURE_COUNT = SLICE_ANIM + 1
+  BLOB1 = SLICE_ANIM + 1,
+  BLOB2 = BLOB1 + 1,
+  BLOB3 = BLOB2 + 1,
+  BLOB4 = BLOB3 + 1,
+  TEXTURE_COUNT = BLOB4 + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -273,7 +277,7 @@ struct Animation {
 };
 
 struct HitFlash {
-  float duration_ms = 150.f;
+  float duration_ms = 175.f;
 };
 
 struct Knockback {
@@ -283,6 +287,8 @@ struct Knockback {
 
 struct HitInvincibility {
   float duration_ms = 500.f;
+  float flicker_timer_ms = 0.f;
+  bool flicker_visible = true;
 };
 
 struct WeaponHitbox {
@@ -328,4 +334,6 @@ struct Particle {
   float life_ms = 0.f;
   float max_life_ms = 0.f;
   vec3 color = {1.f, 1.f, 1.f};
+  vec2 initial_scale = {1.f, 1.f};
+  int blob_texture_index = -1;
 };

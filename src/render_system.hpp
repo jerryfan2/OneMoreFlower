@@ -61,6 +61,15 @@ public:
   bool camera_initialized = false;
   double last_frame_time = 0.0;
 
+  // Screen shake state
+  float shake_duration_ms = 0.f;
+  float shake_intensity = 0.f;
+  float shake_frequency = 50.f;
+  float shake_timer_ms = 0.f;
+
+  void startScreenShake(float duration_ms, float intensity, float frequency);
+  vec2 getShakeOffset() const;
+
   // Initialize the window
   bool init(GLFWwindow *window);
   void updateCamera(vec2 target, float zoom);

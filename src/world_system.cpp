@@ -111,6 +111,9 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
   renderer = renderer_arg;
   debugging.in_debug_mode = false;
 
+  // Initialize combat system with references to world and render systems
+  combat_system.init(this, renderer);
+
   level_manager.init();
   init_sounds();
 
@@ -156,6 +159,22 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   glfwSetWindowTitle(window,
                      "Playing: WASD move, mouse aims, survive for 30 seconds");
+
+  // Update hitstop timer (counts down even during hitstop)
+  if (hitstop_timer_ms > 0.f) {
+    hitstop_timer_ms -= elapsed_ms_since_last_update;
+    if (hitstop_timer_ms < 0.f) hitstop_timer_ms = 0.f;
+  }
+
+  // Update screen shake timer in renderer
+  if (renderer->shake_duration_ms > 0.f) {
+    renderer->shake_timer_ms += elapsed_ms_since_last_update;
+    renderer->shake_duration_ms -= elapsed_ms_since_last_update;
+    if (renderer->shake_duration_ms < 0.f) {
+      renderer->shake_duration_ms = 0.f;
+      renderer->shake_timer_ms = 0.f;
+    }
+  }
 
   play_time_ms += elapsed_ms_since_last_update;
 
@@ -295,8 +314,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
               perp = {attack.aim_dir.y, -attack.aim_dir.x};   // -90 degrees
             }
             
-            // Sword position: 12px offset in perpendicular direction
-            vec2 sword_pos = pm.position + perp * 12.f;
+            vec2 sword_pos = pm.position + perp * 8.5f;
             
             // Sword rotation: blade points along perpendicular (spec: atan2(perp.y, perp.x))
             float sword_angle_deg = std::atan2(perp.y, perp.x) * 180.f / (float)M_PI;
@@ -317,8 +335,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
             attack.sword_entity = sword;
             
             // === SLICE ===
-            // Position 11px ahead of player in attack direction
-            vec2 slice_pos = pm.position + attack.aim_dir * 11.f;
+            vec2 slice_pos = pm.position + attack.aim_dir * 3.f;
             float slice_angle_deg = std::atan2(attack.aim_dir.y, attack.aim_dir.x) * 180.f / (float)M_PI;
             
             Entity slice = Entity();
@@ -326,7 +343,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
             Motion &slm = registry.motions.get(slice);
             slm.position = slice_pos;
             slm.angle = slice_angle_deg;
-            slm.scale = {23.f, 39.f};  // uniform positive scale
+            slm.scale = {18.f, 30.f};
             
             registry.renderRequests.emplace(slice);
             RenderRequest &slrr = registry.renderRequests.get(slice);
@@ -359,13 +376,14 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       }
       
       case AttackPhase::HOLD: {
-        // Keep player frozen on frame 2, velocity = 0
+        // Keep player frozen on frame 2, velocity = 0 (unless in knockback/recoil)
         if (registry.spriteSheets.has(player_entity)) {
           SpriteSheet &ss = registry.spriteSheets.get(player_entity);
           ss.col = 1;
           ss.elapsed_time_ms = 0.f;
         }
-        if (registry.motions.has(player_entity)) {
+        // Only zero velocity if NOT in knockback (recoil should continue)
+        if (registry.motions.has(player_entity) && !registry.knockbacks.has(player_entity)) {
           registry.motions.get(player_entity).velocity = {0.f, 0.f};
         }
         
@@ -380,7 +398,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
           } else {
             perp = {attack.aim_dir.y, -attack.aim_dir.x};
           }
-          sm.position = pm.position + perp * 12.f;
+          sm.position = pm.position + perp * 10.f;
         }
         
         // Update slice position to follow player
@@ -388,7 +406,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
             registry.motions.has(player_entity)) {
           Motion &pm = registry.motions.get(player_entity);
           Motion &slm = registry.motions.get(attack.slice_entity);
-          slm.position = pm.position + attack.aim_dir * 11.f;
+          slm.position = pm.position + attack.aim_dir * 8.5f;
         }
         
         if (attack.phase_timer_ms >= SwordAttack::HOLD_DURATION_MS) {
@@ -853,6 +871,10 @@ void WorldSystem::handle_collisions() {
 
 bool WorldSystem::is_over() const {
   return bool(glfwWindowShouldClose(window));
+}
+
+void WorldSystem::triggerHitstop(float duration_ms) {
+  hitstop_timer_ms = std::max(hitstop_timer_ms, duration_ms);
 }
 
 void WorldSystem::on_key(int key, int, int action, int mod) {

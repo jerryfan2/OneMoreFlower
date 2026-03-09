@@ -707,4 +707,10 @@ void RenderSystem::loadSwordTextures() {
 
   load_to_id(assets_path("textures/sprites/misc/sword.png"), TEXTURE_ASSET_ID::SWORD);
   load_to_id(assets_path("textures/sprites/misc/sliceAnim.png"), TEXTURE_ASSET_ID::SLICE_ANIM);
+  
+  // Load blob textures for hit particles
+  load_to_id(assets_path("textures/sprites/misc/blob1.png"), TEXTURE_ASSET_ID::BLOB1);
+  load_to_id(assets_path("textures/sprites/misc/blob2.png"), TEXTURE_ASSET_ID::BLOB2);
+  load_to_id(assets_path("textures/sprites/misc/blob3.png"), TEXTURE_ASSET_ID::BLOB3);
+  load_to_id(assets_path("textures/sprites/misc/blob4.png"), TEXTURE_ASSET_ID::BLOB4);
 }

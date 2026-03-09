@@ -378,6 +378,22 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
       registry.colors.has(entity) ? registry.colors.get(entity) : vec3(1);
   glUniform3fv(color_uloc, 1, (float *)&color);
 
+  GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
+  if (whiteout_uloc >= 0) {
+    float whiteout = (registry.hitFlashes.has(entity) && !registry.players.has(entity)) ? 1.0f : 0.0f;
+    glUniform1f(whiteout_uloc, whiteout);
+  }
+
+  GLint alpha_uloc = glGetUniformLocation(program, "u_alpha");
+  if (alpha_uloc >= 0) {
+    float alpha = 1.0f;
+    if (registry.players.has(entity) && registry.hitFlashes.has(entity)) {
+      float t = (float)glfwGetTime();
+      alpha = (fmod(t * 20.f, 1.f) > 0.5f) ? 1.0f : 0.3f;
+    }
+    glUniform1f(alpha_uloc, alpha);
+  }
+
   GLint opacity_uloc = glGetUniformLocation(program, "opacity");
   if (opacity_uloc >= 0) {
     glUniform1f(opacity_uloc, 1.0f);
@@ -686,6 +702,9 @@ void RenderSystem::draw() {
       world_zoom = CAMERA_ZOOM;
       updateCamera(player_pos, world_zoom);
       camera_center = camera_position;
+      
+      vec2 shake_offset = getShakeOffset();
+      camera_center += shake_offset;
     }
     projection_2D = createProjectionMatrix(camera_center, world_zoom, true);
   }
@@ -903,6 +922,24 @@ void RenderSystem::triggerVignette() {
   vignette_trigger_time = (float)glfwGetTime();
 }
 
+void RenderSystem::startScreenShake(float duration_ms, float intensity, float frequency) {
+  shake_duration_ms = duration_ms;
+  shake_intensity = intensity;
+  shake_frequency = frequency;
+  shake_timer_ms = 0.f;
+}
+
+vec2 RenderSystem::getShakeOffset() const {
+  if (shake_duration_ms <= 0.f) return {0.f, 0.f};
+  
+  // Sine oscillation for screen shake
+  float t = shake_timer_ms / 1000.f; // Convert to seconds
+  float shake_x = std::sin(t * shake_frequency * 2.f * (float)M_PI) * shake_intensity;
+  float shake_y = std::cos(t * shake_frequency * 2.f * (float)M_PI * 1.3f) * shake_intensity * 0.7f;
+  
+  return {shake_x, shake_y};
+}
+
 void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color, const mat3 &proj) {
   const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
   glUseProgram(program);
@@ -1112,8 +1149,12 @@ void RenderSystem::drawParticles(const mat3 &projection) {
   for (Entity entity : registry.particles.entities) {
     if (!registry.motions.has(entity))
       continue;
-    const Motion &motion = registry.motions.get(entity);
     const Particle &particle = registry.particles.get(entity);
+    
+    if (particle.blob_texture_index >= 0)
+      continue;
+    
+    const Motion &motion = registry.motions.get(entity);
     instances.push_back({motion.position, motion.scale, particle.color,
                          particle.life_ms / particle.max_life_ms});
   }

@@ -1,5 +1,6 @@
 #include "particle_system.hpp"
 #include <random>
+#include <cmath>
 
 ParticleSystem particle_system;
 static std::default_random_engine rng(std::random_device{}());
@@ -20,11 +21,17 @@ void ParticleSystem::step(float elapsed_ms) {
         if (registry.motions.has(entity)) {
             Motion& motion = registry.motions.get(entity);
             motion.position += motion.velocity * (elapsed_ms / 1000.f);
+            
+            float decay_factor = std::exp(-4.0f * (elapsed_ms / 1000.f));
+            motion.velocity *= decay_factor;
+            
+            float life_ratio = particle.life_ms / particle.max_life_ms;
+            motion.scale = particle.initial_scale * life_ratio;
         }
     }
 }
 
-void ParticleSystem::createParticle(vec2 pos, vec2 velocity, vec2 scale, vec3 color, float life_ms) {
+void ParticleSystem::createParticle(vec2 pos, vec2 velocity, vec2 scale, vec3 color, float life_ms, int blob_index) {
     Entity entity = Entity();
     
     Motion& motion = registry.motions.emplace(entity);
@@ -36,6 +43,8 @@ void ParticleSystem::createParticle(vec2 pos, vec2 velocity, vec2 scale, vec3 co
     particle.life_ms = life_ms;
     particle.max_life_ms = life_ms;
     particle.color = color;
+    particle.initial_scale = scale;
+    particle.blob_texture_index = blob_index;
 }
 
 void ParticleSystem::createHitParticles(vec2 position) {
@@ -51,6 +60,63 @@ void ParticleSystem::createHitParticles(vec2 position) {
         float life = life_dist(rng);
         float s = scale_dist(rng);
         createParticle(position, velocity, {s, s}, {1.f, 0.2f, 0.2f}, life);
+    }
+}
+
+void ParticleSystem::createDirectionalHitParticles(vec2 position, vec2 knockback_dir) {
+    
+    float base_angle = 0.f;
+    if (glm::length(knockback_dir) > 0.01f) {
+        vec2 dir = glm::normalize(knockback_dir);
+        base_angle = std::atan2(dir.y, dir.x);
+    }
+    
+    constexpr float CONE_HALF_ANGLE = 0.7f;
+    constexpr int PARTICLE_COUNT = 14;
+    
+    std::uniform_real_distribution<float> angle_offset_dist(-CONE_HALF_ANGLE, CONE_HALF_ANGLE);
+    std::uniform_real_distribution<float> speed_dist(80.f, 200.f);
+    std::uniform_real_distribution<float> life_dist(200.f, 400.f);
+    std::uniform_real_distribution<float> scale_dist(12.f, 20.f); // Even larger particles
+    std::uniform_int_distribution<int> blob_dist(0, 3);
+
+    const TEXTURE_ASSET_ID blob_textures[4] = {
+        TEXTURE_ASSET_ID::BLOB1,
+        TEXTURE_ASSET_ID::BLOB2,
+        TEXTURE_ASSET_ID::BLOB3,
+        TEXTURE_ASSET_ID::BLOB4
+    };
+
+    for (int i = 0; i < PARTICLE_COUNT; ++i) {
+        float angle = base_angle + angle_offset_dist(rng);
+        float speed = speed_dist(rng);
+        vec2 velocity = { std::cos(angle) * speed, std::sin(angle) * speed };
+        float life = life_dist(rng);
+        float s = scale_dist(rng);
+        int blob_index = blob_dist(rng);
+        
+        Entity entity = Entity();
+        
+        Motion& motion = registry.motions.emplace(entity);
+        motion.position = position;
+        motion.velocity = velocity;
+        motion.scale = {s, s};
+
+        Particle& particle = registry.particles.emplace(entity);
+        particle.life_ms = life;
+        particle.max_life_ms = life;
+        particle.color = {1.f, 1.f, 1.f}; // White particles
+        particle.initial_scale = {s, s};
+        particle.blob_texture_index = blob_index;
+        
+        // Add render request for textured blob particle
+        RenderRequest& rr = registry.renderRequests.emplace(entity);
+        rr.used_texture = blob_textures[blob_index];
+        rr.used_effect = EFFECT_ASSET_ID::TEXTURED;
+        rr.used_geometry = GEOMETRY_BUFFER_ID::SPRITE;
+        
+        // Add color for tinting
+        registry.colors.emplace(entity) = particle.color;
     }
 }
 
