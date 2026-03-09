@@ -32,22 +32,20 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
 Enemy get_mob_default_stats(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
-    // Debug setup: boars can currently drop all loot types.
     return {EnemyType::BOAR, 5, 5, 2, 45.f, BOAR_HITBOX_SCALE, "", 0, 18.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
-            {{LootType::STRENGTH, 0.90f},
-             {LootType::SPEED, 0.10f},
-             {LootType::HP_REGEN, 0.10f}}};
+            {}};
   case EnemyType::MAMA_BOAR:
     return {EnemyType::MAMA_BOAR, 20, 20, 4, 30.f, MAMA_BOAR_HITBOX_SCALE, "", 0, 30.f, 1500.f, 0.f, MAMA_BOAR_AGGRO_RADIUS,
-  {{LootType::STRENGTH, 0.40f}, {LootType::SPEED, 0.20f}, {LootType::HP_REGEN, 0.40f}} };  case EnemyType::WOLF:
+            {}};
+  case EnemyType::WOLF:
     return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS,
-            {{LootType::SPEED, 0.20f}}};
+            {}};
   case EnemyType::MAMA_WOLF:
     return {EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, {0.90f, 0.90f}, "", 0, 45.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
-            {{LootType::HP_REGEN, 0.30f}, {LootType::STRENGTH, 0.30f}}};
+            {}};
   case EnemyType::HARE:
     return {EnemyType::HARE, 1, 1, 1, 250.f, {0.25f, 0.25f}, "", 0, 30.f, 2000.f, 0.f, 0.f,
-            {{LootType::SPEED, 1.0f}}};
+            {}};
   default:
     return {EnemyType::BOAR, 10, 10, 5, 80.f, ENEMY_HITBOX_SCALE, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS, {}};
   }
@@ -206,19 +204,19 @@ Entity createPortal(vec2 position, vec2 size) {
   return entity;
 }
 
-Entity createLootDrop(vec2 position, LootType loot_type) {
+Entity createLootDrop(vec2 position, ItemType loot_type) {
   Entity entity = Entity();
 
-  TEXTURE_ASSET_ID texture_id = TEXTURE_ASSET_ID::LOOT_STRENGTH;
+  TEXTURE_ASSET_ID texture_id = TEXTURE_ASSET_ID::LOOT_BOAR;
   switch (loot_type) {
-  case LootType::STRENGTH:
-    texture_id = TEXTURE_ASSET_ID::LOOT_STRENGTH;
+  case ItemType::BOAR_DROP:
+    texture_id = TEXTURE_ASSET_ID::LOOT_BOAR;
     break;
-  case LootType::SPEED:
-    texture_id = TEXTURE_ASSET_ID::LOOT_SPEED;
+  case ItemType::HARE_DROP:
+    texture_id = TEXTURE_ASSET_ID::LOOT_HARE;
     break;
-  case LootType::HP_REGEN:
-    texture_id = TEXTURE_ASSET_ID::LOOT_HP_REGEN;
+  case ItemType::MAMA_BOAR_DROP:
+    texture_id = TEXTURE_ASSET_ID::LOOT_MAMA_BOAR;
     break;
   }
 

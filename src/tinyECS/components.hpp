@@ -6,17 +6,17 @@
 
 struct Player {
   int hp = 10;
+  int level = 1;
+  int exp = 0;
+  int unspent_points = 0;
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
   vec2 attack_aim_dir = {1.f, 0.f};
-  struct ActiveEffect {
-    enum class Type { STRENGTH, SPEED, HP_REGEN };
-    Type type = Type::STRENGTH;
-    float remaining_ms = 0.f;
-    float tick_ms = 0.f; // used by periodic effects such as HP regen
-  };
-  std::vector<ActiveEffect> active_effects;
+  int strength_points = 0;
+  int defense_points = 0;
+  int speed_points = 0;
+  int max_hp_points = 0;
 };
 
 struct Weapon {
@@ -29,10 +29,10 @@ struct Flower {};
 
 enum EnemyType { BOAR, MAMA_BOAR, WOLF, MAMA_WOLF, HARE };
 
-enum class LootType { STRENGTH, SPEED, HP_REGEN };
+enum class ItemType { BOAR_DROP, HARE_DROP, MAMA_BOAR_DROP };
 
 struct EnemyDropEntry {
-  LootType type = LootType::STRENGTH;
+  ItemType type = ItemType::BOAR_DROP;
   float chance = 0.f;
 };
 
@@ -88,7 +88,7 @@ struct SpecialAbility {
 };
 
 struct LootDrop {
-  LootType type = LootType::STRENGTH;
+  ItemType type = ItemType::BOAR_DROP;
 };
 
 struct SpawnZone {
@@ -202,10 +202,10 @@ enum class TEXTURE_ASSET_ID {
   HARE_RUN = BOAR_DEATH_SHADOW + 1,
   HARE_DEATH = HARE_RUN + 1,
   PORTAL = HARE_DEATH + 1,
-  LOOT_STRENGTH = PORTAL + 1,
-  LOOT_SPEED = LOOT_STRENGTH + 1,
-  LOOT_HP_REGEN = LOOT_SPEED + 1,
-  TEXTURE_COUNT = LOOT_HP_REGEN + 1
+  LOOT_BOAR = PORTAL + 1,
+  LOOT_HARE = LOOT_BOAR + 1,
+  LOOT_MAMA_BOAR = LOOT_HARE + 1,
+  TEXTURE_COUNT = LOOT_MAMA_BOAR + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 

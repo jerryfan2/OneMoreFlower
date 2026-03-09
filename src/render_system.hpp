@@ -114,6 +114,11 @@ public:
     int hp, max_hp;
   };
   std::vector<HPBarDrawCall> hp_bar_draw_calls;
+  struct UIRectDrawCall {
+    float x, y, w, h;
+    vec3 color;
+  };
+  std::vector<UIRectDrawCall> ui_rect_draw_calls;
 
   void initFreeType(const std::string &font_file, unsigned int font_size);
   void renderText(const std::string &text, float x, float y, float scale,

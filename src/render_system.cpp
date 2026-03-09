@@ -667,9 +667,12 @@ void RenderSystem::draw() {
     drawTexturedMesh(entity, projection_2D);
   }
 
-  if (!hp_bar_draw_calls.empty()) {
+  if (!hp_bar_draw_calls.empty() || !ui_rect_draw_calls.empty()) {
     mat3 screen_proj = createProjectionMatrix(
         vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
+    for (const auto &rect : ui_rect_draw_calls) {
+      drawFilledRect(rect.x, rect.y, rect.w, rect.h, rect.color, screen_proj);
+    }
     for (const auto &bar : hp_bar_draw_calls) {
       const float b = 2.f;
       drawFilledRect(bar.x - b, bar.y - b, bar.w + b * 2.f, bar.h + b * 2.f, {1.f, 1.f, 0.85f}, screen_proj);
