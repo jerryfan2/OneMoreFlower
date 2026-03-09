@@ -61,8 +61,23 @@ vec2 spawn_in_zone(const SpawnZone &zone, vec2 entity_size,
 vec2 get_nearest_exit_center(const TileMap &map, vec2 from) {
   vec2 nearest = from;
   float best_dist_sq = std::numeric_limits<float>::max();
-  for (const ExitZone &exit_zone : map.exits) {
-    vec2 c = exit_zone.top_left + exit_zone.size * 0.5f;
+  for (const CollisionShape &exit_shape : map.exits) {
+    vec2 min_b = {exit_shape.x, exit_shape.y};
+    vec2 max_b = {exit_shape.x + exit_shape.width, exit_shape.y + exit_shape.height};
+    if (exit_shape.type == CollisionShape::Type::POLYGON &&
+        !exit_shape.polygon_points.empty()) {
+      min_b = {exit_shape.x + exit_shape.polygon_points[0].x,
+               exit_shape.y + exit_shape.polygon_points[0].y};
+      max_b = min_b;
+      for (const vec2 &pt : exit_shape.polygon_points) {
+        vec2 wp = {exit_shape.x + pt.x, exit_shape.y + pt.y};
+        min_b.x = std::min(min_b.x, wp.x);
+        min_b.y = std::min(min_b.y, wp.y);
+        max_b.x = std::max(max_b.x, wp.x);
+        max_b.y = std::max(max_b.y, wp.y);
+      }
+    }
+    vec2 c = (min_b + max_b) * 0.5f;
     float d2 = glm::dot(c - from, c - from);
     if (d2 < best_dist_sq) {
       best_dist_sq = d2;

@@ -47,11 +47,6 @@ struct SpawnZoneArea {
     vec2 size;
 };
 
-struct ExitZone {
-    vec2 top_left = {0.f, 0.f};
-    vec2 size = {0.f, 0.f};
-};
-
 struct TileMap {
     int width = 0;   // grid width in tiles
     int height = 0;  // grid height in tiles
@@ -60,7 +55,7 @@ struct TileMap {
     std::vector<TilesetInfo> tilesets;
     std::vector<TileLayer> layers;
     std::vector<CollisionShape> collisions;
-    std::vector<ExitZone> exits;
+    std::vector<CollisionShape> exits;
     std::vector<SpawnPoint> spawns;
     std::vector<SpawnZoneArea> spawn_zones;
 };

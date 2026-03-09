@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iostream>
 #include <filesystem>
+#include <algorithm>
 
 using json = nlohmann::json;
 
@@ -101,28 +102,12 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                 if (name == "collisions") {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
-                            if (has_true_bool_property(obj, "isExit")) {
-                                ExitZone exit_zone;
-                                exit_zone.top_left = {
-                                    obj.value("x", 0.f),
-                                    obj.value("y", 0.f)
-                                };
-                                exit_zone.size = {
-                                    obj.value("width", 0.f),
-                                    obj.value("height", 0.f)
-                                };
-                                if (exit_zone.size.x > 0.f && exit_zone.size.y > 0.f) {
-                                    current_map.exits.push_back(exit_zone);
-                                }
-                                continue;
-                            }
-
                             CollisionShape shape;
                             shape.x = obj.value("x", 0.f);
                             shape.y = obj.value("y", 0.f);
                             shape.width = obj.value("width", 0.f);
                             shape.height = obj.value("height", 0.f);
-                            
+
                             if (obj.contains("ellipse") && obj["ellipse"].get<bool>()) {
                                 shape.type = CollisionShape::Type::ELLIPSE;
                             }
@@ -137,6 +122,11 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                             }
                             else {
                                 shape.type = CollisionShape::Type::ELLIPSE;
+                            }
+
+                            if (has_true_bool_property(obj, "isExit")) {
+                                current_map.exits.push_back(shape);
+                                continue;
                             }
                             
                             current_map.collisions.push_back(shape);
@@ -335,12 +325,33 @@ bool TileMapSystem::is_tile_walkable(int tile_x, int tile_y) const {
 }
 
 bool TileMapSystem::is_exit_overlap(vec2 center, vec2 half_extents) const {
-    for (const auto& exit_zone : current_map.exits) {
-        vec2 exit_half = exit_zone.size * 0.5f;
-        vec2 exit_center = exit_zone.top_left + exit_half;
-        vec2 delta = abs(center - exit_center);
-        if (delta.x <= (half_extents.x + exit_half.x) &&
-            delta.y <= (half_extents.y + exit_half.y)) {
+    const vec2 min_a = center - half_extents;
+    const vec2 max_a = center + half_extents;
+    for (const auto& exit_shape : current_map.exits) {
+        vec2 min_b = {0.f, 0.f};
+        vec2 max_b = {0.f, 0.f};
+        if (exit_shape.type == CollisionShape::Type::ELLIPSE) {
+            min_b = {exit_shape.x, exit_shape.y};
+            max_b = {exit_shape.x + exit_shape.width, exit_shape.y + exit_shape.height};
+        } else if (!exit_shape.polygon_points.empty()) {
+            min_b = {exit_shape.x + exit_shape.polygon_points[0].x,
+                     exit_shape.y + exit_shape.polygon_points[0].y};
+            max_b = min_b;
+            for (const vec2& pt : exit_shape.polygon_points) {
+                vec2 wp = {exit_shape.x + pt.x, exit_shape.y + pt.y};
+                min_b.x = std::min(min_b.x, wp.x);
+                min_b.y = std::min(min_b.y, wp.y);
+                max_b.x = std::max(max_b.x, wp.x);
+                max_b.y = std::max(max_b.y, wp.y);
+            }
+        } else {
+            min_b = {exit_shape.x, exit_shape.y};
+            max_b = {exit_shape.x + exit_shape.width, exit_shape.y + exit_shape.height};
+        }
+
+        const bool overlap = (max_a.x >= min_b.x && max_b.x >= min_a.x &&
+                              max_a.y >= min_b.y && max_b.y >= min_a.y);
+        if (overlap) {
             return true;
         }
     }

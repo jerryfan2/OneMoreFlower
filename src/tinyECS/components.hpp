@@ -5,7 +5,7 @@
 #include <vector>
 
 struct Player {
-  int hp = 10;
+  int hp = 100;
   int level = 1;
   int exp = 0;
   int unspent_points = 0;
@@ -53,7 +53,7 @@ struct SliceEffect {
 };
 
 struct Weapon {
-  int damage = 2;
+  int damage = 20;
   float reach = 30.f;
   float knockback_force = 120.f;
 };
@@ -71,9 +71,9 @@ struct EnemyDropEntry {
 
 struct Enemy {
   EnemyType etype;
-  int max_hp = 10;
-  int current_hp = 10;
-  int damage = 5;
+  int max_hp = 100;
+  int current_hp = 100;
+  int damage = 50;
   float move_speed = 100.f;
   vec2 hitbox_scale = ENEMY_HITBOX_SCALE;
   std::string tag;

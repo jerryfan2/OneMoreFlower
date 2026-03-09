@@ -72,10 +72,13 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         float dx = std::max(0.f, std::abs(to_enemy.x) - half_size.x);
         float dy = std::max(0.f, std::abs(to_enemy.y) - half_size.y);
         float dist = std::sqrt(dx * dx + dy * dy);
+        const bool overlapping = dist <= 0.001f;
 
-        if (dist > wep.reach) continue;
+        if (!overlapping && dist > wep.reach) continue;
 
-        if (dist_to_center > 0.01f && glm::dot(aim_dir, to_enemy / dist_to_center) < cos_half) continue;
+        if (!overlapping &&
+            dist_to_center > 0.01f &&
+            glm::dot(aim_dir, to_enemy / dist_to_center) < cos_half) continue;
 
         Enemy& edata = registry.enemies.get(enemy);
         edata.current_hp -= damage;

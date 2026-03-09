@@ -32,22 +32,22 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
 Enemy get_mob_default_stats(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
-    return {EnemyType::BOAR, 5, 5, 2, 45.f, BOAR_HITBOX_SCALE, "", 0, 18.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
+    return {EnemyType::BOAR, 50, 50, 20, 45.f, BOAR_HITBOX_SCALE, "", 0, 18.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
             {}};
   case EnemyType::MAMA_BOAR:
-    return {EnemyType::MAMA_BOAR, 20, 20, 4, 30.f, MAMA_BOAR_HITBOX_SCALE, "", 0, 30.f, 1500.f, 0.f, MAMA_BOAR_AGGRO_RADIUS,
+    return {EnemyType::MAMA_BOAR, 200, 200, 40, 30.f, MAMA_BOAR_HITBOX_SCALE, "", 0, 30.f, 1500.f, 0.f, MAMA_BOAR_AGGRO_RADIUS,
             {}};
   case EnemyType::WOLF:
-    return {EnemyType::WOLF, 15, 15, 8, 120.f, {0.80f, 0.80f}, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS,
+    return {EnemyType::WOLF, 150, 150, 80, 120.f, {0.80f, 0.80f}, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS,
             {}};
   case EnemyType::MAMA_WOLF:
-    return {EnemyType::MAMA_WOLF, 40, 40, 15, 90.f, {0.90f, 0.90f}, "", 0, 45.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
+    return {EnemyType::MAMA_WOLF, 400, 400, 150, 90.f, {0.90f, 0.90f}, "", 0, 45.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
             {}};
   case EnemyType::HARE:
-    return {EnemyType::HARE, 1, 1, 1, 250.f, {0.25f, 0.25f}, "", 0, 30.f, 2000.f, 0.f, 0.f,
+    return {EnemyType::HARE, 10, 10, 10, 250.f, {0.25f, 0.25f}, "", 0, 30.f, 2000.f, 0.f, 0.f,
             {}};
   default:
-    return {EnemyType::BOAR, 10, 10, 5, 80.f, ENEMY_HITBOX_SCALE, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS, {}};
+    return {EnemyType::BOAR, 100, 100, 50, 80.f, ENEMY_HITBOX_SCALE, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS, {}};
   }
 }
 
