@@ -11,6 +11,7 @@ struct Player {
   int facing_row = 0;
   bool facing_left = false;  // tracks horizontal facing direction
   vec2 attack_aim_dir = {1.f, 0.f};
+  int combo_count = 0; // alternates slice direction each attack
   struct ActiveEffect {
     enum class Type { STRENGTH, SPEED, HP_REGEN };
     Type type = Type::STRENGTH;
@@ -18,6 +19,30 @@ struct Player {
     float tick_ms = 0.f; // used by periodic effects such as HP regen
   };
   std::vector<ActiveEffect> active_effects;
+};
+
+enum class AttackPhase { WINDUP, HIT, HOLD, DONE };
+
+struct SwordAttack {
+  AttackPhase phase = AttackPhase::WINDUP;
+  float phase_timer_ms = 0.f;
+  vec2 aim_dir = {1.f, 0.f};
+  bool hit_triggered = false;
+  Entity sword_entity = {};
+  Entity slice_entity = {};
+  
+  static constexpr float WINDUP_DURATION_MS = 75.f;
+  static constexpr float HOLD_DURATION_MS = 250.f;
+  static constexpr float SLICE_DURATION_MS = 120.f;
+  static constexpr float SWORD_OFFSET_PERPENDICULAR = 12.f;
+  static constexpr float SLICE_OFFSET_FORWARD = 11.f;
+};
+
+struct SliceEffect {
+  float timer_ms = 0.f;
+  float total_duration_ms = 120.f;
+  int frame_count = 2;
+  bool flip_y = false; // alternates based on combo count
 };
 
 struct Weapon {
@@ -207,7 +232,9 @@ enum class TEXTURE_ASSET_ID {
   LOOT_SPEED = LOOT_STRENGTH + 1,
   LOOT_HP_REGEN = LOOT_SPEED + 1,
   PLAYER_SHADOW = LOOT_HP_REGEN + 1,
-  TEXTURE_COUNT = PLAYER_SHADOW + 1
+  SWORD = PLAYER_SHADOW + 1,
+  SLICE_ANIM = SWORD + 1,
+  TEXTURE_COUNT = SLICE_ANIM + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -294,6 +321,7 @@ struct SpriteSheet {
   bool loop = true;
   bool is_finished = false;
   bool flip_x = false;
+  bool flip_y = false;
 };
 
 struct Particle {

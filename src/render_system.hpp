@@ -126,6 +126,7 @@ public:
   void loadPortalTexture();
   void loadLootTextures();
   void loadPlayerShadowTexture();
+  void loadSwordTextures();
   GLuint loadTextureFromFile(const std::string &path);
 
 private:

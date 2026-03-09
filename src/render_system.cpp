@@ -265,10 +265,11 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
   // Transformation code, see Rendering and Transformation in the template
   // specification for more info Incrementally updates transformation matrix,
   // thus ORDER IS IMPORTANT
+  // Order: translate -> rotate -> scale (to prevent skewing on rotated sprites)
   Transform transform;
   transform.translate(draw_position);
-  transform.scale(motion.scale);
   transform.rotate(radians(motion.angle));
+  transform.scale(motion.scale);
 
   assert(registry.renderRequests.has(entity));
   const RenderRequest &render_request = registry.renderRequests.get(entity);
@@ -326,15 +327,22 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
       SpriteSheet &ss = registry.spriteSheets.get(entity);
       float cell_w = 1.f / (float)ss.total_cols;
       float cell_h = 1.f / (float)ss.total_rows;
+      
+      // Base UV scale and offset
+      uv_scale = {cell_w, cell_h};
+      uv_offset = {(float)ss.col / (float)ss.total_cols,
+                   (float)ss.row / (float)ss.total_rows};
+      
+      // Apply horizontal flip if needed
       if (ss.flip_x) {
-        // Flip horizontally: negate scale and shift offset to right edge
-        uv_scale = {-cell_w, cell_h};
-        uv_offset = {(float)(ss.col + 1) / (float)ss.total_cols,
-                     (float)ss.row / (float)ss.total_rows};
-      } else {
-        uv_scale = {cell_w, cell_h};
-        uv_offset = {(float)ss.col / (float)ss.total_cols,
-                     (float)ss.row / (float)ss.total_rows};
+        uv_scale.x = -cell_w;
+        uv_offset.x = (float)(ss.col + 1) / (float)ss.total_cols;
+      }
+      
+      // Apply vertical flip if needed (for slice arc direction)
+      if (ss.flip_y) {
+        uv_scale.y = -cell_h;
+        uv_offset.y = (float)(ss.row + 1) / (float)ss.total_rows;
       }
     }
 
