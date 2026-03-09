@@ -84,30 +84,22 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         
         vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy / dist_to_center : aim_dir;
         
-        // === HIT REACTION EFFECTS ===
-        // 1. Directional particles with blob textures
-        // Offset spawn position outward from enemy center in knockback direction
         vec2 particle_spawn_pos = registry.motions.get(enemy).position + kb_dir * 12.f;
         particle_system.createDirectionalHitParticles(particle_spawn_pos, kb_dir);
         
-        // 2. Screen shake (1px intensity, 50Hz, 100ms for enemy hit)
         if (render_system) {
             render_system->startScreenShake(100.f, 1.f, 50.f);
         }
         
-        // 3. Hitstop (50ms freeze)
         if (world_system) {
             world_system->triggerHitstop(50.f);
         }
         
-        // 4. Whiteout flash - handled via HitFlash component
         
-        // 5. Player recoil (knockback in opposite direction using Knockback component)
         if (registry.motions.has(player_entity)) {
-            vec2 recoil_dir = -kb_dir; // Opposite of knockback direction (away from enemy)
-            float recoil_speed = 80.f; // Subtle recoil
+            vec2 recoil_dir = -kb_dir;
+            float recoil_speed = 80.f;
             
-            // Remove any existing knockback first
             if (registry.knockbacks.has(player_entity)) {
                 registry.knockbacks.remove(player_entity);
             }
@@ -180,10 +172,16 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
                 Knockback& kb = registry.knockbacks.emplace(enemy);
                 kb.duration_ms = 300.f;
                 kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
+                kb.stun_duration_ms = 150.f;
+                kb.hurt_anim_delay_ms = 50.f;
+                kb.hurt_anim_played = false;
             } else {
                 Knockback& kb = registry.knockbacks.get(enemy);
                 kb.duration_ms = 300.f;
                 kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
+                kb.stun_duration_ms = 200.f;
+                kb.hurt_anim_delay_ms = 50.f;
+                kb.hurt_anim_played = false;
             }
             registry.motions.get(enemy).velocity =
                 registry.knockbacks.get(enemy).velocity;
@@ -293,13 +291,57 @@ void CombatSystem::step(float elapsed_ms) {
 
     std::vector<Entity> knockback_done;
     for (uint i = 0; i < registry.knockbacks.components.size(); ++i) {
-        registry.knockbacks.components[i].duration_ms -= elapsed_ms;
-        if (registry.knockbacks.components[i].duration_ms <= 0.f)
-            knockback_done.push_back(registry.knockbacks.entities[i]);
+        Knockback& kb = registry.knockbacks.components[i];
+        Entity e = registry.knockbacks.entities[i];
+        
+        // Handle hurt animation delay
+        if (!kb.hurt_anim_played && kb.hurt_anim_delay_ms > 0.f) {
+            kb.hurt_anim_delay_ms -= elapsed_ms;
+            if (kb.hurt_anim_delay_ms <= 0.f) {
+                kb.hurt_anim_played = true;
+                // Play hurt animation for boars
+                if (registry.enemies.has(e)) {
+                    Enemy& edata = registry.enemies.get(e);
+                    if (edata.etype == EnemyType::BOAR && registry.spriteSheets.has(e)) {
+                        SpriteSheet& ss = registry.spriteSheets.get(e);
+                        registry.renderRequests.get(e).used_texture = TEXTURE_ASSET_ID::BOAR_HURT;
+                        ss.total_rows = 4;
+                        ss.total_cols = 4;
+                        ss.frame_count = 4;
+                        ss.frame_time_ms = 75.f;
+                        ss.loop = false;
+                        ss.is_finished = false;
+                        ss.col = 0;
+                        ss.elapsed_time_ms = 0.f;
+                        ss.row = edata.facing_row;
+                    }
+                }
+            }
+        }
+        
+        kb.duration_ms -= elapsed_ms;
+        
+        if (kb.duration_ms <= 0.f) {
+            if (kb.stun_duration_ms > 0.f) {
+                kb.stun_duration_ms -= elapsed_ms;
+                if (registry.motions.has(e)) {
+                    registry.motions.get(e).velocity = {0.f, 0.f};
+                }
+                if (kb.stun_duration_ms <= 0.f) {
+                    knockback_done.push_back(e);
+                }
+            } else {
+                knockback_done.push_back(e);
+            }
+        }
     }
     for (Entity e : knockback_done) {
-        if (registry.motions.has(e))
+        if (registry.motions.has(e)) {
             registry.motions.get(e).velocity = {0.f, 0.f};
+            if (registry.aiStates.has(e)) {
+                registry.aiStates.get(e).target_velocity = {0.f, 0.f};
+            }
+        }
         registry.knockbacks.remove(e);
     }
 

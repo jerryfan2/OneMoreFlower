@@ -76,6 +76,7 @@ struct Enemy {
   float current_attack_cooldown_ms = 0.f;
   float detection_radius = BOAR_AGGRO_RADIUS;
   std::vector<EnemyDropEntry> drop_table;
+  float acceleration = 400.f;
 };
 
 struct Healer {
@@ -223,7 +224,8 @@ enum class TEXTURE_ASSET_ID {
   BOAR_WALK = PLAYER_DEATH + 1,
   BOAR_IDLE = BOAR_WALK + 1,
   BOAR_RUN = BOAR_IDLE + 1,
-  BOAR_DEATH = BOAR_RUN + 1,
+  BOAR_HURT = BOAR_RUN + 1,
+  BOAR_DEATH = BOAR_HURT + 1,
   BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
   HARE_RUN = BOAR_DEATH_SHADOW + 1,
   HARE_DEATH = HARE_RUN + 1,
@@ -283,6 +285,9 @@ struct HitFlash {
 struct Knockback {
   float duration_ms = 300.f;
   vec2 velocity = {0.f, 0.f};
+  float stun_duration_ms = 0.f;
+  float hurt_anim_delay_ms = 0.f;
+  bool hurt_anim_played = false;
 };
 
 struct HitInvincibility {
@@ -314,6 +319,8 @@ struct AIState {
   float stuck_check_timer_ms = 350.f;
   bool force_pathfinding = false;
   float hare_timer_ms = 0.f;
+  
+  vec2 target_velocity = {0.f, 0.f};
 };
 
 struct SpriteSheet {
