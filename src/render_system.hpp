@@ -123,6 +123,11 @@ public:
     int hp, max_hp;
   };
   std::vector<HPBarDrawCall> hp_bar_draw_calls;
+  struct UIRectDrawCall {
+    float x, y, w, h;
+    vec3 color;
+  };
+  std::vector<UIRectDrawCall> ui_rect_draw_calls;
 
   void initFreeType(const std::string &font_file, unsigned int font_size);
   void renderText(const std::string &text, float x, float y, float scale,
@@ -146,6 +151,7 @@ private:
   void drawTriggerRadius(Entity entity, const mat3 &projection);
   void drawMapCollisionOverlay(const mat3 &projection);
   void drawDebugLine(vec2 from, vec2 to, vec3 color, const mat3 &projection);
+  void drawEnemyHealthBars(const mat3 &projection);
   void drawFilledRect(float x, float y, float w, float h, vec3 color, const mat3 &proj);
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);

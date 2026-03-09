@@ -10,7 +10,7 @@
 
 #include "combat_system.hpp"
 #include "level_manager.hpp"
-#include "loot_system.hpp"
+#include "progression_system.hpp"
 #include "pickup_system.hpp"
 #include "render_system.hpp"
 
@@ -74,9 +74,13 @@ private:
   void update_player_movement();
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
+  void try_upgrade_stat(ProgressionSystem::PlayerStat stat);
   void spawn_portal();
   void try_pickup_flower();
   void init_sounds();
+  void reset_player_progression();
+  void apply_saved_progress_to_player();
+  void save_player_progression();
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
 
@@ -98,6 +102,7 @@ private:
   int current_level_number = 1;
   float play_time_ms = 0.f;
   bool show_fps = false;
+  bool show_upgrade_menu = false;
   float fps_display = 0.f;
   float fps_accum_ms = 0.f;
   int fps_frame_count = 0;
@@ -109,7 +114,7 @@ private:
   vec2 level_button_size = {120.f, 120.f};
   LevelManager level_manager;
   CombatSystem combat_system;
-  LootSystem loot_system;
+  ProgressionSystem progression_system;
   PickupSystem pickup_system;
 
   // Hitstop (global freeze) for hit impact feel
@@ -120,6 +125,10 @@ private:
   float tutorial_welcome_ms = 4000.f;
   int tutorial_display_step = 0;
   float tutorial_step_shown_ms = 0.f;
+  std::string upgrade_feedback;
+  float upgrade_feedback_ms = 0.f;
+  Player saved_progression;
+  bool has_saved_progression = false;
 
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;

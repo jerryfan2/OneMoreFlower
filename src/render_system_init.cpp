@@ -64,7 +64,7 @@ bool RenderSystem::init(GLFWwindow *window_arg) {
   initializeGlTextures();
   initializeGlEffects();
   initializeGlGeometryBuffers();
-  initFreeType(font_path("yoster.ttf"), 48);
+  initFreeType(font_path("BitGameFont.ttf"), 48);
 
   glGenVertexArrays(1, &tile_vao);
   glGenBuffers(1, &tile_vbo);
@@ -647,9 +647,9 @@ void RenderSystem::loadLootTextures() {
               << height << ")" << std::endl;
   };
 
-  load_to_id(strength_path, TEXTURE_ASSET_ID::LOOT_STRENGTH);
-  load_to_id(speed_path, TEXTURE_ASSET_ID::LOOT_SPEED);
-  load_to_id(hp_regen_path, TEXTURE_ASSET_ID::LOOT_HP_REGEN);
+  load_to_id(strength_path, TEXTURE_ASSET_ID::LOOT_BOAR);
+  load_to_id(speed_path, TEXTURE_ASSET_ID::LOOT_HARE);
+  load_to_id(hp_regen_path, TEXTURE_ASSET_ID::LOOT_MAMA_BOAR);
 }
 
 void RenderSystem::loadPlayerShadowTexture() {

@@ -2,7 +2,7 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "audio_system.hpp"
-#include "loot_system.hpp"
+#include "progression_system.hpp"
 #include "world_init.hpp"
 #include "particle_system.hpp"
 #include "world_system.hpp"
@@ -17,20 +17,6 @@ void CombatSystem::init(WorldSystem* world, RenderSystem* render) {
 }
 
 namespace {
-int get_strength_bonus(Entity player_entity) {
-    if (!registry.players.has(player_entity))
-        return 0;
-
-    const Player &player = registry.players.get(player_entity);
-    for (const auto &effect : player.active_effects) {
-        if (effect.type == Player::ActiveEffect::Type::STRENGTH &&
-            effect.remaining_ms > 0.f) {
-            return 2;
-        }
-    }
-    return 0;
-}
-
 bool entities_collided_this_frame(Entity a, Entity b) {
     for (uint i = 0; i < registry.collisions.components.size(); ++i) {
         Entity lhs = registry.collisions.entities[i];
@@ -42,15 +28,31 @@ bool entities_collided_this_frame(Entity a, Entity b) {
     return false;
 }
 
+void create_damage_indicator(vec2 position, int amount, vec3 color) {
+    Entity indicator = Entity();
+    Motion &motion = registry.motions.emplace(indicator);
+    motion.position = position;
+    motion.velocity = {0.f, 0.f};
+    motion.scale = {1.f, 1.f};
+
+    DamageIndicator &di = registry.damageIndicators.emplace(indicator);
+    di.amount = amount;
+    di.life_ms = 700.f;
+    di.max_life_ms = 700.f;
+    di.color = color;
+}
+
 }
 
 void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
     if (!registry.motions.has(player_entity) || !registry.weapons.has(player_entity))
         return;
 
+    ProgressionSystem progression_system;
     const Motion& pm = registry.motions.get(player_entity);
     const Weapon& wep = registry.weapons.get(player_entity);
-    const int damage = wep.damage + get_strength_bonus(player_entity);
+    const int damage = std::max(
+        1, (int)std::round(wep.damage * progression_system.get_damage_multiplier(player_entity)));
     const float cos_half = std::cos(ATTACK_CONE_HALF_ANGLE_RAD);
 
     if (registry.players.has(player_entity))
@@ -77,6 +79,10 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
 
         Enemy& edata = registry.enemies.get(enemy);
         edata.current_hp -= damage;
+        edata.hp_bar_visible_ms = 1500.f;
+        create_damage_indicator(registry.motions.get(enemy).position +
+                                    vec2{0.f, -10.f},
+                                damage, {1.f, 0.95f, 0.8f});
 
         if (edata.etype == EnemyType::BOAR) {
           audioSystem.playSound("pigsqueal");
@@ -115,10 +121,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         float knockback_mult = (edata.etype == EnemyType::MAMA_BOAR) ? 0.25f : 1.0f;
 
         if (edata.current_hp <= 0) {
-            LootType loot_type;
-            if (LootSystem::roll_drop_type(edata, loot_type)) {
-                createLootDrop(registry.motions.get(enemy).position, loot_type);
-            }
+            ProgressionSystem::grant_exp(player_entity, ProgressionSystem::get_enemy_exp_reward(edata));
 
             if (registry.colors.has(enemy))
                 registry.colors.get(enemy) = {1.f, 0.2f, 0.2f};
@@ -195,6 +198,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
     if (player.is_dying) return;
     if (!registry.motions.has(player_entity)) return;
 
+    ProgressionSystem progression_system;
     const Motion& pm = registry.motions.get(player_entity);
 
     for (uint i = 0; i < registry.enemies.components.size(); ++i) {
@@ -214,7 +218,11 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         if (dist > edata.attack_range) continue;
 
         if (edata.etype != EnemyType::HARE) {
-            player.hp = std::max(0, player.hp - edata.damage);
+            const int damage_taken = std::max(
+                1, (int)std::round(edata.damage * progression_system.get_defense_multiplier(player_entity)));
+            player.hp = std::max(0, player.hp - damage_taken);
+            create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
+                                    {1.f, 0.55f, 0.55f});
             audioSystem.playSound("playerdamage");
             
             if (render_system) {
@@ -362,6 +370,22 @@ void CombatSystem::step(float elapsed_ms) {
     for (Entity e : inv_done)
         registry.hitInvincibilities.remove(e);
 
+    std::vector<Entity> indicator_done;
+    for (uint i = 0; i < registry.damageIndicators.components.size(); ++i) {
+        DamageIndicator &di = registry.damageIndicators.components[i];
+        di.life_ms -= elapsed_ms;
+        Entity e = registry.damageIndicators.entities[i];
+        if (registry.motions.has(e)) {
+            registry.motions.get(e).position.y -= elapsed_ms * 0.03f;
+        }
+        if (di.life_ms <= 0.f) {
+            indicator_done.push_back(e);
+        }
+    }
+    for (Entity e : indicator_done) {
+        registry.remove_all_components_of(e);
+    }
+
     std::vector<Entity> dead_entities;
     for (uint i = 0; i < registry.deathTimers.components.size(); ++i) {
         registry.deathTimers.components[i].counter_ms -= elapsed_ms;
@@ -375,5 +399,7 @@ void CombatSystem::step(float elapsed_ms) {
         Enemy& e = registry.enemies.components[i];
         if (e.current_attack_cooldown_ms > 0.f)
             e.current_attack_cooldown_ms = std::max(0.f, e.current_attack_cooldown_ms - elapsed_ms);
+        if (e.hp_bar_visible_ms > 0.f)
+            e.hp_bar_visible_ms = std::max(0.f, e.hp_bar_visible_ms - elapsed_ms);
     }
 }
