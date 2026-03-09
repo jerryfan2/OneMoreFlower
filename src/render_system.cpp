@@ -743,12 +743,19 @@ void RenderSystem::draw() {
       player_top_three_quarters_overlaps_obstacle(
           registry.motions.get(*player_entity_ptr), map);
   std::vector<Entity> render_after_obstacles;
+  std::vector<Entity> render_topmost;
 
   for (Entity entity : registry.renderRequests.entities) {
     if (!registry.motions.has(entity))
       continue;
     if (has_player_entity && entity == *player_entity_ptr)
       continue;
+    if (registry.renderRequests.has(entity) &&
+        registry.renderRequests.get(entity).used_texture ==
+            TEXTURE_ASSET_ID::COMPASS_ARROW) {
+      render_topmost.push_back(entity);
+      continue;
+    }
 
     if (registry.enemies.has(entity) &&
         player_top_three_quarters_overlaps_obstacle(registry.motions.get(entity),
@@ -806,6 +813,12 @@ void RenderSystem::draw() {
   // draw queued text
   for (const auto &td : text_draw_calls) {
     renderText(td.text, td.x, td.y, td.scale, td.color);
+  }
+
+  for (Entity entity : render_topmost) {
+    if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
+      continue;
+    drawTexturedMesh(entity, projection_2D);
   }
 
   if (debugging.in_debug_mode && !registry.players.entities.empty()) {

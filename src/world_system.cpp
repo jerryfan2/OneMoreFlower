@@ -7,12 +7,14 @@
 #include "tinyECS/registry.hpp"
 #include "world_init.hpp"
 #include "particle_system.hpp"
+#include "../ext/stb_image/stb_image.h"
 
 #include <cassert>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
+#include <limits>
 
 WorldSystem::WorldSystem() {
   rng = std::default_random_engine(std::random_device()());
@@ -21,6 +23,10 @@ WorldSystem::WorldSystem() {
 
 WorldSystem::~WorldSystem() {
   registry.clear_all_components();
+  if (custom_cursor != nullptr) {
+    glfwDestroyCursor(custom_cursor);
+    custom_cursor = nullptr;
+  }
   if (window != nullptr) {
     glfwDestroyWindow(window);
   }
@@ -31,8 +37,6 @@ namespace {
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
-
-bool is_zero_vec2(const vec2 &v) { return v.x == 0.f && v.y == 0.f; }
 
 vec2 spawn_in_zone(const SpawnZone &zone, vec2 entity_size,
                    std::default_random_engine &rng,
@@ -52,6 +56,20 @@ vec2 spawn_in_zone(const SpawnZone &zone, vec2 entity_size,
 
   return {min_x + (max_x - min_x) * dist(rng),
           min_y + (max_y - min_y) * dist(rng)};
+}
+
+vec2 get_nearest_exit_center(const TileMap &map, vec2 from) {
+  vec2 nearest = from;
+  float best_dist_sq = std::numeric_limits<float>::max();
+  for (const ExitZone &exit_zone : map.exits) {
+    vec2 c = exit_zone.top_left + exit_zone.size * 0.5f;
+    float d2 = glm::dot(c - from, c - from);
+    if (d2 < best_dist_sq) {
+      best_dist_sq = d2;
+      nearest = c;
+    }
+  }
+  return nearest;
 }
 
 } // namespace
@@ -104,8 +122,71 @@ GLFWwindow *WorldSystem::create_window() {
   glfwSetKeyCallback(window, key_redirect);
   glfwSetCursorPosCallback(window, cursor_pos_redirect);
   glfwSetMouseButtonCallback(window, mouse_button_pressed_redirect);
+  set_custom_cursor();
 
   return window;
+}
+
+void WorldSystem::set_custom_cursor() {
+  const std::string cursor_path = assets_path("cursors/black/1.png");
+  int width = 0;
+  int height = 0;
+  int channels = 0;
+  unsigned char *data =
+      stbi_load(cursor_path.c_str(), &width, &height, &channels, 4);
+  if (!data) {
+    std::cerr << "failed to load cursor image: " << cursor_path << std::endl;
+    return;
+  }
+
+  GLFWimage image;
+  image.width = width;
+  image.height = height;
+  image.pixels = data;
+
+  custom_cursor = glfwCreateCursor(&image, 1, 1);
+  stbi_image_free(data);
+
+  if (custom_cursor != nullptr) {
+    glfwSetCursor(window, custom_cursor);
+  } else {
+    std::cerr << "failed to create custom cursor" << std::endl;
+  }
+}
+
+void WorldSystem::update_exit_compass() {
+  if (!registry.motions.has(compass_arrow_entity)) {
+    return;
+  }
+
+  const bool should_show = is_flower_picked_up && !exit_transition_active &&
+                           registry.motions.has(player_entity) &&
+                           !tilemap_system.get_map().exits.empty();
+  if (!should_show) {
+    if (registry.renderRequests.has(compass_arrow_entity)) {
+      registry.renderRequests.remove(compass_arrow_entity);
+    }
+    return;
+  }
+
+  if (!registry.renderRequests.has(compass_arrow_entity)) {
+    registry.renderRequests.insert(
+        compass_arrow_entity,
+        {TEXTURE_ASSET_ID::COMPASS_ARROW, EFFECT_ASSET_ID::TEXTURED,
+         GEOMETRY_BUFFER_ID::SPRITE});
+  }
+
+  Motion &arrow_motion = registry.motions.get(compass_arrow_entity);
+  const Motion &player_motion = registry.motions.get(player_entity);
+  arrow_motion.position = player_motion.position + vec2{0.f, -10.f};
+
+  const vec2 exit_center =
+      get_nearest_exit_center(tilemap_system.get_map(), player_motion.position);
+  vec2 dir = exit_center - player_motion.position;
+  if (glm::length(dir) < 0.001f) {
+    dir = {0.f, -1.f};
+  }
+  arrow_motion.angle = std::atan2(dir.y, dir.x) * 180.f / (float)M_PI + 90.f;
 }
 
 void WorldSystem::init(RenderSystem *renderer_arg) {
@@ -207,6 +288,31 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   glfwSetWindowTitle(window,
                      "Playing: WASD move, mouse aims, U upgrades");
 
+  if (exit_transition_active) {
+    exit_transition_ms += elapsed_ms_since_last_update;
+    const float fade_duration_ms = 650.f;
+    const float fade_factor = std::min(1.f, exit_transition_ms / fade_duration_ms);
+    Entity screen_state = renderer->get_screen_state_entity();
+    if (registry.screenStates.has(screen_state)) {
+      registry.screenStates.get(screen_state).darken_screen_factor = fade_factor;
+    }
+
+    if (fade_factor >= 1.f) {
+      const int target_level = exit_transition_target_level;
+      exit_transition_active = false;
+      exit_transition_ms = 0.f;
+      exit_transition_target_level = -1;
+
+      if (target_level >= 0) {
+        level_manager.set_level(target_level);
+        start_game();
+      } else {
+        show_end_screen();
+      }
+    }
+    return true;
+  }
+
   // Update hitstop timer (counts down even during hitstop)
   if (hitstop_timer_ms > 0.f) {
     hitstop_timer_ms -= elapsed_ms_since_last_update;
@@ -231,25 +337,14 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   if (level_manager.current_level().is_tutorial && tutorial_welcome_ms <= 0.f) {
-    bool enemies_alive = !registry.enemies.entities.empty();
     int natural_step;
     if (!tutorial_has_moved) natural_step = 0;
     else if (!tutorial_has_attacked) natural_step = 1;
-    else if (enemies_alive) natural_step = 2;
-    else if (!is_flower_picked_up) natural_step = 3;
-    else natural_step = 4;
-
-    if (natural_step > tutorial_display_step) {
-      const float min_hold = (tutorial_display_step == 1) ? 3500.f : 2500.f;
-      if (tutorial_step_shown_ms >= min_hold) {
-        tutorial_display_step++;
-        tutorial_step_shown_ms = 0.f;
-      } else {
-        tutorial_step_shown_ms += elapsed_ms_since_last_update;
-      }
-    } else {
-      tutorial_step_shown_ms += elapsed_ms_since_last_update;
-    }
+    else if (!tutorial_has_leveled_up) natural_step = 2;
+    else if (!tutorial_has_opened_skill_ui) natural_step = 3;
+    else if (!is_flower_picked_up) natural_step = 4;
+    else natural_step = 5;
+    tutorial_display_step = natural_step;
   }
 
   if (elapsed_ms_since_last_update > 0.f) {
@@ -264,6 +359,36 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   update_player_state(elapsed_ms_since_last_update);
   progression_system.step(player_entity, elapsed_ms_since_last_update);
+
+  if (registry.players.has(player_entity)) {
+    const int current_level = registry.players.get(player_entity).level;
+    if (current_level > tutorial_last_player_level) {
+      tutorial_last_player_level = current_level;
+      tutorial_has_leveled_up = true;
+      level_up_banner_ms = 1800.f;
+      level_up_particles_ms = 1500.f;
+      level_up_particle_emit_cooldown_ms = 0.f;
+    } else if (current_level < tutorial_last_player_level) {
+      tutorial_last_player_level = current_level;
+    }
+  }
+
+  if (level_up_banner_ms > 0.f) {
+    level_up_banner_ms =
+        std::max(0.f, level_up_banner_ms - elapsed_ms_since_last_update);
+  }
+
+  if (level_up_particles_ms > 0.f && registry.motions.has(player_entity)) {
+    level_up_particles_ms =
+        std::max(0.f, level_up_particles_ms - elapsed_ms_since_last_update);
+    level_up_particle_emit_cooldown_ms -= elapsed_ms_since_last_update;
+    while (level_up_particle_emit_cooldown_ms <= 0.f) {
+      particle_system.createRegenParticle(registry.motions.get(player_entity).position);
+      level_up_particle_emit_cooldown_ms += 40.f;
+    }
+  }
+
+  update_exit_compass();
   update_player_movement();
 
   combat_system.step(elapsed_ms_since_last_update);
@@ -541,6 +666,10 @@ void WorldSystem::show_start_screen() {
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
+  Entity screen_state = renderer->get_screen_state_entity();
+  if (registry.screenStates.has(screen_state)) {
+    registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
+  }
 
   float title_scale = 1.2f;
   float title_w = renderer->getTextWidth("One More Flower", title_scale);
@@ -611,6 +740,10 @@ void WorldSystem::show_end_screen() {
   renderer->hp_bar_draw_calls.clear();
   renderer->text_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
+  Entity screen_state = renderer->get_screen_state_entity();
+  if (registry.screenStates.has(screen_state)) {
+    registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
+  }
   game_state = GameState::END_SCREEN;
   movement_keys = {false, false, false, false};
 
@@ -628,6 +761,10 @@ void WorldSystem::show_level_select() {
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
+  Entity screen_state = renderer->get_screen_state_entity();
+  if (registry.screenStates.has(screen_state)) {
+    registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
+  }
   game_state = GameState::LEVEL_SELECT;
   movement_keys = {false, false, false, false};
 
@@ -718,9 +855,17 @@ void WorldSystem::start_game() {
 
   tutorial_has_moved = false;
   tutorial_has_attacked = false;
+  tutorial_has_leveled_up = false;
+  tutorial_has_opened_skill_ui = false;
   tutorial_welcome_ms = 4000.f;
   tutorial_display_step = 0;
   tutorial_step_shown_ms = 0.f;
+  level_up_banner_ms = 0.f;
+  level_up_particles_ms = 0.f;
+  level_up_particle_emit_cooldown_ms = 0.f;
+  exit_transition_active = false;
+  exit_transition_ms = 0.f;
+  exit_transition_target_level = -1;
 
   const LevelConfig& cfg = level_manager.current_level();
   current_level_number = cfg.level_number;
@@ -733,11 +878,23 @@ void WorldSystem::start_game() {
   }
 
   player_entity = createPlayer(spawn_pos, PLAYER_SIZE);
+  compass_arrow_entity = Entity();
+  Motion &arrow_motion = registry.motions.emplace(compass_arrow_entity);
+  arrow_motion.position = spawn_pos + vec2{0.f, -24.f};
+  arrow_motion.scale = {4.f, 4.f};
+  arrow_motion.velocity = {0.f, 0.f};
+  arrow_motion.angle = 0.f;
+  registry.colors.emplace(compass_arrow_entity, vec3(1.f, 1.f, 1.f));
   apply_saved_progress_to_player();
-  is_portal_spawned = false;
+  if (registry.players.has(player_entity)) {
+    tutorial_last_player_level = registry.players.get(player_entity).level;
+  } else {
+    tutorial_last_player_level = 1;
+  }
   is_flower_picked_up = pickup_system.is_flower_picked_up();
-  if (is_flower_picked_up) {
-    spawn_portal();
+  Entity screen_state = renderer->get_screen_state_entity();
+  if (registry.screenStates.has(screen_state)) {
+    registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
   }
 
   const TileMap& tmap = tilemap_system.get_map();
@@ -806,7 +963,6 @@ void WorldSystem::load_current_map() {
   renderer->loadTilesetTextures();
   renderer->loadPlayerTexture();
   renderer->loadEnemyTextures();
-  renderer->loadPortalTexture();
   renderer->loadLootTextures();
   renderer->loadPlayerShadowTexture();
   renderer->loadSwordTextures();
@@ -889,24 +1045,27 @@ void WorldSystem::handle_collisions() {
     return;
   }
 
-  for (uint i = 0; i < registry.collisions.components.size(); ++i) {
-    Entity entity_a = registry.collisions.entities[i];
-    Entity entity_b = registry.collisions.components[i].other;
-    if ((unsigned int)entity_a == (unsigned int)player_entity &&
-        is_flower_picked_up && is_portal_spawned &&
-        (unsigned int)entity_b == (unsigned int)portal_entity) {
+  if (exit_transition_active) {
+    registry.collisions.clear();
+    return;
+  }
+
+  if (is_flower_picked_up && registry.motions.has(player_entity)) {
+    const Motion &player_motion = registry.motions.get(player_entity);
+    const vec2 player_half =
+        abs(player_motion.scale * player_motion.hitbox_scale) * 0.5f;
+    if (tilemap_system.is_exit_overlap(player_motion.position, player_half)) {
       audioSystem.playSound("enteringportal");
       save_player_progression();
-      level_manager.mark_level_completed(level_manager.current_index());
-      if (level_manager.has_next_level()) {
-        show_level_select();
-      } else {
-        show_end_screen();
-      }
+      const int current_index = level_manager.current_index();
+      level_manager.mark_level_completed(current_index);
+      exit_transition_target_level =
+          level_manager.has_next_level() ? (current_index + 1) : -1;
+      exit_transition_active = true;
+      exit_transition_ms = 0.f;
       registry.collisions.clear();
       return;
     }
-
   }
 
   combat_system.handle_enemy_attacks(player_entity);
@@ -1005,6 +1164,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
   if (key == GLFW_KEY_U && action == GLFW_PRESS) {
     show_upgrade_menu = !show_upgrade_menu;
+    if (level_manager.current_level().is_tutorial && show_upgrade_menu) {
+      tutorial_has_opened_skill_ui = true;
+    }
     return;
   }
 
@@ -1242,9 +1404,9 @@ void WorldSystem::update_hud_text() const {
       renderer->text_draw_calls.push_back({sub, tx - sw * 0.5f, ty_base + 10.f, 0.42f, t_color_dim});
     } else {
       if (tutorial_display_step == 0) {
-        hint = "Step 1 of 4 - Move: use WASD to walk";
+        hint = "Step 1 of 5 - Move: use WASD to walk";
       } else if (tutorial_display_step == 1) {
-        hint = "Step 2 of 4 - Attack: left-click to swing your sword";
+        hint = "Step 2 of 5 - Attack: left-click to swing your sword";
         float hw2 = renderer->getTextWidth(hint, t_scale);
         renderer->text_draw_calls.push_back({hint, tx - hw2 * 0.5f, ty_base - 18.f, t_scale, hint_col});
         std::string sub2 = "the sword swings toward wherever you click!";
@@ -1252,18 +1414,26 @@ void WorldSystem::update_hud_text() const {
         renderer->text_draw_calls.push_back({sub2, tx - sw2 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
         hint = "";
       } else if (tutorial_display_step == 2) {
-        hint = "Step 3 of 4 - Defeat all enemies!";
+        hint = "Step 3 of 5 - Defeat the boar to level up!";
         float hw3 = renderer->getTextWidth(hint, t_scale);
         renderer->text_draw_calls.push_back({hint, tx - hw3 * 0.5f, ty_base - 18.f, t_scale, hint_col});
-        std::string sub3 = "enemies give EXP; level up grants stat points";
+        std::string sub3 = "Enemies give EXP; each new level grants stat points.";
         float sw3 = renderer->getTextWidth(sub3, 0.42f);
         renderer->text_draw_calls.push_back({sub3, tx - sw3 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
         hint = "";
       } else if (tutorial_display_step == 3) {
-        hint = "Step 4 of 4 - Walk to the flower and press E";
+        hint = "Step 4 of 5 - Press U to open the skill menu";
+        float hw4 = renderer->getTextWidth(hint, t_scale);
+        renderer->text_draw_calls.push_back({hint, tx - hw4 * 0.5f, ty_base - 18.f, t_scale, hint_col});
+        std::string sub4 = "Spend your new stat points with keys 1-4.";
+        float sw4 = renderer->getTextWidth(sub4, 0.42f);
+        renderer->text_draw_calls.push_back({sub4, tx - sw4 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
+        hint = "";
+      } else if (tutorial_display_step == 4) {
+        hint = "Step 5 of 5 - Walk to the flower and press E";
         hint_col = {0.4f, 1.f, 0.4f};
       } else {
-        hint = "Step through the portal to complete the tutorial!";
+        hint = "Follow the arrow to find the exit!";
         hint_col = {0.4f, 0.8f, 1.f};
       }
 
@@ -1272,6 +1442,14 @@ void WorldSystem::update_hud_text() const {
         renderer->text_draw_calls.push_back({hint, tx - hw * 0.5f, ty_base, t_scale, hint_col});
       }
     }
+  }
+
+  if (level_up_banner_ms > 0.f && registry.players.has(player_entity)) {
+    const std::string level_up_text = "Level up!";
+    const float scale = 0.85f;
+    const float text_w = renderer->getTextWidth(level_up_text, scale);
+    renderer->text_draw_calls.push_back(
+        {level_up_text, (VIRTUAL_W - text_w) * 0.5f, 64.f, scale, {0.2f, 1.f, 0.2f}});
   }
 
   if (level_manager.current_level().is_tutorial) {
@@ -1435,20 +1613,6 @@ void WorldSystem::update_hud_text() const {
        {0.95f, 1.f, 0.95f}});
 }
 
-void WorldSystem::spawn_portal() {
-  if (is_portal_spawned) {
-    return;
-  }
-
-  vec2 portal_pos = tilemap_system.get_spawn_position("portal");
-  if (is_zero_vec2(portal_pos)) {
-    return;
-  }
-
-  portal_entity = createPortal(portal_pos, PORTAL_SIZE);
-  is_portal_spawned = true;
-}
-
 void WorldSystem::try_pickup_flower() {
   if (is_flower_picked_up) {
     return;
@@ -1457,6 +1621,5 @@ void WorldSystem::try_pickup_flower() {
   if (pickup_system.try_pickup(player_entity)) {
     is_flower_picked_up = true;
     audioSystem.playSound("pickingup");
-    spawn_portal();
   }
 }

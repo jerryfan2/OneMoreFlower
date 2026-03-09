@@ -75,7 +75,6 @@ private:
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
   void try_upgrade_stat(ProgressionSystem::PlayerStat stat);
-  void spawn_portal();
   void try_pickup_flower();
   void init_sounds();
   void reset_player_progression();
@@ -83,11 +82,14 @@ private:
   void save_player_progression();
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
+  void set_custom_cursor();
+  void update_exit_compass();
 
   vec2 mouse_to_world();
 
   // OpenGL window handle
   GLFWwindow *window = nullptr;
+  GLFWcursor *custom_cursor = nullptr;
 
   // Game state
   RenderSystem *renderer = nullptr;
@@ -96,7 +98,7 @@ private:
 
   // gameplay entities
   Entity player_entity;
-  Entity portal_entity;
+  Entity compass_arrow_entity;
   Entity button_entity;
   std::string current_map_path;
   int current_level_number = 1;
@@ -107,7 +109,9 @@ private:
   float fps_accum_ms = 0.f;
   int fps_frame_count = 0;
   bool is_flower_picked_up = false;
-  bool is_portal_spawned = false;
+  bool exit_transition_active = false;
+  float exit_transition_ms = 0.f;
+  int exit_transition_target_level = -1;
   vec2 start_button_center = {VIRTUAL_W * 0.5f, VIRTUAL_H * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
   std::vector<vec2> level_button_centers;
@@ -122,9 +126,15 @@ private:
 
   bool tutorial_has_moved = false;
   bool tutorial_has_attacked = false;
+  bool tutorial_has_leveled_up = false;
+  bool tutorial_has_opened_skill_ui = false;
   float tutorial_welcome_ms = 4000.f;
   int tutorial_display_step = 0;
   float tutorial_step_shown_ms = 0.f;
+  int tutorial_last_player_level = 1;
+  float level_up_banner_ms = 0.f;
+  float level_up_particles_ms = 0.f;
+  float level_up_particle_emit_cooldown_ms = 0.f;
   std::string upgrade_feedback;
   float upgrade_feedback_ms = 0.f;
   Player saved_progression;

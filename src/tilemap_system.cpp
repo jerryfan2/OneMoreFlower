@@ -101,6 +101,22 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                 if (name == "collisions") {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
+                            if (has_true_bool_property(obj, "isExit")) {
+                                ExitZone exit_zone;
+                                exit_zone.top_left = {
+                                    obj.value("x", 0.f),
+                                    obj.value("y", 0.f)
+                                };
+                                exit_zone.size = {
+                                    obj.value("width", 0.f),
+                                    obj.value("height", 0.f)
+                                };
+                                if (exit_zone.size.x > 0.f && exit_zone.size.y > 0.f) {
+                                    current_map.exits.push_back(exit_zone);
+                                }
+                                continue;
+                            }
+
                             CollisionShape shape;
                             shape.x = obj.value("x", 0.f);
                             shape.y = obj.value("y", 0.f);
@@ -164,7 +180,8 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
               << " tiles (" << current_map.tile_width << "x" << current_map.tile_height << "px each), "
               << current_map.layers.size() << " layers, "
               << current_map.tilesets.size() << " tilesets, "
-              << current_map.spawn_zones.size() << " spawn zones" << std::endl;
+              << current_map.spawn_zones.size() << " spawn zones, "
+              << current_map.exits.size() << " exits" << std::endl;
     
     return true;
 }
@@ -315,6 +332,19 @@ bool TileMapSystem::is_tile_walkable(int tile_x, int tile_y) const {
     if (!in_bounds(tile_x, tile_y)) return false;
     vec2 center = tile_to_world(tile_x, tile_y);
     return !point_in_collision(current_map, center.x, center.y);
+}
+
+bool TileMapSystem::is_exit_overlap(vec2 center, vec2 half_extents) const {
+    for (const auto& exit_zone : current_map.exits) {
+        vec2 exit_half = exit_zone.size * 0.5f;
+        vec2 exit_center = exit_zone.top_left + exit_half;
+        vec2 delta = abs(center - exit_center);
+        if (delta.x <= (half_extents.x + exit_half.x) &&
+            delta.y <= (half_extents.y + exit_half.y)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool TileMapSystem::has_line_of_sight(vec2 world_from, vec2 world_to) const {

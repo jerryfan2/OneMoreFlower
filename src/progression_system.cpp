@@ -15,6 +15,8 @@ constexpr int BASE_PLAYER_MAX_HP = 10;
 constexpr int MAX_PLAYER_LEVEL = 20;
 constexpr int MAX_STAT_LEVEL = 15;
 constexpr int POINTS_PER_LEVEL = 3;
+constexpr int FIRST_LEVEL_EXP_REQUIREMENT = 12;
+constexpr int BOAR_EXP_REWARD = FIRST_LEVEL_EXP_REQUIREMENT;
 
 int &stat_points_ref(Player &player, ProgressionSystem::PlayerStat stat) {
   switch (stat) {
@@ -104,7 +106,7 @@ int ProgressionSystem::get_max_hp(Entity player_entity) const {
 int ProgressionSystem::get_exp_required_for_next_level(int level) {
   static const int XP_TABLE[] = {
       0,   // unused for level 0
-      50,  // 1->2
+      FIRST_LEVEL_EXP_REQUIREMENT,  // 1->2
       70,  // 2->3
       95,  // 3->4
       125, // 4->5
@@ -140,7 +142,7 @@ int ProgressionSystem::get_enemy_exp_reward(const Enemy &enemy) {
   case EnemyType::HARE:
     return random_in_range(4, 8);
   case EnemyType::BOAR:
-    return random_in_range(8, 14);
+    return BOAR_EXP_REWARD;
   case EnemyType::MAMA_BOAR:
     return random_in_range(20, 30);
   case EnemyType::WOLF:
@@ -175,8 +177,9 @@ void ProgressionSystem::grant_exp(Entity player_entity, int exp_gained) {
          player.exp >= get_exp_required_for_next_level(player.level)) {
     const int required = get_exp_required_for_next_level(player.level);
     player.exp -= required;
-    player.level += 1;
-    player.unspent_points += POINTS_PER_LEVEL;
+    const int next_level = player.level + 1;
+    player.level = next_level;
+    player.unspent_points += (next_level == 2) ? 1 : POINTS_PER_LEVEL;
   }
 
   if (player.level >= MAX_PLAYER_LEVEL) {
