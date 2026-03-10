@@ -498,7 +498,7 @@ void RenderSystem::loadTilesetTextures() {
 
 void RenderSystem::loadPlayerTexture() {
   std::string player_idle_path = assets_path("textures/sprites/player/PNG/Unarmed/Without_shadow/Unarmed_Idle_without_shadow.png");
-  std::string player_walk_path = assets_path("textures/sprites/player/player_walk_combined.png");
+  std::string player_walk_path = assets_path("textures/sprites/player/player.png");
   std::string player_attack_path = assets_path("textures/sprites/player/PNG/Sword/With_shadow/Sword_attack_with_shadow.png");
   std::string player_death_path = assets_path("textures/sprites/player/PNG/Unarmed/Without_shadow/Unarmed_Death_without_shadow.png");
   
