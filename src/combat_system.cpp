@@ -215,6 +215,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         Enemy& edata = registry.enemies.get(enemy);
         if (edata.current_attack_cooldown_ms > 0.f) continue;
         if (registry.hitInvincibilities.has(player_entity)) continue;
+        if (registry.dodgeRolls.has(player_entity)) continue;
 
         const Motion& em = registry.motions.get(enemy);
         vec2 to_player = pm.position - em.position;
