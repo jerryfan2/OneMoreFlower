@@ -1,0 +1,35 @@
+{
+  "last_crossroad_spawn_entrance": "area_2_entrance",
+  "levels": [
+    {
+      "completed": true,
+      "id": "crossroad"
+    },
+    {
+      "completed": true,
+      "id": "tutorial"
+    },
+    {
+      "completed": true,
+      "id": "level_1"
+    },
+    {
+      "completed": false,
+      "id": "level_2"
+    },
+    {
+      "completed": false,
+      "id": "level_3"
+    }
+  ],
+  "player": {
+    "defense_points": 0,
+    "exp": 47,
+    "hp": 58,
+    "level": 3,
+    "max_hp_points": 3,
+    "speed_points": 0,
+    "strength_points": 0,
+    "unspent_points": 1
+  }
+}

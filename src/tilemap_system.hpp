@@ -28,6 +28,7 @@ struct TileLayer {
 
 struct CollisionShape {
     enum class Type { ELLIPSE, POLYGON };
+    std::string name;
     Type type = Type::ELLIPSE;
     float x = 0;
     float y = 0;
@@ -56,6 +57,8 @@ struct TileMap {
     std::vector<TileLayer> layers;
     std::vector<CollisionShape> collisions;
     std::vector<CollisionShape> exits;
+    std::vector<CollisionShape> entrances;
+    std::vector<CollisionShape> fences;
     std::vector<SpawnPoint> spawns;
     std::vector<SpawnZoneArea> spawn_zones;
 };
@@ -78,9 +81,11 @@ public:
     
     bool is_tile_walkable(int tile_x, int tile_y) const;
     bool is_exit_overlap(vec2 center, vec2 half_extents) const;
+    const CollisionShape* get_overlapping_entrance(vec2 center, vec2 half_extents) const;
     bool has_line_of_sight(vec2 world_from, vec2 world_to) const;
     
     void clear();
+    TileMap& mutable_map() { return current_map; }
     
 private:
     TileMap current_map;

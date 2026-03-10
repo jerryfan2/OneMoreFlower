@@ -13,6 +13,8 @@
 #include "progression_system.hpp"
 #include "pickup_system.hpp"
 #include "render_system.hpp"
+#include <string>
+#include <unordered_map>
 
 enum class GameState {
   START_SCREEN,
@@ -52,8 +54,13 @@ public:
   // Hitstop functions for hit impact feel
   void triggerHitstop(float duration_ms);
   bool isHitstopActive() const { return hitstop_timer_ms > 0.f; }
+  int get_enemy_exp_reward(const Enemy& enemy) const;
 
 private:
+  struct AreaRuntimeState {
+    bool completed = false;
+  };
+
   float mouse_pos_x = 0.0f;
   float mouse_pos_y = 0.0f;
 
@@ -80,10 +87,14 @@ private:
   void reset_player_progression();
   void apply_saved_progress_to_player();
   void save_player_progression();
+  void load_game_progress();
+  void persist_game_progress() const;
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
   void set_custom_cursor();
   void update_exit_compass();
+  void begin_level_transition(int target_level_index);
+  std::string current_save_path() const;
 
   vec2 mouse_to_world();
 
@@ -139,6 +150,8 @@ private:
   float upgrade_feedback_ms = 0.f;
   Player saved_progression;
   bool has_saved_progression = false;
+  std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
+  std::string last_crossroad_spawn_entrance_name;
 
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;

@@ -8,13 +8,17 @@
 #include "world_init.hpp"
 #include "particle_system.hpp"
 #include "../ext/stb_image/stb_image.h"
+#include "../ext/nlohmann/json.hpp"
 
 #include <cassert>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <limits>
+
+using json = nlohmann::json;
 
 WorldSystem::WorldSystem() {
   rng = std::default_random_engine(std::random_device()());
@@ -22,6 +26,10 @@ WorldSystem::WorldSystem() {
 }
 
 WorldSystem::~WorldSystem() {
+  if (game_state == GameState::PLAYING) {
+    save_player_progression();
+  }
+  persist_game_progress();
   registry.clear_all_components();
   if (custom_cursor != nullptr) {
     glfwDestroyCursor(custom_cursor);
@@ -34,6 +42,8 @@ WorldSystem::~WorldSystem() {
 }
 
 namespace {
+constexpr float REPLAY_EXP_MULTIPLIER = 0.65f;
+
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
@@ -87,9 +97,83 @@ vec2 get_nearest_exit_center(const TileMap &map, vec2 from) {
   return nearest;
 }
 
+vec2 get_shape_center(const CollisionShape& shape) {
+  vec2 min_b = {shape.x, shape.y};
+  vec2 max_b = {shape.x + shape.width, shape.y + shape.height};
+  if (shape.type == CollisionShape::Type::POLYGON && !shape.polygon_points.empty()) {
+    min_b = {shape.x + shape.polygon_points[0].x, shape.y + shape.polygon_points[0].y};
+    max_b = min_b;
+    for (const vec2& pt : shape.polygon_points) {
+      vec2 wp = {shape.x + pt.x, shape.y + pt.y};
+      min_b.x = std::min(min_b.x, wp.x);
+      min_b.y = std::min(min_b.y, wp.y);
+      max_b.x = std::max(max_b.x, wp.x);
+      max_b.y = std::max(max_b.y, wp.y);
+    }
+  }
+  return (min_b + max_b) * 0.5f;
+}
+
+vec2 get_safe_spawn_from_shape(const TileMap& map, const CollisionShape& shape) {
+  vec2 spawn = get_shape_center(shape);
+  vec2 map_center = {
+      (map.width * map.tile_width) * 0.5f,
+      (map.height * map.tile_height) * 0.5f
+  };
+
+  vec2 dir = map_center - spawn;
+  if (glm::length(dir) < 0.001f) {
+    dir = {0.f, 1.f};
+  } else {
+    dir = glm::normalize(dir);
+  }
+
+  const float trigger_radius = std::max(shape.width, shape.height) * 0.5f;
+  const float spawn_padding = std::max(PLAYER_SIZE.x, PLAYER_SIZE.y) * 0.75f;
+  spawn += dir * (trigger_radius + spawn_padding);
+
+  const float map_w = (float)(map.width * map.tile_width);
+  const float map_h = (float)(map.height * map.tile_height);
+  const vec2 player_half = PLAYER_SIZE * 0.5f;
+  spawn.x = std::clamp(spawn.x, player_half.x, map_w - player_half.x);
+  spawn.y = std::clamp(spawn.y, player_half.y, map_h - player_half.y);
+  return spawn;
+}
+
+vec2 get_entrance_spawn_by_name(const TileMap& map, const std::string& entrance_name) {
+  for (const auto& entrance : map.entrances) {
+    if (entrance.name == entrance_name) {
+      return get_safe_spawn_from_shape(map, entrance);
+    }
+  }
+  return {0.f, 0.f};
+}
+
+vec2 get_first_exit_spawn(const TileMap& map) {
+  if (map.exits.empty()) {
+    return {0.f, 0.f};
+  }
+  return get_safe_spawn_from_shape(map, map.exits.front());
+}
+
+void remove_flower_tile(TileMap& map) {
+  for (auto& layer : map.layers) {
+    if (layer.name != "flower") {
+      continue;
+    }
+    for (int& tile : layer.data) {
+      tile = 0;
+    }
+  }
+}
+
 } // namespace
 
 void WorldSystem::close_window() {
+  if (game_state == GameState::PLAYING) {
+    save_player_progression();
+  }
+  persist_game_progress();
   glfwSetWindowShouldClose(window, GLFW_TRUE);
 }
 
@@ -212,6 +296,7 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
   combat_system.init(this, renderer);
 
   level_manager.init();
+  load_game_progress();
   init_sounds();
 
   show_start_screen();
@@ -239,6 +324,11 @@ void WorldSystem::reset_player_progression() {
   saved_progression.max_hp_points = 0;
   saved_progression.hp = 10;
   has_saved_progression = false;
+  area_runtime_state.clear();
+  last_crossroad_spawn_entrance_name.clear();
+  for (int i = 0; i < level_manager.total_levels(); ++i) {
+    level_manager.set_level_completed(i, i == level_manager.crossroad_index());
+  }
 }
 
 void WorldSystem::apply_saved_progress_to_player() {
@@ -272,6 +362,104 @@ void WorldSystem::save_player_progression() {
   saved_progression.max_hp_points = player.max_hp_points;
   saved_progression.hp = player.hp;
   has_saved_progression = true;
+}
+
+std::string WorldSystem::current_save_path() const {
+  return std::string(PROJECT_SOURCE_DIR) + "savegame.json";
+}
+
+void WorldSystem::load_game_progress() {
+  std::ifstream file(current_save_path());
+  if (!file.is_open()) {
+    return;
+  }
+
+  json root;
+  try {
+    file >> root;
+  } catch (const std::exception& e) {
+    std::cerr << "failed to parse save file: " << e.what() << std::endl;
+    return;
+  }
+
+  if (root.contains("player") && root["player"].is_object()) {
+    const json& player = root["player"];
+    saved_progression.level = player.value("level", saved_progression.level);
+    saved_progression.exp = player.value("exp", saved_progression.exp);
+    saved_progression.unspent_points = player.value("unspent_points", saved_progression.unspent_points);
+    saved_progression.strength_points = player.value("strength_points", saved_progression.strength_points);
+    saved_progression.defense_points = player.value("defense_points", saved_progression.defense_points);
+    saved_progression.speed_points = player.value("speed_points", saved_progression.speed_points);
+    saved_progression.max_hp_points = player.value("max_hp_points", saved_progression.max_hp_points);
+    saved_progression.hp = player.value("hp", saved_progression.hp);
+    has_saved_progression = true;
+  }
+
+  if (root.contains("levels") && root["levels"].is_array()) {
+    for (const auto& level_entry : root["levels"]) {
+      const std::string id = level_entry.value("id", "");
+      const bool completed = level_entry.value("completed", false);
+      area_runtime_state[id].completed = completed;
+
+      const auto& levels = level_manager.all_levels();
+      for (int i = 0; i < (int)levels.size(); ++i) {
+        if (levels[i].id == id) {
+          level_manager.set_level_completed(i, completed || levels[i].is_crossroad);
+          break;
+        }
+      }
+    }
+  }
+
+  last_crossroad_spawn_entrance_name =
+      root.value("last_crossroad_spawn_entrance", std::string());
+}
+
+void WorldSystem::persist_game_progress() const {
+  json root;
+  if (has_saved_progression) {
+    root["player"] = {
+        {"level", saved_progression.level},
+        {"exp", saved_progression.exp},
+        {"unspent_points", saved_progression.unspent_points},
+        {"strength_points", saved_progression.strength_points},
+        {"defense_points", saved_progression.defense_points},
+        {"speed_points", saved_progression.speed_points},
+        {"max_hp_points", saved_progression.max_hp_points},
+        {"hp", saved_progression.hp},
+    };
+  }
+
+  root["levels"] = json::array();
+  for (const auto& level : level_manager.all_levels()) {
+    root["levels"].push_back({
+        {"id", level.id},
+        {"completed", level.completed},
+    });
+  }
+  root["last_crossroad_spawn_entrance"] = last_crossroad_spawn_entrance_name;
+
+  std::ofstream out(current_save_path());
+  if (!out.is_open()) {
+    std::cerr << "failed to write save file: " << current_save_path() << std::endl;
+    return;
+  }
+  out << root.dump(2);
+}
+
+int WorldSystem::get_enemy_exp_reward(const Enemy& enemy) const {
+  int reward = ProgressionSystem::get_enemy_exp_reward(enemy);
+  const LevelConfig& cfg = level_manager.current_level();
+  if (!cfg.is_tutorial && !cfg.is_crossroad && cfg.completed) {
+    reward = std::max(1, (int)std::round(reward * REPLAY_EXP_MULTIPLIER));
+  }
+  return reward;
+}
+
+void WorldSystem::begin_level_transition(int target_level_index) {
+  exit_transition_target_level = target_level_index;
+  exit_transition_active = true;
+  exit_transition_ms = 0.f;
 }
 
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
@@ -665,7 +853,6 @@ void WorldSystem::clear_world_entities() {
 
 void WorldSystem::show_start_screen() {
   clear_world_entities();
-  reset_player_progression();
   game_state = GameState::START_SCREEN;
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
@@ -822,19 +1009,12 @@ void WorldSystem::show_level_select() {
   }
 
   float hint_scale = 0.45f;
-  bool tut_done = all_lvls[0].completed;
+  bool tut_done = (all_lvls.size() > 1) ? all_lvls[1].completed : false;
   std::string hint_text;
   if (!tut_done) {
-    hint_text = "Press SPACE to start Tutorial";
+    hint_text = "Press SPACE to start at Crossroad";
   } else {
-    int next_idx = ((int)all_lvls.size() > 1) ? 1 : 0;
-    for (int i = 1; i < (int)all_lvls.size(); ++i) {
-      if (level_manager.is_level_unlocked(i)) {
-        next_idx = i;
-        if (!all_lvls[i].completed) break;
-      }
-    }
-    hint_text = "Press SPACE to start " + all_lvls[next_idx].display_name;
+    hint_text = "Press SPACE to return to Crossroad";
   }
   float hint_w = renderer->getTextWidth(hint_text, hint_scale);
   float hint_x = (VIRTUAL_W - hint_w) / 2.f;
@@ -887,7 +1067,19 @@ void WorldSystem::start_game() {
 
   load_current_map();
 
-  vec2 spawn_pos = tilemap_system.get_spawn_position("player");
+  vec2 spawn_pos = {0.f, 0.f};
+  const TileMap& active_map = tilemap_system.get_map();
+  if (cfg.is_crossroad && !last_crossroad_spawn_entrance_name.empty()) {
+    spawn_pos = get_entrance_spawn_by_name(active_map, last_crossroad_spawn_entrance_name);
+  } else if (!cfg.is_tutorial && !cfg.is_crossroad && cfg.completed) {
+    spawn_pos = tilemap_system.get_spawn_position(cfg.revisit_spawn_name);
+    if (spawn_pos.x == 0 && spawn_pos.y == 0) {
+      spawn_pos = get_first_exit_spawn(active_map);
+    }
+  }
+  if (spawn_pos.x == 0 && spawn_pos.y == 0) {
+    spawn_pos = tilemap_system.get_spawn_position("player");
+  }
   if (spawn_pos.x == 0 && spawn_pos.y == 0) {
     spawn_pos = {100.f, 100.f};
   }
@@ -906,7 +1098,10 @@ void WorldSystem::start_game() {
   } else {
     tutorial_last_player_level = 1;
   }
-  is_flower_picked_up = pickup_system.is_flower_picked_up();
+  is_flower_picked_up = cfg.completed && !cfg.is_crossroad;
+  if (!is_flower_picked_up) {
+    is_flower_picked_up = pickup_system.is_flower_picked_up();
+  }
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
@@ -981,6 +1176,30 @@ void WorldSystem::load_current_map() {
   renderer->loadLootTextures();
   renderer->loadPlayerShadowTexture();
   renderer->loadSwordTextures();
+
+  TileMap& map = tilemap_system.mutable_map();
+  const LevelConfig& cfg = level_manager.current_level();
+  if (cfg.is_crossroad) {
+    for (int i = 1; i < level_manager.total_levels(); ++i) {
+      const LevelConfig& area = level_manager.all_levels()[i];
+      const bool unlocked = level_manager.is_level_unlocked(i);
+      for (auto& layer : map.layers) {
+        if (layer.name == area.crossroad_fence_name) {
+          layer.visible = !unlocked;
+        }
+      }
+
+      if (!unlocked) {
+        for (const auto& fence : map.fences) {
+          if (fence.name == area.crossroad_fence_name) {
+            map.collisions.push_back(fence);
+          }
+        }
+      }
+    }
+  } else if (cfg.completed) {
+    remove_flower_tile(map);
+  }
 
   const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
   for (const auto &zone : spawn_zones) {
@@ -1065,19 +1284,36 @@ void WorldSystem::handle_collisions() {
     return;
   }
 
-  if (is_flower_picked_up && registry.motions.has(player_entity)) {
+  if (registry.motions.has(player_entity)) {
     const Motion &player_motion = registry.motions.get(player_entity);
     const vec2 player_half =
         abs(player_motion.scale * player_motion.hitbox_scale) * 0.5f;
-    if (tilemap_system.is_exit_overlap(player_motion.position, player_half)) {
+
+    const LevelConfig& cfg = level_manager.current_level();
+    if (cfg.is_crossroad) {
+      const CollisionShape* entrance =
+          tilemap_system.get_overlapping_entrance(player_motion.position, player_half);
+      if (entrance) {
+        const int target_level = level_manager.area_index_for_entrance(entrance->name);
+        if (target_level >= 0 && level_manager.is_level_unlocked(target_level)) {
+          audioSystem.playSound("enteringportal");
+          save_player_progression();
+          persist_game_progress();
+          begin_level_transition(target_level);
+          registry.collisions.clear();
+          return;
+        }
+      }
+    } else if (is_flower_picked_up &&
+               tilemap_system.is_exit_overlap(player_motion.position, player_half)) {
       audioSystem.playSound("enteringportal");
       save_player_progression();
       const int current_index = level_manager.current_index();
       level_manager.mark_level_completed(current_index);
-      exit_transition_target_level =
-          level_manager.has_next_level() ? (current_index + 1) : -1;
-      exit_transition_active = true;
-      exit_transition_ms = 0.f;
+      area_runtime_state[cfg.id].completed = true;
+      last_crossroad_spawn_entrance_name = cfg.crossroad_entrance_name;
+      persist_game_progress();
+      begin_level_transition(level_manager.crossroad_index());
       registry.collisions.clear();
       return;
     }
@@ -1105,23 +1341,22 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
   if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-    if (game_state == GameState::START_SCREEN ||
-        game_state == GameState::END_SCREEN) {
-      reset_player_progression();
-      show_level_select();
+    if (game_state == GameState::START_SCREEN) {
+      level_manager.set_level(level_manager.crossroad_index());
+      start_game();
+    } else if (game_state == GameState::END_SCREEN) {
+      show_start_screen();
     } else if (game_state == GameState::LEVEL_SELECT) {
       const auto& lvls = level_manager.all_levels();
-      if (!lvls[0].completed) {
-        level_manager.set_level(0);
+      if (!lvls[1].completed) {
+        level_manager.set_level(level_manager.crossroad_index());
       } else {
-        int next_idx = ((int)lvls.size() > 1) ? 1 : 0;
         for (int i = 1; i < (int)lvls.size(); ++i) {
           if (level_manager.is_level_unlocked(i)) {
-            next_idx = i;
             if (!lvls[i].completed) break;
           }
         }
-        level_manager.set_level(next_idx);
+        level_manager.set_level(level_manager.crossroad_index());
       }
       start_game();
     }
@@ -1131,6 +1366,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   if (key == GLFW_KEY_R && action == GLFW_PRESS) {
     if (game_state == GameState::PLAYING) {
       save_player_progression();
+      persist_game_progress();
     }
     show_level_select();
     return;
@@ -1139,6 +1375,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   if (key == GLFW_KEY_M && action == GLFW_PRESS) {
     if (game_state == GameState::PLAYING) {
       save_player_progression();
+      persist_game_progress();
     }
     show_level_select();
     return;
@@ -1268,8 +1505,12 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   if (game_state == GameState::START_SCREEN ||
       game_state == GameState::END_SCREEN) {
     if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
-      reset_player_progression();
-      show_level_select();
+      if (game_state == GameState::START_SCREEN) {
+        level_manager.set_level(level_manager.crossroad_index());
+        start_game();
+      } else {
+        show_start_screen();
+      }
     }
     return;
   }
@@ -1377,7 +1618,7 @@ void WorldSystem::update_hud_text() const {
        hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
 
   {
-    std::string lvl_str = level_manager.current_level().is_tutorial ? "TUTORIAL" : "Level: " + std::to_string(current_level_number);
+    std::string lvl_str = "Level: " + level_manager.current_level().display_name;
     float lvl_w = renderer->getTextWidth(lvl_str, 0.45f);
     float lvl_x = VIRTUAL_W - lvl_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back({lvl_str, lvl_x, HUD_TEXT_Y, 0.45f, HUD_TEXT_COLOR});
@@ -1400,7 +1641,15 @@ void WorldSystem::update_hud_text() const {
     status_y += 20.f;
   }
 
-  if (level_manager.current_level().is_tutorial) {
+  if (level_manager.current_level().is_crossroad) {
+    const std::string hint = level_manager.all_levels()[1].completed
+                                 ? "Use WASD to head to any unlocked road"
+                                 : "Use WASD to head west into the tutorial area";
+    const float scale = 0.5f;
+    const float width = renderer->getTextWidth(hint, scale);
+    renderer->text_draw_calls.push_back(
+        {hint, VIRTUAL_W * 0.5f - width * 0.5f, VIRTUAL_H - 76.f, scale, {1.f, 0.95f, 0.3f}});
+  } else if (level_manager.current_level().is_tutorial) {
     const float tx = VIRTUAL_W * 0.5f;
     const float ty_base = VIRTUAL_H - 80.f;
     const float t_scale = 0.52f;

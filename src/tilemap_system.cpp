@@ -25,6 +25,11 @@ bool has_true_bool_property(const json& obj, const std::string& property_name) {
 
     return false;
 }
+
+bool has_suffix(const std::string& value, const std::string& suffix) {
+    return value.size() >= suffix.size() &&
+           value.compare(value.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
 }
 
 void TileMapSystem::clear() {
@@ -103,6 +108,7 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
                             CollisionShape shape;
+                            shape.name = obj.value("name", "");
                             shape.x = obj.value("x", 0.f);
                             shape.y = obj.value("y", 0.f);
                             shape.width = obj.value("width", 0.f);
@@ -126,6 +132,16 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
 
                             if (has_true_bool_property(obj, "isExit")) {
                                 current_map.exits.push_back(shape);
+                                continue;
+                            }
+
+                            if (has_suffix(shape.name, "_entrance")) {
+                                current_map.entrances.push_back(shape);
+                                continue;
+                            }
+
+                            if (has_suffix(shape.name, "_fence")) {
+                                current_map.fences.push_back(shape);
                                 continue;
                             }
                             
@@ -171,7 +187,8 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
               << current_map.layers.size() << " layers, "
               << current_map.tilesets.size() << " tilesets, "
               << current_map.spawn_zones.size() << " spawn zones, "
-              << current_map.exits.size() << " exits" << std::endl;
+              << current_map.exits.size() << " exits, "
+              << current_map.entrances.size() << " entrances" << std::endl;
     
     return true;
 }
@@ -356,6 +373,24 @@ bool TileMapSystem::is_exit_overlap(vec2 center, vec2 half_extents) const {
         }
     }
     return false;
+}
+
+const CollisionShape* TileMapSystem::get_overlapping_entrance(vec2 center, vec2 half_extents) const {
+    const vec2 min_a = center - half_extents;
+    const vec2 max_a = center + half_extents;
+
+    for (const auto& entrance_shape : current_map.entrances) {
+        const vec2 min_b = {entrance_shape.x, entrance_shape.y};
+        const vec2 max_b = {entrance_shape.x + entrance_shape.width,
+                            entrance_shape.y + entrance_shape.height};
+        const bool overlap = (max_a.x >= min_b.x && max_b.x >= min_a.x &&
+                              max_a.y >= min_b.y && max_b.y >= min_a.y);
+        if (overlap) {
+            return &entrance_shape;
+        }
+    }
+
+    return nullptr;
 }
 
 bool TileMapSystem::has_line_of_sight(vec2 world_from, vec2 world_to) const {

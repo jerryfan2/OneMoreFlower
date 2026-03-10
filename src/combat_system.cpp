@@ -124,7 +124,10 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         float knockback_mult = (edata.etype == EnemyType::MAMA_BOAR) ? 0.25f : 1.0f;
 
         if (edata.current_hp <= 0) {
-            ProgressionSystem::grant_exp(player_entity, ProgressionSystem::get_enemy_exp_reward(edata));
+            const int exp_reward = world_system
+                ? world_system->get_enemy_exp_reward(edata)
+                : ProgressionSystem::get_enemy_exp_reward(edata);
+            ProgressionSystem::grant_exp(player_entity, exp_reward);
 
             if (registry.colors.has(enemy))
                 registry.colors.get(enemy) = {1.f, 0.2f, 0.2f};
