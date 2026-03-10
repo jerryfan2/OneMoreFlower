@@ -26,9 +26,61 @@ bool has_true_bool_property(const json& obj, const std::string& property_name) {
     return false;
 }
 
+std::string get_string_property(const json& obj, const std::string& property_name) {
+    if (!obj.contains("properties")) {
+        return "";
+    }
+
+    for (const auto& prop : obj["properties"]) {
+        if (prop.value("name", "") == property_name &&
+            prop.value("type", "") == "string") {
+            return prop.value("value", "");
+        }
+    }
+
+    return "";
+}
+
 bool has_suffix(const std::string& value, const std::string& suffix) {
     return value.size() >= suffix.size() &&
            value.compare(value.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+vec2 shape_min(const CollisionShape& shape) {
+    if (shape.type == CollisionShape::Type::POLYGON && !shape.polygon_points.empty()) {
+        vec2 min_b = {shape.x + shape.polygon_points[0].x,
+                      shape.y + shape.polygon_points[0].y};
+        for (const vec2& pt : shape.polygon_points) {
+            vec2 wp = {shape.x + pt.x, shape.y + pt.y};
+            min_b.x = std::min(min_b.x, wp.x);
+            min_b.y = std::min(min_b.y, wp.y);
+        }
+        return min_b;
+    }
+    return {shape.x, shape.y};
+}
+
+vec2 shape_max(const CollisionShape& shape) {
+    if (shape.type == CollisionShape::Type::POLYGON && !shape.polygon_points.empty()) {
+        vec2 max_b = {shape.x + shape.polygon_points[0].x,
+                      shape.y + shape.polygon_points[0].y};
+        for (const vec2& pt : shape.polygon_points) {
+            vec2 wp = {shape.x + pt.x, shape.y + pt.y};
+            max_b.x = std::max(max_b.x, wp.x);
+            max_b.y = std::max(max_b.y, wp.y);
+        }
+        return max_b;
+    }
+    return {shape.x + shape.width, shape.y + shape.height};
+}
+
+bool overlaps_shape(vec2 center, vec2 half_extents, const CollisionShape& shape) {
+    const vec2 min_a = center - half_extents;
+    const vec2 max_a = center + half_extents;
+    const vec2 min_b = shape_min(shape);
+    const vec2 max_b = shape_max(shape);
+    return max_a.x >= min_b.x && max_b.x >= min_a.x &&
+           max_a.y >= min_b.y && max_b.y >= min_a.y;
 }
 }
 
@@ -107,6 +159,17 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                 if (name == "collisions") {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
+                            if (obj.value("point", false)) {
+                                SpawnPoint spawn;
+                                spawn.name = obj.value("name", "");
+                                spawn.position = {
+                                    obj.value("x", 0.f),
+                                    obj.value("y", 0.f)
+                                };
+                                current_map.spawns.push_back(spawn);
+                                continue;
+                            }
+
                             CollisionShape shape;
                             shape.name = obj.value("name", "");
                             shape.x = obj.value("x", 0.f);
@@ -132,6 +195,12 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
 
                             if (has_true_bool_property(obj, "isExit")) {
                                 current_map.exits.push_back(shape);
+                                continue;
+                            }
+
+                            const std::string transition_to = get_string_property(obj, "to");
+                            if ((shape.name == "prev" || shape.name == "next") && !transition_to.empty()) {
+                                current_map.transitions.push_back({shape.name, transition_to, shape});
                                 continue;
                             }
 
@@ -187,6 +256,7 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
               << current_map.layers.size() << " layers, "
               << current_map.tilesets.size() << " tilesets, "
               << current_map.spawn_zones.size() << " spawn zones, "
+              << current_map.transitions.size() << " transitions, "
               << current_map.exits.size() << " exits, "
               << current_map.entrances.size() << " entrances" << std::endl;
     
@@ -342,33 +412,8 @@ bool TileMapSystem::is_tile_walkable(int tile_x, int tile_y) const {
 }
 
 bool TileMapSystem::is_exit_overlap(vec2 center, vec2 half_extents) const {
-    const vec2 min_a = center - half_extents;
-    const vec2 max_a = center + half_extents;
     for (const auto& exit_shape : current_map.exits) {
-        vec2 min_b = {0.f, 0.f};
-        vec2 max_b = {0.f, 0.f};
-        if (exit_shape.type == CollisionShape::Type::ELLIPSE) {
-            min_b = {exit_shape.x, exit_shape.y};
-            max_b = {exit_shape.x + exit_shape.width, exit_shape.y + exit_shape.height};
-        } else if (!exit_shape.polygon_points.empty()) {
-            min_b = {exit_shape.x + exit_shape.polygon_points[0].x,
-                     exit_shape.y + exit_shape.polygon_points[0].y};
-            max_b = min_b;
-            for (const vec2& pt : exit_shape.polygon_points) {
-                vec2 wp = {exit_shape.x + pt.x, exit_shape.y + pt.y};
-                min_b.x = std::min(min_b.x, wp.x);
-                min_b.y = std::min(min_b.y, wp.y);
-                max_b.x = std::max(max_b.x, wp.x);
-                max_b.y = std::max(max_b.y, wp.y);
-            }
-        } else {
-            min_b = {exit_shape.x, exit_shape.y};
-            max_b = {exit_shape.x + exit_shape.width, exit_shape.y + exit_shape.height};
-        }
-
-        const bool overlap = (max_a.x >= min_b.x && max_b.x >= min_a.x &&
-                              max_a.y >= min_b.y && max_b.y >= min_a.y);
-        if (overlap) {
+        if (overlaps_shape(center, half_extents, exit_shape)) {
             return true;
         }
     }
@@ -376,17 +421,19 @@ bool TileMapSystem::is_exit_overlap(vec2 center, vec2 half_extents) const {
 }
 
 const CollisionShape* TileMapSystem::get_overlapping_entrance(vec2 center, vec2 half_extents) const {
-    const vec2 min_a = center - half_extents;
-    const vec2 max_a = center + half_extents;
-
     for (const auto& entrance_shape : current_map.entrances) {
-        const vec2 min_b = {entrance_shape.x, entrance_shape.y};
-        const vec2 max_b = {entrance_shape.x + entrance_shape.width,
-                            entrance_shape.y + entrance_shape.height};
-        const bool overlap = (max_a.x >= min_b.x && max_b.x >= min_a.x &&
-                              max_a.y >= min_b.y && max_b.y >= min_a.y);
-        if (overlap) {
+        if (overlaps_shape(center, half_extents, entrance_shape)) {
             return &entrance_shape;
+        }
+    }
+
+    return nullptr;
+}
+
+const MapTransition* TileMapSystem::get_overlapping_transition(vec2 center, vec2 half_extents) const {
+    for (const auto& transition : current_map.transitions) {
+        if (overlaps_shape(center, half_extents, transition.shape)) {
+            return &transition;
         }
     }
 

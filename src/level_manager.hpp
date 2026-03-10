@@ -7,41 +7,60 @@
 
 struct EnemySpawnConfig {
     EnemyType type;
-    int count;
+    int min_count;
+    int max_count;
     std::string spawn_zone_tag;
 };
 
-struct LevelConfig {
+struct BiomeLevelConfig {
+    std::string id;
+    std::string display_name;
+    std::string map_path;
+    std::vector<EnemySpawnConfig> enemy_spawns;
+};
+
+struct BiomeConfig {
     std::string id;
     int level_number;
     std::string display_name;
     std::string map_path;
     std::vector<EnemySpawnConfig> enemy_spawns;
+    std::vector<BiomeLevelConfig> levels;
     bool is_tutorial = false;
     bool is_crossroad = false;
     std::string crossroad_entrance_name;
     std::string crossroad_fence_name;
     std::string revisit_spawn_name = "portal";
     bool completed = false;
+
+    bool uses_biome_levels() const { return !levels.empty(); }
 };
 
 class LevelManager {
 public:
     void init();
-    const LevelConfig& current_level() const;
-    bool has_next_level() const;
-    void advance_level();
-    void set_level(int index);
-    int current_index() const;
-    int total_levels() const;
-    const std::vector<LevelConfig>& all_levels() const;
-    void mark_level_completed(int index);
-    void set_level_completed(int index, bool completed);
-    bool is_level_unlocked(int index) const;
-    int crossroad_index() const;
-    int area_index_for_entrance(const std::string& entrance_name) const;
+    const BiomeConfig& current_biome() const;
+    bool has_next_biome() const;
+    void advance_biome();
+    void set_biome(int index);
+    int current_biome_index() const;
+    int total_biomes() const;
+    const std::vector<BiomeConfig>& all_biomes() const;
+    void mark_biome_completed(int index);
+    void set_biome_completed(int index, bool completed);
+    bool is_biome_unlocked(int index) const;
+    int crossroad_biome_index() const;
+    int biome_index_for_entrance(const std::string& entrance_name) const;
+    const BiomeLevelConfig* current_biome_level() const;
+    const std::string& current_map_id() const;
+    const std::string& current_map_path() const;
+    const std::string& current_map_display_name() const;
+    const std::vector<EnemySpawnConfig>& current_enemy_spawns() const;
+    bool has_biome_level(const std::string& biome_level_id) const;
+    bool set_current_biome_level(const std::string& biome_level_id);
 
 private:
-    std::vector<LevelConfig> levels;
-    int active_index = 0;
+    std::vector<BiomeConfig> biomes;
+    int active_biome_index = 0;
+    int active_level_index = -1;
 };

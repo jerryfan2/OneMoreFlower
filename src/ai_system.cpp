@@ -86,6 +86,19 @@ static int direction_row(vec2 vel) {
     return vel.y > 0.f ? 0 : 1;
 }
 
+static bool is_fox_enemy(Entity entity) {
+    return registry.enemies.has(entity) &&
+           registry.enemies.get(entity).etype == EnemyType::FOX;
+}
+
+static int movement_row_for_enemy(Entity entity, vec2 vel) {
+    int row = direction_row(vel);
+    if (is_fox_enemy(entity) && std::abs(vel.x) >= std::abs(vel.y)) {
+        return vel.x > 0.f ? 2 : 3;
+    }
+    return row;
+}
+
 static void set_boar_idle_anim(Entity entity) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
@@ -96,7 +109,9 @@ static void set_boar_idle_anim(Entity entity) {
         ss.is_finished = false;
         ss.col = 0;
     }
-    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_IDLE;
+    registry.renderRequests.get(entity).used_texture =
+        is_fox_enemy(entity) ? TEXTURE_ASSET_ID::FOX_IDLE
+                             : TEXTURE_ASSET_ID::BOAR_IDLE;
     ss.total_rows = 4;
     ss.total_cols = 4;
     ss.frame_count = 4;
@@ -114,13 +129,15 @@ static void set_boar_run_anim(Entity entity, vec2 vel) {
         ss.is_finished = false;
         ss.col = 0;
     }
-    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_RUN;
+    registry.renderRequests.get(entity).used_texture =
+        is_fox_enemy(entity) ? TEXTURE_ASSET_ID::FOX_RUN
+                             : TEXTURE_ASSET_ID::BOAR_RUN;
     ss.total_rows = 4;
-    ss.total_cols = 5;
-    ss.frame_count = 5;
+    ss.total_cols = is_fox_enemy(entity) ? 6 : 5;
+    ss.frame_count = is_fox_enemy(entity) ? 6 : 5;
     ss.frame_time_ms = 80.f;
     ss.loop = true;
-    int row = direction_row(vel);
+    int row = movement_row_for_enemy(entity, vel);
     ss.row = row;
     if (registry.enemies.has(entity)) {
         registry.enemies.get(entity).facing_row = row;
@@ -130,7 +147,9 @@ static void set_boar_run_anim(Entity entity, vec2 vel) {
 static void set_boar_hurt_anim(Entity entity) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
-    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_HURT;
+    registry.renderRequests.get(entity).used_texture =
+        is_fox_enemy(entity) ? TEXTURE_ASSET_ID::FOX_HURT
+                             : TEXTURE_ASSET_ID::BOAR_HURT;
     ss.total_rows = 4;
     ss.total_cols = 4;
     ss.frame_count = 4;
@@ -149,13 +168,15 @@ static void set_boar_walk_anim(Entity entity, vec2 vel) {
         ss.is_finished = false;
         ss.col = 0;
     }
-    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_WALK;
+    registry.renderRequests.get(entity).used_texture =
+        is_fox_enemy(entity) ? TEXTURE_ASSET_ID::FOX_WALK
+                             : TEXTURE_ASSET_ID::BOAR_WALK;
     ss.total_rows = 4;
     ss.total_cols = 6;
     ss.frame_count = 6;
     ss.frame_time_ms = 120.f;
     ss.loop = true;
-    int row = direction_row(vel);
+    int row = movement_row_for_enemy(entity, vel);
     ss.row = row;
     if (registry.enemies.has(entity)) {
         registry.enemies.get(entity).facing_row = row;
@@ -702,6 +723,7 @@ AISystem::AISystem() {
 	decision_trees[(int)EnemyType::BOAR] = boar_dt_root;
     decision_trees[(int)EnemyType::WOLF] = boar_dt_root;
     decision_trees[(int)EnemyType::MAMA_WOLF] = boar_dt_root;
+    decision_trees[(int)EnemyType::FOX] = boar_dt_root;
 
     decision_trees[(int)EnemyType::HARE] = initialize_hare_dt();
 	decision_trees[(int)EnemyType::MAMA_BOAR] = mama_boar_dt_root;

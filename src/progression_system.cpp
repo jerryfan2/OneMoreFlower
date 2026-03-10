@@ -4,19 +4,19 @@
 
 #include <algorithm>
 #include <cmath>
-#include <random>
 
 namespace {
 constexpr float DAMAGE_PER_STRENGTH_POINT = 0.05f;
+constexpr float DAMAGE_PER_LEVEL = 0.02f;
 constexpr float SPEED_PER_SPEED_POINT = 0.025f;
 constexpr float DEFENSE_PER_POINT = 0.03f;
 constexpr float MAX_HP_PER_POINT = 0.06f;
+constexpr float MAX_HP_PER_LEVEL = 0.05f;
 constexpr int BASE_PLAYER_MAX_HP = 100;
-constexpr int MAX_PLAYER_LEVEL = 20;
+constexpr int MAX_PLAYER_LEVEL = 15;
 constexpr int MAX_STAT_LEVEL = 15;
 constexpr int POINTS_PER_LEVEL = 3;
-constexpr int FIRST_LEVEL_EXP_REQUIREMENT = 12;
-constexpr int BOAR_EXP_REWARD = FIRST_LEVEL_EXP_REQUIREMENT;
+constexpr int FIRST_LEVEL_EXP_REQUIREMENT = 13;
 
 int &stat_points_ref(Player &player, ProgressionSystem::PlayerStat stat) {
   switch (stat) {
@@ -33,12 +33,6 @@ int &stat_points_ref(Player &player, ProgressionSystem::PlayerStat stat) {
   }
 }
 
-int random_in_range(int min_value, int max_value) {
-  static std::default_random_engine rng(std::random_device{}());
-  std::uniform_int_distribution<int> dist(min_value, max_value);
-  return dist(rng);
-}
-
 int stat_upgrade_cost_for_target_level(int target_level) {
   if (target_level <= 3)
     return 1;
@@ -51,6 +45,19 @@ int stat_upgrade_cost_for_target_level(int target_level) {
   if (target_level <= 14)
     return 5;
   return 6;
+}
+
+float enemy_level_difference_multiplier(int enemy_level, int player_level) {
+  const int level_diff = enemy_level - player_level;
+  if (level_diff >= 3)
+    return 1.25f;
+  if (level_diff >= 1)
+    return 1.10f;
+  if (level_diff == 0)
+    return 1.00f;
+  if (level_diff >= -2)
+    return 0.85f;
+  return 0.60f;
 }
 } // namespace
 
@@ -79,7 +86,8 @@ float ProgressionSystem::get_damage_multiplier(Entity player_entity) const {
   }
 
   const Player &player = registry.players.get(player_entity);
-  return 1.f + DAMAGE_PER_STRENGTH_POINT * player.strength_points;
+  const float level_bonus = std::max(0, player.level - 1) * DAMAGE_PER_LEVEL;
+  return 1.f + level_bonus + DAMAGE_PER_STRENGTH_POINT * player.strength_points;
 }
 
 float ProgressionSystem::get_defense_multiplier(Entity player_entity) const {
@@ -98,7 +106,8 @@ int ProgressionSystem::get_max_hp(Entity player_entity) const {
   }
 
   const Player &player = registry.players.get(player_entity);
-  const float multiplier = 1.f + MAX_HP_PER_POINT * player.max_hp_points;
+  const float level_bonus = std::max(0, player.level - 1) * MAX_HP_PER_LEVEL;
+  const float multiplier = 1.f + level_bonus + MAX_HP_PER_POINT * player.max_hp_points;
   return std::max(BASE_PLAYER_MAX_HP,
                   (int)std::round((float)BASE_PLAYER_MAX_HP * multiplier));
 }
@@ -108,50 +117,36 @@ int ProgressionSystem::get_exp_required_for_next_level(int level) {
       0,   // unused for level 0
       FIRST_LEVEL_EXP_REQUIREMENT,  // 1->2
       70,  // 2->3
-      95,  // 3->4
-      125, // 4->5
-      160, // 5->6
-      200, // 6->7
-      245, // 7->8
-      295, // 8->9
-      350, // 9->10
-      410, // 10->11
-      475, // 11->12
-      545, // 12->13
-      620, // 13->14
-      700, // 14->15
-      785, // 15->16
-      875, // 16->17
-      970, // 17->18
-      1070,// 18->19
-      1175 // 19->20
+      115, // 3->4
+      185, // 4->5
+      295, // 5->6
+      465, // 6->7
+      725, // 7->8
+      1120, // 8->9
+      1710, // 9->10
+      2600, // 10->11
+      3935, // 11->12
+      5940, // 12->13
+      8950, // 13->14
+      13450 // 14->15
   };
 
   if (level >= MAX_PLAYER_LEVEL) {
     return 0;
   }
-  if (level >= 1 && level <= 19) {
+  if (level >= 1 && level < MAX_PLAYER_LEVEL) {
     return XP_TABLE[level];
   }
 
   return 50 + level * level * 3;
 }
 
-int ProgressionSystem::get_enemy_exp_reward(const Enemy &enemy) {
-  switch (enemy.etype) {
-  case EnemyType::HARE:
-    return random_in_range(4, 8);
-  case EnemyType::BOAR:
-    return BOAR_EXP_REWARD;
-  case EnemyType::MAMA_BOAR:
-    return random_in_range(20, 30);
-  case EnemyType::WOLF:
-    return random_in_range(12, 18);
-  case EnemyType::MAMA_WOLF:
-    return random_in_range(28, 40);
-  default:
-    return random_in_range(5, 10);
-  }
+int ProgressionSystem::get_enemy_exp_reward(const Enemy &enemy, int player_level) {
+  const float level_multiplier =
+      enemy_level_difference_multiplier(enemy.level, std::max(1, player_level));
+  const float boss_multiplier = enemy.is_boss ? 4.f : 1.f;
+  const float multiplier = level_multiplier * boss_multiplier;
+  return std::max(1, (int)std::round(enemy.base_exp * multiplier));
 }
 
 int ProgressionSystem::get_stat_upgrade_cost(int current_points) {
@@ -165,6 +160,7 @@ void ProgressionSystem::grant_exp(Entity player_entity, int exp_gained) {
     return;
   }
 
+  ProgressionSystem progression_system;
   Player &player = registry.players.get(player_entity);
   if (player.level >= MAX_PLAYER_LEVEL) {
     player.exp = 0;
@@ -180,6 +176,7 @@ void ProgressionSystem::grant_exp(Entity player_entity, int exp_gained) {
     const int next_level = player.level + 1;
     player.level = next_level;
     player.unspent_points += (next_level == 2) ? 1 : POINTS_PER_LEVEL;
+    player.hp = progression_system.get_max_hp(player_entity);
   }
 
   if (player.level >= MAX_PLAYER_LEVEL) {

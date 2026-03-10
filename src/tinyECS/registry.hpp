@@ -15,6 +15,7 @@ public:
   ComponentContainer<Collision> collisions;
   ComponentContainer<Player> players;
   ComponentContainer<Enemy> enemies;
+  ComponentContainer<EnemySpawnOrigin> enemySpawnOrigins;
   ComponentContainer<SpawnZone> spawnZones;
   ComponentContainer<LootDrop> lootDrops;
   ComponentContainer<Mesh *> meshPtrs;
@@ -48,6 +49,7 @@ public:
     registry_list.push_back(&collisions);
     registry_list.push_back(&players);
     registry_list.push_back(&enemies);
+    registry_list.push_back(&enemySpawnOrigins);
     registry_list.push_back(&spawnZones);
     registry_list.push_back(&lootDrops);
     registry_list.push_back(&meshPtrs);

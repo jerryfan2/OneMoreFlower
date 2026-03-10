@@ -26,6 +26,8 @@ struct Player {
   int defense_points = 0;
   int speed_points = 0;
   int max_hp_points = 0;
+  float time_since_damage_ms = 0.f;
+  float passive_regen_tick_ms = 0.f;
 };
 
 enum class AttackPhase { WINDUP, HIT, HOLD, DONE };
@@ -73,7 +75,7 @@ struct Weapon {
 
 struct Flower {};
 
-enum EnemyType { BOAR, MAMA_BOAR, WOLF, MAMA_WOLF, HARE };
+enum EnemyType { BOAR, MAMA_BOAR, WOLF, MAMA_WOLF, HARE, FOX };
 
 enum class ItemType { BOAR_DROP, HARE_DROP, MAMA_BOAR_DROP };
 
@@ -98,6 +100,9 @@ struct Enemy {
   std::vector<EnemyDropEntry> drop_table;
   float acceleration = 400.f;
   float hp_bar_visible_ms = 0.f;
+  int level = 1;
+  int base_exp = 0;
+  bool is_boss = false;
 };
 
 struct Healer {
@@ -143,6 +148,11 @@ struct SpawnZone {
   std::string name;
   vec2 top_left = {0.f, 0.f};
   vec2 size = {0.f, 0.f};
+};
+
+struct EnemySpawnOrigin {
+  std::string source_name;
+  EnemyType enemy_type = EnemyType::BOAR;
 };
 
 // All data relevant to the shape and motion of entities
@@ -248,7 +258,12 @@ enum class TEXTURE_ASSET_ID {
   BOAR_HURT = BOAR_RUN + 1,
   BOAR_DEATH = BOAR_HURT + 1,
   BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
-  HARE_RUN = BOAR_DEATH_SHADOW + 1,
+  FOX_WALK = BOAR_DEATH_SHADOW + 1,
+  FOX_IDLE = FOX_WALK + 1,
+  FOX_RUN = FOX_IDLE + 1,
+  FOX_HURT = FOX_RUN + 1,
+  FOX_DEATH = FOX_HURT + 1,
+  HARE_RUN = FOX_DEATH + 1,
   HARE_DEATH = HARE_RUN + 1,
   PORTAL = HARE_DEATH + 1,
   LOOT_STRENGTH = PORTAL + 1,

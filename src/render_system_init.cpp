@@ -540,6 +540,11 @@ void RenderSystem::loadEnemyTextures() {
   std::string boar_run_path  = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Run_with_shadow.png");
   std::string boar_hurt_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Hurt_with_shadow.png");
   std::string boar_death_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Death_with_shadow.png");
+  std::string fox_walk_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_walk_with_shadow.png");
+  std::string fox_idle_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_Idle_with_shadow.png");
+  std::string fox_run_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_Run_with_shadow.png");
+  std::string fox_hurt_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_Hurt_with_shadow.png");
+  std::string fox_death_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_Death_with_shadow.png");
   std::string hare_run_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Hare/Hare_Run_with_shadow.png");
   std::string hare_death_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Hare/Hare_Death_with_shadow.png");
 
@@ -577,6 +582,11 @@ void RenderSystem::loadEnemyTextures() {
   load_to_id(boar_hurt_path, TEXTURE_ASSET_ID::BOAR_HURT);
   load_to_id(boar_death_path, TEXTURE_ASSET_ID::BOAR_DEATH);
   load_to_id(boar_death_shadow_path, TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW);
+  load_to_id(fox_walk_path, TEXTURE_ASSET_ID::FOX_WALK);
+  load_to_id(fox_idle_path, TEXTURE_ASSET_ID::FOX_IDLE);
+  load_to_id(fox_run_path, TEXTURE_ASSET_ID::FOX_RUN);
+  load_to_id(fox_hurt_path, TEXTURE_ASSET_ID::FOX_HURT);
+  load_to_id(fox_death_path, TEXTURE_ASSET_ID::FOX_DEATH);
   load_to_id(hare_run_path, TEXTURE_ASSET_ID::HARE_RUN);
   load_to_id(hare_death_path, TEXTURE_ASSET_ID::HARE_DEATH);
 }

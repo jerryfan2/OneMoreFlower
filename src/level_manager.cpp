@@ -1,134 +1,190 @@
 #include "level_manager.hpp"
 
 void LevelManager::init() {
-    levels.clear();
-    active_index = 0;
+    biomes.clear();
+    active_biome_index = 0;
+    active_level_index = -1;
 
-    LevelConfig crossroad;
+    BiomeConfig crossroad;
     crossroad.id = "crossroad";
     crossroad.level_number = -1;
     crossroad.display_name = "Crossroad";
     crossroad.map_path = maps_path("cross_road.tmj");
     crossroad.is_crossroad = true;
     crossroad.completed = true;
-    levels.push_back(crossroad);
+    biomes.push_back(crossroad);
 
-    LevelConfig tutorial;
-    tutorial.id = "tutorial";
-    tutorial.level_number = 0;
-    tutorial.display_name = "Tutorial";
-    tutorial.map_path = maps_path("m1_sample.tmj");
-    tutorial.is_tutorial = true;
-    tutorial.crossroad_entrance_name = "area_1_entrance";
-    tutorial.crossroad_fence_name = "area_1_fence";
-    tutorial.enemy_spawns.push_back({EnemyType::BOAR, 1, ""});
-    tutorial.completed = false;
-    levels.push_back(tutorial);
+    BiomeConfig forest;
+    forest.id = "forest";
+    forest.level_number = 1;
+    forest.display_name = "Forest";
+    forest.crossroad_entrance_name = "area_2_entrance";
+    forest.crossroad_fence_name = "area_2_fence";
+    forest.completed = false;
 
-    LevelConfig level1;
-    level1.id = "level_1";
-    level1.level_number = 1;
-    level1.display_name = "Level 1";
-    level1.map_path = maps_path("m1_sample.tmj");
-    level1.crossroad_entrance_name = "area_2_entrance";
-    level1.crossroad_fence_name = "area_2_fence";
-    level1.enemy_spawns.push_back({EnemyType::BOAR, 3, ""});
-    level1.enemy_spawns.push_back({EnemyType::HARE, 2, ""});
-    level1.completed = false;
-    levels.push_back(level1);
+    BiomeLevelConfig forest_map_1;
+    forest_map_1.id = "forest_map_1";
+    forest_map_1.display_name = "Forest 1";
+    forest_map_1.map_path = maps_path("forest_map_1.tmj");
+    forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 2, "spawn_zone_1"});
+    forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 4, "spawn_zone_2"});
+    forest_map_1.enemy_spawns.push_back({EnemyType::HARE, 2, 2, "spawn_zone_2"});
+    forest.levels.push_back(forest_map_1);
 
-    LevelConfig level2;
-    level2.id = "level_2";
-    level2.level_number = 2;
-    level2.display_name = "Level 2";
-    level2.map_path = maps_path("map2.tmj");
-    level2.crossroad_entrance_name = "area_3_entrance";
-    level2.crossroad_fence_name = "area_3_fence";
-    level2.enemy_spawns.push_back({EnemyType::BOAR, 4, ""});
-    level2.enemy_spawns.push_back({EnemyType::HARE, 3, ""});
-    level2.completed = false;
-    levels.push_back(level2);
+    BiomeLevelConfig forest_map_2;
+    forest_map_2.id = "forest_map_2";
+    forest_map_2.display_name = "Forest 2";
+    forest_map_2.map_path = maps_path("forest_map_2.tmj");
+    forest_map_2.enemy_spawns.push_back({EnemyType::BOAR, 2, 4, "spawn_zone_1"});
+    forest_map_2.enemy_spawns.push_back({EnemyType::FOX, 2, 2, "spawn_zone_1"});
+    forest_map_2.enemy_spawns.push_back({EnemyType::FOX, 2, 4, "spawn_zone_2"});
+    forest_map_2.enemy_spawns.push_back({EnemyType::HARE, 3, 3, ""});
+    forest.levels.push_back(forest_map_2);
 
-    LevelConfig level3;
-    level3.id = "level_3";
-    level3.level_number = 3;
-	level3.display_name = "Level 3";
-	level3.map_path = maps_path("map3_mama_boar.tmj");
-    level3.crossroad_entrance_name = "area_4_entrance";
-    level3.crossroad_fence_name = "area_4_fence";
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_1"});
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_2"});
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_3"});
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_4"});
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_5"});
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_6"});
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 1, "spawn_zone_7"});
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 2, "spawn_zone_8"});
-    level3.enemy_spawns.push_back({EnemyType::BOAR, 2, "spawn_zone_9"});
-	level3.enemy_spawns.push_back({EnemyType::MAMA_BOAR, 1, "mama_boar"});
-	level3.enemy_spawns.push_back({EnemyType::HARE, 5, "spawn_zone_5"});
-    level3.completed = false;
-    levels.push_back(level3);
+    BiomeLevelConfig forest_map_boss;
+    forest_map_boss.id = "forest_map_boss";
+    forest_map_boss.display_name = "Forest Boss";
+    forest_map_boss.map_path = maps_path("forest_map_boss.tmj");
+    forest_map_boss.enemy_spawns.push_back({EnemyType::BOAR, 3, 5, "spawn_zone_1"});
+    forest_map_boss.enemy_spawns.push_back({EnemyType::FOX, 3, 5, "spawn_zone_1"});
+    forest_map_boss.enemy_spawns.push_back({EnemyType::MAMA_BOAR, 1, 1, "spawn_zone_2"});
+    forest_map_boss.enemy_spawns.push_back({EnemyType::FOX, 4, 5, "spawn_zone_2"});
+    forest.levels.push_back(forest_map_boss);
+
+    biomes.push_back(forest);
 }
 
-const LevelConfig& LevelManager::current_level() const {
-    return levels[active_index];
+const BiomeConfig& LevelManager::current_biome() const {
+    return biomes[active_biome_index];
 }
 
-bool LevelManager::has_next_level() const {
-    return active_index + 1 < (int)levels.size();
+bool LevelManager::has_next_biome() const {
+    return active_biome_index + 1 < (int)biomes.size();
 }
 
-void LevelManager::advance_level() {
-    if (has_next_level()) {
-        ++active_index;
+void LevelManager::advance_biome() {
+    if (has_next_biome()) {
+        ++active_biome_index;
     }
 }
 
-void LevelManager::set_level(int index) {
-    if (index >= 0 && index < (int)levels.size()) {
-        active_index = index;
+void LevelManager::set_biome(int index) {
+    if (index >= 0 && index < (int)biomes.size()) {
+        active_biome_index = index;
+        active_level_index = biomes[index].uses_biome_levels() ? 0 : -1;
     }
 }
 
-int LevelManager::current_index() const {
-    return active_index;
+int LevelManager::current_biome_index() const {
+    return active_biome_index;
 }
 
-int LevelManager::total_levels() const {
-    return (int)levels.size();
+int LevelManager::total_biomes() const {
+    return (int)biomes.size();
 }
 
-const std::vector<LevelConfig>& LevelManager::all_levels() const {
-    return levels;
+const std::vector<BiomeConfig>& LevelManager::all_biomes() const {
+    return biomes;
 }
 
-void LevelManager::mark_level_completed(int index) {
-    if (index >= 0 && index < (int)levels.size()) {
-        levels[index].completed = true;
+void LevelManager::mark_biome_completed(int index) {
+    if (index >= 0 && index < (int)biomes.size()) {
+        biomes[index].completed = true;
     }
 }
 
-void LevelManager::set_level_completed(int index, bool completed) {
-    if (index >= 0 && index < (int)levels.size()) {
-        levels[index].completed = completed;
+void LevelManager::set_biome_completed(int index, bool completed) {
+    if (index >= 0 && index < (int)biomes.size()) {
+        biomes[index].completed = completed;
     }
 }
 
-bool LevelManager::is_level_unlocked(int index) const {
-    if (index <= 1) return true;
-    return levels[index - 1].completed;
+bool LevelManager::is_biome_unlocked(int index) const {
+    return index >= 0 && index < (int)biomes.size();
 }
 
-int LevelManager::crossroad_index() const {
+int LevelManager::crossroad_biome_index() const {
     return 0;
 }
 
-int LevelManager::area_index_for_entrance(const std::string& entrance_name) const {
-    for (int i = 0; i < (int)levels.size(); ++i) {
-        if (levels[i].crossroad_entrance_name == entrance_name) {
+int LevelManager::biome_index_for_entrance(const std::string& entrance_name) const {
+    for (int i = 0; i < (int)biomes.size(); ++i) {
+        if (biomes[i].crossroad_entrance_name == entrance_name) {
             return i;
         }
     }
     return -1;
+}
+
+const BiomeLevelConfig* LevelManager::current_biome_level() const {
+    const BiomeConfig& biome = current_biome();
+    if (!biome.uses_biome_levels()) {
+        return nullptr;
+    }
+
+    if (active_level_index < 0 ||
+        active_level_index >= (int)biome.levels.size()) {
+        return &biome.levels.front();
+    }
+
+    return &biome.levels[active_level_index];
+}
+
+const std::string& LevelManager::current_map_id() const {
+    if (const BiomeLevelConfig* level = current_biome_level()) {
+        return level->id;
+    }
+    return current_biome().id;
+}
+
+const std::string& LevelManager::current_map_path() const {
+    if (const BiomeLevelConfig* level = current_biome_level()) {
+        return level->map_path;
+    }
+    return current_biome().map_path;
+}
+
+const std::string& LevelManager::current_map_display_name() const {
+    if (const BiomeLevelConfig* level = current_biome_level()) {
+        return level->display_name;
+    }
+    return current_biome().display_name;
+}
+
+const std::vector<EnemySpawnConfig>& LevelManager::current_enemy_spawns() const {
+    if (const BiomeLevelConfig* level = current_biome_level()) {
+        return level->enemy_spawns;
+    }
+    return current_biome().enemy_spawns;
+}
+
+bool LevelManager::has_biome_level(const std::string& biome_level_id) const {
+    const BiomeConfig& biome = current_biome();
+    if (!biome.uses_biome_levels()) {
+        return false;
+    }
+
+    for (const BiomeLevelConfig& level : biome.levels) {
+        if (level.id == biome_level_id) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool LevelManager::set_current_biome_level(const std::string& biome_level_id) {
+    const BiomeConfig& biome = current_biome();
+    if (!biome.uses_biome_levels()) {
+        return false;
+    }
+
+    for (int i = 0; i < (int)biome.levels.size(); ++i) {
+        if (biome.levels[i].id == biome_level_id) {
+            active_level_index = i;
+            return true;
+        }
+    }
+
+    return false;
 }

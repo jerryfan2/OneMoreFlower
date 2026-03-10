@@ -11,8 +11,8 @@
 #include "combat_system.hpp"
 #include "level_manager.hpp"
 #include "progression_system.hpp"
-#include "pickup_system.hpp"
 #include "render_system.hpp"
+#include "spawner_system.hpp"
 #include <string>
 #include <unordered_map>
 
@@ -54,7 +54,7 @@ public:
   // Hitstop functions for hit impact feel
   void triggerHitstop(float duration_ms);
   bool isHitstopActive() const { return hitstop_timer_ms > 0.f; }
-  int get_enemy_exp_reward(const Enemy& enemy) const;
+  int get_enemy_exp_reward(const Enemy& enemy, int player_level) const;
 
 private:
   struct AreaRuntimeState {
@@ -82,7 +82,6 @@ private:
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
   void try_upgrade_stat(ProgressionSystem::PlayerStat stat);
-  void try_pickup_flower();
   void init_sounds();
   void reset_player_progression();
   void apply_saved_progress_to_player();
@@ -93,7 +92,9 @@ private:
   void load_current_map();
   void set_custom_cursor();
   void update_exit_compass();
-  void begin_level_transition(int target_level_index);
+  void begin_level_transition(int target_level_index,
+                              const std::string& target_map_id = std::string(),
+                              const std::string& spawn_name = std::string());
   std::string current_save_path() const;
 
   vec2 mouse_to_world();
@@ -119,10 +120,11 @@ private:
   float fps_display = 0.f;
   float fps_accum_ms = 0.f;
   int fps_frame_count = 0;
-  bool is_flower_picked_up = false;
   bool exit_transition_active = false;
   float exit_transition_ms = 0.f;
   int exit_transition_target_level = -1;
+  std::string exit_transition_target_map_id;
+  std::string next_player_spawn_name;
   vec2 start_button_center = {VIRTUAL_W * 0.5f, VIRTUAL_H * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
   std::vector<vec2> level_button_centers;
@@ -130,7 +132,6 @@ private:
   LevelManager level_manager;
   CombatSystem combat_system;
   ProgressionSystem progression_system;
-  PickupSystem pickup_system;
 
   // Hitstop (global freeze) for hit impact feel
   float hitstop_timer_ms = 0.f;

@@ -111,6 +111,13 @@ bool player_top_three_quarters_overlaps_obstacle(const Motion &motion,
   return false;
 }
 
+vec2 world_to_screen(const mat3 &projection, vec2 world_pos) {
+  vec3 clip = projection * vec3(world_pos, 1.f);
+  const float screen_x = (clip.x * 0.5f + 0.5f) * VIRTUAL_W;
+  const float screen_y = (0.5f - clip.y * 0.5f) * VIRTUAL_H;
+  return {screen_x, screen_y};
+}
+
 }
 
 void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
@@ -118,7 +125,8 @@ void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
     return;
 
   const Enemy &enemy = registry.enemies.get(entity);
-  if (enemy.etype != EnemyType::BOAR && enemy.etype != EnemyType::MAMA_BOAR)
+  if (enemy.etype != EnemyType::BOAR && enemy.etype != EnemyType::MAMA_BOAR &&
+      enemy.etype != EnemyType::FOX)
     return;
 
   if (registry.aiStates.get(entity).state != MobState::IDLE)
@@ -1039,6 +1047,14 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
     if (ratio > 0.f) {
       drawFilledRect(x, y, width * ratio, height, fill_color, projection);
     }
+
+    const std::string level_text = "Lv " + std::to_string(enemy.level);
+    const float level_scale = 0.22f;
+    const float level_width = getTextWidth(level_text, level_scale);
+    const vec2 bar_screen_pos = world_to_screen(projection, {x, y});
+    text_draw_calls.push_back(
+        {level_text, bar_screen_pos.x - level_width - 4.f, bar_screen_pos.y + 2.f,
+         level_scale, {1.f, 0.95f, 0.8f}});
   }
 }
 

@@ -42,30 +42,12 @@ WorldSystem::~WorldSystem() {
 }
 
 namespace {
-constexpr float REPLAY_EXP_MULTIPLIER = 0.65f;
+constexpr float PASSIVE_REGEN_DELAY_MS = 5000.f;
+constexpr float PASSIVE_REGEN_TICK_MS = 1000.f;
+constexpr int PASSIVE_REGEN_AMOUNT = 5;
 
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
-}
-
-vec2 spawn_in_zone(const SpawnZone &zone, vec2 entity_size,
-                   std::default_random_engine &rng,
-                   std::uniform_real_distribution<float> &dist) {
-  const float half_w = entity_size.x * 0.5f;
-  const float half_h = entity_size.y * 0.5f;
-
-  float min_x = zone.top_left.x + half_w;
-  float max_x = zone.top_left.x + zone.size.x - half_w;
-  float min_y = zone.top_left.y + half_h;
-  float max_y = zone.top_left.y + zone.size.y - half_h;
-
-  if (max_x <= min_x || max_y <= min_y) {
-    return {zone.top_left.x + zone.size.x * 0.5f,
-            zone.top_left.y + zone.size.y * 0.5f};
-  }
-
-  return {min_x + (max_x - min_x) * dist(rng),
-          min_y + (max_y - min_y) * dist(rng)};
 }
 
 vec2 get_nearest_exit_center(const TileMap &map, vec2 from) {
@@ -156,15 +138,8 @@ vec2 get_first_exit_spawn(const TileMap& map) {
   return get_safe_spawn_from_shape(map, map.exits.front());
 }
 
-void remove_flower_tile(TileMap& map) {
-  for (auto& layer : map.layers) {
-    if (layer.name != "flower") {
-      continue;
-    }
-    for (int& tile : layer.data) {
-      tile = 0;
-    }
-  }
+bool is_crossroad_map_id(const std::string& map_id) {
+  return map_id == "cross_road";
 }
 
 } // namespace
@@ -258,7 +233,7 @@ void WorldSystem::update_exit_compass() {
     return;
   }
 
-  const bool should_show = is_flower_picked_up && !exit_transition_active &&
+  const bool should_show = !exit_transition_active &&
                            registry.motions.has(player_entity) &&
                            !tilemap_system.get_map().exits.empty();
   if (!should_show) {
@@ -309,7 +284,6 @@ void WorldSystem::init_sounds() {
   audioSystem.loadSound("swordslash", "swordslash.wav");
   audioSystem.loadSound("pigsqueal", "pigsqueal.wav");
   audioSystem.loadSound("playerdamage", "playerdamage.wav");
-  audioSystem.loadSound("pickingup", "pickingup.wav");
   audioSystem.loadSound("enteringportal", "enteringportal.wav");
 }
 
@@ -326,8 +300,8 @@ void WorldSystem::reset_player_progression() {
   has_saved_progression = false;
   area_runtime_state.clear();
   last_crossroad_spawn_entrance_name.clear();
-  for (int i = 0; i < level_manager.total_levels(); ++i) {
-    level_manager.set_level_completed(i, i == level_manager.crossroad_index());
+  for (int i = 0; i < level_manager.total_biomes(); ++i) {
+    level_manager.set_biome_completed(i, i == level_manager.crossroad_biome_index());
   }
 }
 
@@ -344,7 +318,8 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.defense_points = saved_progression.defense_points;
   player.speed_points = saved_progression.speed_points;
   player.max_hp_points = saved_progression.max_hp_points;
-  player.hp = progression_system.get_max_hp(player_entity);
+  player.hp = std::min(saved_progression.hp,
+                       progression_system.get_max_hp(player_entity));
 }
 
 void WorldSystem::save_player_progression() {
@@ -401,10 +376,10 @@ void WorldSystem::load_game_progress() {
       const bool completed = level_entry.value("completed", false);
       area_runtime_state[id].completed = completed;
 
-      const auto& levels = level_manager.all_levels();
-      for (int i = 0; i < (int)levels.size(); ++i) {
-        if (levels[i].id == id) {
-          level_manager.set_level_completed(i, completed || levels[i].is_crossroad);
+      const auto& biomes = level_manager.all_biomes();
+      for (int i = 0; i < (int)biomes.size(); ++i) {
+        if (biomes[i].id == id) {
+          level_manager.set_biome_completed(i, completed || biomes[i].is_crossroad);
           break;
         }
       }
@@ -431,10 +406,10 @@ void WorldSystem::persist_game_progress() const {
   }
 
   root["levels"] = json::array();
-  for (const auto& level : level_manager.all_levels()) {
+  for (const auto& biome : level_manager.all_biomes()) {
     root["levels"].push_back({
-        {"id", level.id},
-        {"completed", level.completed},
+        {"id", biome.id},
+        {"completed", biome.completed},
     });
   }
   root["last_crossroad_spawn_entrance"] = last_crossroad_spawn_entrance_name;
@@ -447,17 +422,16 @@ void WorldSystem::persist_game_progress() const {
   out << root.dump(2);
 }
 
-int WorldSystem::get_enemy_exp_reward(const Enemy& enemy) const {
-  int reward = ProgressionSystem::get_enemy_exp_reward(enemy);
-  const LevelConfig& cfg = level_manager.current_level();
-  if (!cfg.is_tutorial && !cfg.is_crossroad && cfg.completed) {
-    reward = std::max(1, (int)std::round(reward * REPLAY_EXP_MULTIPLIER));
-  }
-  return reward;
+int WorldSystem::get_enemy_exp_reward(const Enemy& enemy, int player_level) const {
+  return ProgressionSystem::get_enemy_exp_reward(enemy, player_level);
 }
 
-void WorldSystem::begin_level_transition(int target_level_index) {
+void WorldSystem::begin_level_transition(int target_level_index,
+                                         const std::string& target_map_id,
+                                         const std::string& spawn_name) {
   exit_transition_target_level = target_level_index;
+  exit_transition_target_map_id = target_map_id;
+  next_player_spawn_name = spawn_name;
   exit_transition_active = true;
   exit_transition_ms = 0.f;
 }
@@ -507,7 +481,10 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
       exit_transition_target_level = -1;
 
       if (target_level >= 0) {
-        level_manager.set_level(target_level);
+        level_manager.set_biome(target_level);
+        if (!exit_transition_target_map_id.empty()) {
+          level_manager.set_current_biome_level(exit_transition_target_map_id);
+        }
         start_game();
       } else {
         show_end_screen();
@@ -534,19 +511,18 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   play_time_ms += elapsed_ms_since_last_update;
 
-  if (level_manager.current_level().is_tutorial && tutorial_welcome_ms > 0.f) {
+  if (level_manager.current_biome().is_tutorial && tutorial_welcome_ms > 0.f) {
     tutorial_welcome_ms -= elapsed_ms_since_last_update;
     if (tutorial_welcome_ms < 0.f) tutorial_welcome_ms = 0.f;
   }
 
-  if (level_manager.current_level().is_tutorial && tutorial_welcome_ms <= 0.f) {
+  if (level_manager.current_biome().is_tutorial && tutorial_welcome_ms <= 0.f) {
     int natural_step;
     if (!tutorial_has_moved) natural_step = 0;
     else if (!tutorial_has_attacked) natural_step = 1;
     else if (!tutorial_has_leveled_up) natural_step = 2;
     else if (!tutorial_has_opened_skill_ui) natural_step = 3;
-    else if (!is_flower_picked_up) natural_step = 4;
-    else natural_step = 5;
+    else natural_step = 4;
     tutorial_display_step = natural_step;
   }
 
@@ -596,6 +572,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   combat_system.step(elapsed_ms_since_last_update);
   particle_system.step(elapsed_ms_since_last_update);
+  spawner_system.step(elapsed_ms_since_last_update,
+                      level_manager.current_map_display_name());
   if (upgrade_feedback_ms > 0.f) {
     upgrade_feedback_ms =
         std::max(0.f, upgrade_feedback_ms - elapsed_ms_since_last_update);
@@ -607,17 +585,42 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
 void WorldSystem::update_player_state(float elapsed_ms) {
   if (!registry.players.has(player_entity)) return;
-  
+
   Player &player = registry.players.get(player_entity);
+  const int max_hp = progression_system.get_max_hp(player_entity);
 
   if (player.is_dying) {
     if (registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-      if (ss.is_finished) {
-        show_end_screen();
+      if (ss.is_finished && !exit_transition_active) {
+        player.exp = 0;
+        saved_progression.exp = 0;
+        save_player_progression();
+        persist_game_progress();
+        last_crossroad_spawn_entrance_name.clear();
+        begin_level_transition(level_manager.crossroad_biome_index());
       }
     }
     return;
+  }
+
+  if (player.hp < max_hp) {
+    player.time_since_damage_ms += elapsed_ms;
+    if (player.time_since_damage_ms >= PASSIVE_REGEN_DELAY_MS) {
+      player.passive_regen_tick_ms += elapsed_ms;
+      while (player.passive_regen_tick_ms >= PASSIVE_REGEN_TICK_MS &&
+             player.hp < max_hp) {
+        player.passive_regen_tick_ms -= PASSIVE_REGEN_TICK_MS;
+        player.hp = std::min(max_hp, player.hp + PASSIVE_REGEN_AMOUNT);
+        if (registry.motions.has(player_entity)) {
+          particle_system.createRegenParticle(
+              registry.motions.get(player_entity).position);
+        }
+      }
+    }
+  } else {
+    player.time_since_damage_ms = PASSIVE_REGEN_DELAY_MS;
+    player.passive_regen_tick_ms = 0.f;
   }
 
   // Handle sword attack animation phases
@@ -632,37 +635,37 @@ void WorldSystem::update_player_state(float elapsed_ms) {
           SpriteSheet &ss = registry.spriteSheets.get(player_entity);
           ss.elapsed_time_ms = 0.f;
         }
-        
+
         // Lunge toward mouse at 90 px/s
         if (registry.motions.has(player_entity)) {
           Motion &pm = registry.motions.get(player_entity);
           pm.velocity = attack.aim_dir * 90.f;
         }
-        
+
         if (attack.phase_timer_ms >= SwordAttack::WINDUP_DURATION_MS) {
           // === HIT MOMENT ===
           attack.phase = AttackPhase::HOLD;
           attack.phase_timer_ms = 0.f;
-          
+
           // Stop movement
           if (registry.motions.has(player_entity)) {
             registry.motions.get(player_entity).velocity = {0.f, 0.f};
           }
-          
+
           // Lock player to frame 2 (col 1 in 0-indexed)
           if (registry.spriteSheets.has(player_entity)) {
             SpriteSheet &ss = registry.spriteSheets.get(player_entity);
             ss.col = 1;
             ss.elapsed_time_ms = 0.f;
           }
-          
+
           // Trigger damage
           combat_system.on_attack(player_entity, attack.aim_dir);
-          
+
           // Spawn sword and slice
           if (registry.motions.has(player_entity)) {
             Motion &pm = registry.motions.get(player_entity);
-            
+
             // === SWORD ===
             // Perpendicular direction: +90 or -90 degrees based on combo
             // comboCount % 2 == 0 -> rotate attack direction by +90 degrees
@@ -673,44 +676,44 @@ void WorldSystem::update_player_state(float elapsed_ms) {
             } else {
               perp = {attack.aim_dir.y, -attack.aim_dir.x};   // -90 degrees
             }
-            
+
             vec2 sword_pos = pm.position + perp * 8.5f;
-            
+
             // Sword rotation: blade points along perpendicular (spec: atan2(perp.y, perp.x))
             float sword_angle_deg = std::atan2(perp.y, perp.x) * 180.f / (float)M_PI;
-            
+
             Entity sword = Entity();
             registry.motions.emplace(sword);
             Motion &sm = registry.motions.get(sword);
             sm.position = sword_pos;
             sm.angle = sword_angle_deg;
             sm.scale = {15.f, 6.f};  // sword.png is 15x6 (horizontal blade)
-            
+
             registry.renderRequests.emplace(sword);
             RenderRequest &srr = registry.renderRequests.get(sword);
             srr.used_texture = TEXTURE_ASSET_ID::SWORD;
             srr.used_effect = EFFECT_ASSET_ID::TEXTURED;
             srr.used_geometry = GEOMETRY_BUFFER_ID::SPRITE;
-            
+
             attack.sword_entity = sword;
-            
+
             // === SLICE ===
             vec2 slice_pos = pm.position + attack.aim_dir * 3.f;
             float slice_angle_deg = std::atan2(attack.aim_dir.y, attack.aim_dir.x) * 180.f / (float)M_PI;
-            
+
             Entity slice = Entity();
             registry.motions.emplace(slice);
             Motion &slm = registry.motions.get(slice);
             slm.position = slice_pos;
             slm.angle = slice_angle_deg;
             slm.scale = {18.f, 30.f};
-            
+
             registry.renderRequests.emplace(slice);
             RenderRequest &slrr = registry.renderRequests.get(slice);
             slrr.used_texture = TEXTURE_ASSET_ID::SLICE_ANIM;
             slrr.used_effect = EFFECT_ASSET_ID::TEXTURED;
             slrr.used_geometry = GEOMETRY_BUFFER_ID::SPRITE;
-            
+
             // 2-frame animation at 0.06s per frame
             registry.spriteSheets.emplace(slice);
             SpriteSheet &slss = registry.spriteSheets.get(slice);
@@ -724,17 +727,17 @@ void WorldSystem::update_player_state(float elapsed_ms) {
             slss.is_finished = false;
             // Alternate arc direction via UV flip (clockwise <-> counter-clockwise)
             slss.flip_y = (player.combo_count % 2 == 0);
-            
+
             SliceEffect &se = registry.sliceEffects.emplace(slice);
             se.timer_ms = 0.f;
             se.total_duration_ms = 120.f;
-            
+
             attack.slice_entity = slice;
           }
         }
         break;
       }
-      
+
       case AttackPhase::HOLD: {
         // Keep player frozen on frame 2, velocity = 0 (unless in knockback/recoil)
         if (registry.spriteSheets.has(player_entity)) {
@@ -746,9 +749,9 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         if (registry.motions.has(player_entity) && !registry.knockbacks.has(player_entity)) {
           registry.motions.get(player_entity).velocity = {0.f, 0.f};
         }
-        
+
         // Update sword position to follow player (in case of knockback, etc.)
-        if (attack.sword_entity != Entity() && registry.motions.has(attack.sword_entity) && 
+        if (attack.sword_entity != Entity() && registry.motions.has(attack.sword_entity) &&
             registry.motions.has(player_entity)) {
           Motion &pm = registry.motions.get(player_entity);
           Motion &sm = registry.motions.get(attack.sword_entity);
@@ -760,7 +763,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
           }
           sm.position = pm.position + perp * 10.f;
         }
-        
+
         // Update slice position to follow player
         if (attack.slice_entity != Entity() && registry.motions.has(attack.slice_entity) &&
             registry.motions.has(player_entity)) {
@@ -768,13 +771,13 @@ void WorldSystem::update_player_state(float elapsed_ms) {
           Motion &slm = registry.motions.get(attack.slice_entity);
           slm.position = pm.position + attack.aim_dir * 8.5f;
         }
-        
+
         if (attack.phase_timer_ms >= SwordAttack::HOLD_DURATION_MS) {
           attack.phase = AttackPhase::DONE;
         }
         break;
       }
-      
+
       case AttackPhase::DONE: {
         // Cleanup sword and slice entities
         if (attack.sword_entity != Entity()) {
@@ -783,12 +786,12 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         if (attack.slice_entity != Entity()) {
           registry.remove_all_components_of(attack.slice_entity);
         }
-        
+
         // Remove attack component and reset player state
         registry.swordAttacks.remove(player_entity);
         player.is_attacking = false;
         player.combo_count++;
-        
+
         if (registry.spriteSheets.has(player_entity)) {
           SpriteSheet &ss = registry.spriteSheets.get(player_entity);
           ss.loop = true;
@@ -802,7 +805,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         update_player_movement();
         return;
       }
-      
+
       case AttackPhase::HIT: {
         // Unused - we go directly from WINDUP to HOLD
         attack.phase = AttackPhase::HOLD;
@@ -825,7 +828,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       update_player_movement();
     }
   }
-  
+
   // Update slice effects (remove when finished)
   std::vector<Entity> slices_to_remove;
   for (Entity e : registry.sliceEffects.entities) {
@@ -838,19 +841,19 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   for (Entity e : slices_to_remove) {
     registry.remove_all_components_of(e);
   }
-  
+
   // Update dodge roll state
   if (registry.dodgeRolls.has(player_entity)) {
     DodgeRoll &roll = registry.dodgeRolls.get(player_entity);
     roll.timer_ms += elapsed_ms;
-    
+
     // Update flicker effect for invincibility visualization
     roll.flicker_timer_ms += elapsed_ms;
     if (roll.flicker_timer_ms >= roll.flicker_interval_ms) {
       roll.flicker_timer_ms -= roll.flicker_interval_ms;
       roll.flicker_visible = !roll.flicker_visible;
     }
-    
+
     // Apply flicker visibility to player color
     if (registry.colors.has(player_entity)) {
       if (roll.flicker_visible) {
@@ -859,24 +862,24 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         registry.colors.get(player_entity) = vec3(0.6f, 0.8f, 1.0f);  // Faded blue tint
       }
     }
-    
+
     // Check if roll is finished
     if (roll.timer_ms >= roll.total_duration_ms) {
       registry.dodgeRolls.remove(player_entity);
-      
+
       // Add cooldown before next roll
       registry.dodgeRollCooldowns.emplace(player_entity).timer_ms = 200.f;
-      
+
       // Restore normal player color
       if (registry.colors.has(player_entity)) {
         registry.colors.get(player_entity) = PLAYER_COLOR;
       }
-      
+
       // Restore normal damping
       if (registry.motions.has(player_entity)) {
         registry.motions.get(player_entity).linear_damping = 12.f;
       }
-      
+
       // Reset sprite sheet for walking
       if (registry.spriteSheets.has(player_entity)) {
         SpriteSheet &ss = registry.spriteSheets.get(player_entity);
@@ -889,11 +892,11 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         ss.loop = true;
         ss.is_finished = false;
       }
-      
+
       update_player_movement();
     }
   }
-  
+
   // Update dodge roll cooldown
   if (registry.dodgeRollCooldowns.has(player_entity)) {
     DodgeRollCooldown &cd = registry.dodgeRollCooldowns.get(player_entity);
@@ -905,6 +908,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
 }
 
 void WorldSystem::clear_world_entities() {
+  spawner_system.clear();
+
   while (!registry.motions.entities.empty())
     registry.remove_all_components_of(registry.motions.entities.back());
 
@@ -986,11 +991,10 @@ void WorldSystem::show_controls_page() {
 
   row("WASD",        "Move");
   row("Left click",  "Swing sword toward cursor");
-  row("E",           "Pick up flower");
   row("U",           "Toggle upgrades panel");
   row("1..4",        "Upgrade STR/DEF/SPD/HP");
-  row("SPACE",       "Quick start next level");
-  row("R  or  M",    "Level select");
+  row("SPACE",       "Start from crossroad");
+  row("M",           "Level select");
   row("F",           "Toggle FPS display");
   row("C",           "Controls this page");
   row("ESC",         "Quit");
@@ -1043,7 +1047,7 @@ void WorldSystem::show_level_select() {
   renderer->text_draw_calls.push_back({"Select Level", title_x, 120.f, title_scale, {1.f, 1.f, 1.f}});
 
   level_button_centers.clear();
-  const auto& all_lvls = level_manager.all_levels();
+  const auto& all_lvls = level_manager.all_biomes();
 
   const int cols = 5;
   const float col_spacing = 150.f;
@@ -1057,7 +1061,7 @@ void WorldSystem::show_level_select() {
     int row = i / cols;
     vec2 btn_center = {grid_start_x + col * col_spacing, grid_start_y + row * row_spacing};
     level_button_centers.push_back(btn_center);
-    bool unlocked = level_manager.is_level_unlocked(i);
+    bool unlocked = level_manager.is_biome_unlocked(i);
     vec3 btn_color = !unlocked ? vec3(0.4f, 0.4f, 0.4f) : (all_lvls[i].completed ? vec3(0.2f, 0.8f, 0.3f) : BUTTON_COLOR);
     createButton(btn_center, level_button_size, btn_color);
 
@@ -1125,17 +1129,25 @@ void WorldSystem::start_game() {
   exit_transition_active = false;
   exit_transition_ms = 0.f;
   exit_transition_target_level = -1;
+  exit_transition_target_map_id.clear();
 
-  const LevelConfig& cfg = level_manager.current_level();
+  const BiomeConfig& cfg = level_manager.current_biome();
   current_level_number = cfg.level_number;
 
   load_current_map();
 
   vec2 spawn_pos = {0.f, 0.f};
   const TileMap& active_map = tilemap_system.get_map();
-  if (cfg.is_crossroad && !last_crossroad_spawn_entrance_name.empty()) {
+  if (!next_player_spawn_name.empty()) {
+    spawn_pos = tilemap_system.get_spawn_position(next_player_spawn_name);
+    next_player_spawn_name.clear();
+  }
+  if (spawn_pos.x == 0 && spawn_pos.y == 0 &&
+      cfg.is_crossroad && !last_crossroad_spawn_entrance_name.empty()) {
     spawn_pos = get_entrance_spawn_by_name(active_map, last_crossroad_spawn_entrance_name);
-  } else if (!cfg.is_tutorial && !cfg.is_crossroad && cfg.completed) {
+  } else if (spawn_pos.x == 0 && spawn_pos.y == 0 &&
+             !cfg.is_tutorial && !cfg.is_crossroad && cfg.completed &&
+             !cfg.uses_biome_levels()) {
     spawn_pos = tilemap_system.get_spawn_position(cfg.revisit_spawn_name);
     if (spawn_pos.x == 0 && spawn_pos.y == 0) {
       spawn_pos = get_first_exit_spawn(active_map);
@@ -1162,10 +1174,6 @@ void WorldSystem::start_game() {
   } else {
     tutorial_last_player_level = 1;
   }
-  is_flower_picked_up = cfg.completed && !cfg.is_crossroad;
-  if (!is_flower_picked_up) {
-    is_flower_picked_up = pickup_system.is_flower_picked_up();
-  }
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
@@ -1177,57 +1185,16 @@ void WorldSystem::start_game() {
       (tmap.height * tmap.tile_height) * 0.5f
   };
 
-  int spawn_counter = 0;
-  for (const auto& spawn_cfg : cfg.enemy_spawns) {
-    Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
-    enemy_data.tag = cfg.display_name;
-    vec2 size = (spawn_cfg.type == EnemyType::MAMA_BOAR) ? MAMA_BOAR_SIZE : ENEMY_SIZE;
-
-    std::vector<const SpawnZone*> eligible_zones;
-    if (!registry.spawnZones.entities.empty()) {
-      for (size_t zone_i = 0; zone_i < registry.spawnZones.entities.size(); ++zone_i) {
-        const SpawnZone& zone = registry.spawnZones.components[zone_i];
-        if (spawn_cfg.spawn_zone_tag.empty() || zone.name == spawn_cfg.spawn_zone_tag) {
-          eligible_zones.push_back(&zone);
-        }
-      }
-      if (eligible_zones.empty() && spawn_cfg.spawn_zone_tag.empty()) {
-        for (size_t zone_i = 0; zone_i < registry.spawnZones.entities.size(); ++zone_i) {
-          eligible_zones.push_back(&registry.spawnZones.components[zone_i]);
-        }
-      }
-    }
-
-    for (int i = 0; i < spawn_cfg.count; ++i) {
-      if (cfg.is_tutorial) {
-        createEnemy(map_center, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
-      } else if (!eligible_zones.empty()) {
-        const int zone_i = i % (int)eligible_zones.size();
-        const SpawnZone& zone = *eligible_zones[zone_i];
-        vec2 enemy_pos = spawn_in_zone(zone, size, rng, uniform_dist);
-        if (spawn_cfg.type == EnemyType::MAMA_BOAR) {
-          createMamaBoar(enemy_pos, size, ENEMY_COLOR, enemy_data);
-        } else {
-          createEnemy(enemy_pos, size, ENEMY_COLOR, enemy_data);
-        }
-      } else if (spawn_cfg.type == EnemyType::MAMA_BOAR) {
-        vec2 mama_boar_spawn_pos = tilemap_system.get_spawn_position(spawn_cfg.spawn_zone_tag);
-        createMamaBoar(mama_boar_spawn_pos, size, ENEMY_COLOR, enemy_data);
-      } else if (!spawn_cfg.spawn_zone_tag.empty()) {
-        vec2 spawn_pos = tilemap_system.get_spawn_position(spawn_cfg.spawn_zone_tag);
-        createEnemy(spawn_pos, size, ENEMY_COLOR, enemy_data);
-      } else {
-        createEnemy({140.f + spawn_counter * 30.f, 140.f}, size, ENEMY_COLOR, enemy_data);
-      }
-      ++spawn_counter;
-    }
-  }
+  spawner_system.initialize_for_map(level_manager.current_enemy_spawns(),
+                                    cfg.is_tutorial,
+                                    map_center,
+                                    level_manager.current_map_display_name());
 
   update_hud_text();
 }
 
 void WorldSystem::load_current_map() {
-  current_map_path = level_manager.current_level().map_path;
+  current_map_path = level_manager.current_map_path();
 
   if (!tilemap_system.load_map(current_map_path)) {
     std::cerr << "failed to load map: " << current_map_path << std::endl;
@@ -1242,27 +1209,29 @@ void WorldSystem::load_current_map() {
   renderer->loadSwordTextures();
 
   TileMap& map = tilemap_system.mutable_map();
-  const LevelConfig& cfg = level_manager.current_level();
+  const BiomeConfig& cfg = level_manager.current_biome();
   if (cfg.is_crossroad) {
-    for (int i = 1; i < level_manager.total_levels(); ++i) {
-      const LevelConfig& area = level_manager.all_levels()[i];
-      const bool unlocked = level_manager.is_level_unlocked(i);
-      for (auto& layer : map.layers) {
-        if (layer.name == area.crossroad_fence_name) {
-          layer.visible = !unlocked;
+    auto is_open_fence = [&](const std::string& fence_name) {
+      for (int i = 1; i < level_manager.total_biomes(); ++i) {
+        const BiomeConfig& area = level_manager.all_biomes()[i];
+        if (area.crossroad_fence_name == fence_name) {
+          return level_manager.is_biome_unlocked(i);
         }
       }
+      return false;
+    };
 
-      if (!unlocked) {
-        for (const auto& fence : map.fences) {
-          if (fence.name == area.crossroad_fence_name) {
-            map.collisions.push_back(fence);
-          }
-        }
+    for (auto& layer : map.layers) {
+      if (layer.name.find("_fence") != std::string::npos) {
+        layer.visible = !is_open_fence(layer.name);
       }
     }
-  } else if (cfg.completed) {
-    remove_flower_tile(map);
+
+    for (const auto& fence : map.fences) {
+      if (!is_open_fence(fence.name)) {
+        map.collisions.push_back(fence);
+      }
+    }
   }
 
   const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
@@ -1311,11 +1280,11 @@ void WorldSystem::update_player_movement() {
 
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-      
+
       if (abs(x_dir) > 0.01f) {
         player.facing_left = (x_dir < 0);
       }
-      
+
       if (y_dir < 0) {
         ss.row = 1;
         ss.frame_count = 2;
@@ -1323,7 +1292,7 @@ void WorldSystem::update_player_movement() {
         ss.row = 0;
         ss.frame_count = 3;
       }
-      
+
       ss.flip_x = player.facing_left;
       player.facing_row = ss.row;
     }
@@ -1358,33 +1327,59 @@ void WorldSystem::handle_collisions() {
     const vec2 player_half =
         abs(player_motion.scale * player_motion.hitbox_scale) * 0.5f;
 
-    const LevelConfig& cfg = level_manager.current_level();
+    const BiomeConfig& cfg = level_manager.current_biome();
     if (cfg.is_crossroad) {
       const CollisionShape* entrance =
           tilemap_system.get_overlapping_entrance(player_motion.position, player_half);
       if (entrance) {
-        const int target_level = level_manager.area_index_for_entrance(entrance->name);
-        if (target_level >= 0 && level_manager.is_level_unlocked(target_level)) {
+        const int target_biome = level_manager.biome_index_for_entrance(entrance->name);
+        if (target_biome >= 0 && level_manager.is_biome_unlocked(target_biome)) {
           audioSystem.playSound("enteringportal");
           save_player_progression();
           persist_game_progress();
-          begin_level_transition(target_level);
+          const BiomeConfig& target_cfg = level_manager.all_biomes()[target_biome];
+          const std::string spawn_name =
+              target_cfg.uses_biome_levels() ? "player_spawn_entrance" : std::string();
+          begin_level_transition(target_biome, std::string(), spawn_name);
           registry.collisions.clear();
           return;
         }
       }
-    } else if (is_flower_picked_up &&
-               tilemap_system.is_exit_overlap(player_motion.position, player_half)) {
-      audioSystem.playSound("enteringportal");
-      save_player_progression();
-      const int current_index = level_manager.current_index();
-      level_manager.mark_level_completed(current_index);
-      area_runtime_state[cfg.id].completed = true;
-      last_crossroad_spawn_entrance_name = cfg.crossroad_entrance_name;
-      persist_game_progress();
-      begin_level_transition(level_manager.crossroad_index());
-      registry.collisions.clear();
-      return;
+    } else {
+      const MapTransition* transition =
+          tilemap_system.get_overlapping_transition(player_motion.position, player_half);
+      if (transition) {
+        if (is_crossroad_map_id(transition->to_map_id)) {
+          audioSystem.playSound("enteringportal");
+          save_player_progression();
+          last_crossroad_spawn_entrance_name = cfg.crossroad_entrance_name;
+          persist_game_progress();
+          begin_level_transition(level_manager.crossroad_biome_index());
+          registry.collisions.clear();
+          return;
+        } else {
+          const std::string spawn_name =
+              (transition->name == "prev") ? "player_spawn_exit" : "player_spawn_entrance";
+          if (level_manager.has_biome_level(transition->to_map_id)) {
+            audioSystem.playSound("enteringportal");
+            save_player_progression();
+            persist_game_progress();
+            begin_level_transition(level_manager.current_biome_index(),
+                                   transition->to_map_id,
+                                   spawn_name);
+            registry.collisions.clear();
+            return;
+          }
+        }
+      } else if (tilemap_system.is_exit_overlap(player_motion.position, player_half)) {
+        audioSystem.playSound("enteringportal");
+        save_player_progression();
+        last_crossroad_spawn_entrance_name = cfg.crossroad_entrance_name;
+        persist_game_progress();
+        begin_level_transition(level_manager.crossroad_biome_index());
+        registry.collisions.clear();
+        return;
+      }
     }
   }
 
@@ -1411,35 +1406,16 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
   if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
     if (game_state == GameState::START_SCREEN) {
-      level_manager.set_level(level_manager.crossroad_index());
+      level_manager.set_biome(level_manager.crossroad_biome_index());
       start_game();
     } else if (game_state == GameState::END_SCREEN) {
       show_start_screen();
     } else if (game_state == GameState::LEVEL_SELECT) {
-      const auto& lvls = level_manager.all_levels();
-      if (!lvls[1].completed) {
-        level_manager.set_level(level_manager.crossroad_index());
-      } else {
-        for (int i = 1; i < (int)lvls.size(); ++i) {
-          if (level_manager.is_level_unlocked(i)) {
-            if (!lvls[i].completed) break;
-          }
-        }
-        level_manager.set_level(level_manager.crossroad_index());
-      }
+      level_manager.set_biome(level_manager.crossroad_biome_index());
       start_game();
       return;
     }
     // Don't return here - let SPACE fall through for roll handling during PLAYING state
-  }
-
-  if (key == GLFW_KEY_R && action == GLFW_PRESS) {
-    if (game_state == GameState::PLAYING) {
-      save_player_progression();
-      persist_game_progress();
-    }
-    show_level_select();
-    return;
   }
 
   if (key == GLFW_KEY_M && action == GLFW_PRESS) {
@@ -1486,7 +1462,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
   if (key == GLFW_KEY_U && action == GLFW_PRESS) {
     show_upgrade_menu = !show_upgrade_menu;
-    if (level_manager.current_level().is_tutorial && show_upgrade_menu) {
+    if (level_manager.current_biome().is_tutorial && show_upgrade_menu) {
       tutorial_has_opened_skill_ui = true;
     }
     return;
@@ -1512,19 +1488,12 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
-  if (key == GLFW_KEY_E && action == GLFW_PRESS) {
-    if (!is_flower_picked_up) {
-      try_pickup_flower();
-    }
-    return;
-  }
-
   // SPACE to trigger dodge roll
   if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
     if (registry.players.has(player_entity)) {
       Player &player = registry.players.get(player_entity);
       // Can't roll if: dying, attacking, already rolling, or on cooldown
-      if (!player.is_dying && !player.is_attacking && 
+      if (!player.is_dying && !player.is_attacking &&
           !registry.dodgeRolls.has(player_entity) &&
           !registry.dodgeRollCooldowns.has(player_entity)) {
         // Need at least one movement key held
@@ -1533,17 +1502,17 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         if (movement_keys[1]) move_dir.y += 1.f;  // S
         if (movement_keys[2]) move_dir.x -= 1.f;  // A
         if (movement_keys[3]) move_dir.x += 1.f;  // D
-        
+
         float len = glm::length(move_dir);
         if (len > 0.01f) {
           move_dir /= len;
-          
+
           DodgeRoll &roll = registry.dodgeRolls.emplace(player_entity);
           roll.direction = move_dir;
           roll.timer_ms = 0.f;
           roll.flicker_timer_ms = 0.f;
           roll.flicker_visible = true;
-          
+
           // Set roll animation: row 2 for down/horizontal, row 3 for up
           if (registry.spriteSheets.has(player_entity)) {
             SpriteSheet &ss = registry.spriteSheets.get(player_entity);
@@ -1557,7 +1526,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
             player.facing_row = (ss.row == 3) ? 1 : 0;
             player.facing_left = ss.flip_x;
           }
-          
+
           // Apply roll velocity (160 px/s as per spec)
           if (registry.motions.has(player_entity)) {
             Motion &pm = registry.motions.get(player_entity);
@@ -1580,7 +1549,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   else if (key == GLFW_KEY_D)
     movement_keys[3] = pressed;
 
-  if (pressed && level_manager.current_level().is_tutorial &&
+  if (pressed && level_manager.current_biome().is_tutorial &&
       (key == GLFW_KEY_W || key == GLFW_KEY_A ||
        key == GLFW_KEY_S || key == GLFW_KEY_D)) {
     tutorial_has_moved = true;
@@ -1627,7 +1596,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       game_state == GameState::END_SCREEN) {
     if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
       if (game_state == GameState::START_SCREEN) {
-        level_manager.set_level(level_manager.crossroad_index());
+        level_manager.set_biome(level_manager.crossroad_biome_index());
         start_game();
       } else {
         show_start_screen();
@@ -1638,8 +1607,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
 
   if (game_state == GameState::LEVEL_SELECT) {
     int idx = level_button_index_at({mouse_pos_x, mouse_pos_y});
-    if (idx >= 0 && level_manager.is_level_unlocked(idx)) {
-      level_manager.set_level(idx);
+    if (idx >= 0 && level_manager.is_biome_unlocked(idx)) {
+      level_manager.set_biome(idx);
       start_game();
     }
     return;
@@ -1652,7 +1621,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (registry.dodgeRolls.has(player_entity)) return;
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       player.is_attacking = true;
-      if (level_manager.current_level().is_tutorial)
+      if (level_manager.current_biome().is_tutorial)
         tutorial_has_attacked = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       ss.total_rows = 4;
@@ -1741,7 +1710,7 @@ void WorldSystem::update_hud_text() const {
        hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
 
   {
-    std::string lvl_str = "Level: " + level_manager.current_level().display_name;
+    std::string lvl_str = "Level: " + level_manager.current_map_display_name();
     float lvl_w = renderer->getTextWidth(lvl_str, 0.45f);
     float lvl_x = VIRTUAL_W - lvl_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back({lvl_str, lvl_x, HUD_TEXT_Y, 0.45f, HUD_TEXT_COLOR});
@@ -1755,24 +1724,13 @@ void WorldSystem::update_hud_text() const {
     status_y += 20.f;
   }
 
-  if (!is_flower_picked_up && pickup_system.can_pickup(player_entity)) {
-    renderer->text_draw_calls.push_back({"Press E to pick flower",
-                                         HUD_TEXT_X,
-                                         status_y,
-                                         0.45f,
-                                         {0.95f, 0.9f, 0.2f}});
-    status_y += 20.f;
-  }
-
-  if (level_manager.current_level().is_crossroad) {
-    const std::string hint = level_manager.all_levels()[1].completed
-                                 ? "Use WASD to head to any unlocked road"
-                                 : "Use WASD to head west into the tutorial area";
+  if (level_manager.current_biome().is_crossroad) {
+    const std::string hint = "Use WASD to head to any road";
     const float scale = 0.5f;
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(
         {hint, VIRTUAL_W * 0.5f - width * 0.5f, VIRTUAL_H - 76.f, scale, {1.f, 0.95f, 0.3f}});
-  } else if (level_manager.current_level().is_tutorial) {
+  } else if (level_manager.current_biome().is_tutorial) {
     const float tx = VIRTUAL_W * 0.5f;
     const float ty_base = VIRTUAL_H - 80.f;
     const float t_scale = 0.52f;
@@ -1783,7 +1741,7 @@ void WorldSystem::update_hud_text() const {
     vec3 hint_col = t_color_hi;
 
     if (tutorial_welcome_ms > 0.f) {
-      hint = "Welcome! Find the flower and escape!";
+      hint = "Welcome! Find the exit and keep moving!";
       float w = renderer->getTextWidth(hint, t_scale);
       renderer->text_draw_calls.push_back({hint, tx - w * 0.5f, ty_base - 20.f, t_scale, hint_col});
       std::string sub = "hints will appear here - keep playing!";
@@ -1817,7 +1775,7 @@ void WorldSystem::update_hud_text() const {
         renderer->text_draw_calls.push_back({sub4, tx - sw4 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
         hint = "";
       } else if (tutorial_display_step == 4) {
-        hint = "Step 5 of 5 - Walk to the flower and press E";
+        hint = "Step 5 of 5 - Follow the arrow to the exit";
         hint_col = {0.4f, 1.f, 0.4f};
       } else {
         hint = "Follow the arrow to find the exit!";
@@ -1839,7 +1797,7 @@ void WorldSystem::update_hud_text() const {
         {level_up_text, (VIRTUAL_W - text_w) * 0.5f, 64.f, scale, {0.2f, 1.f, 0.2f}});
   }
 
-  if (level_manager.current_level().is_tutorial) {
+  if (level_manager.current_biome().is_tutorial) {
     float hint_scale = 0.38f;
     float hint_w = renderer->getTextWidth("Press C for controls", hint_scale);
     float hint_x = (VIRTUAL_W - hint_w) / 2.f;
@@ -1991,22 +1949,15 @@ void WorldSystem::update_hud_text() const {
   renderer->ui_rect_draw_calls.push_back(
       {exp_bar_x, exp_bar_y, exp_bar_w * exp_ratio, exp_bar_h, {0.2f, 0.8f, 0.25f}});
   std::string exp_text = at_max_level
-                             ? "EXP MAX (Lv " + std::to_string(player.level) + ")"
+                             ? "EXP MAX"
                              : "EXP " + std::to_string(player.exp) + "/" +
                                    std::to_string(exp_required);
   float exp_text_w = renderer->getTextWidth(exp_text, 0.36f);
   renderer->text_draw_calls.push_back(
       {exp_text, exp_bar_x + (exp_bar_w - exp_text_w) * 0.5f, exp_bar_y + 1.f, 0.36f,
        {0.95f, 1.f, 0.95f}});
-}
-
-void WorldSystem::try_pickup_flower() {
-  if (is_flower_picked_up) {
-    return;
-  }
-
-  if (pickup_system.try_pickup(player_entity)) {
-    is_flower_picked_up = true;
-    audioSystem.playSound("pickingup");
-  }
+  const std::string level_text = "Lv " + std::to_string(player.level);
+  renderer->text_draw_calls.push_back(
+      {level_text, exp_bar_x + exp_bar_w + 10.f, exp_bar_y + 1.f, 0.36f,
+       {0.95f, 1.f, 0.95f}});
 }

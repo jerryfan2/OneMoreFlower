@@ -11,10 +11,12 @@ Entity createMap(vec2 position, vec2 size, vec3 color);
 Entity createPlayer(vec2 position, vec2 size);
 
 Entity createEnemy(vec2 position, vec2 size, vec3 color,
-                   const Enemy &enemy_data);
+                   const Enemy &enemy_data,
+                   const std::string& spawn_source_name = "");
 
 Entity createMamaBoar(vec2 position, vec2 size, vec3 color,
-	const Enemy& enemy_data);
+	const Enemy& enemy_data,
+    const std::string& spawn_source_name = "");
 
 Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size);
 

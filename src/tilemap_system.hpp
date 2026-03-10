@@ -37,6 +37,12 @@ struct CollisionShape {
     std::vector<vec2> polygon_points;
 };
 
+struct MapTransition {
+    std::string name;
+    std::string to_map_id;
+    CollisionShape shape;
+};
+
 struct SpawnPoint {
     std::string name;
     vec2 position;
@@ -59,6 +65,7 @@ struct TileMap {
     std::vector<CollisionShape> exits;
     std::vector<CollisionShape> entrances;
     std::vector<CollisionShape> fences;
+    std::vector<MapTransition> transitions;
     std::vector<SpawnPoint> spawns;
     std::vector<SpawnZoneArea> spawn_zones;
 };
@@ -82,6 +89,7 @@ public:
     bool is_tile_walkable(int tile_x, int tile_y) const;
     bool is_exit_overlap(vec2 center, vec2 half_extents) const;
     const CollisionShape* get_overlapping_entrance(vec2 center, vec2 half_extents) const;
+    const MapTransition* get_overlapping_transition(vec2 center, vec2 half_extents) const;
     bool has_line_of_sight(vec2 world_from, vec2 world_to) const;
     
     void clear();

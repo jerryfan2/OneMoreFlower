@@ -124,9 +124,12 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         float knockback_mult = (edata.etype == EnemyType::MAMA_BOAR) ? 0.25f : 1.0f;
 
         if (edata.current_hp <= 0) {
+            const int player_level = registry.players.has(player_entity)
+                ? registry.players.get(player_entity).level
+                : 1;
             const int exp_reward = world_system
-                ? world_system->get_enemy_exp_reward(edata)
-                : ProgressionSystem::get_enemy_exp_reward(edata);
+                ? world_system->get_enemy_exp_reward(edata, player_level)
+                : ProgressionSystem::get_enemy_exp_reward(edata, player_level);
             ProgressionSystem::grant_exp(player_entity, exp_reward);
 
             if (registry.colors.has(enemy))
@@ -145,6 +148,17 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
                     ss.row = edata.facing_row;
                     registry.renderRequests.get(enemy).used_texture =
                         TEXTURE_ASSET_ID::HARE_DEATH;
+                } else if (edata.etype == EnemyType::FOX) {
+                    ss.total_rows = 4;
+                    ss.total_cols = 6;
+                    ss.frame_count = 6;
+                    ss.frame_time_ms = 100.f;
+                    ss.loop = false;
+                    ss.is_finished = false;
+                    ss.col = 0;
+                    ss.row = edata.facing_row;
+                    registry.renderRequests.get(enemy).used_texture =
+                        TEXTURE_ASSET_ID::FOX_DEATH;
                 } else {
                     ss.total_rows = 4;
                     ss.total_cols = 6;
@@ -228,6 +242,8 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
             const int damage_taken = std::max(
                 1, (int)std::round(edata.damage * progression_system.get_defense_multiplier(player_entity)));
             player.hp = std::max(0, player.hp - damage_taken);
+            player.time_since_damage_ms = 0.f;
+            player.passive_regen_tick_ms = 0.f;
             create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
                                     {1.f, 0.55f, 0.55f});
             audioSystem.playSound("playerdamage");
@@ -317,9 +333,12 @@ void CombatSystem::step(float elapsed_ms) {
                 // Play hurt animation for boars
                 if (registry.enemies.has(e)) {
                     Enemy& edata = registry.enemies.get(e);
-                    if (edata.etype == EnemyType::BOAR && registry.spriteSheets.has(e)) {
+                    if ((edata.etype == EnemyType::BOAR || edata.etype == EnemyType::FOX) &&
+                        registry.spriteSheets.has(e)) {
                         SpriteSheet& ss = registry.spriteSheets.get(e);
-                        registry.renderRequests.get(e).used_texture = TEXTURE_ASSET_ID::BOAR_HURT;
+                        registry.renderRequests.get(e).used_texture =
+                            edata.etype == EnemyType::FOX ? TEXTURE_ASSET_ID::FOX_HURT
+                                                          : TEXTURE_ASSET_ID::BOAR_HURT;
                         ss.total_rows = 4;
                         ss.total_cols = 4;
                         ss.frame_count = 4;
