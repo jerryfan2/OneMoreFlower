@@ -12,14 +12,14 @@ struct Player {
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
-  bool facing_left = false;  // tracks horizontal facing direction
+  bool facing_left = false; 
   vec2 attack_aim_dir = {1.f, 0.f};
-  int combo_count = 0; // alternates slice direction each attack
+  int combo_count = 0; 
   struct ActiveEffect {
     enum class Type { STRENGTH, SPEED, HP_REGEN };
     Type type = Type::STRENGTH;
     float remaining_ms = 0.f;
-    float tick_ms = 0.f; // used by periodic effects such as HP regen
+    float tick_ms = 0.f;
   };
   std::vector<ActiveEffect> active_effects;
   int strength_points = 0;
@@ -50,6 +50,19 @@ struct SliceEffect {
   float total_duration_ms = 120.f;
   int frame_count = 2;
   bool flip_y = false; // alternates based on combo count
+};
+
+struct DodgeRoll {
+  vec2 direction = {0.f, 0.f};
+  float timer_ms = 0.f;
+  float total_duration_ms = 250.f;  // 0.25 seconds
+  float flicker_timer_ms = 0.f;
+  float flicker_interval_ms = 40.f;
+  bool flicker_visible = true;
+};
+
+struct DodgeRollCooldown {
+  float timer_ms = 200.f;  // 0.2 seconds cooldown after roll
 };
 
 struct Weapon {

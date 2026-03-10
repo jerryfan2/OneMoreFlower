@@ -605,8 +605,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
           SpriteSheet &ss = registry.spriteSheets.get(player_entity);
           ss.loop = true;
           ss.is_finished = false;
-          ss.total_rows = 2;
-          ss.total_cols = 3;
+          ss.total_rows = 4;
+          ss.total_cols = 4;
           ss.frame_count = 3;
           ss.frame_time_ms = 140.f;
           ss.col = 0;
@@ -629,8 +629,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       player.is_attacking = false;
       ss.loop = true;
       ss.is_finished = false;
-      ss.total_rows = 2;
-      ss.total_cols = 3;
+      ss.total_rows = 4;
+      ss.total_cols = 4;
       ss.frame_count = 3;
       ss.frame_time_ms = 140.f;
       ss.col = 0;
@@ -649,6 +649,70 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   }
   for (Entity e : slices_to_remove) {
     registry.remove_all_components_of(e);
+  }
+  
+  // Update dodge roll state
+  if (registry.dodgeRolls.has(player_entity)) {
+    DodgeRoll &roll = registry.dodgeRolls.get(player_entity);
+    roll.timer_ms += elapsed_ms;
+    
+    // Update flicker effect for invincibility visualization
+    roll.flicker_timer_ms += elapsed_ms;
+    if (roll.flicker_timer_ms >= roll.flicker_interval_ms) {
+      roll.flicker_timer_ms -= roll.flicker_interval_ms;
+      roll.flicker_visible = !roll.flicker_visible;
+    }
+    
+    // Apply flicker visibility to player color
+    if (registry.colors.has(player_entity)) {
+      if (roll.flicker_visible) {
+        registry.colors.get(player_entity) = PLAYER_COLOR;
+      } else {
+        registry.colors.get(player_entity) = vec3(0.6f, 0.8f, 1.0f);  // Faded blue tint
+      }
+    }
+    
+    // Check if roll is finished
+    if (roll.timer_ms >= roll.total_duration_ms) {
+      registry.dodgeRolls.remove(player_entity);
+      
+      // Add cooldown before next roll
+      registry.dodgeRollCooldowns.emplace(player_entity).timer_ms = 200.f;
+      
+      // Restore normal player color
+      if (registry.colors.has(player_entity)) {
+        registry.colors.get(player_entity) = PLAYER_COLOR;
+      }
+      
+      // Restore normal damping
+      if (registry.motions.has(player_entity)) {
+        registry.motions.get(player_entity).linear_damping = 12.f;
+      }
+      
+      // Reset sprite sheet for walking
+      if (registry.spriteSheets.has(player_entity)) {
+        SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+        ss.total_rows = 4;
+        ss.total_cols = 4;
+        ss.row = player.facing_row;  // Back to facing row (0 or 1)
+        ss.col = 0;
+        ss.frame_count = 3;
+        ss.frame_time_ms = 140.f;
+        ss.loop = true;
+        ss.is_finished = false;
+      }
+      
+      update_player_movement();
+    }
+  }
+  
+  // Update dodge roll cooldown
+  if (registry.dodgeRollCooldowns.has(player_entity)) {
+    DodgeRollCooldown &cd = registry.dodgeRollCooldowns.get(player_entity);
+    cd.timer_ms -= elapsed_ms;
+    if (cd.timer_ms <= 0.f) {
+      registry.dodgeRollCooldowns.remove(player_entity);
+    }
   }
 }
 
@@ -1010,6 +1074,11 @@ void WorldSystem::update_player_movement() {
     return;
   }
 
+  // Don't override movement during dodge roll
+  if (registry.dodgeRolls.has(player_entity)) {
+    return;
+  }
+
   float x_dir = (movement_keys[3] ? 1.f : 0.f) - (movement_keys[2] ? 1.f : 0.f);
   float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
 
@@ -1109,6 +1178,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         game_state == GameState::END_SCREEN) {
       reset_player_progression();
       show_level_select();
+      return;
     } else if (game_state == GameState::LEVEL_SELECT) {
       const auto& lvls = level_manager.all_levels();
       if (!lvls[0].completed) {
@@ -1124,8 +1194,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         level_manager.set_level(next_idx);
       }
       start_game();
+      return;
     }
-    return;
+    // Don't return here - let SPACE fall through for roll handling during PLAYING state
   }
 
   if (key == GLFW_KEY_R && action == GLFW_PRESS) {
@@ -1212,6 +1283,57 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  // SPACE to trigger dodge roll
+  if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
+    if (registry.players.has(player_entity)) {
+      Player &player = registry.players.get(player_entity);
+      // Can't roll if: dying, attacking, already rolling, or on cooldown
+      if (!player.is_dying && !player.is_attacking && 
+          !registry.dodgeRolls.has(player_entity) &&
+          !registry.dodgeRollCooldowns.has(player_entity)) {
+        // Need at least one movement key held
+        vec2 move_dir = {0.f, 0.f};
+        if (movement_keys[0]) move_dir.y -= 1.f;  // W
+        if (movement_keys[1]) move_dir.y += 1.f;  // S
+        if (movement_keys[2]) move_dir.x -= 1.f;  // A
+        if (movement_keys[3]) move_dir.x += 1.f;  // D
+        
+        float len = glm::length(move_dir);
+        if (len > 0.01f) {
+          move_dir /= len;
+          
+          DodgeRoll &roll = registry.dodgeRolls.emplace(player_entity);
+          roll.direction = move_dir;
+          roll.timer_ms = 0.f;
+          roll.flicker_timer_ms = 0.f;
+          roll.flicker_visible = true;
+          
+          // Set roll animation: row 2 for down/horizontal, row 3 for up
+          if (registry.spriteSheets.has(player_entity)) {
+            SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+            ss.row = (move_dir.y < 0.f) ? 3 : 2;  // Roll up or roll down
+            ss.col = 0;
+            ss.frame_count = (ss.row == 2) ? 4 : 3;  // Roll down has 4 frames, roll up has 3
+            ss.frame_time_ms = 110.f;  // 0.11s per frame
+            ss.loop = false;
+            ss.is_finished = false;
+            ss.flip_x = (move_dir.x < 0.f);  // Flip horizontally if rolling left
+            player.facing_row = (ss.row == 3) ? 1 : 0;
+            player.facing_left = ss.flip_x;
+          }
+          
+          // Apply roll velocity (160 px/s as per spec)
+          if (registry.motions.has(player_entity)) {
+            Motion &pm = registry.motions.get(player_entity);
+            pm.velocity = move_dir * 120.f;
+            pm.linear_damping = 1.75f;  // Reduced damping for slide effect
+          }
+        }
+      }
+    }
+    return;
+  }
+
   const bool pressed = action != GLFW_RELEASE;
   if (key == GLFW_KEY_W)
     movement_keys[0] = pressed;
@@ -1286,13 +1408,15 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
     Player &player = registry.players.get(player_entity);
     if (player.is_dying) return;
+    // Can't attack while rolling
+    if (registry.dodgeRolls.has(player_entity)) return;
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       player.is_attacking = true;
       if (level_manager.current_level().is_tutorial)
         tutorial_has_attacked = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-      ss.total_rows = 2;
-      ss.total_cols = 3;
+      ss.total_rows = 4;
+      ss.total_cols = 4;
       ss.frame_count = 3;
       ss.col = 0;
       ss.loop = false;
