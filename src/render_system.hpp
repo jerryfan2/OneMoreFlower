@@ -128,6 +128,12 @@ public:
     vec3 color;
   };
   std::vector<UIRectDrawCall> ui_rect_draw_calls;
+  struct UISpriteDrawCall {
+    float x, y, w, h;
+    TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
+    vec3 tint = {1.f, 1.f, 1.f};
+  };
+  std::vector<UISpriteDrawCall> ui_sprite_draw_calls;
 
   void initFreeType(const std::string &font_file, unsigned int font_size);
   void renderText(const std::string &text, float x, float y, float scale,
@@ -153,6 +159,8 @@ private:
   void drawDebugLine(vec2 from, vec2 to, vec3 color, const mat3 &projection);
   void drawEnemyHealthBars(const mat3 &projection);
   void drawFilledRect(float x, float y, float w, float h, vec3 color, const mat3 &proj);
+  void drawUISprite(float x, float y, float w, float h,
+                    TEXTURE_ASSET_ID texture, vec3 tint, const mat3 &proj);
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
   void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint);

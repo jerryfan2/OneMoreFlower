@@ -124,6 +124,9 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         float knockback_mult = (edata.etype == EnemyType::MAMA_BOAR) ? 0.25f : 1.0f;
 
         if (edata.current_hp <= 0) {
+            if (world_system) {
+                world_system->on_enemy_killed(edata.etype);
+            }
             const int player_level = registry.players.has(player_entity)
                 ? registry.players.get(player_entity).level
                 : 1;

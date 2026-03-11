@@ -818,6 +818,15 @@ void RenderSystem::draw() {
     }
   }
 
+  if (!ui_sprite_draw_calls.empty()) {
+    mat3 screen_proj = createProjectionMatrix(
+        vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
+    for (const auto& sprite : ui_sprite_draw_calls) {
+      drawUISprite(sprite.x, sprite.y, sprite.w, sprite.h, sprite.texture,
+                   sprite.tint, screen_proj);
+    }
+  }
+
   // draw queued text
   for (const auto &td : text_draw_calls) {
     renderText(td.text, td.x, td.y, td.scale, td.color);
@@ -997,6 +1006,61 @@ void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color
   glUniformMatrix3fv(glGetUniformLocation(program, "projection"), 1, GL_FALSE, (float *)&proj);
 
   glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+  gl_has_errors();
+}
+
+void RenderSystem::drawUISprite(float x, float y, float w, float h,
+                                TEXTURE_ASSET_ID texture, vec3 tint,
+                                const mat3& proj) {
+  const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::TEXTURED];
+  glUseProgram(program);
+  gl_has_errors();
+
+  const GLuint vbo = vertex_buffers[(GLuint)GEOMETRY_BUFFER_ID::SPRITE];
+  const GLuint ibo = index_buffers[(GLuint)GEOMETRY_BUFFER_ID::SPRITE];
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+  gl_has_errors();
+
+  GLint in_position_loc = glGetAttribLocation(program, "in_position");
+  GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
+  glEnableVertexAttribArray(in_position_loc);
+  glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
+                        sizeof(TexturedVertex), (void*)0);
+  glEnableVertexAttribArray(in_texcoord_loc);
+  glVertexAttribPointer(in_texcoord_loc, 2, GL_FLOAT, GL_FALSE,
+                        sizeof(TexturedVertex), (void*)sizeof(vec3));
+
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)texture]);
+  gl_has_errors();
+
+  const vec2 uv_offset = {0.f, 0.f};
+  const vec2 uv_scale = {1.f, 1.f};
+  GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
+  GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
+  if (uv_offset_loc >= 0)
+    glUniform2fv(uv_offset_loc, 1, (float*)&uv_offset);
+  if (uv_scale_loc >= 0)
+    glUniform2fv(uv_scale_loc, 1, (float*)&uv_scale);
+
+  Transform transform;
+  transform.translate({x + w * 0.5f, y + h * 0.5f});
+  transform.scale({w, h});
+
+  GLint color_uloc = glGetUniformLocation(program, "fcolor");
+  glUniform3fv(color_uloc, 1, (float*)&tint);
+
+  GLint transform_uloc = glGetUniformLocation(program, "transform");
+  GLint projection_uloc = glGetUniformLocation(program, "projection");
+  glUniformMatrix3fv(transform_uloc, 1, GL_FALSE, (float*)&transform.mat);
+  glUniformMatrix3fv(projection_uloc, 1, GL_FALSE, (float*)&proj);
+  gl_has_errors();
+
+  GLint size = 0;
+  glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
+  GLsizei num_indices = size / (GLsizei)sizeof(uint16_t);
+  glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
   gl_has_errors();
 }
 

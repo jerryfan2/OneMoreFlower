@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "combat_system.hpp"
+#include "challenge_system.hpp"
 #include "level_manager.hpp"
 #include "progression_system.hpp"
 #include "render_system.hpp"
@@ -47,6 +48,7 @@ public:
 
   // handle collisions (simplified - for future use)
   void handle_collisions();
+  void on_enemy_killed(EnemyType enemy_type);
 
   // should the game be over ?
   bool is_over() const;
@@ -59,6 +61,15 @@ public:
 private:
   struct AreaRuntimeState {
     bool completed = false;
+  };
+
+  struct ChallengeButtonHitbox {
+    enum class Action { ACCEPT, COMPLETE, CANCEL, ROLL };
+
+    Action action = Action::ACCEPT;
+    std::string challenge_id;
+    vec2 top_left = {0.f, 0.f};
+    vec2 size = {0.f, 0.f};
   };
 
   float mouse_pos_x = 0.0f;
@@ -81,6 +92,9 @@ private:
   void update_player_movement();
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
+  void draw_challenge_log_ui() const;
+  void draw_challenge_board_ui() const;
+  void handle_challenge_ui_click(vec2 point);
   void try_upgrade_stat(ProgressionSystem::PlayerStat stat);
   void init_sounds();
   void reset_player_progression();
@@ -117,6 +131,10 @@ private:
   float play_time_ms = 0.f;
   bool show_fps = false;
   bool show_upgrade_menu = false;
+  bool show_challenge_log = false;
+  bool show_challenge_board = false;
+  float challenge_board_scroll = 0.f;
+  float challenge_log_scroll = 0.f;
   float fps_display = 0.f;
   float fps_accum_ms = 0.f;
   int fps_frame_count = 0;
@@ -131,7 +149,9 @@ private:
   vec2 level_button_size = {120.f, 120.f};
   LevelManager level_manager;
   CombatSystem combat_system;
+  ChallengeSystem challenge_system;
   ProgressionSystem progression_system;
+  mutable std::vector<ChallengeButtonHitbox> challenge_ui_buttons;
 
   // Hitstop (global freeze) for hit impact feel
   float hitstop_timer_ms = 0.f;

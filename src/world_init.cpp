@@ -18,10 +18,6 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
     return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
   case EnemyType::MAMA_BOAR:
       return { TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f };
-  case EnemyType::WOLF:
-    return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
-  case EnemyType::MAMA_WOLF:
-    return {TEXTURE_ASSET_ID::BOAR_IDLE, 4, 4, 4, 150.f};
   case EnemyType::FOX:
     return {TEXTURE_ASSET_ID::FOX_IDLE, 4, 4, 4, 150.f};
   case EnemyType::HARE:
@@ -44,12 +40,6 @@ Enemy get_mob_default_stats(EnemyType etype) {
   case EnemyType::MAMA_BOAR:
     return {EnemyType::MAMA_BOAR, 200, 200, 20, 30.f, MAMA_BOAR_HITBOX_SCALE, "", 0, 30.f, 1500.f, 0.f, MAMA_BOAR_AGGRO_RADIUS,
             {}, 400.f, 0.f, 6, 28, true};
-  case EnemyType::WOLF:
-    return {EnemyType::WOLF, 150, 150, 80, 120.f, {0.80f, 0.80f}, "", 0, 40.f, 1000.f, 0.f, BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 3, 15, false};
-  case EnemyType::MAMA_WOLF:
-    return {EnemyType::MAMA_WOLF, 400, 400, 150, 90.f, {0.90f, 0.90f}, "", 0, 45.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 5, 34, false};
   case EnemyType::FOX:
     return {EnemyType::FOX, 70, 70, 12, 70.f, {0.55f, 0.55f}, "", 0, 24.f, 700.f, 0.f, BOAR_AGGRO_RADIUS,
             {}, 400.f, 0.f, 4, 24, false};

@@ -45,9 +45,25 @@ namespace {
 constexpr float PASSIVE_REGEN_DELAY_MS = 5000.f;
 constexpr float PASSIVE_REGEN_TICK_MS = 1000.f;
 constexpr int PASSIVE_REGEN_AMOUNT = 5;
+constexpr vec2 CHALLENGE_ICON_SIZE = {54.f, 54.f};
+constexpr float CHALLENGE_ICON_MARGIN_RIGHT = 24.f;
+constexpr float CHALLENGE_ICON_Y = 74.f;
+constexpr float CHALLENGE_PANEL_WIDTH = 620.f;
+constexpr float CHALLENGE_PANEL_HEIGHT = 400.f;
+constexpr float CHALLENGE_LOG_PANEL_HEIGHT = 320.f;
+constexpr float CHALLENGE_BUTTON_WIDTH = 110.f;
+constexpr float CHALLENGE_BUTTON_HEIGHT = 28.f;
+constexpr float CHALLENGE_CARD_GAP = 12.f;
+constexpr float CHALLENGE_BOARD_CARD_HEIGHT = 58.f;
+constexpr float CHALLENGE_LOG_CARD_HEIGHT = 64.f;
 
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
+}
+
+bool point_in_rect(vec2 point, vec2 top_left, vec2 size) {
+  return point.x >= top_left.x && point.x <= top_left.x + size.x &&
+         point.y >= top_left.y && point.y <= top_left.y + size.y;
 }
 
 vec2 get_nearest_exit_center(const TileMap &map, vec2 from) {
@@ -142,6 +158,11 @@ bool is_crossroad_map_id(const std::string& map_id) {
   return map_id == "cross_road";
 }
 
+vec2 challenge_icon_top_left() {
+  return {VIRTUAL_W - CHALLENGE_ICON_MARGIN_RIGHT - CHALLENGE_ICON_SIZE.x,
+          CHALLENGE_ICON_Y};
+}
+
 } // namespace
 
 void WorldSystem::close_window() {
@@ -192,7 +213,6 @@ GLFWwindow *WorldSystem::create_window() {
     ((WorldSystem *)glfwGetWindowUserPointer(wnd))
         ->on_mouse_button_pressed(_button, _action, _mods);
   };
-
   glfwSetKeyCallback(window, key_redirect);
   glfwSetCursorPosCallback(window, cursor_pos_redirect);
   glfwSetMouseButtonCallback(window, mouse_button_pressed_redirect);
@@ -218,7 +238,7 @@ void WorldSystem::set_custom_cursor() {
   image.height = height;
   image.pixels = data;
 
-  custom_cursor = glfwCreateCursor(&image, 1, 1);
+  custom_cursor = glfwCreateCursor(&image, 0, 0);
   stbi_image_free(data);
 
   if (custom_cursor != nullptr) {
@@ -284,10 +304,11 @@ void WorldSystem::init_sounds() {
   audioSystem.loadSound("swordslash", "swordslash.wav");
   audioSystem.loadSound("pigsqueal", "pigsqueal.wav");
   audioSystem.loadSound("playerdamage", "playerdamage.wav");
-  audioSystem.loadSound("enteringportal", "enteringportal.wav");
+  audioSystem.loadSound("exp", "exp.wav");
 }
 
 void WorldSystem::reset_player_progression() {
+  challenge_system.reset();
   saved_progression = Player();
   saved_progression.level = 1;
   saved_progression.exp = 0;
@@ -388,6 +409,34 @@ void WorldSystem::load_game_progress() {
 
   last_crossroad_spawn_entrance_name =
       root.value("last_crossroad_spawn_entrance", std::string());
+
+  if (root.contains("challenges") && root["challenges"].is_array()) {
+    for (const auto& challenge_entry : root["challenges"]) {
+      ChallengeRuntimeState state;
+      state.challenge_id = challenge_entry.value("id", std::string());
+      state.progress = challenge_entry.value("progress", 0);
+      state.timer_started = challenge_entry.value("timer_started", false);
+      state.timer_remaining_ms =
+          challenge_entry.value("timer_remaining_ms", 0.f);
+      state.status = static_cast<ChallengeRuntimeStatus>(
+          challenge_entry.value(
+              "status", (int)ChallengeRuntimeStatus::AVAILABLE));
+      challenge_system.restore_runtime_state(state);
+    }
+  }
+
+  if (root.contains("challenge_board") && root["challenge_board"].is_object()) {
+    std::vector<std::string> board_ids;
+    if (root["challenge_board"].contains("ids") &&
+        root["challenge_board"]["ids"].is_array()) {
+      for (const auto& id : root["challenge_board"]["ids"]) {
+        board_ids.push_back(id.get<std::string>());
+      }
+    }
+    const float cooldown_remaining_ms =
+        root["challenge_board"].value("cooldown_remaining_ms", 0.f);
+    challenge_system.restore_board_state(board_ids, cooldown_remaining_ms);
+  }
 }
 
 void WorldSystem::persist_game_progress() const {
@@ -412,6 +461,23 @@ void WorldSystem::persist_game_progress() const {
         {"completed", biome.completed},
     });
   }
+
+  root["challenges"] = json::array();
+  for (const ChallengeRuntimeState& state :
+       challenge_system.runtime_states_snapshot()) {
+    root["challenges"].push_back({
+        {"id", state.challenge_id},
+        {"progress", state.progress},
+        {"timer_started", state.timer_started},
+        {"timer_remaining_ms", state.timer_remaining_ms},
+        {"status", (int)state.status},
+    });
+  }
+  root["challenge_board"] = {
+      {"ids", challenge_system.board_ids_snapshot()},
+      {"cooldown_remaining_ms",
+       challenge_system.board_roll_cooldown_remaining_ms()},
+  };
   root["last_crossroad_spawn_entrance"] = last_crossroad_spawn_entrance_name;
 
   std::ofstream out(current_save_path());
@@ -426,6 +492,10 @@ int WorldSystem::get_enemy_exp_reward(const Enemy& enemy, int player_level) cons
   return ProgressionSystem::get_enemy_exp_reward(enemy, player_level);
 }
 
+void WorldSystem::on_enemy_killed(EnemyType enemy_type) {
+  challenge_system.on_enemy_killed(enemy_type);
+}
+
 void WorldSystem::begin_level_transition(int target_level_index,
                                          const std::string& target_map_id,
                                          const std::string& spawn_name) {
@@ -434,6 +504,7 @@ void WorldSystem::begin_level_transition(int target_level_index,
   next_player_spawn_name = spawn_name;
   exit_transition_active = true;
   exit_transition_ms = 0.f;
+  renderer->ui_sprite_draw_calls.clear();
 }
 
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
@@ -463,7 +534,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   glfwSetWindowTitle(window,
-                     "Playing: WASD move, mouse aims, U upgrades");
+                     "Playing: WASD move, mouse aims, C challenges, U upgrades");
+  if (!level_manager.current_biome().is_crossroad) {
+    show_challenge_board = false;
+    challenge_board_scroll = 0.f;
+  }
 
   if (exit_transition_active) {
     exit_transition_ms += elapsed_ms_since_last_update;
@@ -542,6 +617,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   if (registry.players.has(player_entity)) {
     const int current_level = registry.players.get(player_entity).level;
     if (current_level > tutorial_last_player_level) {
+      audioSystem.playSound("exp");
       tutorial_last_player_level = current_level;
       tutorial_has_leveled_up = true;
       level_up_banner_ms = 1800.f;
@@ -570,6 +646,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   update_exit_compass();
   update_player_movement();
 
+  challenge_system.step(elapsed_ms_since_last_update);
   combat_system.step(elapsed_ms_since_last_update);
   particle_system.step(elapsed_ms_since_last_update);
   spawner_system.step(elapsed_ms_since_last_update,
@@ -926,6 +1003,10 @@ void WorldSystem::show_start_screen() {
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
   show_upgrade_menu = false;
+  show_challenge_log = false;
+  show_challenge_board = false;
+  challenge_board_scroll = 0.f;
+  challenge_log_scroll = 0.f;
   upgrade_feedback.clear();
   upgrade_feedback_ms = 0.f;
 
@@ -937,6 +1018,8 @@ void WorldSystem::show_start_screen() {
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
+  renderer->ui_sprite_draw_calls.clear();
+  challenge_ui_buttons.clear();
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
@@ -967,8 +1050,13 @@ void WorldSystem::show_controls_page() {
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
+  renderer->ui_sprite_draw_calls.clear();
   game_state = GameState::CONTROLS;
   movement_keys = {false, false, false, false};
+  show_challenge_log = false;
+  show_challenge_board = false;
+  challenge_board_scroll = 0.f;
+  challenge_log_scroll = 0.f;
 
   float title_scale = 0.9f;
   float title_w = renderer->getTextWidth("Controls", title_scale);
@@ -996,7 +1084,7 @@ void WorldSystem::show_controls_page() {
   row("SPACE",       "Start from crossroad");
   row("M",           "Level select");
   row("F",           "Toggle FPS display");
-  row("C",           "Controls this page");
+  row("Q",           "Challenge log in gameplay");
   row("ESC",         "Quit");
 
   float close_scale = 0.42f;
@@ -1010,12 +1098,17 @@ void WorldSystem::show_end_screen() {
   renderer->hp_bar_draw_calls.clear();
   renderer->text_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
+  renderer->ui_sprite_draw_calls.clear();
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
   }
   game_state = GameState::END_SCREEN;
   movement_keys = {false, false, false, false};
+  show_challenge_log = false;
+  show_challenge_board = false;
+  challenge_board_scroll = 0.f;
+  challenge_log_scroll = 0.f;
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, END_BG_COLOR);
@@ -1031,12 +1124,17 @@ void WorldSystem::show_level_select() {
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
+  renderer->ui_sprite_draw_calls.clear();
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
   }
   game_state = GameState::LEVEL_SELECT;
   movement_keys = {false, false, false, false};
+  show_challenge_log = false;
+  show_challenge_board = false;
+  challenge_board_scroll = 0.f;
+  challenge_log_scroll = 0.f;
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
@@ -1112,6 +1210,7 @@ void WorldSystem::start_game() {
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
+  renderer->ui_sprite_draw_calls.clear();
   game_state = GameState::PLAYING;
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
@@ -1130,6 +1229,11 @@ void WorldSystem::start_game() {
   exit_transition_ms = 0.f;
   exit_transition_target_level = -1;
   exit_transition_target_map_id.clear();
+  show_challenge_log = false;
+  show_challenge_board = false;
+  challenge_board_scroll = 0.f;
+  challenge_log_scroll = 0.f;
+  challenge_ui_buttons.clear();
 
   const BiomeConfig& cfg = level_manager.current_biome();
   current_level_number = cfg.level_number;
@@ -1334,7 +1438,6 @@ void WorldSystem::handle_collisions() {
       if (entrance) {
         const int target_biome = level_manager.biome_index_for_entrance(entrance->name);
         if (target_biome >= 0 && level_manager.is_biome_unlocked(target_biome)) {
-          audioSystem.playSound("enteringportal");
           save_player_progression();
           persist_game_progress();
           const BiomeConfig& target_cfg = level_manager.all_biomes()[target_biome];
@@ -1350,7 +1453,6 @@ void WorldSystem::handle_collisions() {
           tilemap_system.get_overlapping_transition(player_motion.position, player_half);
       if (transition) {
         if (is_crossroad_map_id(transition->to_map_id)) {
-          audioSystem.playSound("enteringportal");
           save_player_progression();
           last_crossroad_spawn_entrance_name = cfg.crossroad_entrance_name;
           persist_game_progress();
@@ -1361,7 +1463,6 @@ void WorldSystem::handle_collisions() {
           const std::string spawn_name =
               (transition->name == "prev") ? "player_spawn_exit" : "player_spawn_entrance";
           if (level_manager.has_biome_level(transition->to_map_id)) {
-            audioSystem.playSound("enteringportal");
             save_player_progression();
             persist_game_progress();
             begin_level_transition(level_manager.current_biome_index(),
@@ -1372,7 +1473,6 @@ void WorldSystem::handle_collisions() {
           }
         }
       } else if (tilemap_system.is_exit_overlap(player_motion.position, player_half)) {
-        audioSystem.playSound("enteringportal");
         save_player_progression();
         last_crossroad_spawn_entrance_name = cfg.crossroad_entrance_name;
         persist_game_progress();
@@ -1400,7 +1500,34 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   (void)mod;
 
   if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
-    close_window();
+    if (game_state == GameState::PLAYING) {
+      const bool had_overlay =
+          show_upgrade_menu || show_challenge_log || show_challenge_board;
+      if (had_overlay) {
+        show_upgrade_menu = false;
+        show_challenge_log = false;
+        show_challenge_board = false;
+        challenge_ui_buttons.clear();
+        challenge_board_scroll = 0.f;
+        challenge_log_scroll = 0.f;
+        update_hud_text();
+      } else {
+        close_window();
+      }
+    } else if (game_state == GameState::CONTROLS) {
+      if (pre_controls_state == GameState::PLAYING) {
+        game_state = GameState::PLAYING;
+        update_hud_text();
+      } else if (pre_controls_state == GameState::LEVEL_SELECT) {
+        show_level_select();
+      } else if (pre_controls_state == GameState::END_SCREEN) {
+        show_end_screen();
+      } else {
+        show_start_screen();
+      }
+    } else if (game_state == GameState::START_SCREEN) {
+      close_window();
+    }
     return;
   }
 
@@ -1432,8 +1559,16 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
-  if (key == GLFW_KEY_C && action == GLFW_PRESS) {
-    if (game_state == GameState::CONTROLS) {
+  if (key == GLFW_KEY_Q && action == GLFW_PRESS) {
+    if (game_state == GameState::PLAYING) {
+      show_challenge_log = !show_challenge_log;
+      if (show_challenge_log) {
+        show_challenge_board = false;
+        show_upgrade_menu = false;
+        challenge_log_scroll = 0.f;
+      }
+      update_hud_text();
+    } else if (game_state == GameState::CONTROLS) {
       if (pre_controls_state == GameState::PLAYING) {
         game_state = GameState::PLAYING;
         update_hud_text();
@@ -1462,6 +1597,10 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
   if (key == GLFW_KEY_U && action == GLFW_PRESS) {
     show_upgrade_menu = !show_upgrade_menu;
+    if (show_upgrade_menu) {
+      show_challenge_log = false;
+      show_challenge_board = false;
+    }
     if (level_manager.current_biome().is_tutorial && show_upgrade_menu) {
       tutorial_has_opened_skill_ui = true;
     }
@@ -1592,9 +1731,11 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     return;
   }
 
+  const vec2 screen_point = {mouse_pos_x, mouse_pos_y};
+
   if (game_state == GameState::START_SCREEN ||
       game_state == GameState::END_SCREEN) {
-    if (is_point_in_start_button({mouse_pos_x, mouse_pos_y})) {
+    if (is_point_in_start_button(screen_point)) {
       if (game_state == GameState::START_SCREEN) {
         level_manager.set_biome(level_manager.crossroad_biome_index());
         start_game();
@@ -1606,7 +1747,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   }
 
   if (game_state == GameState::LEVEL_SELECT) {
-    int idx = level_button_index_at({mouse_pos_x, mouse_pos_y});
+    int idx = level_button_index_at(screen_point);
     if (idx >= 0 && level_manager.is_biome_unlocked(idx)) {
       level_manager.set_biome(idx);
       start_game();
@@ -1615,6 +1756,23 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   }
 
   if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
+    if (show_challenge_log || show_challenge_board) {
+      handle_challenge_ui_click(screen_point);
+      update_hud_text();
+      return;
+    }
+
+    if (level_manager.current_biome().is_crossroad &&
+        point_in_rect(screen_point, challenge_icon_top_left(),
+                      CHALLENGE_ICON_SIZE)) {
+      show_challenge_board = true;
+      show_challenge_log = false;
+      show_upgrade_menu = false;
+      challenge_board_scroll = 0.f;
+      update_hud_text();
+      return;
+    }
+
     Player &player = registry.players.get(player_entity);
     if (player.is_dying) return;
     // Can't attack while rolling
@@ -1663,6 +1821,263 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       audioSystem.playSound("swordslash");
     }
   }
+}
+
+void WorldSystem::handle_challenge_ui_click(vec2 point) {
+  for (const ChallengeButtonHitbox& button : challenge_ui_buttons) {
+    if (!point_in_rect(point, button.top_left, button.size)) {
+      continue;
+    }
+
+    std::string error;
+    if (button.action == ChallengeButtonHitbox::Action::ROLL) {
+      if (challenge_system.roll_board(error)) {
+        upgrade_feedback = "Challenge board rerolled";
+        upgrade_feedback_ms = 1400.f;
+        challenge_ui_buttons.clear();
+        update_hud_text();
+      } else {
+        upgrade_feedback = error;
+        upgrade_feedback_ms = 1400.f;
+      }
+      return;
+    }
+
+    if (button.action == ChallengeButtonHitbox::Action::ACCEPT) {
+      if (challenge_system.accept_challenge(button.challenge_id, error)) {
+        upgrade_feedback = "Challenge accepted";
+        upgrade_feedback_ms = 1400.f;
+        challenge_ui_buttons.clear();
+        update_hud_text();
+      } else {
+        upgrade_feedback = error;
+        upgrade_feedback_ms = 1400.f;
+      }
+      return;
+    }
+
+    if (button.action == ChallengeButtonHitbox::Action::CANCEL) {
+      if (challenge_system.cancel_challenge(button.challenge_id, error)) {
+        upgrade_feedback = "Challenge canceled";
+        upgrade_feedback_ms = 1400.f;
+        challenge_ui_buttons.clear();
+        update_hud_text();
+      } else {
+        upgrade_feedback = error;
+        upgrade_feedback_ms = 1400.f;
+      }
+      return;
+    }
+
+    int exp_reward = 0;
+    if (challenge_system.complete_challenge(button.challenge_id, exp_reward, error)) {
+      ProgressionSystem::grant_exp(player_entity, exp_reward);
+      upgrade_feedback =
+          "Challenge complete: +" + std::to_string(exp_reward) + " EXP";
+      upgrade_feedback_ms = 1800.f;
+      challenge_ui_buttons.clear();
+      update_hud_text();
+    } else {
+      upgrade_feedback = error;
+      upgrade_feedback_ms = 1400.f;
+    }
+    return;
+  }
+
+  if (show_challenge_board || show_challenge_log) {
+    const vec2 panel_size = {CHALLENGE_PANEL_WIDTH,
+                             show_challenge_board ? CHALLENGE_PANEL_HEIGHT
+                                                  : CHALLENGE_LOG_PANEL_HEIGHT};
+    const vec2 panel_pos = {(VIRTUAL_W - panel_size.x) * 0.5f,
+                            (VIRTUAL_H - panel_size.y) * 0.5f};
+    if (!point_in_rect(point, panel_pos, panel_size)) {
+      show_challenge_board = false;
+      show_challenge_log = false;
+    }
+  }
+}
+
+void WorldSystem::draw_challenge_board_ui() const {
+  const float panel_w = CHALLENGE_PANEL_WIDTH;
+  const float panel_h = CHALLENGE_PANEL_HEIGHT;
+  const float panel_x = (VIRTUAL_W - panel_w) * 0.5f;
+  const float panel_y = (VIRTUAL_H - panel_h) * 0.5f;
+  const float pad = 18.f;
+  const float viewport_x = panel_x + pad;
+  const float viewport_y = panel_y + 104.f;
+  const float viewport_w = panel_w - pad * 2.f;
+  const float viewport_h = 168.f;
+
+  renderer->ui_rect_draw_calls.push_back(
+      {panel_x - 3.f, panel_y - 3.f, panel_w + 6.f, panel_h + 6.f,
+       {0.08f, 0.08f, 0.08f}});
+  renderer->ui_rect_draw_calls.push_back(
+      {panel_x, panel_y, panel_w, panel_h, {0.97f, 0.95f, 0.82f}});
+  renderer->text_draw_calls.push_back(
+      {"AVAILABLE CHALLENGES", panel_x + pad, panel_y + 18.f, 0.5f,
+       {0.18f, 0.14f, 0.06f}});
+  renderer->text_draw_calls.push_back(
+      {"Click a challenge to accept it. Max 3 active.", panel_x + pad,
+       panel_y + 46.f, 0.34f, {0.35f, 0.28f, 0.12f}});
+  const bool can_roll = challenge_system.can_roll_board();
+  const vec2 roll_button_pos = {panel_x + panel_w - pad - 86.f, panel_y + 16.f};
+  renderer->ui_rect_draw_calls.push_back(
+      {roll_button_pos.x, roll_button_pos.y, 86.f, 28.f,
+       can_roll ? vec3(0.32f, 0.48f, 0.8f) : vec3(0.4f, 0.4f, 0.48f)});
+  renderer->text_draw_calls.push_back(
+      {"Roll", roll_button_pos.x + 22.f, roll_button_pos.y + 6.f, 0.34f,
+       {0.96f, 0.97f, 1.f}});
+  if (can_roll) {
+    challenge_ui_buttons.push_back({ChallengeButtonHitbox::Action::ROLL, "",
+                                    roll_button_pos, {86.f, 28.f}});
+  }
+  char cooldown_buf[48];
+  std::snprintf(cooldown_buf, sizeof(cooldown_buf), "Next roll: %.0fs",
+                challenge_system.board_roll_cooldown_remaining_ms() / 1000.f);
+  renderer->text_draw_calls.push_back(
+      {can_roll ? "Next roll: ready" : std::string(cooldown_buf), panel_x + pad,
+       panel_y + 74.f, 0.3f, {0.35f, 0.28f, 0.12f}});
+
+  const auto available = challenge_system.board_challenges();
+
+  renderer->ui_rect_draw_calls.push_back(
+      {viewport_x, viewport_y, viewport_w, viewport_h, {0.88f, 0.85f, 0.72f}});
+
+  if (!challenge_system.can_accept_more()) {
+    renderer->text_draw_calls.push_back(
+        {"Challenge limit reached. Finish one from the C menu first.",
+         panel_x + pad, panel_y + 72.f, 0.34f, {0.6f, 0.18f, 0.12f}});
+  }
+
+  float card_y = viewport_y;
+  if (available.empty()) {
+    renderer->text_draw_calls.push_back(
+        {"No new challenges are available here right now.", panel_x + pad, viewport_y + 12.f,
+         0.4f, {0.25f, 0.22f, 0.18f}});
+  }
+
+  for (const ChallengeDefinition* challenge : available) {
+    const float card_h = CHALLENGE_BOARD_CARD_HEIGHT;
+    renderer->ui_rect_draw_calls.push_back(
+        {viewport_x, card_y, viewport_w, card_h,
+         {0.9f, 0.87f, 0.72f}});
+    renderer->text_draw_calls.push_back(
+        {challenge->title, viewport_x + 10.f, card_y + 8.f, 0.4f,
+         {0.12f, 0.1f, 0.08f}});
+    renderer->text_draw_calls.push_back(
+        {challenge->description, viewport_x + 10.f, card_y + 28.f, 0.31f,
+         {0.24f, 0.2f, 0.14f}});
+    renderer->text_draw_calls.push_back(
+        {challenge_system.reward_text(*challenge), viewport_x + 10.f,
+         card_y + 44.f, 0.3f, {0.15f, 0.4f, 0.12f}});
+
+    const bool can_accept = challenge_system.can_accept_more();
+    const vec2 button_pos = {viewport_x + viewport_w - CHALLENGE_BUTTON_WIDTH,
+                             card_y + 15.f};
+    renderer->ui_rect_draw_calls.push_back(
+        {button_pos.x, button_pos.y, CHALLENGE_BUTTON_WIDTH, CHALLENGE_BUTTON_HEIGHT,
+         can_accept ? vec3(0.2f, 0.55f, 0.2f) : vec3(0.45f, 0.35f, 0.35f)});
+    const std::string label = can_accept ? "Accept" : "At Limit";
+    renderer->text_draw_calls.push_back(
+        {label, button_pos.x + 22.f, button_pos.y + 6.f, 0.34f,
+         {0.98f, 0.98f, 0.94f}});
+    if (can_accept) {
+      challenge_ui_buttons.push_back({ChallengeButtonHitbox::Action::ACCEPT,
+                                      challenge->id, button_pos,
+                                      {CHALLENGE_BUTTON_WIDTH,
+                                       CHALLENGE_BUTTON_HEIGHT}});
+    }
+
+    card_y += card_h + CHALLENGE_CARD_GAP;
+  }
+}
+
+void WorldSystem::draw_challenge_log_ui() const {
+  const float panel_w = CHALLENGE_PANEL_WIDTH;
+  const float panel_h = CHALLENGE_LOG_PANEL_HEIGHT;
+  const float panel_x = (VIRTUAL_W - panel_w) * 0.5f;
+  const float panel_y = (VIRTUAL_H - panel_h) * 0.5f;
+  const float pad = 18.f;
+  const float viewport_x = panel_x + pad;
+  const float viewport_y = panel_y + 82.f;
+  const float viewport_w = panel_w - pad * 2.f;
+  const float viewport_h = 166.f;
+
+  renderer->ui_rect_draw_calls.push_back(
+      {panel_x - 3.f, panel_y - 3.f, panel_w + 6.f, panel_h + 6.f,
+       {0.06f, 0.08f, 0.1f}});
+  renderer->ui_rect_draw_calls.push_back(
+      {panel_x, panel_y, panel_w, panel_h, {0.84f, 0.9f, 0.95f}});
+  renderer->text_draw_calls.push_back(
+      {"CHALLENGE LOG", panel_x + pad, panel_y + 18.f, 0.5f,
+       {0.09f, 0.14f, 0.18f}});
+  renderer->text_draw_calls.push_back(
+      {"Press Q or ESC to close. Completed entries stay here until you turn them in.",
+       panel_x + pad, panel_y + 46.f, 0.31f, {0.24f, 0.3f, 0.35f}});
+
+  const auto active = challenge_system.active_challenges();
+
+  renderer->ui_rect_draw_calls.push_back(
+      {viewport_x, viewport_y, viewport_w, viewport_h, {0.72f, 0.81f, 0.87f}});
+
+  float card_y = viewport_y;
+  if (active.empty()) {
+    renderer->text_draw_calls.push_back(
+        {"No accepted challenges yet. Visit the crossroad lightbulb to pick some up.",
+         panel_x + pad, viewport_y + 12.f, 0.36f, {0.2f, 0.24f, 0.28f}});
+  }
+
+  for (const ChallengeRuntimeState* state : active) {
+    const ChallengeDefinition* definition =
+        challenge_system.find_definition(state->challenge_id);
+    if (!definition) {
+      continue;
+    }
+
+    const float card_h = CHALLENGE_LOG_CARD_HEIGHT;
+    renderer->ui_rect_draw_calls.push_back(
+        {viewport_x, card_y, viewport_w, card_h,
+         state->status == ChallengeRuntimeStatus::READY_TO_TURN_IN
+             ? vec3(0.8f, 0.92f, 0.8f)
+             : vec3(0.75f, 0.84f, 0.9f)});
+    renderer->text_draw_calls.push_back(
+        {definition->title, viewport_x + 10.f, card_y + 8.f, 0.39f,
+         {0.08f, 0.12f, 0.16f}});
+    renderer->text_draw_calls.push_back(
+        {challenge_system.progress_text(*state), viewport_x + 10.f,
+         card_y + 28.f, 0.31f, {0.16f, 0.21f, 0.25f}});
+    renderer->text_draw_calls.push_back(
+        {challenge_system.reward_text(*definition), viewport_x + 10.f,
+         card_y + 46.f, 0.3f, {0.12f, 0.4f, 0.16f}});
+
+    const vec2 cancel_button_pos = {viewport_x + viewport_w - 92.f, card_y + 18.f};
+    renderer->ui_rect_draw_calls.push_back(
+        {cancel_button_pos.x, cancel_button_pos.y, 82.f, CHALLENGE_BUTTON_HEIGHT,
+         {0.65f, 0.24f, 0.22f}});
+    renderer->text_draw_calls.push_back(
+        {"Cancel", cancel_button_pos.x + 13.f, cancel_button_pos.y + 6.f, 0.32f,
+         {0.98f, 0.97f, 0.95f}});
+    challenge_ui_buttons.push_back({ChallengeButtonHitbox::Action::CANCEL,
+                                    definition->id, cancel_button_pos,
+                                    {82.f, CHALLENGE_BUTTON_HEIGHT}});
+
+    if (state->status == ChallengeRuntimeStatus::READY_TO_TURN_IN) {
+      const vec2 button_pos = {viewport_x + viewport_w - 182.f, card_y + 18.f};
+      renderer->ui_rect_draw_calls.push_back(
+          {button_pos.x, button_pos.y, 82.f,
+           CHALLENGE_BUTTON_HEIGHT, {0.18f, 0.56f, 0.2f}});
+      renderer->text_draw_calls.push_back(
+          {"Complete", button_pos.x + 7.f, button_pos.y + 6.f, 0.3f,
+           {0.98f, 0.98f, 0.94f}});
+      challenge_ui_buttons.push_back({ChallengeButtonHitbox::Action::COMPLETE,
+                                      definition->id, button_pos,
+                                      {82.f,
+                                       CHALLENGE_BUTTON_HEIGHT}});
+    }
+
+    card_y += card_h + CHALLENGE_CARD_GAP;
+  }
+
 }
 
 void WorldSystem::try_upgrade_stat(ProgressionSystem::PlayerStat stat) {
@@ -1730,6 +2145,16 @@ void WorldSystem::update_hud_text() const {
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(
         {hint, VIRTUAL_W * 0.5f - width * 0.5f, VIRTUAL_H - 76.f, scale, {1.f, 0.95f, 0.3f}});
+
+    const vec2 icon_pos = challenge_icon_top_left();
+    renderer->ui_sprite_draw_calls.push_back({icon_pos.x, icon_pos.y,
+                                              CHALLENGE_ICON_SIZE.x,
+                                              CHALLENGE_ICON_SIZE.y,
+                                              TEXTURE_ASSET_ID::LIGHTBULB,
+                                              {1.f, 1.f, 1.f}});
+    renderer->text_draw_calls.push_back(
+        {"Challenges", icon_pos.x - 2.f, icon_pos.y + CHALLENGE_ICON_SIZE.y + 4.f, 0.28f,
+         {1.f, 0.95f, 0.5f}});
   } else if (level_manager.current_biome().is_tutorial) {
     const float tx = VIRTUAL_W * 0.5f;
     const float ty_base = VIRTUAL_H - 80.f;
@@ -1799,9 +2224,9 @@ void WorldSystem::update_hud_text() const {
 
   if (level_manager.current_biome().is_tutorial) {
     float hint_scale = 0.38f;
-    float hint_w = renderer->getTextWidth("Press C for controls", hint_scale);
+    float hint_w = renderer->getTextWidth("Press Q for challenges", hint_scale);
     float hint_x = (VIRTUAL_W - hint_w) / 2.f;
-    renderer->text_draw_calls.push_back({"Press C for controls", hint_x, VIRTUAL_H - 48.f, hint_scale, {0.5f, 0.5f, 0.5f}});
+    renderer->text_draw_calls.push_back({"Press Q for challenges", hint_x, VIRTUAL_H - 48.f, hint_scale, {0.5f, 0.5f, 0.5f}});
   }
 
   if (show_fps) {
@@ -1960,4 +2385,10 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {level_text, exp_bar_x + exp_bar_w + 10.f, exp_bar_y + 1.f, 0.36f,
        {0.95f, 1.f, 0.95f}});
+
+  if (show_challenge_board) {
+    draw_challenge_board_ui();
+  } else if (show_challenge_log) {
+    draw_challenge_log_ui();
+  }
 }

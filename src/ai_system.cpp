@@ -721,8 +721,6 @@ AISystem::AISystem() {
     std::shared_ptr<DT::Node> mama_boar_dt_root = initialize_mama_boar_dt();
 
 	decision_trees[(int)EnemyType::BOAR] = boar_dt_root;
-    decision_trees[(int)EnemyType::WOLF] = boar_dt_root;
-    decision_trees[(int)EnemyType::MAMA_WOLF] = boar_dt_root;
     decision_trees[(int)EnemyType::FOX] = boar_dt_root;
 
     decision_trees[(int)EnemyType::HARE] = initialize_hare_dt();

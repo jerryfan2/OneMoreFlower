@@ -75,7 +75,7 @@ struct Weapon {
 
 struct Flower {};
 
-enum EnemyType { BOAR, MAMA_BOAR, WOLF, MAMA_WOLF, HARE, FOX };
+enum EnemyType { BOAR, MAMA_BOAR, HARE, FOX };
 
 enum class ItemType { BOAR_DROP, HARE_DROP, MAMA_BOAR_DROP };
 
@@ -280,7 +280,8 @@ enum class TEXTURE_ASSET_ID {
   BLOB3 = BLOB2 + 1,
   BLOB4 = BLOB3 + 1,
   COMPASS_ARROW = BLOB4 + 1,
-  TEXTURE_COUNT = COMPASS_ARROW + 1
+  LIGHTBULB = COMPASS_ARROW + 1,
+  TEXTURE_COUNT = LIGHTBULB + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 

@@ -1,0 +1,457 @@
+#include "challenge_system.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace {
+std::string enemy_type_name(EnemyType type) {
+  switch (type) {
+  case EnemyType::BOAR:
+    return "Boars";
+  case EnemyType::MAMA_BOAR:
+    return "Mama Boars";
+  case EnemyType::HARE:
+    return "Hares";
+  case EnemyType::FOX:
+    return "Foxes";
+  default:
+    return "Enemies";
+  }
+}
+} // namespace
+
+ChallengeSystem::ChallengeSystem() : rng(std::random_device()()) {
+  load_default_definitions();
+}
+
+void ChallengeSystem::load_default_definitions() {
+  definitions.clear();
+  runtime_states.clear();
+  board_challenge_ids.clear();
+  board_roll_cooldown_remaining_ms_value = 0.f;
+
+  definitions.push_back({"boar_cleanup",
+                         "Boar Cleanup",
+                         "Cull 10 boars.",
+                         {120},
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::BOAR, 10, 0.f}});
+
+  definitions.push_back({"boar_rush",
+                         "Boar Rush",
+                         "Kill 10 boars within 45 seconds.",
+                         {180},
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::BOAR, 10, 45000.f}});
+
+  definitions.push_back({"hare_hunt",
+                         "Hare Hunt",
+                         "Catch 6 hares.",
+                         {90},
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::HARE, 6, 0.f}});
+
+  definitions.push_back({"fox_pressure",
+                         "Fox Pressure",
+                         "Kill 4 foxes within 30 seconds.",
+                         {150},
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::FOX, 4, 30000.f}});
+
+  definitions.push_back({"boar_cleanup_2",
+                         "Boar Cleanup II",
+                         "Cull 25 boars.",
+                         {260},
+                         "boar_cleanup",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::BOAR, 25, 0.f}});
+
+  definitions.push_back({"boar_rush_2",
+                         "Boar Rush II",
+                         "Kill 20 boars within 60 seconds.",
+                         {320},
+                         "boar_rush",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::BOAR, 20, 60000.f}});
+
+  for (const ChallengeDefinition& definition : definitions) {
+    runtime_states.emplace(
+        definition.id,
+        ChallengeRuntimeState{definition.id, 0, false, 0.f,
+                              ChallengeRuntimeStatus::AVAILABLE});
+  }
+
+  std::string error;
+  roll_board(error, false);
+}
+
+void ChallengeSystem::reset() {
+  board_challenge_ids.clear();
+  board_roll_cooldown_remaining_ms_value = 0.f;
+  for (const ChallengeDefinition& definition : definitions) {
+    ChallengeRuntimeState& state = runtime_states[definition.id];
+    state.challenge_id = definition.id;
+    reset_active_progress(state, definition);
+    state.status = ChallengeRuntimeStatus::AVAILABLE;
+  }
+
+  std::string error;
+  roll_board(error, false);
+}
+
+void ChallengeSystem::reset_active_progress(ChallengeRuntimeState& state,
+                                            const ChallengeDefinition& definition) {
+  state.progress = 0;
+  state.timer_started = false;
+  state.timer_remaining_ms = definition.kill_requirement.time_limit_ms;
+}
+
+bool ChallengeSystem::can_accept_more() const {
+  int active_count = 0;
+  for (const auto& [_, state] : runtime_states) {
+    if (state.status == ChallengeRuntimeStatus::ACTIVE ||
+        state.status == ChallengeRuntimeStatus::READY_TO_TURN_IN) {
+      ++active_count;
+    }
+  }
+  return active_count < MAX_ACTIVE_CHALLENGES;
+}
+
+bool ChallengeSystem::accept_challenge(const std::string& challenge_id,
+                                       std::string& out_error) {
+  const ChallengeDefinition* definition = find_definition(challenge_id);
+  if (!definition) {
+    out_error = "Unknown challenge";
+    return false;
+  }
+
+  ChallengeRuntimeState& state = runtime_states[challenge_id];
+  if (state.status == ChallengeRuntimeStatus::COMPLETED) {
+    out_error = "Challenge already completed";
+    return false;
+  }
+  if (state.status == ChallengeRuntimeStatus::ACTIVE ||
+      state.status == ChallengeRuntimeStatus::READY_TO_TURN_IN) {
+    out_error = "Challenge already accepted";
+    return false;
+  }
+  if (!can_accept_more()) {
+    out_error = "Challenge limit reached";
+    return false;
+  }
+
+  reset_active_progress(state, *definition);
+  state.status = ChallengeRuntimeStatus::ACTIVE;
+  remove_from_board(challenge_id);
+  out_error.clear();
+  return true;
+}
+
+bool ChallengeSystem::cancel_challenge(const std::string& challenge_id,
+                                       std::string& out_error) {
+  const ChallengeDefinition* definition = find_definition(challenge_id);
+  if (!definition) {
+    out_error = "Unknown challenge";
+    return false;
+  }
+
+  ChallengeRuntimeState& state = runtime_states[challenge_id];
+  if (state.status != ChallengeRuntimeStatus::ACTIVE &&
+      state.status != ChallengeRuntimeStatus::READY_TO_TURN_IN) {
+    out_error = "Challenge is not active";
+    return false;
+  }
+
+  reset_active_progress(state, *definition);
+  state.status = ChallengeRuntimeStatus::AVAILABLE;
+  out_error.clear();
+  return true;
+}
+
+bool ChallengeSystem::complete_challenge(const std::string& challenge_id,
+                                         int& out_exp_reward,
+                                         std::string& out_error) {
+  const ChallengeDefinition* definition = find_definition(challenge_id);
+  if (!definition) {
+    out_error = "Unknown challenge";
+    return false;
+  }
+
+  ChallengeRuntimeState& state = runtime_states[challenge_id];
+  if (state.status != ChallengeRuntimeStatus::READY_TO_TURN_IN) {
+    out_error = "Challenge is not ready";
+    return false;
+  }
+
+  state.status = ChallengeRuntimeStatus::COMPLETED;
+  out_exp_reward = definition->reward.exp;
+  out_error.clear();
+  return true;
+}
+
+bool ChallengeSystem::can_roll_board() const {
+  return board_roll_cooldown_remaining_ms_value <= 0.f;
+}
+
+bool ChallengeSystem::roll_board(std::string& out_error, bool consume_cooldown) {
+  if (consume_cooldown && !can_roll_board()) {
+    out_error = "Board roll is on cooldown";
+    return false;
+  }
+
+  std::vector<std::string> eligible_ids;
+  for (const ChallengeDefinition& definition : definitions) {
+    if (is_available_for_board(definition)) {
+      eligible_ids.push_back(definition.id);
+    }
+  }
+
+  std::shuffle(eligible_ids.begin(), eligible_ids.end(), rng);
+  board_challenge_ids.clear();
+  for (const std::string& challenge_id : eligible_ids) {
+    if ((int)board_challenge_ids.size() >= MAX_BOARD_CHALLENGES) {
+      break;
+    }
+    board_challenge_ids.push_back(challenge_id);
+  }
+
+  if (consume_cooldown) {
+    board_roll_cooldown_remaining_ms_value = BOARD_ROLL_COOLDOWN_MS;
+  }
+  out_error.clear();
+  return true;
+}
+
+const ChallengeDefinition* ChallengeSystem::find_definition(
+    const std::string& challenge_id) const {
+  for (const ChallengeDefinition& definition : definitions) {
+    if (definition.id == challenge_id) {
+      return &definition;
+    }
+  }
+  return nullptr;
+}
+
+const ChallengeRuntimeState* ChallengeSystem::find_runtime(
+    const std::string& challenge_id) const {
+  auto it = runtime_states.find(challenge_id);
+  return it == runtime_states.end() ? nullptr : &it->second;
+}
+
+std::vector<const ChallengeDefinition*> ChallengeSystem::available_challenges() const {
+  std::vector<const ChallengeDefinition*> result;
+  for (const ChallengeDefinition& definition : definitions) {
+    if (is_available_for_board(definition)) {
+      result.push_back(&definition);
+    }
+  }
+  return result;
+}
+
+std::vector<const ChallengeRuntimeState*> ChallengeSystem::active_challenges() const {
+  std::vector<const ChallengeRuntimeState*> result;
+  for (const ChallengeDefinition& definition : definitions) {
+    auto it = runtime_states.find(definition.id);
+    if (it != runtime_states.end() &&
+        (it->second.status == ChallengeRuntimeStatus::ACTIVE ||
+         it->second.status == ChallengeRuntimeStatus::READY_TO_TURN_IN)) {
+      result.push_back(&it->second);
+    }
+  }
+  return result;
+}
+
+std::vector<const ChallengeDefinition*> ChallengeSystem::board_challenges() const {
+  std::vector<const ChallengeDefinition*> result;
+  result.reserve(board_challenge_ids.size());
+  for (const std::string& challenge_id : board_challenge_ids) {
+    if (const ChallengeDefinition* definition = find_definition(challenge_id)) {
+      if (is_available_for_board(*definition)) {
+        result.push_back(definition);
+      }
+    }
+  }
+  return result;
+}
+
+std::vector<ChallengeRuntimeState> ChallengeSystem::runtime_states_snapshot() const {
+  std::vector<ChallengeRuntimeState> result;
+  result.reserve(definitions.size());
+  for (const ChallengeDefinition& definition : definitions) {
+    auto it = runtime_states.find(definition.id);
+    if (it != runtime_states.end()) {
+      result.push_back(it->second);
+    }
+  }
+  return result;
+}
+
+bool ChallengeSystem::restore_runtime_state(const ChallengeRuntimeState& state) {
+  if (!find_definition(state.challenge_id)) {
+    return false;
+  }
+
+  auto it = runtime_states.find(state.challenge_id);
+  if (it == runtime_states.end()) {
+    return false;
+  }
+
+  it->second = state;
+  return true;
+}
+
+void ChallengeSystem::restore_board_state(const std::vector<std::string>& board_ids,
+                                          float cooldown_remaining_ms) {
+  board_challenge_ids.clear();
+  for (const std::string& challenge_id : board_ids) {
+    const ChallengeDefinition* definition = find_definition(challenge_id);
+    if (!definition || !is_available_for_board(*definition)) {
+      continue;
+    }
+    if ((int)board_challenge_ids.size() >= MAX_BOARD_CHALLENGES) {
+      break;
+    }
+    if (std::find(board_challenge_ids.begin(), board_challenge_ids.end(),
+                  challenge_id) == board_challenge_ids.end()) {
+      board_challenge_ids.push_back(challenge_id);
+    }
+  }
+  board_roll_cooldown_remaining_ms_value =
+      std::max(0.f, cooldown_remaining_ms);
+  if (board_challenge_ids.empty()) {
+    std::string error;
+    roll_board(error, false);
+  }
+}
+
+std::vector<std::string> ChallengeSystem::board_ids_snapshot() const {
+  return board_challenge_ids;
+}
+
+bool ChallengeSystem::prerequisites_met(
+    const ChallengeDefinition& definition) const {
+  if (definition.prerequisite_challenge_id.empty()) {
+    return true;
+  }
+
+  auto it = runtime_states.find(definition.prerequisite_challenge_id);
+  if (it == runtime_states.end()) {
+    return false;
+  }
+  return it->second.status == ChallengeRuntimeStatus::COMPLETED;
+}
+
+bool ChallengeSystem::is_available_for_board(
+    const ChallengeDefinition& definition) const {
+  auto it = runtime_states.find(definition.id);
+  if (it == runtime_states.end()) {
+    return false;
+  }
+  return it->second.status == ChallengeRuntimeStatus::AVAILABLE &&
+         prerequisites_met(definition);
+}
+
+void ChallengeSystem::remove_from_board(const std::string& challenge_id) {
+  board_challenge_ids.erase(
+      std::remove(board_challenge_ids.begin(), board_challenge_ids.end(),
+                  challenge_id),
+      board_challenge_ids.end());
+}
+
+void ChallengeSystem::update_timed_challenge(ChallengeRuntimeState& state,
+                                             float elapsed_ms) {
+  const ChallengeDefinition* definition = find_definition(state.challenge_id);
+  if (!definition) {
+    return;
+  }
+
+  const float time_limit_ms = definition->kill_requirement.time_limit_ms;
+  if (time_limit_ms <= 0.f || !state.timer_started ||
+      state.status != ChallengeRuntimeStatus::ACTIVE) {
+    return;
+  }
+
+  state.timer_remaining_ms = std::max(0.f, state.timer_remaining_ms - elapsed_ms);
+  if (state.timer_remaining_ms <= 0.f) {
+    reset_active_progress(state, *definition);
+  }
+}
+
+void ChallengeSystem::step(float elapsed_ms) {
+  board_roll_cooldown_remaining_ms_value =
+      std::max(0.f, board_roll_cooldown_remaining_ms_value - elapsed_ms);
+  for (const ChallengeDefinition& definition : definitions) {
+    ChallengeRuntimeState& state = runtime_states[definition.id];
+    update_timed_challenge(state, elapsed_ms);
+  }
+}
+
+void ChallengeSystem::on_enemy_killed(EnemyType enemy_type) {
+  for (const ChallengeDefinition& definition : definitions) {
+    ChallengeRuntimeState& state = runtime_states[definition.id];
+    if (state.status != ChallengeRuntimeStatus::ACTIVE) {
+      continue;
+    }
+
+    if (definition.requirement_type !=
+        ChallengeRequirementType::KILL_ENEMY_COUNT) {
+      continue;
+    }
+
+    const KillEnemyChallengeRequirement& requirement =
+        definition.kill_requirement;
+    if (requirement.enemy_type != enemy_type) {
+      continue;
+    }
+
+    if (requirement.time_limit_ms > 0.f && !state.timer_started) {
+      state.timer_started = true;
+      state.timer_remaining_ms = requirement.time_limit_ms;
+    }
+
+    state.progress = std::min(requirement.required_kills, state.progress + 1);
+    if (state.progress >= requirement.required_kills) {
+      state.status = ChallengeRuntimeStatus::READY_TO_TURN_IN;
+    }
+  }
+}
+
+std::string ChallengeSystem::progress_text(const ChallengeRuntimeState& state) const {
+  const ChallengeDefinition* definition = find_definition(state.challenge_id);
+  if (!definition) {
+    return "Unknown challenge";
+  }
+
+  const KillEnemyChallengeRequirement& requirement = definition->kill_requirement;
+  std::string text = std::to_string(state.progress) + "/" +
+                     std::to_string(requirement.required_kills) + " " +
+                     enemy_type_name(requirement.enemy_type);
+
+  if (state.status == ChallengeRuntimeStatus::READY_TO_TURN_IN) {
+    text += " | Ready to complete";
+  } else if (requirement.time_limit_ms > 0.f) {
+    if (state.timer_started) {
+      char timer_buf[32];
+      std::snprintf(timer_buf, sizeof(timer_buf), " | %.1fs left",
+                    state.timer_remaining_ms / 1000.f);
+      text += timer_buf;
+    } else {
+      char timer_buf[32];
+      std::snprintf(timer_buf, sizeof(timer_buf), " | %.0fs timer",
+                    requirement.time_limit_ms / 1000.f);
+      text += timer_buf;
+    }
+  }
+
+  return text;
+}
+
+std::string ChallengeSystem::reward_text(
+    const ChallengeDefinition& definition) const {
+  return "Reward: " + std::to_string(definition.reward.exp) + " EXP";
+}
