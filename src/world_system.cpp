@@ -296,7 +296,7 @@ void WorldSystem::reset_player_progression() {
   saved_progression.defense_points = 0;
   saved_progression.speed_points = 0;
   saved_progression.max_hp_points = 0;
-  saved_progression.hp = 10;
+  saved_progression.hp = 100;
   has_saved_progression = false;
   area_runtime_state.clear();
   last_crossroad_spawn_entrance_name.clear();
@@ -595,6 +595,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       if (ss.is_finished && !exit_transition_active) {
         player.exp = 0;
         saved_progression.exp = 0;
+        player.hp = progression_system.get_max_hp(player_entity);
+        saved_progression.hp = player.hp;
         save_player_progression();
         persist_game_progress();
         last_crossroad_spawn_entrance_name.clear();
