@@ -56,6 +56,8 @@ public:
   bool isHitstopActive() const { return hitstop_timer_ms > 0.f; }
   int get_enemy_exp_reward(const Enemy& enemy, int player_level) const;
 
+  bool tutorial_has_killed_enemy = false;
+
 private:
   struct AreaRuntimeState {
     bool completed = false;

@@ -132,6 +132,10 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
                 : ProgressionSystem::get_enemy_exp_reward(edata, player_level);
             ProgressionSystem::grant_exp(player_entity, exp_reward);
 
+            if (world_system) {
+                world_system->tutorial_has_killed_enemy = true;
+            }
+
             if (registry.colors.has(enemy))
                 registry.colors.get(enemy) = {1.f, 0.2f, 0.2f};
 

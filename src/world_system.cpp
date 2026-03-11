@@ -511,18 +511,22 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   play_time_ms += elapsed_ms_since_last_update;
 
-  if (level_manager.current_biome().is_tutorial && tutorial_welcome_ms > 0.f) {
+  if ((level_manager.current_biome().is_tutorial || level_manager.current_map_id() == "forest_map_1") && tutorial_welcome_ms > 0.f) {
     tutorial_welcome_ms -= elapsed_ms_since_last_update;
     if (tutorial_welcome_ms < 0.f) tutorial_welcome_ms = 0.f;
   }
 
-  if (level_manager.current_biome().is_tutorial && tutorial_welcome_ms <= 0.f) {
+  if ((level_manager.current_biome().is_tutorial || level_manager.current_map_id() == "forest_map_1") && tutorial_welcome_ms <= 0.f) {
     int natural_step;
-    if (!tutorial_has_moved) natural_step = 0;
-    else if (!tutorial_has_attacked) natural_step = 1;
-    else if (!tutorial_has_leveled_up) natural_step = 2;
-    else if (!tutorial_has_opened_skill_ui) natural_step = 3;
-    else natural_step = 4;
+    if (!tutorial_has_attacked) {
+      natural_step = 0;
+    } else if (!tutorial_has_killed_enemy) {
+      natural_step = 1;
+    } else if (!tutorial_has_opened_skill_ui) {
+      natural_step = 2;
+    } else {
+      natural_step = 3;
+    }
     tutorial_display_step = natural_step;
   }
 
@@ -1120,9 +1124,10 @@ void WorldSystem::start_game() {
 
   tutorial_has_moved = false;
   tutorial_has_attacked = false;
+  tutorial_has_killed_enemy = false;
   tutorial_has_leveled_up = false;
   tutorial_has_opened_skill_ui = false;
-  tutorial_welcome_ms = 4000.f;
+  tutorial_welcome_ms = 0.f;
   tutorial_display_step = 0;
   tutorial_step_shown_ms = 0.f;
   level_up_banner_ms = 0.f;
@@ -1464,7 +1469,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
   if (key == GLFW_KEY_U && action == GLFW_PRESS) {
     show_upgrade_menu = !show_upgrade_menu;
-    if (level_manager.current_biome().is_tutorial && show_upgrade_menu) {
+    if ((level_manager.current_biome().is_tutorial || level_manager.current_map_id() == "forest_map_1") && show_upgrade_menu) {
       tutorial_has_opened_skill_ui = true;
     }
     return;
@@ -1623,7 +1628,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (registry.dodgeRolls.has(player_entity)) return;
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       player.is_attacking = true;
-      if (level_manager.current_biome().is_tutorial)
+      if (level_manager.current_biome().is_tutorial || level_manager.current_map_id() == "forest_map_1")
         tutorial_has_attacked = true;
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       ss.total_rows = 4;
@@ -1732,62 +1737,26 @@ void WorldSystem::update_hud_text() const {
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(
         {hint, VIRTUAL_W * 0.5f - width * 0.5f, VIRTUAL_H - 76.f, scale, {1.f, 0.95f, 0.3f}});
-  } else if (level_manager.current_biome().is_tutorial) {
+  } else if (level_manager.current_biome().is_tutorial || level_manager.current_map_id() == "forest_map_1") {
     const float tx = VIRTUAL_W * 0.5f;
     const float ty_base = VIRTUAL_H - 80.f;
     const float t_scale = 0.52f;
     const vec3 t_color_hi = {1.f, 0.95f, 0.3f};
-    const vec3 t_color_dim = {0.85f, 0.85f, 0.85f};
 
     std::string hint;
-    vec3 hint_col = t_color_hi;
-
-    if (tutorial_welcome_ms > 0.f) {
-      hint = "Welcome! Find the exit and keep moving!";
-      float w = renderer->getTextWidth(hint, t_scale);
-      renderer->text_draw_calls.push_back({hint, tx - w * 0.5f, ty_base - 20.f, t_scale, hint_col});
-      std::string sub = "hints will appear here - keep playing!";
-      float sw = renderer->getTextWidth(sub, 0.42f);
-      renderer->text_draw_calls.push_back({sub, tx - sw * 0.5f, ty_base + 10.f, 0.42f, t_color_dim});
+    if (tutorial_display_step == 0) {
+      hint = "left click to swing sword in mouse direction";
+    } else if (tutorial_display_step == 1) {
+      hint = "defeating enemies grants experience points";
+    } else if (tutorial_display_step == 2) {
+      hint = "press U to upgrade";
     } else {
-      if (tutorial_display_step == 0) {
-        hint = "Step 1 of 5 - Move: use WASD to walk";
-      } else if (tutorial_display_step == 1) {
-        hint = "Step 2 of 5 - Attack: left-click to swing your sword";
-        float hw2 = renderer->getTextWidth(hint, t_scale);
-        renderer->text_draw_calls.push_back({hint, tx - hw2 * 0.5f, ty_base - 18.f, t_scale, hint_col});
-        std::string sub2 = "the sword swings toward wherever you click!";
-        float sw2 = renderer->getTextWidth(sub2, 0.42f);
-        renderer->text_draw_calls.push_back({sub2, tx - sw2 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
-        hint = "";
-      } else if (tutorial_display_step == 2) {
-        hint = "Step 3 of 5 - Defeat the boar to level up!";
-        float hw3 = renderer->getTextWidth(hint, t_scale);
-        renderer->text_draw_calls.push_back({hint, tx - hw3 * 0.5f, ty_base - 18.f, t_scale, hint_col});
-        std::string sub3 = "Enemies give EXP; each new level grants stat points.";
-        float sw3 = renderer->getTextWidth(sub3, 0.42f);
-        renderer->text_draw_calls.push_back({sub3, tx - sw3 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
-        hint = "";
-      } else if (tutorial_display_step == 3) {
-        hint = "Step 4 of 5 - Press U to open the skill menu";
-        float hw4 = renderer->getTextWidth(hint, t_scale);
-        renderer->text_draw_calls.push_back({hint, tx - hw4 * 0.5f, ty_base - 18.f, t_scale, hint_col});
-        std::string sub4 = "Spend your new stat points with keys 1-4.";
-        float sw4 = renderer->getTextWidth(sub4, 0.42f);
-        renderer->text_draw_calls.push_back({sub4, tx - sw4 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
-        hint = "";
-      } else if (tutorial_display_step == 4) {
-        hint = "Step 5 of 5 - Follow the arrow to the exit";
-        hint_col = {0.4f, 1.f, 0.4f};
-      } else {
-        hint = "Follow the arrow to find the exit!";
-        hint_col = {0.4f, 0.8f, 1.f};
-      }
+      hint = "find the exit";
+    }
 
-      if (!hint.empty()) {
-        float hw = renderer->getTextWidth(hint, t_scale);
-        renderer->text_draw_calls.push_back({hint, tx - hw * 0.5f, ty_base, t_scale, hint_col});
-      }
+    if (!hint.empty()) {
+      float hw = renderer->getTextWidth(hint, t_scale);
+      renderer->text_draw_calls.push_back({hint, tx - hw * 0.5f, ty_base, t_scale, t_color_hi});
     }
   }
 
@@ -1799,7 +1768,7 @@ void WorldSystem::update_hud_text() const {
         {level_up_text, (VIRTUAL_W - text_w) * 0.5f, 64.f, scale, {0.2f, 1.f, 0.2f}});
   }
 
-  if (level_manager.current_biome().is_tutorial) {
+  if (level_manager.current_biome().is_tutorial || level_manager.current_map_id() == "forest_map_1") {
     float hint_scale = 0.38f;
     float hint_w = renderer->getTextWidth("Press C for controls", hint_scale);
     float hint_x = (VIRTUAL_W - hint_w) / 2.f;
