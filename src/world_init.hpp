@@ -26,6 +26,24 @@ Entity createLootDrop(vec2 position, ItemType loot_type);
 
 Enemy get_mob_default_stats(EnemyType etype);
 
+enum class EnemyAnimationState { IDLE, WALK, RUN, HURT, DEATH, ATTACK };
+
+struct EnemyAnimationConfig {
+  TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
+  int total_rows = 1;
+  int total_cols = 1;
+  int frame_count = 1;
+  float frame_time_ms = 100.f;
+  bool loop = true;
+  int start_col = 0;
+  bool available = false;
+};
+
+EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
+                                                EnemyAnimationState state);
+std::string get_enemy_texture_asset_path(EnemyType etype,
+                                         EnemyAnimationState state);
+
 Entity createButton(vec2 position, vec2 size, vec3 color);
 
 Entity createWeaponHitbox(vec2 position, vec2 size, Entity owner);

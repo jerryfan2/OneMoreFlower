@@ -103,6 +103,13 @@ struct Enemy {
   int level = 1;
   int base_exp = 0;
   bool is_boss = false;
+  float attack_windup_ms = 250.f;
+  float attack_duration_ms = 400.f;
+  float attack_animation_timer_ms = 0.f;
+  bool attack_damage_applied = false;
+  bool has_attack_animation = false;
+  bool requires_contact_to_attack = false;
+  bool can_damage_player = true;
 };
 
 struct Healer {
@@ -257,7 +264,8 @@ enum class TEXTURE_ASSET_ID {
   BOAR_RUN = BOAR_IDLE + 1,
   BOAR_HURT = BOAR_RUN + 1,
   BOAR_DEATH = BOAR_HURT + 1,
-  BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
+  BOAR_ATTACK = BOAR_DEATH + 1,
+  BOAR_DEATH_SHADOW = BOAR_ATTACK + 1,
   FOX_WALK = BOAR_DEATH_SHADOW + 1,
   FOX_IDLE = FOX_WALK + 1,
   FOX_RUN = FOX_IDLE + 1,

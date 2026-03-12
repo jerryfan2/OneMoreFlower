@@ -47,7 +47,7 @@ public:
   bool step(float elapsed_ms);
 
   // handle collisions (simplified - for future use)
-  void handle_collisions();
+  void handle_collisions(float elapsed_ms);
   void on_enemy_killed(EnemyType enemy_type);
 
   // should the game be over ?
