@@ -87,6 +87,15 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
                                     vec2{0.f, -10.f},
                                 damage, {1.f, 0.95f, 0.8f});
 
+        // Interrupt boar attack and reset cooldown when hit
+        if ((edata.etype == EnemyType::BOAR || edata.etype == EnemyType::MAMA_BOAR) && registry.boarAttacks.has(enemy)) {
+            BoarAttack& attack = registry.boarAttacks.get(enemy);
+            if (attack.phase != BoarAttackPhase::NONE) {
+                attack.phase = BoarAttackPhase::NONE;
+                attack.current_cooldown_ms = attack.cooldown_ms * 0.5f; // Half cooldown after being interrupted
+            }
+        }
+
         if (edata.etype == EnemyType::BOAR) {
           audioSystem.playSound("pigsqueal");
         }
@@ -230,7 +239,6 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         if (!registry.motions.has(enemy)) continue;
 
         Enemy& edata = registry.enemies.get(enemy);
-        if (edata.current_attack_cooldown_ms > 0.f) continue;
         if (registry.hitInvincibilities.has(player_entity)) continue;
         if (registry.dodgeRolls.has(player_entity)) continue;
 
@@ -238,6 +246,167 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         vec2 to_player = pm.position - em.position;
         float dist = glm::length(to_player);
 
+        if ((edata.etype == EnemyType::BOAR || edata.etype == EnemyType::MAMA_BOAR) && registry.boarAttacks.has(enemy)) {
+            BoarAttack& attack = registry.boarAttacks.get(enemy);
+            
+            if (attack.phase == BoarAttackPhase::STRIKE && !attack.has_hit_player) {
+                vec2 hitbox_center = em.position + attack.attack_direction * (attack.attack_hitbox_depth * 0.5f + 8.f);
+                
+                vec2 perp_dir = vec2{-attack.attack_direction.y, attack.attack_direction.x};
+                
+                vec2 player_rel = pm.position - hitbox_center;
+                float forward_dist = glm::dot(player_rel, attack.attack_direction);
+                float side_dist = std::abs(glm::dot(player_rel, perp_dir));
+                
+                bool in_attack_range = (std::abs(forward_dist) <= attack.attack_hitbox_depth * 0.5f + 4.f) &&
+                                       (side_dist <= attack.attack_hitbox_width * 0.5f + 4.f);
+                
+                if (in_attack_range) {
+                    attack.has_hit_player = true;
+                    edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
+                    
+                    const int damage_taken = std::max(
+                        1, (int)std::round(edata.damage * progression_system.get_defense_multiplier(player_entity)));
+                    player.hp = std::max(0, player.hp - damage_taken);
+                    player.time_since_damage_ms = 0.f;
+                    player.passive_regen_tick_ms = 0.f;
+                    create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
+                                            {1.f, 0.55f, 0.55f});
+                    audioSystem.playSound("playerdamage");
+                    
+                    if (render_system) {
+                        render_system->startScreenShake(150.f, 3.f, 40.f);
+                    }
+                    
+                    registry.hitInvincibilities.emplace(player_entity).duration_ms = 1500.f;
+                    
+                    vec2 kb_dir = attack.attack_direction;
+                    
+                    if (player.hp <= 0) {
+                        player.is_dying = true;
+                        if (registry.colors.has(player_entity))
+                            registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+                        if (registry.hitFlashes.has(player_entity))
+                            registry.hitFlashes.remove(player_entity);
+                        if (registry.knockbacks.has(player_entity))
+                            registry.knockbacks.remove(player_entity);
+                        if (registry.motions.has(player_entity))
+                            registry.motions.get(player_entity).velocity = {0.f, 0.f};
+
+                        if (registry.spriteSheets.has(player_entity)) {
+                            SpriteSheet& ss = registry.spriteSheets.get(player_entity);
+                            ss.total_rows = 4;
+                            ss.total_cols = 7;
+                            ss.frame_count = 7;
+                            ss.frame_time_ms = 110.f;
+                            ss.loop = false;
+                            ss.is_finished = false;
+                            ss.col = 0;
+                            ss.row = player.facing_row;
+                            registry.renderRequests.get(player_entity).used_texture =
+                                TEXTURE_ASSET_ID::PLAYER_DEATH;
+                        }
+                    } else {
+                        if (registry.colors.has(player_entity))
+                            registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+                        if (!registry.hitFlashes.has(player_entity))
+                            registry.hitFlashes.emplace(player_entity).duration_ms = 200.f;
+                        else
+                            registry.hitFlashes.get(player_entity).duration_ms = 200.f;
+
+                        if (!registry.knockbacks.has(player_entity)) {
+                            Knockback& kb = registry.knockbacks.emplace(player_entity);
+                            kb.duration_ms = 200.f;
+                            kb.velocity = kb_dir * 100.f;
+                        } else {
+                            Knockback& kb = registry.knockbacks.get(player_entity);
+                            kb.duration_ms = 200.f;
+                            kb.velocity = kb_dir * 100.f;
+                        }
+                        registry.motions.get(player_entity).velocity =
+                            registry.knockbacks.get(player_entity).velocity;
+                    }
+                }
+            }
+            continue; 
+        }
+
+        if (edata.etype == EnemyType::MAMA_BOAR && registry.specialAbilities.has(enemy)) {
+            SpecialAbility& ability = registry.specialAbilities.get(enemy);
+            
+            if (ability.current_phase == AbilityPhase::ACTIVE && 
+                ability.current_type == AbilityType::CHARGE) {
+                
+                if (entities_collided_this_frame(player_entity, enemy)) {
+                    edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
+                    
+                    const int damage_taken = std::max(
+                        1, (int)std::round(edata.damage * 1.5f * progression_system.get_defense_multiplier(player_entity)));  // Extra damage on charge
+                    player.hp = std::max(0, player.hp - damage_taken);
+                    player.time_since_damage_ms = 0.f;
+                    player.passive_regen_tick_ms = 0.f;
+                    create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
+                                            {1.f, 0.55f, 0.55f});
+                    audioSystem.playSound("playerdamage");
+                    
+                    if (render_system) {
+                        render_system->startScreenShake(200.f, 4.f, 50.f);
+                    }
+                    
+                    registry.hitInvincibilities.emplace(player_entity).duration_ms = 1500.f;
+                    
+                    vec2 kb_dir = ability.direction;
+                    
+                    if (player.hp <= 0) {
+                        player.is_dying = true;
+                        if (registry.colors.has(player_entity))
+                            registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+                        if (registry.hitFlashes.has(player_entity))
+                            registry.hitFlashes.remove(player_entity);
+                        if (registry.knockbacks.has(player_entity))
+                            registry.knockbacks.remove(player_entity);
+                        if (registry.motions.has(player_entity))
+                            registry.motions.get(player_entity).velocity = {0.f, 0.f};
+
+                        if (registry.spriteSheets.has(player_entity)) {
+                            SpriteSheet& ss = registry.spriteSheets.get(player_entity);
+                            ss.total_rows = 4;
+                            ss.total_cols = 7;
+                            ss.frame_count = 7;
+                            ss.frame_time_ms = 110.f;
+                            ss.loop = false;
+                            ss.is_finished = false;
+                            ss.col = 0;
+                            ss.row = player.facing_row;
+                            registry.renderRequests.get(player_entity).used_texture =
+                                TEXTURE_ASSET_ID::PLAYER_DEATH;
+                        }
+                    } else {
+                        if (registry.colors.has(player_entity))
+                            registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+                        if (!registry.hitFlashes.has(player_entity))
+                            registry.hitFlashes.emplace(player_entity).duration_ms = 200.f;
+                        else
+                            registry.hitFlashes.get(player_entity).duration_ms = 200.f;
+
+                        if (!registry.knockbacks.has(player_entity)) {
+                            Knockback& kb = registry.knockbacks.emplace(player_entity);
+                            kb.duration_ms = 250.f;
+                            kb.velocity = kb_dir * 150.f; 
+                        } else {
+                            Knockback& kb = registry.knockbacks.get(player_entity);
+                            kb.duration_ms = 250.f;
+                            kb.velocity = kb_dir * 150.f;
+                        }
+                        registry.motions.get(player_entity).velocity =
+                            registry.knockbacks.get(player_entity).velocity;
+                    }
+                }
+            }
+            continue;
+        }
+
+        if (edata.current_attack_cooldown_ms > 0.f) continue;
         if (!entities_collided_this_frame(player_entity, enemy)) continue;
         if (dist > edata.attack_range) continue;
 
