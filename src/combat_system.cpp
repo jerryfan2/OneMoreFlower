@@ -230,6 +230,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         if (!registry.motions.has(enemy)) continue;
 
         Enemy& edata = registry.enemies.get(enemy);
+        if (edata.is_passive) continue;
         if (edata.current_attack_cooldown_ms > 0.f) continue;
         if (registry.hitInvincibilities.has(player_entity)) continue;
         if (registry.dodgeRolls.has(player_entity)) continue;
@@ -241,19 +242,17 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         if (!entities_collided_this_frame(player_entity, enemy)) continue;
         if (dist > edata.attack_range) continue;
 
-        if (edata.etype != EnemyType::HARE) {
-            const int damage_taken = std::max(
-                1, (int)std::round(edata.damage * progression_system.get_defense_multiplier(player_entity)));
-            player.hp = std::max(0, player.hp - damage_taken);
-            player.time_since_damage_ms = 0.f;
-            player.passive_regen_tick_ms = 0.f;
-            create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
-                                    {1.f, 0.55f, 0.55f});
-            audioSystem.playSound("playerdamage");
+        const int damage_taken = std::max(
+            1, (int)std::round(edata.damage * progression_system.get_defense_multiplier(player_entity)));
+        player.hp = std::max(0, player.hp - damage_taken);
+        player.time_since_damage_ms = 0.f;
+        player.passive_regen_tick_ms = 0.f;
+        create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
+                                {1.f, 0.55f, 0.55f});
+        audioSystem.playSound("playerdamage");
             
-            if (render_system) {
-                render_system->startScreenShake(100.f, 2.f, 33.f);
-            }
+        if (render_system) {
+            render_system->startScreenShake(100.f, 2.f, 33.f);
         }
 
         edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
@@ -426,6 +425,7 @@ void CombatSystem::step(float elapsed_ms) {
 
     for (uint i = 0; i < registry.enemies.components.size(); ++i) {
         Enemy& e = registry.enemies.components[i];
+        if (e.is_passive) continue;
         if (e.current_attack_cooldown_ms > 0.f)
             e.current_attack_cooldown_ms = std::max(0.f, e.current_attack_cooldown_ms - elapsed_ms);
         if (e.hp_bar_visible_ms > 0.f)

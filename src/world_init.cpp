@@ -36,19 +36,19 @@ Enemy get_mob_default_stats(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
     return {EnemyType::BOAR, 40, 40, 6, 45.f, BOAR_HITBOX_SCALE, "", 0, 18.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 2, 12, false};
+            {}, 400.f, 0.f, 2, 12, false, false};
   case EnemyType::MAMA_BOAR:
     return {EnemyType::MAMA_BOAR, 200, 200, 20, 30.f, MAMA_BOAR_HITBOX_SCALE, "", 0, 30.f, 1500.f, 0.f, MAMA_BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 6, 28, true};
+            {}, 400.f, 0.f, 6, 28, true, false};
   case EnemyType::FOX:
     return {EnemyType::FOX, 70, 70, 12, 70.f, {0.55f, 0.55f}, "", 0, 24.f, 700.f, 0.f, BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 4, 24, false};
+            {}, 400.f, 0.f, 4, 24, false, false};
   case EnemyType::HARE:
-    return {EnemyType::HARE, 10, 10, 10, 250.f, {0.25f, 0.25f}, "", 0, 30.f, 2000.f, 0.f, 0.f,
-            {}, 400.f, 0.f, 1, 6, false};
+    return {EnemyType::HARE, 10, 10, 0, 250.f, {0.25f, 0.25f}, "", 0, 30.f, 2000.f, 0.f, 0.f,
+            {}, 400.f, 0.f, 1, 6, false, true};
   default:
     return {EnemyType::BOAR, 40, 40, 6, 45.f, BOAR_HITBOX_SCALE, "", 0, 18.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 2, 12, false};
+            {}, 400.f, 0.f, 2, 12, false, false};
   }
 }
 

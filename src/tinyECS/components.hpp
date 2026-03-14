@@ -103,6 +103,7 @@ struct Enemy {
   int level = 1;
   int base_exp = 0;
   bool is_boss = false;
+  bool is_passive = false;
 };
 
 struct Healer {
