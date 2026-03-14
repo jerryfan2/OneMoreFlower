@@ -312,8 +312,20 @@ void PhysicsSystem::step(float elapsed_ms) {
           float overlap_x = (half_i.x + half_j.x) - std::abs(delta.x);
           float overlap_y = (half_i.y + half_j.y) - std::abs(delta.y);
           float sep = std::min(overlap_x, overlap_y) * 0.5f;
-          motion_i.position += push * sep;
-          motion_j.position -= push * sep;
+          
+          vec2 new_pos_i = motion_i.position + push * sep;
+          Motion test_i = motion_i;
+          test_i.position = new_pos_i;
+          if (!check_static_collision(entity_i, test_i)) {
+            motion_i.position = new_pos_i;
+          }
+
+          vec2 new_pos_j = motion_j.position - push * sep;
+          Motion test_j = motion_j;
+          test_j.position = new_pos_j;
+          if (!check_static_collision(entity_j, test_j)) {
+            motion_j.position = new_pos_j;
+          }
         }
       } else {
         bool did_collide = false;
