@@ -259,7 +259,7 @@ void PhysicsSystem::step(float elapsed_ms) {
 
         // When pushing into polygon edges, keep moving by sliding along
         // the nearest polygon edge tangent.
-        if (registry.players.has(entity) && (blocked_x || blocked_y)) {
+        if (blocked_x || blocked_y) {
           float speed = glm::length(motion.velocity);
           Motion probe_motion = motion;
           probe_motion.position = new_pos; // attempted position that collided
