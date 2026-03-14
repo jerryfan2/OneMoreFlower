@@ -669,6 +669,9 @@ void RenderSystem::draw() {
                          &h); // Note, this will be 2x the resolution given to
                               // glfwCreateWindow on retina displays
 
+  if (w <= 0 || h <= 0)
+    return;
+
   // Resize off-screen render target if the window was resized
   if (w != fb_width || h != fb_height) {
     fb_width = w;

@@ -190,6 +190,7 @@ GLFWwindow *WorldSystem::create_window() {
 #endif
   glfwWindowHint(GLFW_RESIZABLE, GL_TRUE);
   glfwWindowHint(GLFW_SCALE_TO_MONITOR, GL_FALSE);
+  glfwWindowHint(GLFW_AUTO_ICONIFY, GL_FALSE);
 
   GLFWmonitor *monitor = glfwGetPrimaryMonitor();
   const GLFWvidmode *mode = glfwGetVideoMode(monitor);

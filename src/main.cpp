@@ -59,6 +59,13 @@ int main() {
     // unresponsive
     glfwPollEvents();
 
+    int w, h;
+    glfwGetFramebufferSize(window, &w, &h);
+    if (w <= 0 || h <= 0) {
+      SDL_Delay(10);
+      continue;
+    }
+
     // calculate elapsed times in milliseconds from the previous iteration
     auto now = Clock::now();
     float elapsed_ms =
