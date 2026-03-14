@@ -1414,7 +1414,7 @@ void WorldSystem::update_player_movement() {
   }
 }
 
-void WorldSystem::handle_collisions() {
+void WorldSystem::handle_collisions(float elapsed_ms) {
   if (game_state != GameState::PLAYING ||
       !registry.players.has(player_entity)) {
     registry.collisions.clear();
@@ -1483,7 +1483,7 @@ void WorldSystem::handle_collisions() {
     }
   }
 
-  combat_system.handle_enemy_attacks(player_entity);
+  combat_system.handle_enemy_attacks(player_entity, elapsed_ms);
 
   registry.collisions.clear();
 }

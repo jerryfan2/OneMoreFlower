@@ -76,7 +76,7 @@ int main() {
       physics_system.step(elapsed_ms);
     }
     
-    world_system.handle_collisions();
+    world_system.handle_collisions(elapsed_ms);
     animation_system.step(elapsed_ms);
 
     renderer_system.draw();

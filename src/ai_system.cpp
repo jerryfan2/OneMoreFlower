@@ -99,6 +99,16 @@ static int movement_row_for_enemy(Entity entity, vec2 vel) {
     return row;
 }
 
+static void update_enemy_facing(Entity entity, vec2 dir) {
+    if (!registry.enemies.has(entity) || !registry.spriteSheets.has(entity)) {
+        return;
+    }
+
+    int row = movement_row_for_enemy(entity, dir);
+    registry.spriteSheets.get(entity).row = row;
+    registry.enemies.get(entity).facing_row = row;
+}
+
 static void set_boar_idle_anim(Entity entity) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
@@ -109,55 +119,41 @@ static void set_boar_idle_anim(Entity entity) {
         ss.is_finished = false;
         ss.col = 0;
     }
-    registry.renderRequests.get(entity).used_texture =
-        is_fox_enemy(entity) ? TEXTURE_ASSET_ID::FOX_IDLE
-                             : TEXTURE_ASSET_ID::BOAR_IDLE;
-    ss.total_rows = 4;
-    ss.total_cols = 4;
-    ss.frame_count = 4;
-    ss.frame_time_ms = 150.f;
-    ss.loop = true;
+    EnemyAnimationConfig cfg =
+        get_enemy_animation_config(registry.enemies.get(entity).etype,
+                                   EnemyAnimationState::IDLE);
+    if (!cfg.available) return;
+    registry.renderRequests.get(entity).used_texture = cfg.texture;
+    ss.total_rows = cfg.total_rows;
+    ss.total_cols = cfg.total_cols;
+    ss.frame_count = cfg.frame_count;
+    ss.frame_time_ms = cfg.frame_time_ms;
+    ss.loop = cfg.loop;
 }
 
 static void set_boar_run_anim(Entity entity, vec2 vel) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
     if (!ss.loop && !ss.is_finished) return;
-    if (!ss.loop && !ss.is_finished) return;
     // Reset if previous animation was non-looping and finished
     if (!ss.loop && ss.is_finished) {
         ss.is_finished = false;
         ss.col = 0;
     }
-    registry.renderRequests.get(entity).used_texture =
-        is_fox_enemy(entity) ? TEXTURE_ASSET_ID::FOX_RUN
-                             : TEXTURE_ASSET_ID::BOAR_RUN;
-    ss.total_rows = 4;
-    ss.total_cols = is_fox_enemy(entity) ? 6 : 5;
-    ss.frame_count = is_fox_enemy(entity) ? 6 : 5;
-    ss.frame_time_ms = 80.f;
-    ss.loop = true;
+    EnemyAnimationConfig cfg =
+        get_enemy_animation_config(registry.enemies.get(entity).etype,
+                                   EnemyAnimationState::RUN);
+    if (!cfg.available) return;
+    registry.renderRequests.get(entity).used_texture = cfg.texture;
+    ss.total_rows = cfg.total_rows;
+    ss.total_cols = cfg.total_cols;
+    ss.frame_count = cfg.frame_count;
+    ss.frame_time_ms = cfg.frame_time_ms;
+    ss.loop = cfg.loop;
     int row = movement_row_for_enemy(entity, vel);
     ss.row = row;
     if (registry.enemies.has(entity)) {
         registry.enemies.get(entity).facing_row = row;
-    }
-}
-
-static void set_boar_hurt_anim(Entity entity) {
-    if (!registry.spriteSheets.has(entity)) return;
-    SpriteSheet& ss = registry.spriteSheets.get(entity);
-    registry.renderRequests.get(entity).used_texture =
-        is_fox_enemy(entity) ? TEXTURE_ASSET_ID::FOX_HURT
-                             : TEXTURE_ASSET_ID::BOAR_HURT;
-    ss.total_rows = 4;
-    ss.total_cols = 4;
-    ss.frame_count = 4;
-    ss.frame_time_ms = 100.f;
-    ss.loop = false;
-    // Keep the current facing direction
-    if (registry.enemies.has(entity)) {
-        ss.row = registry.enemies.get(entity).facing_row;
     }
 }
 
@@ -206,6 +202,32 @@ static void set_boar_strike_anim(Entity entity, vec2 direction) {
     }
 }
 
+static void set_enemy_attack_anim(Entity entity, vec2 dir) {
+    if (!registry.spriteSheets.has(entity) || !registry.enemies.has(entity)) return;
+    Enemy& enemy = registry.enemies.get(entity);
+    if (!enemy.has_attack_animation) return;
+    update_enemy_facing(entity, dir);
+
+    SpriteSheet& ss = registry.spriteSheets.get(entity);
+    TEXTURE_ASSET_ID previous_texture = registry.renderRequests.get(entity).used_texture;
+    EnemyAnimationConfig cfg =
+        get_enemy_animation_config(enemy.etype, EnemyAnimationState::ATTACK);
+    if (!cfg.available) return;
+    registry.renderRequests.get(entity).used_texture = cfg.texture;
+    ss.total_rows = cfg.total_rows;
+    ss.total_cols = cfg.total_cols;
+    ss.frame_count = cfg.frame_count;
+    ss.frame_time_ms = cfg.frame_time_ms;
+    ss.loop = cfg.loop;
+
+    if (ss.is_finished || ss.col >= ss.frame_count || previous_texture != cfg.texture) {
+        ss.is_finished = false;
+        ss.col = cfg.start_col;
+        ss.elapsed_time_ms = 0.f;
+    }
+    ss.row = enemy.facing_row;
+}
+
 static void set_boar_walk_anim(Entity entity, vec2 vel) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
@@ -213,14 +235,16 @@ static void set_boar_walk_anim(Entity entity, vec2 vel) {
         ss.is_finished = false;
         ss.col = 0;
     }
-    registry.renderRequests.get(entity).used_texture =
-        is_fox_enemy(entity) ? TEXTURE_ASSET_ID::FOX_WALK
-                             : TEXTURE_ASSET_ID::BOAR_WALK;
-    ss.total_rows = 4;
-    ss.total_cols = 6;
-    ss.frame_count = 6;
-    ss.frame_time_ms = 120.f;
-    ss.loop = true;
+    EnemyAnimationConfig cfg =
+        get_enemy_animation_config(registry.enemies.get(entity).etype,
+                                   EnemyAnimationState::WALK);
+    if (!cfg.available) return;
+    registry.renderRequests.get(entity).used_texture = cfg.texture;
+    ss.total_rows = cfg.total_rows;
+    ss.total_cols = cfg.total_cols;
+    ss.frame_count = cfg.frame_count;
+    ss.frame_time_ms = cfg.frame_time_ms;
+    ss.loop = cfg.loop;
     int row = movement_row_for_enemy(entity, vel);
     ss.row = row;
     if (registry.enemies.has(entity)) {
@@ -303,7 +327,6 @@ static void follow_tile_path(Entity entity) {
 static void enemy_wander(Entity entity, float elapsed_ms) {
 	if (!registry.aiStates.has(entity) || !registry.motions.has(entity) || !registry.enemies.has(entity)) return;
     AIState& ai = registry.aiStates.get(entity);
-    Motion& motion = registry.motions.get(entity);
     Enemy& enemy = registry.enemies.get(entity);
     ai.wander_timer_ms -= elapsed_ms;
     if (ai.wander_timer_ms <= 0.f) {
@@ -485,8 +508,19 @@ namespace {
                 }
             }
             else if (attack.phase == BoarAttackPhase::STRIKE) {
-                // If stationary attack, don't move - just swing
-                if (!attack.is_stationary_attack) {
+                // Stop charging if already close to the player; just swing in place
+                bool should_hold_position = attack.is_stationary_attack;
+                if (!should_hold_position && !registry.players.entities.empty()) {
+                    Entity player = registry.players.entities[0];
+                    if (registry.motions.has(player)) {
+                        const Motion& player_motion = registry.motions.get(player);
+                        float dist_to_player = glm::length(player_motion.position - motion.position);
+                        should_hold_position = (dist_to_player <= attack.melee_range);
+                    }
+                }
+
+                // If stationary attack (or now close enough), don't move - just swing
+                if (!should_hold_position) {
                     // Calculate eased speed - ease out (fast start, slow end)
                     float t = 1.0f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
                     // Ease out quad: 1 - (1-t)^2
@@ -756,8 +790,6 @@ namespace {
                 if (ability.current_type == AbilityType::STOMP) {
 				}
                 else if (ability.current_type == AbilityType::CHARGE) {
-                    Entity player = registry.players.entities[0];
-                    const Motion& player_motion = registry.motions.get(player);
                     vec2 charge_vel = ability.direction * ability.charge_speed;
                     motion.velocity = charge_vel;
                     if (registry.aiStates.has(entity)) {
@@ -858,7 +890,17 @@ namespace {
                 }
             }
             else if (attack.phase == BoarAttackPhase::STRIKE) {
-                if (!attack.is_stationary_attack) {
+                bool should_hold_position = attack.is_stationary_attack;
+                if (!should_hold_position && !registry.players.entities.empty()) {
+                    Entity player = registry.players.entities[0];
+                    if (registry.motions.has(player)) {
+                        const Motion& player_motion = registry.motions.get(player);
+                        float dist_to_player = glm::length(player_motion.position - motion.position);
+                        should_hold_position = (dist_to_player <= attack.melee_range);
+                    }
+                }
+
+                if (!should_hold_position) {
                     float t = 1.0f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
                     float ease_factor = 1.0f - (1.0f - t) * (1.0f - t);
                     float speed_factor = 1.0f - (ease_factor * 0.7f);
@@ -1106,6 +1148,25 @@ void AISystem::step(float elapsed_ms) {
             continue;
         }
         const Enemy& enemy = registry.enemies.get(entity);
+
+        if (enemy.attack_animation_timer_ms > 0.f) {
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+            }
+            if (registry.motions.has(entity)) {
+                Motion& motion = registry.motions.get(entity);
+                motion.velocity = {0.f, 0.f};
+                if (!registry.players.entities.empty()) {
+                    Entity player = registry.players.entities[0];
+                    vec2 attack_dir = registry.motions.get(player).position - motion.position;
+                    set_enemy_attack_anim(entity, attack_dir);
+                } else {
+                    set_enemy_attack_anim(entity, {0.f, 0.f});
+                }
+            }
+            continue;
+        }
+
         if (registry.healers.has(entity)) {
             Healer& mama_boar = registry.healers.get(entity);
             if (mama_boar.current_heal_cooldown_ms > 0.f) {

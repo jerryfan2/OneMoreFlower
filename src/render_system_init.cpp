@@ -9,9 +9,11 @@
 #include "render_system.hpp"
 #include "tinyECS/registry.hpp"
 #include "tilemap_system.hpp"
+#include "world_init.hpp"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include <unordered_set>
 
 // Render initialization
 bool RenderSystem::init(GLFWwindow *window_arg) {
@@ -535,20 +537,6 @@ void RenderSystem::loadPlayerTexture() {
 }
 
 void RenderSystem::loadEnemyTextures() {
-  std::string boar_walk_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Walk_with_shadow.png");
-  std::string boar_idle_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Idle_with_shadow.png");
-  std::string boar_run_path  = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Run_with_shadow.png");
-  std::string boar_attack_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Attack_with_shadow.png");
-  std::string boar_hurt_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Hurt_with_shadow.png");
-  std::string boar_death_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Death_with_shadow.png");
-  std::string fox_walk_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_walk_with_shadow.png");
-  std::string fox_idle_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_Idle_with_shadow.png");
-  std::string fox_run_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_Run_with_shadow.png");
-  std::string fox_hurt_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_Hurt_with_shadow.png");
-  std::string fox_death_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Fox/Fox_Death_with_shadow.png");
-  std::string hare_run_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Hare/Hare_Run_with_shadow.png");
-  std::string hare_death_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Hare/Hare_Death_with_shadow.png");
-
   stbi_set_flip_vertically_on_load(false);
 
   auto load_to_id = [&](const std::string& path, TEXTURE_ASSET_ID id) {
@@ -575,22 +563,35 @@ void RenderSystem::loadEnemyTextures() {
     std::cout << "loaded enemy texture: " << path << " (" << width << "x" << height << ")" << std::endl;
   };
 
-  load_to_id(boar_walk_path, TEXTURE_ASSET_ID::BOAR_WALK);
-  std::string boar_death_shadow_path = assets_path("textures/sprites/animals/PNG/With_Shadow/Boar/Boar_Death_with_shadow.png");
+  const std::array<EnemyType, 4> enemy_types = {
+      EnemyType::BOAR, EnemyType::MAMA_BOAR, EnemyType::FOX, EnemyType::HARE};
+  const std::array<EnemyAnimationState, 6> animation_states = {
+      EnemyAnimationState::IDLE, EnemyAnimationState::WALK,
+      EnemyAnimationState::RUN, EnemyAnimationState::HURT,
+      EnemyAnimationState::DEATH, EnemyAnimationState::ATTACK};
+  std::unordered_set<int> loaded_textures;
 
-  load_to_id(boar_idle_path, TEXTURE_ASSET_ID::BOAR_IDLE);
-  load_to_id(boar_run_path,  TEXTURE_ASSET_ID::BOAR_RUN);
-  load_to_id(boar_attack_path, TEXTURE_ASSET_ID::BOAR_ATTACK);
-  load_to_id(boar_hurt_path, TEXTURE_ASSET_ID::BOAR_HURT);
-  load_to_id(boar_death_path, TEXTURE_ASSET_ID::BOAR_DEATH);
-  load_to_id(boar_death_shadow_path, TEXTURE_ASSET_ID::BOAR_DEATH_SHADOW);
-  load_to_id(fox_walk_path, TEXTURE_ASSET_ID::FOX_WALK);
-  load_to_id(fox_idle_path, TEXTURE_ASSET_ID::FOX_IDLE);
-  load_to_id(fox_run_path, TEXTURE_ASSET_ID::FOX_RUN);
-  load_to_id(fox_hurt_path, TEXTURE_ASSET_ID::FOX_HURT);
-  load_to_id(fox_death_path, TEXTURE_ASSET_ID::FOX_DEATH);
-  load_to_id(hare_run_path, TEXTURE_ASSET_ID::HARE_RUN);
-  load_to_id(hare_death_path, TEXTURE_ASSET_ID::HARE_DEATH);
+  for (EnemyType enemy_type : enemy_types) {
+    for (EnemyAnimationState state : animation_states) {
+      EnemyAnimationConfig cfg = get_enemy_animation_config(enemy_type, state);
+      if (!cfg.available || cfg.texture == TEXTURE_ASSET_ID::TEXTURE_COUNT) {
+        continue;
+      }
+
+      const int texture_id = (int)cfg.texture;
+      if (!loaded_textures.insert(texture_id).second) {
+        continue;
+      }
+
+      const std::string relative_path =
+          get_enemy_texture_asset_path(enemy_type, state);
+      if (relative_path.empty()) {
+        continue;
+      }
+
+      load_to_id(assets_path(relative_path), cfg.texture);
+    }
+  }
 }
 
 void RenderSystem::loadPortalTexture() {
