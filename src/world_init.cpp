@@ -31,7 +31,7 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
 // { etype, max_hp, current_hp, damage, move_speed, hitbox_scale, tag,
 //   facing_row, attack_range, attack_cooldown_ms, current_attack_cooldown_ms,
 //   detection_radius, drop_table, acceleration, hp_bar_visible_ms, level,
-//   base_exp, is_boss }
+//   base_exp, is_boss, is_passive }
 Enemy get_mob_default_stats(EnemyType etype) {
   switch (etype) {
   case EnemyType::BOAR:
@@ -165,6 +165,8 @@ Entity createMamaBoar(vec2 position, vec2 size, vec3 color,
     Entity entity = createEnemy(position, size, color, enemy_data, spawn_source_name);
 	registry.healers.emplace(entity);
 	registry.specialAbilities.emplace(entity);
+    registry.chargeAbilities.emplace(entity);
+    registry.stompAbilities.emplace(entity);
     return entity;
 }
 

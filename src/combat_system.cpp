@@ -231,7 +231,24 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
 
         Enemy& edata = registry.enemies.get(enemy);
         if (edata.is_passive) continue;
-        if (edata.current_attack_cooldown_ms > 0.f) continue;
+
+        int bonus_damage = 0;
+        bool is_charge_hit = false;
+        if (registry.specialAbilities.has(enemy)) {
+            SpecialAbility& ability = registry.specialAbilities.get(enemy);
+            if (ability.current_type == AbilityType::CHARGE && ability.current_phase == AbilityPhase::ACTIVE) {
+                if (registry.chargeAbilities.has(enemy)) {
+                    ChargeAbility& charge = registry.chargeAbilities.get(enemy);
+                    if (!charge.has_hit_player) {
+                        bonus_damage = charge.damage_bonus;
+                        is_charge_hit = true;
+                    }
+                }
+            }
+        }
+
+        if (!is_charge_hit && edata.current_attack_cooldown_ms > 0.f) continue;
+
         if (registry.hitInvincibilities.has(player_entity)) continue;
         if (registry.dodgeRolls.has(player_entity)) continue;
 
@@ -243,7 +260,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
         if (dist > edata.attack_range) continue;
 
         const int damage_taken = std::max(
-            1, (int)std::round(edata.damage * progression_system.get_defense_multiplier(player_entity)));
+            1, (int)std::round((edata.damage + bonus_damage) * progression_system.get_defense_multiplier(player_entity)));
         player.hp = std::max(0, player.hp - damage_taken);
         player.time_since_damage_ms = 0.f;
         player.passive_regen_tick_ms = 0.f;
@@ -255,7 +272,12 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity) {
             render_system->startScreenShake(100.f, 2.f, 33.f);
         }
 
-        edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
+        if (is_charge_hit) {
+            registry.chargeAbilities.get(enemy).has_hit_player = true;
+        } else {
+            edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
+        }
+        
         registry.hitInvincibilities.emplace(player_entity).duration_ms = 2000.f;
 
         vec2 kb_dir = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};

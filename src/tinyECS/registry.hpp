@@ -36,6 +36,8 @@ public:
   ComponentContainer<Particle> particles;
   ComponentContainer<Healer> healers;
   ComponentContainer<SpecialAbility> specialAbilities;
+  ComponentContainer<ChargeAbility> chargeAbilities;
+  ComponentContainer<StompAbility> stompAbilities;
   ComponentContainer<SwordAttack> swordAttacks;
   ComponentContainer<SliceEffect> sliceEffects;
   ComponentContainer<DodgeRoll> dodgeRolls;
@@ -70,6 +72,8 @@ public:
     registry_list.push_back(&particles);
     registry_list.push_back(&healers);
     registry_list.push_back(&specialAbilities);
+    registry_list.push_back(&chargeAbilities);
+    registry_list.push_back(&stompAbilities);
     registry_list.push_back(&swordAttacks);
     registry_list.push_back(&sliceEffects);
     registry_list.push_back(&dodgeRolls);

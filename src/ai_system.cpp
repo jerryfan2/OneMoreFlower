@@ -515,13 +515,15 @@ namespace {
                     ability.current_phase = AbilityPhase::ACTIVE;
                     ability.curr_phase_timer_ms = ability.active_duration_ms;
 
-					if (ability.current_type == AbilityType::CHARGE) {
+					if (ability.current_type == AbilityType::CHARGE && registry.chargeAbilities.has(entity)) {
                         Entity player = registry.players.entities[0];
                         const Motion& player_motion = registry.motions.get(player);
                         Motion& motion = registry.motions.get(entity);
                         vec2 to_player = player_motion.position - motion.position;
 
-                        ability.direction = glm::normalize(to_player);
+                        ChargeAbility& charge = registry.chargeAbilities.get(entity);
+                        charge.direction = glm::normalize(to_player);
+                        charge.has_hit_player = false;
                     }
 
                 }
@@ -550,10 +552,11 @@ namespace {
             else if (ability.current_phase == AbilityPhase::ACTIVE) {
                 if (ability.current_type == AbilityType::STOMP) {
 				}
-                else if (ability.current_type == AbilityType::CHARGE) {
+                else if (ability.current_type == AbilityType::CHARGE && registry.chargeAbilities.has(entity)) {
+                    ChargeAbility& charge = registry.chargeAbilities.get(entity);
                     Entity player = registry.players.entities[0];
                     const Motion& player_motion = registry.motions.get(player);
-                    vec2 charge_vel = ability.direction * ability.charge_speed;
+                    vec2 charge_vel = charge.direction * charge.speed;
                     motion.velocity = charge_vel;
                     if (registry.aiStates.has(entity)) {
                         registry.aiStates.get(entity).target_velocity = charge_vel;
@@ -630,21 +633,22 @@ namespace {
             set_charge);
 
         auto close_enough_to_stomp_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.stompAbilities.has(entity)) return false;
             Motion& motion = registry.motions.get(entity);
             Motion& player_motion = registry.motions.get(registry.players.entities[0]);
-            return in_range(motion, player_motion, registry.specialAbilities.get(entity).stomp_radius);
+            return in_range(motion, player_motion, registry.stompAbilities.get(entity).radius);
             },
             stomp_or_charge_decision,
             set_charge);
 
         auto can_perform_special_decision = std::make_shared<DT::Decision>([](Entity entity) {
-			if (!registry.specialAbilities.has(entity)) return false;
+			if (!registry.specialAbilities.has(entity) || !registry.chargeAbilities.has(entity)) return false;
 			SpecialAbility& ability = registry.specialAbilities.get(entity);
             if (ability.current_cooldown_timer > 0.f) return false;
 
 			Motion& motion = registry.motions.get(entity);
 			Motion& player_motion = registry.motions.get(registry.players.entities[0]);
-            return in_range(player_motion, motion, ability.charge_range) && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
+            return in_range(player_motion, motion, registry.chargeAbilities.get(entity).range) && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
             },
             close_enough_to_stomp_decision,
             pathfinding_sequence);

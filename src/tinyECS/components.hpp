@@ -130,14 +130,19 @@ struct SpecialAbility {
     float ability_cooldown_low_ms = 3000.f;
     float ability_cooldown_high_ms = 7000.f;
     float current_cooldown_timer = 0.f; // should be a random value
+};
 
-    // Charge
-	float charge_range = 100.f;
+struct ChargeAbility {
+	float range = 100.f;
 	vec2 direction = { 0.f, 0.f };
-	float charge_speed = 150.f;
+	float speed = 150.f;
+    int damage_bonus = 10;
+    bool has_hit_player = false;
+};
 
-    // Stomp
-	float stomp_radius = 40.f;
+// not used yet
+struct StompAbility {
+	float radius = 40.f;
 	float knockback_force = 80.f;
 };
 
