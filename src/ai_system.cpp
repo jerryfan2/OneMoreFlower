@@ -293,12 +293,22 @@ namespace {
 
         if (shared_pathfinding_root == nullptr) {
             // Actions
-            auto beeline = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            auto beeline_to_player = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
                 AIState& ai = registry.aiStates.get(entity);
                 Entity target = ai.target_entity;
+                if (!registry.motions.has(target)) return;
                 const Motion& target_motion = registry.motions.get(target);
-                set_beeline(entity, target_motion.position);
 
+                ai.last_seen_position = target_motion.position;
+                ai.has_last_seen_position = true;
+
+                set_beeline(entity, target_motion.position);
+                ai.path_tiles.clear();
+                });
+
+            auto beeline_to_last_seen = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+                AIState& ai = registry.aiStates.get(entity);
+                set_beeline(entity, ai.last_seen_position);
                 ai.path_tiles.clear();
                 });
 
@@ -306,12 +316,16 @@ namespace {
                 Motion& motion = registry.motions.get(entity);
                 AIState& ai = registry.aiStates.get(entity);
                 Entity target = ai.target_entity;
+                if (!registry.motions.has(target)) return;
                 const Motion& target_motion = registry.motions.get(target);
 
                 ivec2 enemy_tile = tilemap_system.world_to_tile(motion.position.x, motion.position.y);
                 ivec2 target_tile = tilemap_system.world_to_tile(target_motion.position.x, target_motion.position.y);
                 vec2 half_extents = get_collision_box(motion) * 0.5f;
-                ai.path_tiles = astar_path(enemy_tile, target_tile, half_extents);
+                std::vector<ivec2> calculated_path = astar_path(enemy_tile, target_tile, half_extents);
+                if (!calculated_path.empty()) {
+                    ai.path_tiles = calculated_path;
+                }
                 ai.target_tile = target_tile;
                 });
 
@@ -324,6 +338,7 @@ namespace {
                 AIState& ai = registry.aiStates.get(entity);
                 if (registry.players.entities.empty()) return false;
                 Entity target = ai.target_entity;
+                if (!registry.motions.has(target)) return false;
                 const Motion& target_motion = registry.motions.get(target);
                 ivec2 target_tile = tilemap_system.world_to_tile(target_motion.position.x, target_motion.position.y);
                 return ai.target_tile.x != target_tile.x || ai.target_tile.y != target_tile.y;
@@ -333,16 +348,30 @@ namespace {
             pathfinding_sequence->add_node(path_needs_recalc);
             pathfinding_sequence->add_node(follow_path);
 
+            auto last_seen_logic = std::make_shared<DT::Decision>([](Entity entity) {
+                AIState& ai = registry.aiStates.get(entity);
+                if (ai.force_pathfinding || !ai.has_last_seen_position) return false;
+
+                Motion& motion = registry.motions.get(entity);
+                float dist = glm::length(ai.last_seen_position - motion.position);
+                if (dist < PATH_WAYPOINT_RADIUS) {
+                    ai.has_last_seen_position = false;
+                    return false;
+                }
+                return true;
+                }, beeline_to_last_seen, pathfinding_sequence);
+
             shared_pathfinding_root = std::make_shared<DT::Decision>([](Entity entity) {
                 AIState& ai = registry.aiStates.get(entity);
                 if (ai.force_pathfinding) return false;
                 Motion& motion = registry.motions.get(entity);
                 if (registry.players.entities.empty()) return false;
                 Entity target = ai.target_entity;
+                if (!registry.motions.has(target)) return false;
                 const Motion& target_motion = registry.motions.get(target);
                 float thickness = get_collision_box(motion).x * 0.5f;
                 return tilemap_system.has_line_of_sight(motion.position, target_motion.position, thickness);
-                }, beeline, pathfinding_sequence);
+                }, beeline_to_player, last_seen_logic);
         }
         return shared_pathfinding_root;
     }

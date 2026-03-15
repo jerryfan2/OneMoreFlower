@@ -369,6 +369,9 @@ struct AIState {
   float hare_timer_ms = 0.f;
   
   vec2 target_velocity = {0.f, 0.f};
+
+  vec2 last_seen_position = {0.f, 0.f};
+  bool has_last_seen_position = false;
 };
 
 struct SpriteSheet {
