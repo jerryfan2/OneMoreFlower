@@ -78,13 +78,15 @@ int main() {
     // if necessary
     world_system.step(elapsed_ms);
     
-    if (!world_system.isHitstopActive()) {
+    if (!world_system.is_paused() && !world_system.isHitstopActive()) {
       ai_system.step(elapsed_ms);
       physics_system.step(elapsed_ms);
     }
     
-    world_system.handle_collisions();
-    animation_system.step(elapsed_ms);
+    if (!world_system.is_paused()) {
+      world_system.handle_collisions();
+      animation_system.step(elapsed_ms);
+    }
 
     renderer_system.draw();
   }
