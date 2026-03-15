@@ -11,7 +11,7 @@ public:
     void init(WorldSystem* world, RenderSystem* render);
     void step(float elapsed_ms);
     void on_attack(Entity player_entity, vec2 aim_dir);
-    void handle_enemy_attacks(Entity player_entity);
+    void handle_enemy_attacks(Entity player_entity, float elapsed_ms);
     
 private:
     WorldSystem* world_system = nullptr;

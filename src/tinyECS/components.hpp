@@ -103,6 +103,13 @@ struct Enemy {
   int level = 1;
   int base_exp = 0;
   bool is_boss = false;
+  float attack_windup_ms = 250.f;
+  float attack_duration_ms = 400.f;
+  float attack_animation_timer_ms = 0.f;
+  bool attack_damage_applied = false;
+  bool has_attack_animation = false;
+  bool requires_contact_to_attack = false;
+  bool can_damage_player = true;
   bool is_passive = false;
 };
 
@@ -144,6 +151,27 @@ struct ChargeAbility {
 struct StompAbility {
 	float radius = 40.f;
 	float knockback_force = 80.f;
+};
+
+enum class BoarAttackPhase { NONE, APPROACHING, WINDUP, STRIKE, RECOVERY };
+
+struct BoarAttack {
+    BoarAttackPhase phase = BoarAttackPhase::NONE;
+    float phase_timer_ms = 0.f;
+    float windup_duration_ms = 400.f;
+    float strike_duration_ms = 300.f;
+    float recovery_duration_ms = 400.f;
+    float attack_range = 30.f;
+    float charge_speed = 200.f;
+    vec2 attack_direction = {0.f, 0.f};
+    bool has_hit_player = false;
+    float attack_hitbox_width = 20.f;
+    float attack_hitbox_depth = 18.f;
+    float cooldown_ms = 1200.f;
+    float current_cooldown_ms = 0.f;
+    float strike_start_timer_ms = 0.f;
+    bool is_stationary_attack = false;
+    float melee_range = 20.f;
 };
 
 struct LootDrop {
@@ -261,7 +289,8 @@ enum class TEXTURE_ASSET_ID {
   BOAR_WALK = PLAYER_DEATH + 1,
   BOAR_IDLE = BOAR_WALK + 1,
   BOAR_RUN = BOAR_IDLE + 1,
-  BOAR_HURT = BOAR_RUN + 1,
+  BOAR_ATTACK = BOAR_RUN + 1,
+  BOAR_HURT = BOAR_ATTACK + 1,
   BOAR_DEATH = BOAR_HURT + 1,
   BOAR_DEATH_SHADOW = BOAR_DEATH + 1,
   FOX_WALK = BOAR_DEATH_SHADOW + 1,
