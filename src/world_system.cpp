@@ -672,6 +672,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished && !exit_transition_active) {
         player.exp = 0;
+        player.hp = max_hp;
+        player.is_dying = false;
         saved_progression.exp = 0;
         save_player_progression();
         persist_game_progress();
