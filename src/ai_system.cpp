@@ -18,7 +18,7 @@ static int octile_dist(int ax, int ay, int bx, int by) {
 }
 
 // returns path from goal_tile to start_tile (excluding start, including goal)
-static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile) {
+static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile, vec2 half_extents) {
     const TileMap& map = tilemap_system.get_map();
     if (!tilemap_system.in_bounds(start_tile.x, start_tile.y) || !tilemap_system.in_bounds(goal_tile.x, goal_tile.y))
         return {};
@@ -65,9 +65,9 @@ static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile) {
         for (int i = 0; i < 8; ++i) {
             int nx = cur.x + dx[i], ny = cur.y + dy[i];
 			bool is_goal = (nx == goal_tile.x && ny == goal_tile.y);
-            if (!tilemap_system.in_bounds(nx, ny) || (!tilemap_system.is_tile_walkable(nx, ny) && !is_goal))
+            if (!tilemap_system.in_bounds(nx, ny) || (!tilemap_system.is_tile_walkable(nx, ny, half_extents) && !is_goal))
                 continue;
-            if (i >= 4 && (!tilemap_system.is_tile_walkable(nx, cur.y) || !tilemap_system.is_tile_walkable(cur.x, ny)))
+            if (i >= 4 && (!tilemap_system.is_tile_walkable(nx, cur.y, half_extents) || !tilemap_system.is_tile_walkable(cur.x, ny, half_extents)))
                 continue;
             int nk = key(nx, ny);
             if (closed.count(nk)) continue;
@@ -310,7 +310,9 @@ namespace {
 
                 ivec2 enemy_tile = tilemap_system.world_to_tile(motion.position.x, motion.position.y);
                 ivec2 target_tile = tilemap_system.world_to_tile(target_motion.position.x, target_motion.position.y);
-                ai.path_tiles = astar_path(enemy_tile, target_tile);
+                vec2 half_extents = get_collision_box(motion) * 0.5f;
+                ai.path_tiles = astar_path(enemy_tile, target_tile, half_extents);
+                ai.target_tile = target_tile;
                 });
 
             auto follow_path = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
@@ -324,7 +326,7 @@ namespace {
                 Entity target = ai.target_entity;
                 const Motion& target_motion = registry.motions.get(target);
                 ivec2 target_tile = tilemap_system.world_to_tile(target_motion.position.x, target_motion.position.y);
-                return ai.path_tiles.empty() || ai.path_tiles.front().x != target_tile.x || ai.path_tiles.front().y != target_tile.y;
+                return ai.target_tile.x != target_tile.x || ai.target_tile.y != target_tile.y;
                 }, calculate_astar, nullptr);
 
             auto pathfinding_sequence = std::make_shared<DT::Sequence>();
@@ -338,7 +340,8 @@ namespace {
                 if (registry.players.entities.empty()) return false;
                 Entity target = ai.target_entity;
                 const Motion& target_motion = registry.motions.get(target);
-                return tilemap_system.has_line_of_sight(motion.position, target_motion.position);
+                float thickness = get_collision_box(motion).x * 0.5f;
+                return tilemap_system.has_line_of_sight(motion.position, target_motion.position, thickness);
                 }, beeline, pathfinding_sequence);
         }
         return shared_pathfinding_root;
@@ -354,7 +357,12 @@ namespace {
 
         auto set_run_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             Motion& motion = registry.motions.get(entity);
-            set_boar_run_anim(entity, motion.velocity);
+            if (glm::length(motion.velocity) > 0.f) {
+                set_boar_run_anim(entity, motion.velocity);
+            }
+            else {
+                set_boar_idle_anim(entity);
+            }
         });
 
         auto wander = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
@@ -435,7 +443,7 @@ namespace {
             AIState& mama_ai = registry.aiStates.get(mama);
             AIState& ai = registry.aiStates.get(entity);
             Enemy& enemy = registry.enemies.get(entity);
-            return mama_ai.state == MobState::IDLE && (ai.state == MobState::RETREATING || enemy.current_hp * 10 <= enemy.max_hp * 4); // current hp <= 40% max hp
+            return mama_ai.state == MobState::IDLE && (ai.state == MobState::RETREATING || enemy.current_hp * 10 <= enemy.max_hp * 5); // current hp <= 50% max hp
             },
             return_to_chase_decision,
             detected_decision);
@@ -482,7 +490,12 @@ namespace {
 
         auto set_run_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             Motion& motion = registry.motions.get(entity);
-            set_boar_run_anim(entity, motion.velocity);
+            if (glm::length(motion.velocity) > 0.f) {
+                set_boar_run_anim(entity, motion.velocity);
+            }
+            else {
+                set_boar_idle_anim(entity);
+            }
 			});
 
         // maybe can add a howl sound and animation to call boars (extra)

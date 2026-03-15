@@ -87,10 +87,12 @@ public:
     bool in_bounds(int tile_x, int tile_y) const;
     
     bool is_tile_walkable(int tile_x, int tile_y) const;
+    bool is_tile_walkable(int tile_x, int tile_y, vec2 half_extents) const;
+    bool is_collision_overlap(vec2 center, vec2 half_extents) const;
     bool is_exit_overlap(vec2 center, vec2 half_extents) const;
     const CollisionShape* get_overlapping_entrance(vec2 center, vec2 half_extents) const;
     const MapTransition* get_overlapping_transition(vec2 center, vec2 half_extents) const;
-    bool has_line_of_sight(vec2 world_from, vec2 world_to) const;
+    bool has_line_of_sight(vec2 world_from, vec2 world_to, float thickness = 4.f) const;
     
     void clear();
     TileMap& mutable_map() { return current_map; }

@@ -411,6 +411,21 @@ bool TileMapSystem::is_tile_walkable(int tile_x, int tile_y) const {
     return !point_in_collision(current_map, center.x, center.y);
 }
 
+bool TileMapSystem::is_tile_walkable(int tile_x, int tile_y, vec2 half_extents) const {
+    if (!in_bounds(tile_x, tile_y)) return false;
+    vec2 center = tile_to_world(tile_x, tile_y);
+    return !is_collision_overlap(center, half_extents);
+}
+
+bool TileMapSystem::is_collision_overlap(vec2 center, vec2 half_extents) const {
+    for (const auto& shape : current_map.collisions) {
+        if (overlaps_shape(center, half_extents, shape)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool TileMapSystem::is_exit_overlap(vec2 center, vec2 half_extents) const {
     for (const auto& exit_shape : current_map.exits) {
         if (overlaps_shape(center, half_extents, exit_shape)) {
@@ -440,14 +455,13 @@ const MapTransition* TileMapSystem::get_overlapping_transition(vec2 center, vec2
     return nullptr;
 }
 
-bool TileMapSystem::has_line_of_sight(vec2 world_from, vec2 world_to) const {
+bool TileMapSystem::has_line_of_sight(vec2 world_from, vec2 world_to, float thickness) const {
     float dist = glm::distance(world_from, world_to);
     if (dist < 0.1f) return true;
 
     vec2 dir = (world_to - world_from) / dist;
     vec2 perp = { -dir.y, dir.x };
     const float step_size = 8.f;
-    const float thickness = 4.f;
 
     vec2 current_pos = world_from;
     float traveled = 0.f;

@@ -8,19 +8,6 @@
 #include <algorithm>
 #include <limits>
 
-// Returns the local bounding coordinates scaled by the current size of the
-// entity
-vec2 get_bounding_box(const Motion &motion) {
-  // abs is to avoid negative scale due to the facing direction.
-  return {abs(motion.scale.x), abs(motion.scale.y)};
-}
-
-static vec2 get_collision_box(const Motion &motion) {
-  vec2 box = get_bounding_box(motion);
-  box *= motion.hitbox_scale;
-  return box;
-}
-
 static void get_static_collision_rect(Entity entity, const Motion &motion,
                                       vec2 &out_center, vec2 &out_half) {
   out_half = get_collision_box(motion) * 0.5f;

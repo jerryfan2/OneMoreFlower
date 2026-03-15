@@ -361,6 +361,7 @@ struct AIState {
 
   std::vector<ivec2> path_tiles;
   Entity target_entity;
+  ivec2 target_tile = { -1, -1 };
 
   vec2 last_position = {0.f, 0.f};
   float stuck_check_timer_ms = 350.f;
@@ -398,3 +399,18 @@ struct DamageIndicator {
   float max_life_ms = 0.f;
   vec3 color = {1.f, 1.f, 1.f};
 };
+
+// Utility functions for components
+
+// Returns the local bounding coordinates scaled by the current size of the
+// entity
+inline vec2 get_bounding_box(const Motion& motion) {
+    // abs is to avoid negative scale due to the facing direction.
+    return { abs(motion.scale.x), abs(motion.scale.y) };
+}
+
+inline vec2 get_collision_box(const Motion& motion) {
+    vec2 box = get_bounding_box(motion);
+    box *= motion.hitbox_scale;
+    return box;
+}
