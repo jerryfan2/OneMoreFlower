@@ -1511,6 +1511,12 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     if (game_state == GameState::PLAYING) {
       pre_pause_state = GameState::PLAYING;
       game_state = GameState::PAUSED;
+
+      renderer->text_draw_calls.clear();
+      renderer->hp_bar_draw_calls.clear();
+      renderer->ui_rect_draw_calls.clear();
+      renderer->ui_sprite_draw_calls.clear();
+      // maybe add paused icon
     } else if (game_state == GameState::PAUSED) {
       game_state = pre_pause_state;
       movement_keys.fill(false);
