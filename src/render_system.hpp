@@ -8,6 +8,7 @@
 #include "tilemap_system.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/tiny_ecs.hpp"
+#include "world_system.hpp"
 
 struct Character {
   unsigned int texture_id;
@@ -20,6 +21,8 @@ struct CameraView {
     vec2 center;
     float left, top, right, bottom;
 };
+
+class WorldSystem;
 
 // System responsible for setting up OpenGL and for rendering all the
 // visual entities in the game
@@ -71,7 +74,7 @@ public:
   vec2 getShakeOffset() const;
 
   // Initialize the window
-  bool init(GLFWwindow *window);
+  bool init(GLFWwindow *window, WorldSystem* world);
   void updateCamera(vec2 target, float zoom);
 
   template <class T>
@@ -175,6 +178,8 @@ private:
 
   // Window handle
   GLFWwindow *window;
+
+  WorldSystem* world = nullptr;
 
   // Screen texture handles
   GLuint frame_buffer;

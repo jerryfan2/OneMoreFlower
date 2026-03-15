@@ -395,7 +395,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
   GLint alpha_uloc = glGetUniformLocation(program, "u_alpha");
   if (alpha_uloc >= 0) {
     float alpha = 1.0f;
-    if (registry.players.has(entity) && registry.hitFlashes.has(entity)) {
+    if (!world->is_paused() && registry.players.has(entity) && registry.hitFlashes.has(entity)) {
       float t = (float)glfwGetTime();
       alpha = (fmod(t * 20.f, 1.f) > 0.5f) ? 1.0f : 0.3f;
     }
