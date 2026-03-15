@@ -372,6 +372,8 @@ struct AIState {
 
   vec2 last_seen_position = {0.f, 0.f};
   bool has_last_seen_position = false;
+
+  float path_recalc_timer_ms = 0.f;
 };
 
 struct SpriteSheet {

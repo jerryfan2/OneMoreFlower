@@ -327,6 +327,8 @@ namespace {
                     ai.path_tiles = calculated_path;
                 }
                 ai.target_tile = target_tile;
+
+                ai.path_recalc_timer_ms = 500.f + (uniform_dist(rng) * 500.f);
                 });
 
             auto follow_path = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
@@ -337,6 +339,8 @@ namespace {
             auto path_needs_recalc = std::make_shared<DT::Decision>([](Entity entity) {
                 AIState& ai = registry.aiStates.get(entity);
                 if (registry.players.entities.empty()) return false;
+                if (ai.path_recalc_timer_ms > 0.f) return false;
+
                 Entity target = ai.target_entity;
                 if (!registry.motions.has(target)) return false;
                 const Motion& target_motion = registry.motions.get(target);
@@ -796,6 +800,13 @@ void AISystem::step(float elapsed_ms) {
             it->second->process(entity, elapsed_ms);
         }
         
+        if (registry.aiStates.has(entity)) {
+            AIState& ai = registry.aiStates.get(entity);
+            if (ai.path_recalc_timer_ms > 0.f) {
+                ai.path_recalc_timer_ms -= elapsed_ms;
+            }
+        }
+
         // Accelerate towards target velocity
         if (registry.aiStates.has(entity) && registry.motions.has(entity)) {
             AIState& ai = registry.aiStates.get(entity);
