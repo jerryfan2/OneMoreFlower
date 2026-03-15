@@ -139,7 +139,7 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   motion.scale = size;
   motion.hitbox_scale = enemy_data.hitbox_scale;
 
-  registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
+  registry.colors.emplace(entity, color);
 
   registry.enemies.emplace(entity, enemy_data);
   registry.enemySpawnOrigins.emplace(entity, EnemySpawnOrigin{spawn_source_name, enemy_data.etype});

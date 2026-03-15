@@ -57,7 +57,8 @@ const int VIRTUAL_H = 600;
 
 constexpr vec3 MAP_COLOR = { 0.2f, 0.75f, 0.25f };
 constexpr vec3 PLAYER_COLOR = { 1.0f, 1.0f, 1.0f };
-constexpr vec3 ENEMY_COLOR = { 0.88f, 0.15f, 0.15f };
+constexpr vec3 ENEMY_COLOR = { 1.0f, 1.0f, 1.0f };
+constexpr vec3 MAMA_BOAR_COLOR = { 1.0f, 0.7f, 0.8f };
 constexpr vec3 START_BG_COLOR = { 0.08f, 0.08f, 0.1f };
 constexpr vec3 END_BG_COLOR = { 0.1f, 0.05f, 0.05f };
 constexpr vec3 BUTTON_COLOR = { 0.95f, 0.95f, 0.95f };
