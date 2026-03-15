@@ -22,8 +22,11 @@ enum class GameState {
   LEVEL_SELECT,
   PLAYING,
   END_SCREEN,
-  CONTROLS
+  CONTROLS,
+  PAUSED
 };
+
+class RenderSystem;
 
 // Container for all our entities and game logic.
 // Individual rendering / updates are deferred to the update() methods.
@@ -52,6 +55,8 @@ public:
 
   // should the game be over ?
   bool is_over() const;
+
+  bool is_paused() const { return game_state == GameState::PAUSED; }
 
   // Hitstop functions for hit impact feel
   void triggerHitstop(float duration_ms);
@@ -121,6 +126,7 @@ private:
   RenderSystem *renderer = nullptr;
   GameState game_state = GameState::START_SCREEN;
   GameState pre_controls_state = GameState::START_SCREEN;
+  GameState pre_pause_state = GameState::PLAYING;
 
   // gameplay entities
   Entity player_entity;

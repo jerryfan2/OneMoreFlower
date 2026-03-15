@@ -18,7 +18,7 @@ static int octile_dist(int ax, int ay, int bx, int by) {
 }
 
 // returns path from goal_tile to start_tile (excluding start, including goal)
-static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile) {
+static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile, vec2 half_extents) {
     const TileMap& map = tilemap_system.get_map();
     if (!tilemap_system.in_bounds(start_tile.x, start_tile.y) || !tilemap_system.in_bounds(goal_tile.x, goal_tile.y))
         return {};
@@ -65,9 +65,9 @@ static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile) {
         for (int i = 0; i < 8; ++i) {
             int nx = cur.x + dx[i], ny = cur.y + dy[i];
 			bool is_goal = (nx == goal_tile.x && ny == goal_tile.y);
-            if (!tilemap_system.in_bounds(nx, ny) || (!tilemap_system.is_tile_walkable(nx, ny) && !is_goal))
+            if (!tilemap_system.in_bounds(nx, ny) || (!tilemap_system.is_tile_walkable(nx, ny, half_extents) && !is_goal))
                 continue;
-            if (i >= 4 && (!tilemap_system.is_tile_walkable(nx, cur.y) || !tilemap_system.is_tile_walkable(cur.x, ny)))
+            if (i >= 4 && (!tilemap_system.is_tile_walkable(nx, cur.y, half_extents) || !tilemap_system.is_tile_walkable(cur.x, ny, half_extents)))
                 continue;
             int nk = key(nx, ny);
             if (closed.count(nk)) continue;
@@ -361,12 +361,22 @@ namespace {
 
         if (shared_pathfinding_root == nullptr) {
             // Actions
-            auto beeline = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            auto beeline_to_player = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
                 AIState& ai = registry.aiStates.get(entity);
                 Entity target = ai.target_entity;
+                if (!registry.motions.has(target)) return;
                 const Motion& target_motion = registry.motions.get(target);
-                set_beeline(entity, target_motion.position);
 
+                ai.last_seen_position = target_motion.position;
+                ai.has_last_seen_position = true;
+
+                set_beeline(entity, target_motion.position);
+                ai.path_tiles.clear();
+                });
+
+            auto beeline_to_last_seen = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+                AIState& ai = registry.aiStates.get(entity);
+                set_beeline(entity, ai.last_seen_position);
                 ai.path_tiles.clear();
                 });
 
@@ -374,11 +384,19 @@ namespace {
                 Motion& motion = registry.motions.get(entity);
                 AIState& ai = registry.aiStates.get(entity);
                 Entity target = ai.target_entity;
+                if (!registry.motions.has(target)) return;
                 const Motion& target_motion = registry.motions.get(target);
 
                 ivec2 enemy_tile = tilemap_system.world_to_tile(motion.position.x, motion.position.y);
                 ivec2 target_tile = tilemap_system.world_to_tile(target_motion.position.x, target_motion.position.y);
-                ai.path_tiles = astar_path(enemy_tile, target_tile);
+                vec2 half_extents = get_collision_box(motion) * 0.5f;
+                std::vector<ivec2> calculated_path = astar_path(enemy_tile, target_tile, half_extents);
+                if (!calculated_path.empty()) {
+                    ai.path_tiles = calculated_path;
+                }
+                ai.target_tile = target_tile;
+
+                ai.path_recalc_timer_ms = 500.f + (uniform_dist(rng) * 500.f);
                 });
 
             auto follow_path = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
@@ -389,15 +407,31 @@ namespace {
             auto path_needs_recalc = std::make_shared<DT::Decision>([](Entity entity) {
                 AIState& ai = registry.aiStates.get(entity);
                 if (registry.players.entities.empty()) return false;
+                if (ai.path_recalc_timer_ms > 0.f) return false;
+
                 Entity target = ai.target_entity;
+                if (!registry.motions.has(target)) return false;
                 const Motion& target_motion = registry.motions.get(target);
                 ivec2 target_tile = tilemap_system.world_to_tile(target_motion.position.x, target_motion.position.y);
-                return ai.path_tiles.empty() || ai.path_tiles.front().x != target_tile.x || ai.path_tiles.front().y != target_tile.y;
+                return ai.target_tile.x != target_tile.x || ai.target_tile.y != target_tile.y;
                 }, calculate_astar, nullptr);
 
             auto pathfinding_sequence = std::make_shared<DT::Sequence>();
             pathfinding_sequence->add_node(path_needs_recalc);
             pathfinding_sequence->add_node(follow_path);
+
+            auto last_seen_logic = std::make_shared<DT::Decision>([](Entity entity) {
+                AIState& ai = registry.aiStates.get(entity);
+                if (ai.force_pathfinding || !ai.has_last_seen_position) return false;
+
+                Motion& motion = registry.motions.get(entity);
+                float dist = glm::length(ai.last_seen_position - motion.position);
+                if (dist < PATH_WAYPOINT_RADIUS) {
+                    ai.has_last_seen_position = false;
+                    return false;
+                }
+                return true;
+                }, beeline_to_last_seen, pathfinding_sequence);
 
             shared_pathfinding_root = std::make_shared<DT::Decision>([](Entity entity) {
                 AIState& ai = registry.aiStates.get(entity);
@@ -405,9 +439,11 @@ namespace {
                 Motion& motion = registry.motions.get(entity);
                 if (registry.players.entities.empty()) return false;
                 Entity target = ai.target_entity;
+                if (!registry.motions.has(target)) return false;
                 const Motion& target_motion = registry.motions.get(target);
-                return tilemap_system.has_line_of_sight(motion.position, target_motion.position);
-                }, beeline, pathfinding_sequence);
+                float thickness = get_collision_box(motion).x * 0.5f;
+                return tilemap_system.has_line_of_sight(motion.position, target_motion.position, thickness);
+                }, beeline_to_player, last_seen_logic);
         }
         return shared_pathfinding_root;
     }
@@ -422,7 +458,12 @@ namespace {
 
         auto set_run_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             Motion& motion = registry.motions.get(entity);
-            set_boar_run_anim(entity, motion.velocity);
+            if (glm::length(motion.velocity) > 0.f) {
+                set_boar_run_anim(entity, motion.velocity);
+            }
+            else {
+                set_boar_idle_anim(entity);
+            }
         });
 
         auto wander = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
@@ -674,7 +715,7 @@ namespace {
             AIState& mama_ai = registry.aiStates.get(mama);
             AIState& ai = registry.aiStates.get(entity);
             Enemy& enemy = registry.enemies.get(entity);
-            return mama_ai.state == MobState::IDLE && (ai.state == MobState::RETREATING || enemy.current_hp * 10 <= enemy.max_hp * 4); // current hp <= 40% max hp
+            return mama_ai.state == MobState::IDLE && (ai.state == MobState::RETREATING || enemy.current_hp * 10 <= enemy.max_hp * 5); // current hp <= 50% max hp
             },
             return_to_chase_decision,
             detected_decision);
@@ -721,7 +762,12 @@ namespace {
 
         auto set_run_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             Motion& motion = registry.motions.get(entity);
-            set_boar_run_anim(entity, motion.velocity);
+            if (glm::length(motion.velocity) > 0.f) {
+                set_boar_run_anim(entity, motion.velocity);
+            }
+            else {
+                set_boar_idle_anim(entity);
+            }
 			});
 
         // maybe can add a howl sound and animation to call boars (extra)
@@ -754,13 +800,15 @@ namespace {
                     ability.current_phase = AbilityPhase::ACTIVE;
                     ability.curr_phase_timer_ms = ability.active_duration_ms;
 
-					if (ability.current_type == AbilityType::CHARGE) {
+					if (ability.current_type == AbilityType::CHARGE && registry.chargeAbilities.has(entity)) {
                         Entity player = registry.players.entities[0];
                         const Motion& player_motion = registry.motions.get(player);
                         Motion& motion = registry.motions.get(entity);
                         vec2 to_player = player_motion.position - motion.position;
 
-                        ability.direction = glm::normalize(to_player);
+                        ChargeAbility& charge = registry.chargeAbilities.get(entity);
+                        charge.direction = glm::normalize(to_player);
+                        charge.has_hit_player = false;
                     }
 
                 }
@@ -789,8 +837,9 @@ namespace {
             else if (ability.current_phase == AbilityPhase::ACTIVE) {
                 if (ability.current_type == AbilityType::STOMP) {
 				}
-                else if (ability.current_type == AbilityType::CHARGE) {
-                    vec2 charge_vel = ability.direction * ability.charge_speed;
+                else if (ability.current_type == AbilityType::CHARGE && registry.chargeAbilities.has(entity)) {
+                    ChargeAbility& charge = registry.chargeAbilities.get(entity);
+                    vec2 charge_vel = charge.direction * charge.speed;
                     motion.velocity = charge_vel;
                     if (registry.aiStates.has(entity)) {
                         registry.aiStates.get(entity).target_velocity = charge_vel;
@@ -1019,21 +1068,22 @@ namespace {
             set_charge);
 
         auto close_enough_to_stomp_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.stompAbilities.has(entity)) return false;
             Motion& motion = registry.motions.get(entity);
             Motion& player_motion = registry.motions.get(registry.players.entities[0]);
-            return in_range(motion, player_motion, registry.specialAbilities.get(entity).stomp_radius);
+            return in_range(motion, player_motion, registry.stompAbilities.get(entity).radius);
             },
             stomp_or_charge_decision,
             set_charge);
 
         auto can_perform_special_decision = std::make_shared<DT::Decision>([](Entity entity) {
-			if (!registry.specialAbilities.has(entity)) return false;
+			if (!registry.specialAbilities.has(entity) || !registry.chargeAbilities.has(entity)) return false;
 			SpecialAbility& ability = registry.specialAbilities.get(entity);
             if (ability.current_cooldown_timer > 0.f) return false;
 
 			Motion& motion = registry.motions.get(entity);
 			Motion& player_motion = registry.motions.get(registry.players.entities[0]);
-            return in_range(player_motion, motion, ability.charge_range) && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
+            return in_range(player_motion, motion, registry.chargeAbilities.get(entity).range) && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
             },
             close_enough_to_stomp_decision,
             pathfinding_sequence);
@@ -1192,6 +1242,13 @@ void AISystem::step(float elapsed_ms) {
             it->second->process(entity, elapsed_ms);
         }
         
+        if (registry.aiStates.has(entity)) {
+            AIState& ai = registry.aiStates.get(entity);
+            if (ai.path_recalc_timer_ms > 0.f) {
+                ai.path_recalc_timer_ms -= elapsed_ms;
+            }
+        }
+
         // Accelerate towards target velocity
         if (registry.aiStates.has(entity) && registry.motions.has(entity)) {
             AIState& ai = registry.aiStates.get(entity);

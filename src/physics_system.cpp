@@ -8,19 +8,6 @@
 #include <algorithm>
 #include <limits>
 
-// Returns the local bounding coordinates scaled by the current size of the
-// entity
-vec2 get_bounding_box(const Motion &motion) {
-  // abs is to avoid negative scale due to the facing direction.
-  return {abs(motion.scale.x), abs(motion.scale.y)};
-}
-
-static vec2 get_collision_box(const Motion &motion) {
-  vec2 box = get_bounding_box(motion);
-  box *= motion.hitbox_scale;
-  return box;
-}
-
 static void get_static_collision_rect(Entity entity, const Motion &motion,
                                       vec2 &out_center, vec2 &out_half) {
   out_half = get_collision_box(motion) * 0.5f;
@@ -259,7 +246,7 @@ void PhysicsSystem::step(float elapsed_ms) {
 
         // When pushing into polygon edges, keep moving by sliding along
         // the nearest polygon edge tangent.
-        if (registry.players.has(entity) && (blocked_x || blocked_y)) {
+        if (blocked_x || blocked_y) {
           float speed = glm::length(motion.velocity);
           Motion probe_motion = motion;
           probe_motion.position = new_pos; // attempted position that collided
@@ -312,8 +299,20 @@ void PhysicsSystem::step(float elapsed_ms) {
           float overlap_x = (half_i.x + half_j.x) - std::abs(delta.x);
           float overlap_y = (half_i.y + half_j.y) - std::abs(delta.y);
           float sep = std::min(overlap_x, overlap_y) * 0.5f;
-          motion_i.position += push * sep;
-          motion_j.position -= push * sep;
+          
+          vec2 new_pos_i = motion_i.position + push * sep;
+          Motion test_i = motion_i;
+          test_i.position = new_pos_i;
+          if (!check_static_collision(entity_i, test_i)) {
+            motion_i.position = new_pos_i;
+          }
+
+          vec2 new_pos_j = motion_j.position - push * sep;
+          Motion test_j = motion_j;
+          test_j.position = new_pos_j;
+          if (!check_static_collision(entity_j, test_j)) {
+            motion_j.position = new_pos_j;
+          }
         }
       } else {
         bool did_collide = false;

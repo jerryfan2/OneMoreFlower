@@ -190,6 +190,7 @@ GLFWwindow *WorldSystem::create_window() {
 #endif
   glfwWindowHint(GLFW_RESIZABLE, GL_TRUE);
   glfwWindowHint(GLFW_SCALE_TO_MONITOR, GL_FALSE);
+  glfwWindowHint(GLFW_AUTO_ICONIFY, GL_FALSE);
 
   GLFWmonitor *monitor = glfwGetPrimaryMonitor();
   const GLFWvidmode *mode = glfwGetVideoMode(monitor);
@@ -533,6 +534,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     return true;
   }
 
+  if (game_state == GameState::PAUSED) {
+    glfwSetWindowTitle(window, "Paused - press P to resume");
+    return true;
+  }
+
   glfwSetWindowTitle(window,
                      "Playing: WASD move, mouse aims, C challenges, U upgrades");
   if (!level_manager.current_biome().is_crossroad) {
@@ -671,6 +677,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished && !exit_transition_active) {
         player.exp = 0;
+        player.hp = max_hp;
+        player.is_dying = false;
         saved_progression.exp = 0;
         save_player_progression();
         persist_game_progress();
@@ -1499,8 +1507,25 @@ void WorldSystem::triggerHitstop(float duration_ms) {
 void WorldSystem::on_key(int key, int, int action, int mod) {
   (void)mod;
 
-  if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
+  if (action == GLFW_RELEASE && key == GLFW_KEY_P) {
     if (game_state == GameState::PLAYING) {
+      pre_pause_state = GameState::PLAYING;
+      game_state = GameState::PAUSED;
+
+      renderer->text_draw_calls.clear();
+      renderer->hp_bar_draw_calls.clear();
+      renderer->ui_rect_draw_calls.clear();
+      renderer->ui_sprite_draw_calls.clear();
+      // maybe add paused icon
+    } else if (game_state == GameState::PAUSED) {
+      game_state = pre_pause_state;
+      movement_keys.fill(false);
+      update_player_movement();
+    }
+  }
+
+  if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
+    if (game_state == GameState::PLAYING || game_state == GameState::PAUSED) {
       const bool had_overlay =
           show_upgrade_menu || show_challenge_log || show_challenge_board;
       if (had_overlay) {
@@ -1595,88 +1620,88 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
-  if (key == GLFW_KEY_U && action == GLFW_PRESS) {
-    show_upgrade_menu = !show_upgrade_menu;
-    if (show_upgrade_menu) {
-      show_challenge_log = false;
-      show_challenge_board = false;
+    if (key == GLFW_KEY_U && action == GLFW_PRESS) {
+      show_upgrade_menu = !show_upgrade_menu;
+      if (show_upgrade_menu) {
+        show_challenge_log = false;
+        show_challenge_board = false;
+      }
+      if (level_manager.current_biome().is_tutorial && show_upgrade_menu) {
+        tutorial_has_opened_skill_ui = true;
+      }
+      return;
     }
-    if (level_manager.current_biome().is_tutorial && show_upgrade_menu) {
-      tutorial_has_opened_skill_ui = true;
+
+    if (show_upgrade_menu && key == GLFW_KEY_1 && action == GLFW_PRESS) {
+      try_upgrade_stat(ProgressionSystem::PlayerStat::STRENGTH);
+      return;
     }
-    return;
-  }
 
-  if (show_upgrade_menu && key == GLFW_KEY_1 && action == GLFW_PRESS) {
-    try_upgrade_stat(ProgressionSystem::PlayerStat::STRENGTH);
-    return;
-  }
+    if (show_upgrade_menu && key == GLFW_KEY_2 && action == GLFW_PRESS) {
+      try_upgrade_stat(ProgressionSystem::PlayerStat::DEFENSE);
+      return;
+    }
 
-  if (show_upgrade_menu && key == GLFW_KEY_2 && action == GLFW_PRESS) {
-    try_upgrade_stat(ProgressionSystem::PlayerStat::DEFENSE);
-    return;
-  }
+    if (show_upgrade_menu && key == GLFW_KEY_3 && action == GLFW_PRESS) {
+      try_upgrade_stat(ProgressionSystem::PlayerStat::SPEED);
+      return;
+    }
 
-  if (show_upgrade_menu && key == GLFW_KEY_3 && action == GLFW_PRESS) {
-    try_upgrade_stat(ProgressionSystem::PlayerStat::SPEED);
-    return;
-  }
+    if (show_upgrade_menu && key == GLFW_KEY_4 && action == GLFW_PRESS) {
+      try_upgrade_stat(ProgressionSystem::PlayerStat::MAX_HP);
+      return;
+    }
 
-  if (show_upgrade_menu && key == GLFW_KEY_4 && action == GLFW_PRESS) {
-    try_upgrade_stat(ProgressionSystem::PlayerStat::MAX_HP);
-    return;
-  }
+    // SPACE to trigger dodge roll
+    if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
+      if (registry.players.has(player_entity)) {
+        Player &player = registry.players.get(player_entity);
+        // Can't roll if: dying, attacking, already rolling, or on cooldown
+        if (!player.is_dying && !player.is_attacking &&
+            !registry.dodgeRolls.has(player_entity) &&
+            !registry.dodgeRollCooldowns.has(player_entity)) {
+          // Need at least one movement key held
+          vec2 move_dir = {0.f, 0.f};
+          if (movement_keys[0]) move_dir.y -= 1.f;  // W
+          if (movement_keys[1]) move_dir.y += 1.f;  // S
+          if (movement_keys[2]) move_dir.x -= 1.f;  // A
+          if (movement_keys[3]) move_dir.x += 1.f;  // D
 
-  // SPACE to trigger dodge roll
-  if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
-    if (registry.players.has(player_entity)) {
-      Player &player = registry.players.get(player_entity);
-      // Can't roll if: dying, attacking, already rolling, or on cooldown
-      if (!player.is_dying && !player.is_attacking &&
-          !registry.dodgeRolls.has(player_entity) &&
-          !registry.dodgeRollCooldowns.has(player_entity)) {
-        // Need at least one movement key held
-        vec2 move_dir = {0.f, 0.f};
-        if (movement_keys[0]) move_dir.y -= 1.f;  // W
-        if (movement_keys[1]) move_dir.y += 1.f;  // S
-        if (movement_keys[2]) move_dir.x -= 1.f;  // A
-        if (movement_keys[3]) move_dir.x += 1.f;  // D
+          float len = glm::length(move_dir);
+          if (len > 0.01f) {
+            move_dir /= len;
 
-        float len = glm::length(move_dir);
-        if (len > 0.01f) {
-          move_dir /= len;
+            DodgeRoll &roll = registry.dodgeRolls.emplace(player_entity);
+            roll.direction = move_dir;
+            roll.timer_ms = 0.f;
+            roll.flicker_timer_ms = 0.f;
+            roll.flicker_visible = true;
 
-          DodgeRoll &roll = registry.dodgeRolls.emplace(player_entity);
-          roll.direction = move_dir;
-          roll.timer_ms = 0.f;
-          roll.flicker_timer_ms = 0.f;
-          roll.flicker_visible = true;
+            // Set roll animation: row 2 for down/horizontal, row 3 for up
+            if (registry.spriteSheets.has(player_entity)) {
+              SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+              ss.row = (move_dir.y < 0.f) ? 3 : 2;  // Roll up or roll down
+              ss.col = 0;
+              ss.frame_count = (ss.row == 2) ? 4 : 3;  // Roll down has 4 frames, roll up has 3
+              ss.frame_time_ms = 110.f;  // 0.11s per frame
+              ss.loop = false;
+              ss.is_finished = false;
+              ss.flip_x = (move_dir.x < 0.f);  // Flip horizontally if rolling left
+              player.facing_row = (ss.row == 3) ? 1 : 0;
+              player.facing_left = ss.flip_x;
+            }
 
-          // Set roll animation: row 2 for down/horizontal, row 3 for up
-          if (registry.spriteSheets.has(player_entity)) {
-            SpriteSheet &ss = registry.spriteSheets.get(player_entity);
-            ss.row = (move_dir.y < 0.f) ? 3 : 2;  // Roll up or roll down
-            ss.col = 0;
-            ss.frame_count = (ss.row == 2) ? 4 : 3;  // Roll down has 4 frames, roll up has 3
-            ss.frame_time_ms = 110.f;  // 0.11s per frame
-            ss.loop = false;
-            ss.is_finished = false;
-            ss.flip_x = (move_dir.x < 0.f);  // Flip horizontally if rolling left
-            player.facing_row = (ss.row == 3) ? 1 : 0;
-            player.facing_left = ss.flip_x;
-          }
-
-          // Apply roll velocity (160 px/s as per spec)
-          if (registry.motions.has(player_entity)) {
-            Motion &pm = registry.motions.get(player_entity);
-            pm.velocity = move_dir * 120.f;
-            pm.linear_damping = 1.75f;  // Reduced damping for slide effect
+            // Apply roll velocity (160 px/s as per spec)
+            if (registry.motions.has(player_entity)) {
+              Motion &pm = registry.motions.get(player_entity);
+              pm.velocity = move_dir * 120.f;
+              pm.linear_damping = 1.75f;  // Reduced damping for slide effect
+            }
           }
         }
       }
+      return;
     }
-    return;
-  }
 
   const bool pressed = action != GLFW_RELEASE;
   if (key == GLFW_KEY_W)
@@ -1694,8 +1719,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     tutorial_has_moved = true;
   }
 
-  update_player_movement();
-}
+    update_player_movement();
+  }
 
 void WorldSystem::on_mouse_move(vec2 mouse_position) {
   int win_w, win_h;

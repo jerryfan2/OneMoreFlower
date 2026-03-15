@@ -48,7 +48,7 @@ int main() {
   }
 
   // initialize the main systems
-  renderer_system.init(window);
+  renderer_system.init(window, &world_system);
   world_system.init(&renderer_system);
 
   // variable timestep loop
@@ -58,6 +58,13 @@ int main() {
     // processes system messages, if this wasn't present the window would become
     // unresponsive
     glfwPollEvents();
+
+    int w, h;
+    glfwGetFramebufferSize(window, &w, &h);
+    if (w <= 0 || h <= 0) {
+      SDL_Delay(10);
+      continue;
+    }
 
     // calculate elapsed times in milliseconds from the previous iteration
     auto now = Clock::now();
@@ -71,11 +78,11 @@ int main() {
     // if necessary
     world_system.step(elapsed_ms);
     
-    if (!world_system.isHitstopActive()) {
+    if (!world_system.is_paused() && !world_system.isHitstopActive()) {
       ai_system.step(elapsed_ms);
       physics_system.step(elapsed_ms);
     }
-    
+
     world_system.handle_collisions(elapsed_ms);
     animation_system.step(elapsed_ms);
 

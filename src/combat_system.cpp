@@ -346,6 +346,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
         if (!registry.motions.has(enemy)) continue;
 
         Enemy& edata = registry.enemies.get(enemy);
+        if (edata.is_passive) continue;
         if (registry.hitInvincibilities.has(player_entity)) continue;
         if (registry.dodgeRolls.has(player_entity)) continue;
 
@@ -438,17 +439,19 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
             continue; 
         }
 
-        if (edata.etype == EnemyType::MAMA_BOAR && registry.specialAbilities.has(enemy)) {
+        if (edata.etype == EnemyType::MAMA_BOAR && registry.specialAbilities.has(enemy) && registry.chargeAbilities.has(enemy)) {
             SpecialAbility& ability = registry.specialAbilities.get(enemy);
+            ChargeAbility& charge = registry.chargeAbilities.get(enemy);
             
             if (ability.current_phase == AbilityPhase::ACTIVE && 
                 ability.current_type == AbilityType::CHARGE) {
                 
-                if (entities_collided_this_frame(player_entity, enemy)) {
+                if (!charge.has_hit_player && entities_collided_this_frame(player_entity, enemy)) {
+                    charge.has_hit_player = true;
                     edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
                     
                     const int damage_taken = std::max(
-                        1, (int)std::round(edata.damage * 1.5f * progression_system.get_defense_multiplier(player_entity)));  // Extra damage on charge
+                        1, (int)std::round((edata.damage + charge.damage_bonus) * progression_system.get_defense_multiplier(player_entity)));
                     player.hp = std::max(0, player.hp - damage_taken);
                     player.time_since_damage_ms = 0.f;
                     player.passive_regen_tick_ms = 0.f;
@@ -462,7 +465,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     
                     registry.hitInvincibilities.emplace(player_entity).duration_ms = 1500.f;
                     
-                    vec2 kb_dir = ability.direction;
+                    vec2 kb_dir = charge.direction;
                     
                     if (player.hp <= 0) {
                         player.is_dying = true;
@@ -651,6 +654,7 @@ void CombatSystem::step(float elapsed_ms) {
 
     for (uint i = 0; i < registry.enemies.components.size(); ++i) {
         Enemy& e = registry.enemies.components[i];
+        if (e.is_passive) continue;
         if (e.current_attack_cooldown_ms > 0.f)
             e.current_attack_cooldown_ms = std::max(0.f, e.current_attack_cooldown_ms - elapsed_ms);
         if (e.hp_bar_visible_ms > 0.f)

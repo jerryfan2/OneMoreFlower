@@ -16,8 +16,9 @@
 #include <unordered_set>
 
 // Render initialization
-bool RenderSystem::init(GLFWwindow *window_arg) {
+bool RenderSystem::init(GLFWwindow *window_arg, WorldSystem* world) {
   this->window = window_arg;
+  this->world = world;
 
   glfwMakeContextCurrent(window);
   glfwSwapInterval(1); // vsync

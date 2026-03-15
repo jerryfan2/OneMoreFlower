@@ -110,6 +110,7 @@ struct Enemy {
   bool has_attack_animation = false;
   bool requires_contact_to_attack = false;
   bool can_damage_player = true;
+  bool is_passive = false;
 };
 
 struct Healer {
@@ -136,14 +137,19 @@ struct SpecialAbility {
     float ability_cooldown_low_ms = 3000.f;
     float ability_cooldown_high_ms = 7000.f;
     float current_cooldown_timer = 0.f; // should be a random value
+};
 
-    // Charge
-	float charge_range = 100.f;
+struct ChargeAbility {
+	float range = 100.f;
 	vec2 direction = { 0.f, 0.f };
-	float charge_speed = 150.f;
+	float speed = 150.f;
+    int damage_bonus = 10;
+    bool has_hit_player = false;
+};
 
-    // Stomp
-	float stomp_radius = 40.f;
+// not used yet
+struct StompAbility {
+	float radius = 40.f;
 	float knockback_force = 80.f;
 };
 
@@ -384,6 +390,7 @@ struct AIState {
 
   std::vector<ivec2> path_tiles;
   Entity target_entity;
+  ivec2 target_tile = { -1, -1 };
 
   vec2 last_position = {0.f, 0.f};
   float stuck_check_timer_ms = 350.f;
@@ -391,6 +398,11 @@ struct AIState {
   float hare_timer_ms = 0.f;
   
   vec2 target_velocity = {0.f, 0.f};
+
+  vec2 last_seen_position = {0.f, 0.f};
+  bool has_last_seen_position = false;
+
+  float path_recalc_timer_ms = 0.f;
 };
 
 struct SpriteSheet {
@@ -421,3 +433,18 @@ struct DamageIndicator {
   float max_life_ms = 0.f;
   vec3 color = {1.f, 1.f, 1.f};
 };
+
+// Utility functions for components
+
+// Returns the local bounding coordinates scaled by the current size of the
+// entity
+inline vec2 get_bounding_box(const Motion& motion) {
+    // abs is to avoid negative scale due to the facing direction.
+    return { abs(motion.scale.x), abs(motion.scale.y) };
+}
+
+inline vec2 get_collision_box(const Motion& motion) {
+    vec2 box = get_bounding_box(motion);
+    box *= motion.hitbox_scale;
+    return box;
+}

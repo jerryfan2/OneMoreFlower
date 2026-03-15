@@ -395,7 +395,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
   GLint alpha_uloc = glGetUniformLocation(program, "u_alpha");
   if (alpha_uloc >= 0) {
     float alpha = 1.0f;
-    if (registry.players.has(entity) && registry.hitFlashes.has(entity)) {
+    if (!world->is_paused() && registry.players.has(entity) && registry.hitFlashes.has(entity)) {
       float t = (float)glfwGetTime();
       alpha = (fmod(t * 20.f, 1.f) > 0.5f) ? 1.0f : 0.3f;
     }
@@ -668,6 +668,9 @@ void RenderSystem::draw() {
   glfwGetFramebufferSize(window, &w,
                          &h); // Note, this will be 2x the resolution given to
                               // glfwCreateWindow on retina displays
+
+  if (w <= 0 || h <= 0)
+    return;
 
   // Resize off-screen render target if the window was resized
   if (w != fb_width || h != fb_height) {
