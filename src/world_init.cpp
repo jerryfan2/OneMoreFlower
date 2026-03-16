@@ -12,8 +12,240 @@ struct EnemySpriteConfig {
   float frame_time_ms;
 };
 
+namespace {
+struct EnemyStateSpec {
+  TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
+  int total_rows = 1;
+  int total_cols = 1;
+  int frame_count = 1;
+  float frame_time_ms = 100.f;
+  bool loop = true;
+  int start_col = 0;
+  const char* path = nullptr;
+};
+
+EnemyAnimationConfig to_animation_config(const EnemyStateSpec& spec) {
+  if (!spec.path) {
+    return {};
+  }
+  return {spec.texture, spec.total_rows, spec.total_cols, spec.frame_count,
+          spec.frame_time_ms, spec.loop, spec.start_col, true};
+}
+
+TEXTURE_ASSET_ID texture_offset(TEXTURE_ASSET_ID base, int offset) {
+  return static_cast<TEXTURE_ASSET_ID>(static_cast<int>(base) + offset);
+}
+
+EnemyStateSpec get_custom_enemy_state_spec(EnemyType etype,
+                                           EnemyAnimationState state) {
+  switch (etype) {
+  case EnemyType::DEMON1:
+  case EnemyType::DEMON2:
+  case EnemyType::DEMON3: {
+    const int variant = (int)etype - (int)EnemyType::DEMON1 + 1;
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {texture_offset(TEXTURE_ASSET_ID::DEMON1_IDLE, (variant - 1) * 6), 4, 4, 4, 110.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/demons/Tiled_files/Demon1_Idle_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/demons/Tiled_files/Demon2_Idle_with_shadow.png" :
+                             "textures/sprites/enemies/demons/Tiled_files/Demon3_Idle_with_shadow.png"};
+    case EnemyAnimationState::WALK:
+      return {texture_offset(TEXTURE_ASSET_ID::DEMON1_WALK, (variant - 1) * 6), 4, 6, 6, 100.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/demons/Tiled_files/Demon1_Walk_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/demons/Tiled_files/Demon2_Walk_with_shadow.png" :
+                             "textures/sprites/enemies/demons/Tiled_files/Demon3_Walk_with_shadow.png"};
+    case EnemyAnimationState::RUN:
+      return {texture_offset(TEXTURE_ASSET_ID::DEMON1_RUN, (variant - 1) * 6), 4, 8, 8, 85.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/demons/Tiled_files/Demon1_Run_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/demons/Tiled_files/Demon2_Run_with_shadow.png" :
+                             "textures/sprites/enemies/demons/Tiled_files/Demon3_Run_with_shadow.png"};
+    case EnemyAnimationState::HURT:
+      return {texture_offset(TEXTURE_ASSET_ID::DEMON1_HURT, (variant - 1) * 6), 4, 4, 4, 90.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/demons/Tiled_files/Demon1_Hurt_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/demons/Tiled_files/Demon2_Hurt_with_shadow.png" :
+                             "textures/sprites/enemies/demons/Tiled_files/Demon3_Hurt_with_shadow.png"};
+    case EnemyAnimationState::DEATH:
+      return {texture_offset(TEXTURE_ASSET_ID::DEMON1_DEATH, (variant - 1) * 6), 4, 13, 13, 120.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/demons/Tiled_files/Demon1_Death_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/demons/Tiled_files/Demon2_Death_with_shadow.png" :
+                             "textures/sprites/enemies/demons/Tiled_files/Demon3_Death_with_shadow.png"};
+    case EnemyAnimationState::ATTACK:
+      return {texture_offset(TEXTURE_ASSET_ID::DEMON1_ATTACK, (variant - 1) * 6), 4, 10, 10, 95.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/demons/Tiled_files/Demon1_Attack_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/demons/Tiled_files/Demon2_Attack_with_shadow.png" :
+                             "textures/sprites/enemies/demons/Tiled_files/Demon3_Attack_with_shadow.png"};
+    }
+    break;
+  }
+  case EnemyType::GHOST1:
+  case EnemyType::GHOST2:
+  case EnemyType::GHOST3: {
+    const int variant = (int)etype - (int)EnemyType::GHOST1 + 1;
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {texture_offset(TEXTURE_ASSET_ID::GHOST1_IDLE, (variant - 1) * 6), 4, 4, 4, 110.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost1_Idle_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost2_Idle_with_shadow.png" :
+                             "textures/sprites/enemies/ghosts/Tiled_files/Ghost3_Idle_with_shadow.png"};
+    case EnemyAnimationState::WALK:
+      return {texture_offset(TEXTURE_ASSET_ID::GHOST1_WALK, (variant - 1) * 6), 4, 6, 6, 100.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost1_Walk_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost2_Walk_with_shadow.png" :
+                             "textures/sprites/enemies/ghosts/Tiled_files/Ghost3_Walk_with_shadow.png"};
+    case EnemyAnimationState::RUN:
+      return {texture_offset(TEXTURE_ASSET_ID::GHOST1_RUN, (variant - 1) * 6), 4, 6, 6, 80.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost1_Run_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost2_Run_with_shadow.png" :
+                             "textures/sprites/enemies/ghosts/Tiled_files/Ghost3_Run_with_shadow.png"};
+    case EnemyAnimationState::HURT:
+      return {texture_offset(TEXTURE_ASSET_ID::GHOST1_HURT, (variant - 1) * 6), 4, 4, 4, 90.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost1_Hurt_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost2_Hurt_with_shadow.png" :
+                             "textures/sprites/enemies/ghosts/Tiled_files/Ghost3_Hurt_with_shadow.png"};
+    case EnemyAnimationState::DEATH:
+      return {texture_offset(TEXTURE_ASSET_ID::GHOST1_DEATH, (variant - 1) * 6), 4, 9, 9, 110.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost1_Death_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost2_Death_with_shadow.png" :
+                             "textures/sprites/enemies/ghosts/Tiled_files/Ghost3_Death_with_shadow.png"};
+    case EnemyAnimationState::ATTACK:
+      return {texture_offset(TEXTURE_ASSET_ID::GHOST1_ATTACK, (variant - 1) * 6), 4, 12, 12, 90.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost1_Attack_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/ghosts/Tiled_files/Ghost2_Attack_with_shadow.png" :
+                             "textures/sprites/enemies/ghosts/Tiled_files/Ghost3_Attack_with_shadow.png"};
+    }
+    break;
+  }
+  case EnemyType::GOLEM1:
+  case EnemyType::GOLEM2:
+  case EnemyType::GOLEM3: {
+    const int variant = (int)etype - (int)EnemyType::GOLEM1 + 1;
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_IDLE, (variant - 1) * 6), 4, 4, 4, 135.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/golems/Tiled_files/Golem1_Idle_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/golems/Tiled_files/Golem2_Idle_with_shadow.png" :
+                             "textures/sprites/enemies/golems/Tiled_files/Golem3_Idle_with_shadow.png"};
+    case EnemyAnimationState::WALK:
+      return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_WALK, (variant - 1) * 6), 4, 8, 8, 120.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/golems/Tiled_files/Golem1_Walk_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/golems/Tiled_files/Golem2_Walk_with_shadow.png" :
+                             "textures/sprites/enemies/golems/Tiled_files/Golem3_Walk_with_shadow.png"};
+    case EnemyAnimationState::RUN:
+      return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_RUN, (variant - 1) * 6), 4, 8, 8, 100.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/golems/Tiled_files/Golem1_Run_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/golems/Tiled_files/Golem2_Run_with_shadow.png" :
+                             "textures/sprites/enemies/golems/Tiled_files/Golem3_Run_with_shadow.png"};
+    case EnemyAnimationState::HURT:
+      return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_HURT, (variant - 1) * 6), 4, 4, 4, 95.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/golems/Tiled_files/Golem1_Hurt_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/golems/Tiled_files/Golem2_Hurt_with_shadow.png" :
+                             "textures/sprites/enemies/golems/Tiled_files/Golem3_Hurt_with_shadow.png"};
+    case EnemyAnimationState::DEATH:
+      return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_DEATH, (variant - 1) * 6), 4, 8, 8, 125.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/golems/Tiled_files/Golem1_Death_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/golems/Tiled_files/Golem2_Death_with_shadow.png" :
+                             "textures/sprites/enemies/golems/Tiled_files/Golem3_Death_with_shadow.png"};
+    case EnemyAnimationState::ATTACK:
+      return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_ATTACK, (variant - 1) * 6), 4, 9, 9, 105.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/golems/Tiled_files/Golem1_Attack_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/golems/Tiled_files/Golem2_Attack_with_shadow.png" :
+                             "textures/sprites/enemies/golems/Tiled_files/Golem3_Attack_with_shadow.png"};
+    }
+    break;
+  }
+  case EnemyType::BEHOLDER1:
+  case EnemyType::BEHOLDER2:
+  case EnemyType::BEHOLDER3: {
+    const int variant = (int)etype - (int)EnemyType::BEHOLDER1 + 1;
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {texture_offset(TEXTURE_ASSET_ID::BEHOLDER1_IDLE, (variant - 1) * 6), 4, 12, 12, 110.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder1_Idle_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder2_Idle_with_shadow.png" :
+                             "textures/sprites/enemies/monsters/Tiled_files/Beholder3_Idle_with_shadow.png"};
+    case EnemyAnimationState::WALK:
+      return {texture_offset(TEXTURE_ASSET_ID::BEHOLDER1_WALK, (variant - 1) * 6), 4, 8, 8, 100.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder1_Walk_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder2_Walk_with_shadow.png" :
+                             "textures/sprites/enemies/monsters/Tiled_files/Beholder3_Walk_with_shadow.png"};
+    case EnemyAnimationState::RUN:
+      return {texture_offset(TEXTURE_ASSET_ID::BEHOLDER1_RUN, (variant - 1) * 6), 4, 8, 8, 80.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder1_Run_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder2_Run_with_shadow.png" :
+                             "textures/sprites/enemies/monsters/Tiled_files/Beholder3_Run_with_shadow.png"};
+    case EnemyAnimationState::HURT:
+      return {texture_offset(TEXTURE_ASSET_ID::BEHOLDER1_HURT, (variant - 1) * 6), 4, 6, 6, 90.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder1_Hurt_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder2_Hurt_with_shadow.png" :
+                             "textures/sprites/enemies/monsters/Tiled_files/Beholder3_Hurt_with_shadow.png"};
+    case EnemyAnimationState::DEATH:
+      return {texture_offset(TEXTURE_ASSET_ID::BEHOLDER1_DEATH, (variant - 1) * 6), 4, 9, 9, 110.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder1_Death_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder2_Death_with_shadow.png" :
+                             "textures/sprites/enemies/monsters/Tiled_files/Beholder3_Death_with_shadow.png"};
+    case EnemyAnimationState::ATTACK:
+      return {texture_offset(TEXTURE_ASSET_ID::BEHOLDER1_ATTACK, (variant - 1) * 6), 4, 12, 12, 90.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder1_Attack_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/monsters/Tiled_files/Beholder2_Attack_with_shadow.png" :
+                             "textures/sprites/enemies/monsters/Tiled_files/Beholder3_Attack_with_shadow.png"};
+    }
+    break;
+  }
+  case EnemyType::SLIME1:
+  case EnemyType::SLIME2:
+  case EnemyType::SLIME3: {
+    const int variant = (int)etype - (int)EnemyType::SLIME1 + 1;
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {texture_offset(TEXTURE_ASSET_ID::SLIME1_IDLE, (variant - 1) * 6), 4, 6, 6, 115.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/slimes/Tiled_files/Slime1_Idle_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/slimes/Tiled_files/Slime2_Idle_with_shadow.png" :
+                             "textures/sprites/enemies/slimes/Tiled_files/Slime3_Idle_with_shadow.png"};
+    case EnemyAnimationState::WALK:
+      return {texture_offset(TEXTURE_ASSET_ID::SLIME1_WALK, (variant - 1) * 6), 4, 8, 8, 105.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/slimes/Tiled_files/Slime1_Walk_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/slimes/Tiled_files/Slime2_Walk_with_shadow.png" :
+                             "textures/sprites/enemies/slimes/Tiled_files/Slime3_Walk_with_shadow.png"};
+    case EnemyAnimationState::RUN:
+      return {texture_offset(TEXTURE_ASSET_ID::SLIME1_RUN, (variant - 1) * 6), 4, 8, 8, 85.f, true, 0,
+              variant == 1 ? "textures/sprites/enemies/slimes/Tiled_files/Slime1_Run_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/slimes/Tiled_files/Slime2_Run_with_shadow.png" :
+                             "textures/sprites/enemies/slimes/Tiled_files/Slime3_Run_with_shadow.png"};
+    case EnemyAnimationState::HURT:
+      return {texture_offset(TEXTURE_ASSET_ID::SLIME1_HURT, (variant - 1) * 6), 4, 5, 5, 90.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/slimes/Tiled_files/Slime1_Hurt_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/slimes/Tiled_files/Slime2_Hurt_with_shadow.png" :
+                             "textures/sprites/enemies/slimes/Tiled_files/Slime3_Hurt_with_shadow.png"};
+    case EnemyAnimationState::DEATH:
+      return {texture_offset(TEXTURE_ASSET_ID::SLIME1_DEATH, (variant - 1) * 6),
+              4, variant == 1 ? 8 : 10, variant == 1 ? 8 : 10, 110.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/slimes/Tiled_files/Slime1_Death_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/slimes/Tiled_files/Slime2_Death_with_shadow.png" :
+                             "textures/sprites/enemies/slimes/Tiled_files/Slime3_Death_with_shadow.png"};
+    case EnemyAnimationState::ATTACK:
+      return {texture_offset(TEXTURE_ASSET_ID::SLIME1_ATTACK, (variant - 1) * 6),
+              4, variant == 3 ? 9 : 10, variant == 3 ? 9 : 10, 90.f, false, 0,
+              variant == 1 ? "textures/sprites/enemies/slimes/Tiled_files/Slime1_Attack_with_shadow.png" :
+              variant == 2 ? "textures/sprites/enemies/slimes/Tiled_files/Slime2_Attack_with_shadow.png" :
+                             "textures/sprites/enemies/slimes/Tiled_files/Slime3_Attack_with_shadow.png"};
+    }
+    break;
+  }
+  default:
+    break;
+  }
+
+  return {};
+}
+} // namespace
+
 EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
                                                 EnemyAnimationState state) {
+  EnemyStateSpec custom_spec = get_custom_enemy_state_spec(etype, state);
+  if (custom_spec.path) {
+    return to_animation_config(custom_spec);
+  }
+
   switch (etype) {
   case EnemyType::BOAR:
   case EnemyType::MAMA_BOAR:
@@ -57,6 +289,8 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
     default:
       return {};
     }
+  default:
+    return {};
   }
 
   return {};
@@ -64,6 +298,11 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
 
 std::string get_enemy_texture_asset_path(EnemyType etype,
                                          EnemyAnimationState state) {
+  EnemyStateSpec custom_spec = get_custom_enemy_state_spec(etype, state);
+  if (custom_spec.path) {
+    return custom_spec.path;
+  }
+
   switch (etype) {
   case EnemyType::BOAR:
   case EnemyType::MAMA_BOAR:
@@ -106,6 +345,8 @@ std::string get_enemy_texture_asset_path(EnemyType etype,
     default:
       return "";
     }
+  default:
+    return "";
   }
 
   return "";
@@ -121,30 +362,134 @@ static EnemySpriteConfig get_enemy_sprite_config(EnemyType etype) {
           cfg.frame_time_ms};
 }
 
-// Enemy initializer field order:
-// { etype, max_hp, current_hp, damage, move_speed, hitbox_scale, tag,
-//   facing_row, attack_range, attack_cooldown_ms, current_attack_cooldown_ms,
-//   detection_radius, drop_table, acceleration, hp_bar_visible_ms, level,
-//   base_exp, is_boss, attack_windup_ms, attack_duration_ms,
-//   attack_animation_timer_ms, attack_damage_applied, has_attack_animation,
-//   requires_contact_to_attack, can_damage_player, is_passive }
 Enemy get_mob_default_stats(EnemyType etype) {
+  auto make_enemy = [&](EnemyType type, int max_hp, int damage, float move_speed,
+                        vec2 hitbox_scale, float attack_range,
+                        float attack_cooldown_ms, float detection_radius,
+                        float acceleration, int level, int base_exp, bool is_boss,
+                        float attack_windup_ms, float attack_duration_ms,
+                        bool has_attack_animation,
+                        bool requires_contact_to_attack,
+                        bool can_damage_player, bool is_passive) {
+    Enemy enemy{};
+    enemy.etype = type;
+    enemy.max_hp = max_hp;
+    enemy.current_hp = max_hp;
+    enemy.damage = damage;
+    enemy.move_speed = move_speed;
+    enemy.hitbox_scale = hitbox_scale;
+    enemy.attack_range = attack_range;
+    enemy.attack_cooldown_ms = attack_cooldown_ms;
+    enemy.current_attack_cooldown_ms = 0.f;
+    enemy.detection_radius = detection_radius;
+    enemy.acceleration = acceleration;
+    enemy.hp_bar_visible_ms = 0.f;
+    enemy.level = level;
+    enemy.base_exp = base_exp;
+    enemy.is_boss = is_boss;
+    enemy.attack_windup_ms = attack_windup_ms;
+    enemy.attack_duration_ms = attack_duration_ms;
+    enemy.attack_animation_timer_ms = 0.f;
+    enemy.attack_damage_applied = false;
+    enemy.has_attack_animation = has_attack_animation;
+    enemy.requires_contact_to_attack = requires_contact_to_attack;
+    enemy.can_damage_player = can_damage_player;
+    enemy.is_passive = is_passive;
+    return enemy;
+  };
+
   switch (etype) {
   case EnemyType::BOAR:
-    return {EnemyType::BOAR, 40, 40, 6, 45.f, BOAR_HITBOX_SCALE, "", 0, 18.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 2, 12, false, 180.f, 400.f, 0.f, false, true, false, true, false};
+    return make_enemy(EnemyType::BOAR, 58, 9, 45.f, BOAR_HITBOX_SCALE, 18.f,
+                      900.f, BOAR_AGGRO_RADIUS, 400.f, 2, 12, false, 180.f,
+                      400.f, true, false, true, false);
   case EnemyType::MAMA_BOAR:
-    return {EnemyType::MAMA_BOAR, 200, 200, 20, 30.f, MAMA_BOAR_HITBOX_SCALE, "", 0, 30.f, 1500.f, 0.f, MAMA_BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 6, 28, true, 220.f, 420.f, 0.f, false, true, false, true, false};
+    return make_enemy(EnemyType::MAMA_BOAR, 226, 25, 30.f,
+                      MAMA_BOAR_HITBOX_SCALE, 30.f, 1500.f,
+                      MAMA_BOAR_AGGRO_RADIUS, 400.f, 6, 28, true, 220.f,
+                      420.f, true, false, true, false);
   case EnemyType::FOX:
-    return {EnemyType::FOX, 70, 70, 12, 70.f, {0.55f, 0.55f}, "", 0, 24.f, 700.f, 0.f, BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 4, 24, false, 170.f, 320.f, 0.f, false, false, false, true, false};
+    return make_enemy(EnemyType::FOX, 126, 16, 70.f, {0.55f, 0.55f}, 24.f,
+                      700.f, BOAR_AGGRO_RADIUS, 400.f, 4, 24, false, 170.f,
+                      320.f, false, false, true, false);
   case EnemyType::HARE:
-    return {EnemyType::HARE, 10, 10, 10, 250.f, {0.25f, 0.25f}, "", 0, 30.f, 2000.f, 0.f, 0.f,
-            {}, 400.f, 0.f, 1, 6, false, 0.f, 0.f, 0.f, false, false, true, false, true};
+    return make_enemy(EnemyType::HARE, 10, 10, 250.f, {0.25f, 0.25f}, 30.f,
+                      2000.f, 0.f, 400.f, 1, 6, false, 0.f, 0.f, false, true,
+                      false, true);
+  case EnemyType::DEMON1:
+  case EnemyType::DEMON2:
+  case EnemyType::DEMON3:
+    if (etype == EnemyType::DEMON1)
+      return make_enemy(etype, 288, 30, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 7, 36, false, 180.f, 420.f,
+                        true, true, true, false);
+    if (etype == EnemyType::DEMON2)
+      return make_enemy(etype, 358, 36, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 8, 42, false, 180.f, 420.f,
+                        true, true, true, false);
+    return make_enemy(etype, 436, 42, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+                      BOAR_AGGRO_RADIUS, 400.f, 9, 50, false, 180.f, 420.f,
+                      true, true, true, false);
+  case EnemyType::GHOST1:
+  case EnemyType::GHOST2:
+  case EnemyType::GHOST3:
+    if (etype == EnemyType::GHOST1)
+      return make_enemy(etype, 522, 48, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 10, 50, false, 160.f, 320.f,
+                        true, true, true, false);
+    if (etype == EnemyType::GHOST2)
+      return make_enemy(etype, 718, 62, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 12, 64, false, 160.f, 320.f,
+                        true, true, true, false);
+    return make_enemy(etype, 828, 70, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+                      BOAR_AGGRO_RADIUS, 400.f, 13, 72, false, 160.f, 320.f,
+                      true, true, true, false);
+  case EnemyType::GOLEM1:
+  case EnemyType::GOLEM2:
+  case EnemyType::GOLEM3:
+    if (etype == EnemyType::GOLEM1)
+      return make_enemy(etype, 718, 62, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
+                        BOAR_AGGRO_RADIUS, 350.f, 12, 60, false, 220.f, 460.f,
+                        true, true, true, false);
+    if (etype == EnemyType::GOLEM2)
+      return make_enemy(etype, 946, 78, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
+                        BOAR_AGGRO_RADIUS, 350.f, 14, 76, false, 220.f, 460.f,
+                        true, true, true, false);
+    return make_enemy(etype, 1072, 86, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
+                      BOAR_AGGRO_RADIUS, 350.f, 15, 92, false, 220.f, 460.f,
+                      true, true, true, false);
+  case EnemyType::BEHOLDER1:
+  case EnemyType::BEHOLDER2:
+  case EnemyType::BEHOLDER3:
+    if (etype == EnemyType::BEHOLDER1)
+      return make_enemy(etype, 358, 36, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 8, 40, false, 170.f, 340.f,
+                        true, true, true, false);
+    if (etype == EnemyType::BEHOLDER2)
+      return make_enemy(etype, 522, 48, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 10, 50, false, 170.f, 340.f,
+                        true, true, true, false);
+    return make_enemy(etype, 616, 55, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+                      BOAR_AGGRO_RADIUS, 400.f, 11, 58, false, 170.f, 340.f,
+                      true, true, true, false);
+  case EnemyType::SLIME1:
+  case EnemyType::SLIME2:
+  case EnemyType::SLIME3:
+    if (etype == EnemyType::SLIME1)
+      return make_enemy(etype, 436, 42, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 9, 44, false, 150.f, 300.f,
+                        true, true, true, false);
+    if (etype == EnemyType::SLIME2)
+      return make_enemy(etype, 616, 55, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 11, 56, false, 150.f, 300.f,
+                        true, true, true, false);
+    return make_enemy(etype, 718, 62, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+                      BOAR_AGGRO_RADIUS, 400.f, 12, 64, false, 150.f, 300.f,
+                      true, true, true, false);
   default:
-    return {EnemyType::BOAR, 40, 40, 6, 45.f, BOAR_HITBOX_SCALE, "", 0, 18.f, 900.f, 0.f, BOAR_AGGRO_RADIUS,
-            {}, 400.f, 0.f, 2, 12, false, 180.f, 400.f, 0.f, false, true, false, true, false};
+    return make_enemy(EnemyType::BOAR, 40, 6, 45.f, BOAR_HITBOX_SCALE, 18.f,
+                      900.f, BOAR_AGGRO_RADIUS, 400.f, 2, 12, false, 180.f,
+                      400.f, true, false, true, false);
   }
 }
 

@@ -564,15 +564,15 @@ void RenderSystem::loadEnemyTextures() {
     std::cout << "loaded enemy texture: " << path << " (" << width << "x" << height << ")" << std::endl;
   };
 
-  const std::array<EnemyType, 4> enemy_types = {
-      EnemyType::BOAR, EnemyType::MAMA_BOAR, EnemyType::FOX, EnemyType::HARE};
   const std::array<EnemyAnimationState, 6> animation_states = {
       EnemyAnimationState::IDLE, EnemyAnimationState::WALK,
       EnemyAnimationState::RUN, EnemyAnimationState::HURT,
       EnemyAnimationState::DEATH, EnemyAnimationState::ATTACK};
   std::unordered_set<int> loaded_textures;
 
-  for (EnemyType enemy_type : enemy_types) {
+  for (int enemy_index = (int)EnemyType::BOAR;
+       enemy_index <= (int)EnemyType::SLIME3; ++enemy_index) {
+    EnemyType enemy_type = static_cast<EnemyType>(enemy_index);
     for (EnemyAnimationState state : animation_states) {
       EnemyAnimationConfig cfg = get_enemy_animation_config(enemy_type, state);
       if (!cfg.available || cfg.texture == TEXTURE_ASSET_ID::TEXTURE_COUNT) {

@@ -15,6 +15,26 @@ std::string enemy_type_name(EnemyType type) {
     return "Hares";
   case EnemyType::FOX:
     return "Foxes";
+  case EnemyType::DEMON1:
+  case EnemyType::DEMON2:
+  case EnemyType::DEMON3:
+    return "Demons";
+  case EnemyType::GHOST1:
+  case EnemyType::GHOST2:
+  case EnemyType::GHOST3:
+    return "Ghosts";
+  case EnemyType::GOLEM1:
+  case EnemyType::GOLEM2:
+  case EnemyType::GOLEM3:
+    return "Golems";
+  case EnemyType::BEHOLDER1:
+  case EnemyType::BEHOLDER2:
+  case EnemyType::BEHOLDER3:
+    return "Beholders";
+  case EnemyType::SLIME1:
+  case EnemyType::SLIME2:
+  case EnemyType::SLIME3:
+    return "Slimes";
   default:
     return "Enemies";
   }

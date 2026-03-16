@@ -9,7 +9,7 @@
 #include <unordered_set>
 #include <vector>
 
-static const float PATH_WAYPOINT_RADIUS = 12.f; 
+static const float PATH_WAYPOINT_RADIUS = 12.f;
 
 static int octile_dist(int ax, int ay, int bx, int by) {
     int dx = std::abs(ax - bx);
@@ -22,7 +22,7 @@ static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile, vec2 hal
     const TileMap& map = tilemap_system.get_map();
     if (!tilemap_system.in_bounds(start_tile.x, start_tile.y) || !tilemap_system.in_bounds(goal_tile.x, goal_tile.y))
         return {};
-    
+
     if (start_tile.x == goal_tile.x && start_tile.y == goal_tile.y)
         return {};
 
@@ -71,7 +71,7 @@ static std::vector<ivec2> astar_path(ivec2 start_tile, ivec2 goal_tile, vec2 hal
                 continue;
             int nk = key(nx, ny);
             if (closed.count(nk)) continue;
-            int ng = (i < 4) ? cur.g + 10 : cur.g + 14; 
+            int ng = (i < 4) ? cur.g + 10 : cur.g + 14;
             int nf = ng + octile_dist(nx, ny, goal_tile.x, goal_tile.y);
             open.push({nx, ny, ng, nf, ck});
         }
@@ -89,6 +89,37 @@ static int direction_row(vec2 vel) {
 static bool is_fox_enemy(Entity entity) {
     return registry.enemies.has(entity) &&
            registry.enemies.get(entity).etype == EnemyType::FOX;
+}
+
+static bool is_slime_enemy_type(EnemyType etype) {
+    return etype == EnemyType::SLIME1 || etype == EnemyType::SLIME2 ||
+           etype == EnemyType::SLIME3;
+}
+
+static bool is_ghost_enemy_type(EnemyType etype) {
+    return etype == EnemyType::GHOST1 || etype == EnemyType::GHOST2 ||
+           etype == EnemyType::GHOST3;
+}
+
+static bool is_demon_enemy_type(EnemyType etype) {
+    return etype == EnemyType::DEMON1 || etype == EnemyType::DEMON2 ||
+           etype == EnemyType::DEMON3;
+}
+
+static bool is_golem_enemy_type(EnemyType etype) {
+    return etype == EnemyType::GOLEM1 || etype == EnemyType::GOLEM2 ||
+           etype == EnemyType::GOLEM3;
+}
+
+static bool is_beholder_enemy_type(EnemyType etype) {
+    return etype == EnemyType::BEHOLDER1 || etype == EnemyType::BEHOLDER2 ||
+           etype == EnemyType::BEHOLDER3;
+}
+
+static bool uses_close_range_attack(EnemyType etype) {
+    return etype == EnemyType::BOAR || is_slime_enemy_type(etype) ||
+           is_ghost_enemy_type(etype) || is_demon_enemy_type(etype) ||
+           is_golem_enemy_type(etype) || is_beholder_enemy_type(etype);
 }
 
 static int movement_row_for_enemy(Entity entity, vec2 vel) {
@@ -109,7 +140,7 @@ static void update_enemy_facing(Entity entity, vec2 dir) {
     registry.enemies.get(entity).facing_row = row;
 }
 
-static void set_boar_idle_anim(Entity entity) {
+static void set_enemy_idle_anim(Entity entity) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
     // Don't override if non-looping animation is still playing
@@ -131,7 +162,7 @@ static void set_boar_idle_anim(Entity entity) {
     ss.loop = cfg.loop;
 }
 
-static void set_boar_run_anim(Entity entity, vec2 vel) {
+static void set_enemy_run_anim(Entity entity, vec2 vel) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
     if (!ss.loop && !ss.is_finished) return;
@@ -157,48 +188,118 @@ static void set_boar_run_anim(Entity entity, vec2 vel) {
     }
 }
 
-static void set_boar_attack_anim(Entity entity, vec2 direction) {
+static void set_phased_attack_anim(Entity entity, vec2 direction) {
     if (!registry.spriteSheets.has(entity)) return;
-    if (is_fox_enemy(entity)) return; 
-    
+    if (is_fox_enemy(entity)) return;
+    if (!registry.enemies.has(entity) || !registry.renderRequests.has(entity)) return;
+
     SpriteSheet& ss = registry.spriteSheets.get(entity);
-    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_ATTACK;
-    ss.total_rows = 4;
-    ss.total_cols = 5;
-    ss.frame_count = 3;
-    ss.frame_time_ms = 120.f;
+    EnemyAnimationConfig cfg =
+        get_enemy_animation_config(registry.enemies.get(entity).etype,
+                                   EnemyAnimationState::ATTACK);
+    if (!cfg.available) return;
+
+    registry.renderRequests.get(entity).used_texture = cfg.texture;
+    ss.total_rows = cfg.total_rows;
+    ss.total_cols = cfg.total_cols;
+    ss.frame_count = std::min(3, cfg.frame_count);
+    ss.frame_time_ms = cfg.frame_time_ms;
     ss.loop = false;
     ss.is_finished = false;
     ss.col = 0;
     ss.elapsed_time_ms = 0.f;
-    
+
     // Set row based on direction
-    int row = direction_row(direction);
+    int row = movement_row_for_enemy(entity, direction);
     ss.row = row;
     if (registry.enemies.has(entity)) {
         registry.enemies.get(entity).facing_row = row;
     }
 }
 
-static void set_boar_strike_anim(Entity entity, vec2 direction) {
+static void set_phased_strike_anim(Entity entity, vec2 direction) {
     if (!registry.spriteSheets.has(entity)) return;
     if (is_fox_enemy(entity)) return;
-    
+    if (!registry.enemies.has(entity) || !registry.renderRequests.has(entity)) return;
+
     SpriteSheet& ss = registry.spriteSheets.get(entity);
-    registry.renderRequests.get(entity).used_texture = TEXTURE_ASSET_ID::BOAR_ATTACK;
-    ss.total_rows = 4;
-    ss.total_cols = 5;
-    ss.frame_count = 5;  // Allow full sheet
-    ss.col = 3;  // Start at frame 4 (0-indexed = 3)
-    ss.frame_time_ms = 100.f;  // Fast strike frames
+    EnemyAnimationConfig cfg =
+        get_enemy_animation_config(registry.enemies.get(entity).etype,
+                                   EnemyAnimationState::ATTACK);
+    if (!cfg.available) return;
+
+    registry.renderRequests.get(entity).used_texture = cfg.texture;
+    ss.total_rows = cfg.total_rows;
+    ss.total_cols = cfg.total_cols;
+    ss.frame_count = cfg.frame_count;
+    ss.col = std::min(3, std::max(0, cfg.frame_count - 1));
+    ss.frame_time_ms = std::max(75.f, cfg.frame_time_ms * 0.9f);
     ss.loop = false;
     ss.is_finished = false;
     ss.elapsed_time_ms = 0.f;
-    
-    int row = direction_row(direction);
+
+    int row = movement_row_for_enemy(entity, direction);
     ss.row = row;
     if (registry.enemies.has(entity)) {
         registry.enemies.get(entity).facing_row = row;
+    }
+}
+
+static void configure_phased_attack(Entity entity, CloseRangeAttack& attack) {
+    if (!registry.enemies.has(entity)) {
+        return;
+    }
+
+    EnemyType etype = registry.enemies.get(entity).etype;
+    attack = CloseRangeAttack{};
+
+    if (is_slime_enemy_type(etype)) {
+        attack.windup_duration_ms = 260.f;
+        attack.strike_duration_ms = 220.f;
+        attack.recovery_duration_ms = 280.f;
+        attack.attack_range = 22.f;
+        attack.charge_speed = 110.f;
+        attack.attack_hitbox_width = 8.f;
+        attack.attack_hitbox_depth = 8.f;
+        attack.cooldown_ms = 1100.f;
+        attack.melee_range = 16.f;
+    } else if (is_ghost_enemy_type(etype)) {
+        attack.windup_duration_ms = 220.f;
+        attack.strike_duration_ms = 180.f;
+        attack.recovery_duration_ms = 240.f;
+        attack.attack_range = 20.f;
+        attack.charge_speed = 130.f;
+        attack.attack_hitbox_width = 10.f;
+        attack.attack_hitbox_depth = 10.f;
+        attack.cooldown_ms = 1200.f;
+        attack.melee_range = 18.f;
+    } else if (is_golem_enemy_type(etype)) {
+        attack.windup_duration_ms = 280.f;
+        attack.strike_duration_ms = 220.f;
+        attack.recovery_duration_ms = 320.f;
+        attack.attack_range = 18.f;
+        attack.charge_speed = 85.f;
+        attack.attack_hitbox_width = 25.f;
+        attack.attack_hitbox_depth = 25.f;
+        attack.cooldown_ms = 1600.f;
+        attack.melee_range = 10.f;
+    }
+}
+
+static float get_close_range_attack_start_range(Entity entity) {
+    if (!registry.enemies.has(entity)) {
+        return 35.f;
+    }
+
+    switch (registry.enemies.get(entity).etype) {
+    case EnemyType::SLIME1:
+        return 20.f;
+    case EnemyType::GOLEM1:
+    case EnemyType::GOLEM2:
+    case EnemyType::GOLEM3:
+        return 18.f;
+    default:
+        return 35.f;
     }
 }
 
@@ -228,7 +329,7 @@ static void set_enemy_attack_anim(Entity entity, vec2 dir) {
     ss.row = enemy.facing_row;
 }
 
-static void set_boar_walk_anim(Entity entity, vec2 vel) {
+static void set_enemy_walk_anim(Entity entity, vec2 vel) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
     if (!ss.loop && ss.is_finished) {
@@ -252,16 +353,42 @@ static void set_boar_walk_anim(Entity entity, vec2 vel) {
     }
 }
 
-static void set_boar_wander_anim(Entity entity) {
+static void trigger_enemy_self_destruct(Entity entity) {
+    if (!registry.enemies.has(entity) || !registry.motions.has(entity)) {
+        return;
+    }
+
+    Enemy& enemy = registry.enemies.get(entity);
+    enemy.current_hp = 0;
+    enemy.can_damage_player = false;
+    enemy.hp_bar_visible_ms = 0.f;
+
+    registry.motions.get(entity).velocity = {0.f, 0.f};
+    if (registry.aiStates.has(entity)) {
+        registry.aiStates.remove(entity);
+    }
+
+    if (registry.closeRangeAttacks.has(entity)) {
+        CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
+        attack.phase = CloseRangeAttackPhase::NONE;
+        attack.phase_timer_ms = 0.f;
+    }
+
+    if (!registry.deathTimers.has(entity)) {
+        registry.deathTimers.emplace(entity).counter_ms = 0.f;
+    }
+}
+
+static void set_enemy_wander_anim(Entity entity) {
     if (!registry.aiStates.has(entity)) return;
     AIState& ai = registry.aiStates.get(entity);
     Motion& motion = registry.motions.get(entity);
     if (glm::length(ai.target_velocity) > 0.5f) {
-        set_boar_walk_anim(entity, motion.velocity);
+        set_enemy_walk_anim(entity, motion.velocity);
     }
     else {
         ai.target_velocity = { 0.f, 0.f };
-        set_boar_idle_anim(entity);
+        set_enemy_idle_anim(entity);
     }
 }
 
@@ -301,6 +428,18 @@ static void follow_tile_path(Entity entity) {
     Enemy& enemy = registry.enemies.get(entity);
 
     if (ai.path_tiles.empty()) {
+        if (!registry.players.entities.empty()) {
+            Entity player = registry.players.entities[0];
+            if (registry.motions.has(player)) {
+                const Motion& player_motion = registry.motions.get(player);
+                float thickness = get_collision_box(motion).x * 0.5f;
+                if (tilemap_system.has_line_of_sight(motion.position, player_motion.position, thickness)) {
+                    ai.force_pathfinding = false;
+                    set_beeline(entity, player_motion.position);
+                    return;
+                }
+            }
+        }
         ai.target_velocity = { 0.f, 0.f };
         return;
     }
@@ -448,7 +587,7 @@ namespace {
         return shared_pathfinding_root;
     }
 
-    std::shared_ptr<DT::Node> initialize_boar_dt() {
+    std::shared_ptr<DT::Node> initialize_close_range_dt() {
         // Actions
         auto set_chase_state = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
 			AIState& ai = registry.aiStates.get(entity);
@@ -459,10 +598,10 @@ namespace {
         auto set_run_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             Motion& motion = registry.motions.get(entity);
             if (glm::length(motion.velocity) > 0.f) {
-                set_boar_run_anim(entity, motion.velocity);
+                set_enemy_run_anim(entity, motion.velocity);
             }
             else {
-                set_boar_idle_anim(entity);
+                set_enemy_idle_anim(entity);
             }
         });
 
@@ -471,7 +610,7 @@ namespace {
         });
 
         auto set_wander_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
-            set_boar_wander_anim(entity);
+            set_enemy_wander_anim(entity);
         });
 
         auto retreat = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
@@ -484,51 +623,52 @@ namespace {
             if (registry.aiStates.has(entity)) {
                 registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
             }
-			set_boar_idle_anim(entity);
+			set_enemy_idle_anim(entity);
 			});
 
-        auto start_boar_attack = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
-            if (!registry.boarAttacks.has(entity)) {
-                registry.boarAttacks.emplace(entity);
+        auto start_close_range_attack = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.closeRangeAttacks.has(entity)) {
+                CloseRangeAttack& new_attack = registry.closeRangeAttacks.emplace(entity);
+                configure_phased_attack(entity, new_attack);
             }
-            BoarAttack& attack = registry.boarAttacks.get(entity);
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
             Motion& motion = registry.motions.get(entity);
-            
+
             Entity player = registry.players.entities[0];
             Motion& player_motion = registry.motions.get(player);
             vec2 to_player = player_motion.position - motion.position;
             float dist = glm::length(to_player);
-            
-            attack.phase = BoarAttackPhase::WINDUP;
+
+            attack.phase = CloseRangeAttackPhase::WINDUP;
             attack.phase_timer_ms = attack.windup_duration_ms;
             attack.attack_direction = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};
             attack.has_hit_player = false;
-            
+
             // Check if player is in melee range - do stationary attack
             attack.is_stationary_attack = (dist <= attack.melee_range);
-            
+
             // Stop moving and start attack animation
             motion.velocity = {0.f, 0.f};
             if (registry.aiStates.has(entity)) {
                 registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
             }
-            set_boar_attack_anim(entity, attack.attack_direction);
+            set_phased_attack_anim(entity, attack.attack_direction);
         });
 
-        auto execute_boar_attack = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
-            if (!registry.boarAttacks.has(entity)) return;
-            BoarAttack& attack = registry.boarAttacks.get(entity);
+        auto execute_close_range_attack = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.closeRangeAttacks.has(entity)) return;
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
             Motion& motion = registry.motions.get(entity);
-            
+
             attack.phase_timer_ms -= elapsed_ms;
-            
-            if (attack.phase == BoarAttackPhase::WINDUP) {
-                // Stop and telegraph attack - direction is already locked from start_boar_attack
+
+            if (attack.phase == CloseRangeAttackPhase::WINDUP) {
+                // Stop and telegraph attack; direction is locked at attack start.
                 motion.velocity = {0.f, 0.f};
                 if (registry.aiStates.has(entity)) {
                     registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
                 }
-                
+
                 // Hold on frame 2 (third frame) once animation reaches it
                 if (registry.spriteSheets.has(entity)) {
                     SpriteSheet& ss = registry.spriteSheets.get(entity);
@@ -537,18 +677,18 @@ namespace {
                         ss.elapsed_time_ms = 0.f;
                     }
                 }
-                
+
                 if (attack.phase_timer_ms <= 0.f) {
                     // Transition to strike - DO NOT re-aim, keep locked direction
-                    attack.phase = BoarAttackPhase::STRIKE;
+                    attack.phase = CloseRangeAttackPhase::STRIKE;
                     attack.phase_timer_ms = attack.strike_duration_ms;
                     attack.strike_start_timer_ms = attack.strike_duration_ms;
-                    
+
                     // Play strike animation (frames 4-5) with locked direction
-                    set_boar_strike_anim(entity, attack.attack_direction);
+                    set_phased_strike_anim(entity, attack.attack_direction);
                 }
             }
-            else if (attack.phase == BoarAttackPhase::STRIKE) {
+            else if (attack.phase == CloseRangeAttackPhase::STRIKE) {
                 // Stop charging if already close to the player; just swing in place
                 bool should_hold_position = attack.is_stationary_attack;
                 if (!should_hold_position && !registry.players.entities.empty()) {
@@ -568,7 +708,7 @@ namespace {
                     float ease_factor = 1.0f - (1.0f - t) * (1.0f - t);
                     // Invert for deceleration: start fast, end slow
                     float speed_factor = 1.0f - (ease_factor * 0.7f); // Keep some speed at end
-                    
+
                     // Charge forward in LOCKED attack direction with eased speed
                     vec2 charge_vel = attack.attack_direction * (attack.charge_speed * speed_factor);
                     motion.velocity = charge_vel;
@@ -582,10 +722,10 @@ namespace {
                         registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
                     }
                 }
-                
+
                 if (attack.phase_timer_ms <= 0.f) {
                     // Transition to recovery
-                    attack.phase = BoarAttackPhase::RECOVERY;
+                    attack.phase = CloseRangeAttackPhase::RECOVERY;
                     attack.phase_timer_ms = attack.recovery_duration_ms;
                     motion.velocity = {0.f, 0.f};
                     if (registry.aiStates.has(entity)) {
@@ -593,18 +733,24 @@ namespace {
                     }
                 }
             }
-            else if (attack.phase == BoarAttackPhase::RECOVERY) {
+            else if (attack.phase == CloseRangeAttackPhase::RECOVERY) {
                 // Stop and recover
                 motion.velocity = {0.f, 0.f};
                 if (registry.aiStates.has(entity)) {
                     registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
                 }
-                set_boar_idle_anim(entity);
-                
+                set_enemy_idle_anim(entity);
+
                 if (attack.phase_timer_ms <= 0.f) {
                     // Attack finished - set cooldown
-                    attack.phase = BoarAttackPhase::NONE;
-                    
+                    attack.phase = CloseRangeAttackPhase::NONE;
+
+                    if (registry.enemies.has(entity) &&
+                        registry.enemies.get(entity).etype == EnemyType::SLIME1) {
+                        trigger_enemy_self_destruct(entity);
+                        return;
+                    }
+
                     // If it was a stationary attack and player is still close, halve the cooldown
                     float cooldown_mult = 1.0f;
                     if (attack.is_stationary_attack && !registry.players.entities.empty()) {
@@ -632,38 +778,40 @@ namespace {
 
         // Attack sequence
         auto attack_sequence = std::make_shared<DT::Sequence>();
-        attack_sequence->add_node(execute_boar_attack);
+        attack_sequence->add_node(execute_close_range_attack);
 
-        // Decision: is boar currently attacking?
+        // Decision: is the enemy currently in a close-range attack sequence?
         auto is_attacking_decision = std::make_shared<DT::Decision>([](Entity entity) {
-            if (!registry.boarAttacks.has(entity)) return false;
-            return registry.boarAttacks.get(entity).phase != BoarAttackPhase::NONE;
+            if (!registry.closeRangeAttacks.has(entity)) return false;
+            return registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE;
         }, attack_sequence, nullptr);
 
-        // Decision: should boar start an attack? (in range and can attack)
+        // Decision: should the enemy start a close-range attack?
         auto can_attack_decision = std::make_shared<DT::Decision>([](Entity entity) {
-            if (is_fox_enemy(entity)) return false; // Fox doesn't use this attack
-            
-            // Check boar attack cooldown
-            if (registry.boarAttacks.has(entity)) {
-                BoarAttack& attack = registry.boarAttacks.get(entity);
+            if (!registry.enemies.has(entity)) return false;
+            EnemyType etype = registry.enemies.get(entity).etype;
+            if (!uses_close_range_attack(etype)) return false;
+
+            // Check close-range attack cooldown
+            if (registry.closeRangeAttacks.has(entity)) {
+                CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
                 if (attack.current_cooldown_ms > 0.f) return false;
             }
-            
+
             Motion& motion = registry.motions.get(entity);
             Entity player = registry.players.entities[0];
             Motion& player_motion = registry.motions.get(player);
-            
+
             float dist = glm::length(player_motion.position - motion.position);
-            float attack_range = 35.f; // Start attack when within this range
-            
+            float attack_range = get_close_range_attack_start_range(entity);
+
             return dist <= attack_range && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
-        }, start_boar_attack, chase_sequence);
+        }, start_close_range_attack, chase_sequence);
 
         // Combined attack logic
         auto attack_or_chase = std::make_shared<DT::Decision>([](Entity entity) {
-            if (!registry.boarAttacks.has(entity)) return false;
-            return registry.boarAttacks.get(entity).phase != BoarAttackPhase::NONE;
+            if (!registry.closeRangeAttacks.has(entity)) return false;
+            return registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE;
         }, attack_sequence, can_attack_decision);
 
         auto idle_sequence = std::make_shared<DT::Sequence>();
@@ -709,6 +857,9 @@ namespace {
         }, attack_or_chase, idle_sequence);
 
         auto retreat_to_mama_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.enemies.has(entity)) return false;
+            EnemyType etype = registry.enemies.get(entity).etype;
+            if (etype != EnemyType::BOAR && etype != EnemyType::FOX) return false;
             if (registry.specialAbilities.entities.empty()) return false; // for now, mama boar is only one with special ability
             Entity mama = registry.specialAbilities.entities[0];
             if (!registry.aiStates.has(mama)) return false;
@@ -720,7 +871,7 @@ namespace {
             return_to_chase_decision,
             detected_decision);
 
-		std::shared_ptr<DT::Node> root = std::make_shared<DT::Decision>([](Entity entity) { 
+		std::shared_ptr<DT::Node> root = std::make_shared<DT::Decision>([](Entity entity) {
 			return registry.motions.has(entity) && registry.enemies.has(entity) && registry.aiStates.has(entity) && !registry.players.entities.empty();
         }, retreat_to_mama_decision, nullptr);
 
@@ -757,20 +908,20 @@ namespace {
             });
 
         auto set_wander_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
-            set_boar_wander_anim(entity);
+            set_enemy_wander_anim(entity);
 			});
 
         auto set_run_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             Motion& motion = registry.motions.get(entity);
             if (glm::length(motion.velocity) > 0.f) {
-                set_boar_run_anim(entity, motion.velocity);
+                set_enemy_run_anim(entity, motion.velocity);
             }
             else {
-                set_boar_idle_anim(entity);
+                set_enemy_idle_anim(entity);
             }
 			});
 
-        // maybe can add a howl sound and animation to call boars (extra)
+        // maybe can add a howl sound and animation to call allies (extra)
         auto set_chase_state = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             AIState& ai = registry.aiStates.get(entity);
             if (ai.state == MobState::CHASE) return;
@@ -831,7 +982,7 @@ namespace {
                 if (registry.aiStates.has(entity)) {
                     registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
                 }
-                set_boar_idle_anim(entity);
+                set_enemy_idle_anim(entity);
 				// TODO: add windup telegraph, maybe separate animation for both stomp and charge
 			}
             else if (ability.current_phase == AbilityPhase::ACTIVE) {
@@ -844,7 +995,7 @@ namespace {
                     if (registry.aiStates.has(entity)) {
                         registry.aiStates.get(entity).target_velocity = charge_vel;
                     }
-                    set_boar_run_anim(entity, motion.velocity);
+                    set_enemy_run_anim(entity, motion.velocity);
                 }
 			}
             else if (ability.current_phase == AbilityPhase::RECOVERY) {
@@ -852,7 +1003,7 @@ namespace {
                 if (registry.aiStates.has(entity)) {
                     registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
                 }
-                set_boar_idle_anim(entity);
+                set_enemy_idle_anim(entity);
             }
             });
 
@@ -874,10 +1025,10 @@ namespace {
 
         auto pathfinding_logic = get_shared_pathfinding_logic();
 
-        // Mama boar attack actions (similar to regular boar but with longer cooldown)
+        // Mama boar close-range attack actions
         auto start_mama_boar_attack = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
-            if (!registry.boarAttacks.has(entity)) {
-                BoarAttack& new_attack = registry.boarAttacks.emplace(entity);
+            if (!registry.closeRangeAttacks.has(entity)) {
+                CloseRangeAttack& new_attack = registry.closeRangeAttacks.emplace(entity);
                 new_attack.cooldown_ms = 2200.f;  // Longer cooldown for mama boar
                 new_attack.attack_hitbox_width = 40.f;  // Much bigger hitbox
                 new_attack.attack_hitbox_depth = 35.f;
@@ -885,44 +1036,44 @@ namespace {
                 new_attack.charge_speed = 140.f;  // Slower charge
                 new_attack.strike_duration_ms = 600.f;  // Much longer charge
             }
-            BoarAttack& attack = registry.boarAttacks.get(entity);
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
             Motion& motion = registry.motions.get(entity);
-            
+
             // Get direction to player
             Entity player = registry.players.entities[0];
             Motion& player_motion = registry.motions.get(player);
             vec2 to_player = player_motion.position - motion.position;
             float dist = glm::length(to_player);
-            
-            attack.phase = BoarAttackPhase::WINDUP;
+
+            attack.phase = CloseRangeAttackPhase::WINDUP;
             attack.phase_timer_ms = attack.windup_duration_ms;
             attack.attack_direction = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};
             attack.has_hit_player = false;
-            
+
             // Check if player is in melee range - do stationary attack
             attack.is_stationary_attack = (dist <= attack.melee_range);
-            
+
             // Stop moving and start attack animation
             motion.velocity = {0.f, 0.f};
             if (registry.aiStates.has(entity)) {
                 registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
             }
-            set_boar_attack_anim(entity, attack.attack_direction);
+            set_phased_attack_anim(entity, attack.attack_direction);
         });
 
         auto execute_mama_boar_attack = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
-            if (!registry.boarAttacks.has(entity)) return;
-            BoarAttack& attack = registry.boarAttacks.get(entity);
+            if (!registry.closeRangeAttacks.has(entity)) return;
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
             Motion& motion = registry.motions.get(entity);
-            
+
             attack.phase_timer_ms -= elapsed_ms;
-            
-            if (attack.phase == BoarAttackPhase::WINDUP) {
+
+            if (attack.phase == CloseRangeAttackPhase::WINDUP) {
                 motion.velocity = {0.f, 0.f};
                 if (registry.aiStates.has(entity)) {
                     registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
                 }
-                
+
                 if (registry.spriteSheets.has(entity)) {
                     SpriteSheet& ss = registry.spriteSheets.get(entity);
                     if (ss.col >= 2) {
@@ -930,15 +1081,15 @@ namespace {
                         ss.elapsed_time_ms = 0.f;
                     }
                 }
-                
+
                 if (attack.phase_timer_ms <= 0.f) {
-                    attack.phase = BoarAttackPhase::STRIKE;
+                    attack.phase = CloseRangeAttackPhase::STRIKE;
                     attack.phase_timer_ms = attack.strike_duration_ms;
                     attack.strike_start_timer_ms = attack.strike_duration_ms;
-                    set_boar_strike_anim(entity, attack.attack_direction);
+                    set_phased_strike_anim(entity, attack.attack_direction);
                 }
             }
-            else if (attack.phase == BoarAttackPhase::STRIKE) {
+            else if (attack.phase == CloseRangeAttackPhase::STRIKE) {
                 bool should_hold_position = attack.is_stationary_attack;
                 if (!should_hold_position && !registry.players.entities.empty()) {
                     Entity player = registry.players.entities[0];
@@ -953,7 +1104,7 @@ namespace {
                     float t = 1.0f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
                     float ease_factor = 1.0f - (1.0f - t) * (1.0f - t);
                     float speed_factor = 1.0f - (ease_factor * 0.7f);
-                    
+
                     vec2 charge_vel = attack.attack_direction * (attack.charge_speed * speed_factor);
                     motion.velocity = charge_vel;
                     if (registry.aiStates.has(entity)) {
@@ -965,9 +1116,9 @@ namespace {
                         registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
                     }
                 }
-                
+
                 if (attack.phase_timer_ms <= 0.f) {
-                    attack.phase = BoarAttackPhase::RECOVERY;
+                    attack.phase = CloseRangeAttackPhase::RECOVERY;
                     attack.phase_timer_ms = attack.recovery_duration_ms;
                     motion.velocity = {0.f, 0.f};
                     if (registry.aiStates.has(entity)) {
@@ -975,16 +1126,16 @@ namespace {
                     }
                 }
             }
-            else if (attack.phase == BoarAttackPhase::RECOVERY) {
+            else if (attack.phase == CloseRangeAttackPhase::RECOVERY) {
                 motion.velocity = {0.f, 0.f};
                 if (registry.aiStates.has(entity)) {
                     registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
                 }
-                set_boar_idle_anim(entity);
-                
+                set_enemy_idle_anim(entity);
+
                 if (attack.phase_timer_ms <= 0.f) {
-                    attack.phase = BoarAttackPhase::NONE;
-                    
+                    attack.phase = CloseRangeAttackPhase::NONE;
+
                     float cooldown_mult = 1.0f;
                     if (attack.is_stationary_attack && !registry.players.entities.empty()) {
                         Entity player = registry.players.entities[0];
@@ -1001,29 +1152,29 @@ namespace {
             }
         });
 
-        // Mama boar attack decision tree nodes
+        // Mama boar close-range attack decision tree nodes
         auto mama_attack_sequence = std::make_shared<DT::Sequence>();
         mama_attack_sequence->add_node(execute_mama_boar_attack);
 
         auto can_mama_attack_decision = std::make_shared<DT::Decision>([](Entity entity) {
-            if (registry.boarAttacks.has(entity)) {
-                BoarAttack& attack = registry.boarAttacks.get(entity);
+            if (registry.closeRangeAttacks.has(entity)) {
+                CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
                 if (attack.current_cooldown_ms > 0.f) return false;
             }
-            
+
             Motion& motion = registry.motions.get(entity);
             Entity player = registry.players.entities[0];
             Motion& player_motion = registry.motions.get(player);
-            
+
             float dist = glm::length(player_motion.position - motion.position);
             float attack_range = 40.f;  // Slightly larger attack range for mama boar
-            
+
             return dist <= attack_range && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
         }, start_mama_boar_attack, nullptr);
 
         auto mama_attack_or_chase = std::make_shared<DT::Decision>([](Entity entity) {
-            if (!registry.boarAttacks.has(entity)) return false;
-            return registry.boarAttacks.get(entity).phase != BoarAttackPhase::NONE;
+            if (!registry.closeRangeAttacks.has(entity)) return false;
+            return registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE;
         }, mama_attack_sequence, can_mama_attack_decision);
 
         // Decisions
@@ -1044,7 +1195,7 @@ namespace {
         pathfinding_sequence->add_node(pathfinding_logic);
         pathfinding_sequence->add_node(set_run_anim);
 
-        auto boar_nearby_decision = std::make_shared<DT::Decision>([](Entity entity) {
+        auto wounded_ally_nearby_decision = std::make_shared<DT::Decision>([](Entity entity) {
             Motion& motion = registry.motions.get(entity);
 			Healer& mama_boar = registry.healers.get(entity);
             for (Entity other : registry.enemies.entities) {
@@ -1089,9 +1240,9 @@ namespace {
             pathfinding_sequence);
 
         auto chase_logic_gate = std::make_shared<DT::Decision>([](Entity entity) {
-            // First check if currently doing boar attack
-            if (registry.boarAttacks.has(entity) && 
-                registry.boarAttacks.get(entity).phase != BoarAttackPhase::NONE) {
+            // First check if currently doing a close-range attack
+            if (registry.closeRangeAttacks.has(entity) &&
+                registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE) {
                 return true;  // Will go to mama_attack_or_chase which handles attack execution
             }
             // Then check special ability
@@ -1099,24 +1250,24 @@ namespace {
             return ability.current_phase != AbilityPhase::READY;
             },
             std::make_shared<DT::Decision>([](Entity entity) {
-                // If in boar attack, execute it
-                if (registry.boarAttacks.has(entity) && 
-                    registry.boarAttacks.get(entity).phase != BoarAttackPhase::NONE) {
+                // If already in a close-range attack, execute it
+                if (registry.closeRangeAttacks.has(entity) &&
+                    registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE) {
                     return true;
                 }
                 return false;
             }, mama_attack_sequence, special_ability_sequence),
             std::make_shared<DT::Decision>([](Entity entity) {
-                // Check if can do boar attack first (closer range)
-                if (registry.boarAttacks.has(entity)) {
-                    BoarAttack& attack = registry.boarAttacks.get(entity);
+                // Check if a close-range attack is available first
+                if (registry.closeRangeAttacks.has(entity)) {
+                    CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
                     if (attack.current_cooldown_ms > 0.f) return false;
                 }
-                
+
                 Motion& motion = registry.motions.get(entity);
                 Entity player = registry.players.entities[0];
                 Motion& player_motion = registry.motions.get(player);
-                
+
                 float dist = glm::length(player_motion.position - motion.position);
                 return dist <= 40.f && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
             }, start_mama_boar_attack, can_perform_special_decision));
@@ -1135,14 +1286,14 @@ namespace {
             Motion& player_motion = registry.motions.get(player);
             bool in_aggro_range = in_range(motion, player_motion, enemy.detection_radius);
             return in_aggro_range && tilemap_system.has_line_of_sight(motion.position, player_motion.position);
-            }, chase_sequence, boar_nearby_decision);
+            }, chase_sequence, wounded_ally_nearby_decision);
 
         std::shared_ptr<DT::Node> root = std::make_shared<DT::Decision>([](Entity entity) {
-            return registry.motions.has(entity) && 
-                registry.enemies.has(entity) && 
-                registry.aiStates.has(entity) && 
-                registry.healers.has(entity) && 
-                registry.specialAbilities.has(entity) && 
+            return registry.motions.has(entity) &&
+                registry.enemies.has(entity) &&
+                registry.aiStates.has(entity) &&
+                registry.healers.has(entity) &&
+                registry.specialAbilities.has(entity) &&
                 !registry.players.entities.empty();
             }, detected_decision, nullptr);
 
@@ -1162,7 +1313,7 @@ namespace {
                 vec2 dir = { std::cos(angle), std::sin(angle) };
                 motion.velocity = dir * enemy.move_speed;
                 ai.hare_timer_ms = 2000.f;
-                
+
                 set_hare_run(entity, motion.velocity);
             } else if (ai.hare_timer_ms < 1500.f) {
                 motion.velocity = {0.f, 0.f};
@@ -1172,7 +1323,7 @@ namespace {
             }
         });
 
-        auto root = std::make_shared<DT::Decision>([](Entity entity) { 
+        auto root = std::make_shared<DT::Decision>([](Entity entity) {
             return registry.motions.has(entity) && registry.aiStates.has(entity);
         }, hare_dash, nullptr);
 
@@ -1182,14 +1333,29 @@ namespace {
 
 AISystem::AISystem() {
 
-    std::shared_ptr<DT::Node> boar_dt_root = initialize_boar_dt();
+    std::shared_ptr<DT::Node> close_range_dt_root = initialize_close_range_dt();
     std::shared_ptr<DT::Node> mama_boar_dt_root = initialize_mama_boar_dt();
 
-	decision_trees[(int)EnemyType::BOAR] = boar_dt_root;
-    decision_trees[(int)EnemyType::FOX] = boar_dt_root;
+	decision_trees[(int)EnemyType::BOAR] = close_range_dt_root;
+    decision_trees[(int)EnemyType::FOX] = close_range_dt_root;
 
     decision_trees[(int)EnemyType::HARE] = initialize_hare_dt();
 	decision_trees[(int)EnemyType::MAMA_BOAR] = mama_boar_dt_root;
+    decision_trees[(int)EnemyType::DEMON1] = close_range_dt_root;
+    decision_trees[(int)EnemyType::DEMON2] = close_range_dt_root;
+    decision_trees[(int)EnemyType::DEMON3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::GHOST1] = close_range_dt_root;
+    decision_trees[(int)EnemyType::GHOST2] = close_range_dt_root;
+    decision_trees[(int)EnemyType::GHOST3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::GOLEM1] = close_range_dt_root;
+    decision_trees[(int)EnemyType::GOLEM2] = close_range_dt_root;
+    decision_trees[(int)EnemyType::GOLEM3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::BEHOLDER1] = close_range_dt_root;
+    decision_trees[(int)EnemyType::BEHOLDER2] = close_range_dt_root;
+    decision_trees[(int)EnemyType::BEHOLDER3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::SLIME1] = close_range_dt_root;
+    decision_trees[(int)EnemyType::SLIME2] = close_range_dt_root;
+    decision_trees[(int)EnemyType::SLIME3] = close_range_dt_root;
 }
 
 void AISystem::step(float elapsed_ms) {
@@ -1229,9 +1395,9 @@ void AISystem::step(float elapsed_ms) {
 			ability.current_cooldown_timer -= elapsed_ms;
         }
 
-        // Update boar attack cooldown
-        if (registry.boarAttacks.has(entity)) {
-            BoarAttack& attack = registry.boarAttacks.get(entity);
+        // Update close-range attack cooldown
+        if (registry.closeRangeAttacks.has(entity)) {
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
             if (attack.current_cooldown_ms > 0.f) {
                 attack.current_cooldown_ms -= elapsed_ms;
             }
@@ -1241,7 +1407,7 @@ void AISystem::step(float elapsed_ms) {
 		if (it != decision_trees.end()) {
             it->second->process(entity, elapsed_ms);
         }
-        
+
         if (registry.aiStates.has(entity)) {
             AIState& ai = registry.aiStates.get(entity);
             if (ai.path_recalc_timer_ms > 0.f) {
@@ -1253,10 +1419,10 @@ void AISystem::step(float elapsed_ms) {
         if (registry.aiStates.has(entity) && registry.motions.has(entity)) {
             AIState& ai = registry.aiStates.get(entity);
             Motion& motion = registry.motions.get(entity);
-            
+
             vec2 velocity_diff = ai.target_velocity - motion.velocity;
             float diff_len = glm::length(velocity_diff);
-            
+
             if (diff_len > 0.01f) {
                 float max_delta = enemy.acceleration * (elapsed_ms / 1000.f);
                 if (diff_len <= max_delta) {
@@ -1300,23 +1466,23 @@ void AISystem::step(float elapsed_ms) {
                 createDebugRect(world_pos, tile_size, { 0.f, 0.f, 1.f });
             }
         }
-        
-        // Debug visualization for boar attack hitboxes
-        for (Entity entity : registry.boarAttacks.entities) {
-            BoarAttack& attack = registry.boarAttacks.get(entity);
-            if (attack.phase == BoarAttackPhase::STRIKE && registry.motions.has(entity)) {
+
+        // Debug visualization for close-range attack hitboxes
+        for (Entity entity : registry.closeRangeAttacks.entities) {
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
+            if (attack.phase == CloseRangeAttackPhase::STRIKE && registry.motions.has(entity)) {
                 Motion& motion = registry.motions.get(entity);
-                
+
                 // Calculate hitbox position and size
-                vec2 hitbox_center = motion.position + attack.attack_direction * (attack.attack_hitbox_depth * 0.5f + 8.f);
+                vec2 hitbox_center = motion.position + attack.attack_direction * (attack.attack_hitbox_depth * 0.5f + 3.f);
                 vec2 hitbox_size = {attack.attack_hitbox_width, attack.attack_hitbox_depth};
-                
+
                 // Rotate hitbox size based on attack direction
                 if (std::abs(attack.attack_direction.x) > std::abs(attack.attack_direction.y)) {
                     // Horizontal attack - width is perpendicular (vertical), depth is horizontal
                     hitbox_size = {attack.attack_hitbox_depth, attack.attack_hitbox_width};
                 }
-                
+
                 createDebugRect(hitbox_center, hitbox_size, { 1.f, 0.5f, 0.f }); // Orange for attack hitbox
             }
         }

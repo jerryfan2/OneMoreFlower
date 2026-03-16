@@ -7,6 +7,27 @@
 namespace {
 constexpr float ENEMY_RESPAWN_DELAY_MS = 5000.f;
 
+vec2 enemy_spawn_size(EnemyType type) {
+  switch (type) {
+  case EnemyType::MAMA_BOAR:
+    return MAMA_BOAR_SIZE;
+  case EnemyType::DEMON1:
+  case EnemyType::DEMON2:
+  case EnemyType::DEMON3:
+    return {85.f, 85.f};
+  case EnemyType::GOLEM1:
+  case EnemyType::GOLEM2:
+  case EnemyType::GOLEM3:
+    return {100.f, 100.f};
+  case EnemyType::BEHOLDER1:
+  case EnemyType::BEHOLDER2:
+  case EnemyType::BEHOLDER3:
+    return {36.f, 36.f};
+  default:
+    return ENEMY_SIZE;
+  }
+}
+
 vec2 spawn_in_zone(const SpawnZone& zone, vec2 entity_size,
                    std::default_random_engine& rng,
                    std::uniform_real_distribution<float>& dist) {
@@ -84,7 +105,7 @@ void SpawnerSystem::spawn_region_enemy(const std::string& source_name,
 
   Enemy enemy_data = get_mob_default_stats(enemy_cfg.type);
   enemy_data.tag = map_display_name;
-  vec2 size = (enemy_cfg.type == EnemyType::MAMA_BOAR) ? MAMA_BOAR_SIZE : ENEMY_SIZE;
+  vec2 size = enemy_spawn_size(enemy_cfg.type);
 
   if (const SpawnZone* zone = find_spawn_zone_by_name(source_name)) {
     for (int i = 0; i < spawn_count; ++i) {
@@ -123,9 +144,10 @@ void SpawnerSystem::initialize_for_map(const std::vector<EnemySpawnConfig>& spaw
     if (is_tutorial) {
       Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
       enemy_data.tag = map_display_name;
+      vec2 size = enemy_spawn_size(spawn_cfg.type);
       const int spawn_count = random_spawn_count(spawn_cfg.min_count, spawn_cfg.max_count);
       for (int i = 0; i < spawn_count; ++i) {
-        createEnemy(map_center, ENEMY_SIZE, ENEMY_COLOR, enemy_data);
+        createEnemy(map_center, size, ENEMY_COLOR, enemy_data);
       }
       continue;
     }
@@ -165,7 +187,7 @@ void SpawnerSystem::initialize_for_map(const std::vector<EnemySpawnConfig>& spaw
 
     Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
     enemy_data.tag = map_display_name;
-    vec2 size = (spawn_cfg.type == EnemyType::MAMA_BOAR) ? MAMA_BOAR_SIZE : ENEMY_SIZE;
+    vec2 size = enemy_spawn_size(spawn_cfg.type);
     const int spawn_count = random_spawn_count(spawn_cfg.min_count, spawn_cfg.max_count);
     for (int i = 0; i < spawn_count; ++i) {
       vec2 fallback_pos = {140.f + spawn_counter * 30.f, 140.f};

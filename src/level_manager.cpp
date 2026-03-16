@@ -27,8 +27,9 @@ void LevelManager::init() {
     forest_map_1.display_name = "Forest 1";
     forest_map_1.map_path = maps_path("forest_map_1.tmj");
     forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 2, "spawn_zone_1"});
-    forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 4, "spawn_zone_2"});
-    forest_map_1.enemy_spawns.push_back({EnemyType::HARE, 2, 2, "spawn_zone_2"});
+    // forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 4, "spawn_zone_2"});
+    // forest_map_1.enemy_spawns.push_back({EnemyType::HARE, 2, 2, "spawn_zone_2"});
+    forest_map_1.enemy_spawns.push_back({EnemyType::GOLEM3, 1, 1, "spawn_zone_1"});
     forest.levels.push_back(forest_map_1);
 
     BiomeLevelConfig forest_map_2;
@@ -183,6 +184,26 @@ bool LevelManager::set_current_biome_level(const std::string& biome_level_id) {
         if (biome.levels[i].id == biome_level_id) {
             active_level_index = i;
             return true;
+        }
+    }
+
+    return false;
+}
+
+bool LevelManager::set_current_map_id(const std::string& map_id) {
+    for (int biome_i = 0; biome_i < (int)biomes.size(); ++biome_i) {
+        if (biomes[biome_i].id == map_id) {
+            active_biome_index = biome_i;
+            active_level_index = -1;
+            return true;
+        }
+
+        for (int level_i = 0; level_i < (int)biomes[biome_i].levels.size(); ++level_i) {
+            if (biomes[biome_i].levels[level_i].id == map_id) {
+                active_biome_index = biome_i;
+                active_level_index = level_i;
+                return true;
+            }
         }
     }
 

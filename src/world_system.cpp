@@ -361,6 +361,18 @@ void WorldSystem::save_player_progression() {
   has_saved_progression = true;
 }
 
+void WorldSystem::save_resume_state_from_current_run() {
+  if ((game_state != GameState::PLAYING && game_state != GameState::PAUSED) ||
+      !registry.players.has(player_entity) || !registry.motions.has(player_entity)) {
+    return;
+  }
+
+  saved_resume_map_id = level_manager.current_map_id();
+  saved_resume_position = registry.motions.get(player_entity).position;
+  has_saved_resume_state = true;
+  should_resume_saved_run = true;
+}
+
 std::string WorldSystem::current_save_path() const {
   return std::string(PROJECT_SOURCE_DIR) + "savegame.json";
 }
@@ -410,6 +422,17 @@ void WorldSystem::load_game_progress() {
 
   last_crossroad_spawn_entrance_name =
       root.value("last_crossroad_spawn_entrance", std::string());
+
+  if (root.contains("resume") && root["resume"].is_object()) {
+    const json& resume = root["resume"];
+    saved_resume_map_id = resume.value("map_id", std::string());
+    saved_resume_position = {
+        resume.value("x", 0.f),
+        resume.value("y", 0.f),
+    };
+    has_saved_resume_state = !saved_resume_map_id.empty();
+    should_resume_saved_run = has_saved_resume_state;
+  }
 
   if (root.contains("challenges") && root["challenges"].is_array()) {
     for (const auto& challenge_entry : root["challenges"]) {
@@ -480,6 +503,13 @@ void WorldSystem::persist_game_progress() const {
        challenge_system.board_roll_cooldown_remaining_ms()},
   };
   root["last_crossroad_spawn_entrance"] = last_crossroad_spawn_entrance_name;
+  if (has_saved_resume_state) {
+    root["resume"] = {
+        {"map_id", saved_resume_map_id},
+        {"x", saved_resume_position.x},
+        {"y", saved_resume_position.y},
+    };
+  }
 
   std::ofstream out(current_save_path());
   if (!out.is_open()) {
@@ -1214,6 +1244,7 @@ int WorldSystem::level_button_index_at(vec2 point) const {
 }
 
 void WorldSystem::start_game() {
+  const GameState previous_state = game_state;
   clear_world_entities();
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
@@ -1243,6 +1274,14 @@ void WorldSystem::start_game() {
   challenge_log_scroll = 0.f;
   challenge_ui_buttons.clear();
 
+  vec2 resume_spawn_pos = {0.f, 0.f};
+  if (previous_state == GameState::START_SCREEN && should_resume_saved_run &&
+      has_saved_resume_state && level_manager.set_current_map_id(saved_resume_map_id)) {
+    resume_spawn_pos = saved_resume_position;
+    next_player_spawn_name.clear();
+    should_resume_saved_run = false;
+  }
+
   const BiomeConfig& cfg = level_manager.current_biome();
   current_level_number = cfg.level_number;
 
@@ -1250,6 +1289,9 @@ void WorldSystem::start_game() {
 
   vec2 spawn_pos = {0.f, 0.f};
   const TileMap& active_map = tilemap_system.get_map();
+  if (resume_spawn_pos.x != 0.f || resume_spawn_pos.y != 0.f) {
+    spawn_pos = resume_spawn_pos;
+  }
   if (!next_player_spawn_name.empty()) {
     spawn_pos = tilemap_system.get_spawn_position(next_player_spawn_name);
     next_player_spawn_name.clear();
@@ -1537,6 +1579,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         challenge_log_scroll = 0.f;
         update_hud_text();
       } else {
+        save_player_progression();
+        save_resume_state_from_current_run();
+        persist_game_progress();
         close_window();
       }
     } else if (game_state == GameState::CONTROLS) {

@@ -58,6 +58,7 @@ public:
     const std::vector<EnemySpawnConfig>& current_enemy_spawns() const;
     bool has_biome_level(const std::string& biome_level_id) const;
     bool set_current_biome_level(const std::string& biome_level_id);
+    bool set_current_map_id(const std::string& map_id);
 
 private:
     std::vector<BiomeConfig> biomes;

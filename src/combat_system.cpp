@@ -12,6 +12,20 @@
 #include <vector>
 
 namespace {
+bool uses_phased_melee_attack(EnemyType etype) {
+    return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR ||
+           etype == EnemyType::DEMON1 || etype == EnemyType::DEMON2 ||
+           etype == EnemyType::DEMON3 ||
+           etype == EnemyType::GHOST1 || etype == EnemyType::GHOST2 ||
+           etype == EnemyType::GHOST3 ||
+           etype == EnemyType::GOLEM1 || etype == EnemyType::GOLEM2 ||
+           etype == EnemyType::GOLEM3 ||
+           etype == EnemyType::BEHOLDER1 || etype == EnemyType::BEHOLDER2 ||
+           etype == EnemyType::BEHOLDER3 ||
+           etype == EnemyType::SLIME1 || etype == EnemyType::SLIME2 ||
+           etype == EnemyType::SLIME3;
+}
+
 void apply_enemy_animation(Entity entity, EnemyAnimationState state, int row) {
     if (!registry.enemies.has(entity) || !registry.spriteSheets.has(entity) ||
         !registry.renderRequests.has(entity)) {
@@ -228,10 +242,10 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
                                 damage, {1.f, 0.95f, 0.8f});
 
         // Interrupt boar attack and reset cooldown when hit
-        if ((edata.etype == EnemyType::BOAR || edata.etype == EnemyType::MAMA_BOAR) && registry.boarAttacks.has(enemy)) {
-            BoarAttack& attack = registry.boarAttacks.get(enemy);
-            if (attack.phase != BoarAttackPhase::NONE) {
-                attack.phase = BoarAttackPhase::NONE;
+        if (uses_phased_melee_attack(edata.etype) && registry.closeRangeAttacks.has(enemy)) {
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy);
+            if (attack.phase != CloseRangeAttackPhase::NONE) {
+                attack.phase = CloseRangeAttackPhase::NONE;
                 attack.current_cooldown_ms = attack.cooldown_ms * 0.5f; // Half cooldown after being interrupted
             }
         }
@@ -270,7 +284,14 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
 
         registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
 
-        float knockback_mult = (edata.etype == EnemyType::MAMA_BOAR) ? 0.25f : 1.0f;
+        float knockback_mult = 1.0f;
+        if (edata.etype == EnemyType::MAMA_BOAR) {
+            knockback_mult = 0.25f;
+        } else if (edata.etype == EnemyType::GOLEM1 ||
+                   edata.etype == EnemyType::GOLEM2 ||
+                   edata.etype == EnemyType::GOLEM3) {
+            knockback_mult = 0.4f;
+        }
 
         if (edata.current_hp <= 0) {
             if (world_system) {
@@ -354,21 +375,21 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
         vec2 to_player = pm.position - em.position;
         float dist = glm::length(to_player);
 
-        if ((edata.etype == EnemyType::BOAR || edata.etype == EnemyType::MAMA_BOAR) && registry.boarAttacks.has(enemy)) {
-            BoarAttack& attack = registry.boarAttacks.get(enemy);
+        if (uses_phased_melee_attack(edata.etype) && registry.closeRangeAttacks.has(enemy)) {
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy);
             
-            if (attack.phase == BoarAttackPhase::STRIKE && !attack.has_hit_player) {
-                vec2 hitbox_center = em.position + attack.attack_direction * (attack.attack_hitbox_depth * 0.5f + 8.f);
-                
+            if (attack.phase == CloseRangeAttackPhase::STRIKE && !attack.has_hit_player) {
+                vec2 hitbox_center = em.position + attack.attack_direction * (attack.attack_hitbox_depth * 0.5f + 3.f);
+
                 vec2 perp_dir = vec2{-attack.attack_direction.y, attack.attack_direction.x};
-                
+
                 vec2 player_rel = pm.position - hitbox_center;
                 float forward_dist = glm::dot(player_rel, attack.attack_direction);
                 float side_dist = std::abs(glm::dot(player_rel, perp_dir));
-                
-                bool in_attack_range = (std::abs(forward_dist) <= attack.attack_hitbox_depth * 0.5f + 4.f) &&
-                                       (side_dist <= attack.attack_hitbox_width * 0.5f + 4.f);
-                
+
+                bool in_attack_range = (std::abs(forward_dist) <= attack.attack_hitbox_depth * 0.5f + 6.f) &&
+                                       (side_dist <= attack.attack_hitbox_width * 0.5f + 6.f);
+
                 if (in_attack_range) {
                     attack.has_hit_player = true;
                     edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
@@ -436,7 +457,10 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     }
                 }
             }
-            continue; 
+
+            if (attack.phase != CloseRangeAttackPhase::NONE) {
+                continue;
+            }
         }
 
         if (edata.etype == EnemyType::MAMA_BOAR && registry.specialAbilities.has(enemy) && registry.chargeAbilities.has(enemy)) {
@@ -520,10 +544,8 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
             edata.attack_animation_timer_ms =
                 std::max(0.f, edata.attack_animation_timer_ms - elapsed_ms);
 
-            const float attack_elapsed =
-                edata.attack_duration_ms - edata.attack_animation_timer_ms;
             if (!edata.attack_damage_applied &&
-                attack_elapsed >= edata.attack_windup_ms) {
+                edata.attack_animation_timer_ms <= 0.f) {
                 edata.attack_damage_applied = true;
                 if (dist <= edata.attack_range) {
                     apply_enemy_contact_damage(player_entity, pm, edata, em,

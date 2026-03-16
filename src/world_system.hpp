@@ -105,6 +105,7 @@ private:
   void reset_player_progression();
   void apply_saved_progress_to_player();
   void save_player_progression();
+  void save_resume_state_from_current_run();
   void load_game_progress();
   void persist_game_progress() const;
   bool is_point_in_start_button(vec2 point) const;
@@ -177,6 +178,10 @@ private:
   float upgrade_feedback_ms = 0.f;
   Player saved_progression;
   bool has_saved_progression = false;
+  bool has_saved_resume_state = false;
+  bool should_resume_saved_run = false;
+  std::string saved_resume_map_id;
+  vec2 saved_resume_position = {0.f, 0.f};
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
   std::string last_crossroad_spawn_entrance_name;
 
