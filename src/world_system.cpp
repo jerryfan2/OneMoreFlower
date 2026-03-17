@@ -1426,7 +1426,8 @@ void WorldSystem::update_player_movement() {
 
   vec2 dir_vec = {x_dir, y_dir};
 
-  motion.linear_damping = PLAYER_LINEAR_DAMPING;
+  bool is_on_ice = tilemap_system.is_on_layer(motion.position, "ice");
+  motion.linear_damping = is_on_ice ? ICE_LINEAR_DAMPING : PLAYER_LINEAR_DAMPING;
 
   if (glm::length(dir_vec) > 0.f) {
     dir_vec = glm::normalize(dir_vec);
@@ -1452,7 +1453,14 @@ void WorldSystem::update_player_movement() {
     }
 
     float speed_mult = progression_system.get_speed_multiplier(player_entity);
-    motion.velocity = dir_vec * (PLAYER_SPEED * speed_mult);
+    float target_speed = PLAYER_SPEED * speed_mult;
+    
+    if (is_on_ice) {
+      vec2 target_velocity = dir_vec * target_speed;
+      motion.velocity = motion.velocity * (1.f - ICE_ACCEL_FACTOR) + target_velocity * ICE_ACCEL_FACTOR;
+    } else {
+      motion.velocity = dir_vec * target_speed;
+    }
   } else {
     motion.is_receiving_input = false;
 

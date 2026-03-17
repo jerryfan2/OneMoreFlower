@@ -435,6 +435,21 @@ bool TileMapSystem::is_exit_overlap(vec2 center, vec2 half_extents) const {
     return false;
 }
 
+bool TileMapSystem::is_on_layer(vec2 world_pos, const std::string& layer_name) const {
+    ivec2 tile_pos = world_to_tile(world_pos.x, world_pos.y);
+    if (!in_bounds(tile_pos.x, tile_pos.y)) return false;
+
+    for (const auto& layer : current_map.layers) {
+        if (layer.name == layer_name) {
+            int idx = tile_pos.y * current_map.width + tile_pos.x;
+            if (idx >= 0 && idx < (int)layer.data.size()) {
+                return layer.data[idx] != 0;
+            }
+        }
+    }
+    return false;
+}
+
 const CollisionShape* TileMapSystem::get_overlapping_entrance(vec2 center, vec2 half_extents) const {
     for (const auto& entrance_shape : current_map.entrances) {
         if (overlaps_shape(center, half_extents, entrance_shape)) {
