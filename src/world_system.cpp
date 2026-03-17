@@ -119,20 +119,19 @@ vec2 get_safe_spawn_from_shape(const TileMap& map, const CollisionShape& shape) 
       (map.height * map.tile_height) * 0.5f
   };
 
-  vec2 dir = map_center - spawn;
-  if (glm::length(dir) < 0.001f) {
-    dir = {0.f, 1.f};
-  } else {
-    dir = glm::normalize(dir);
-  }
+  const vec2 player_half = PLAYER_SIZE * 0.5f;
+  const float spawn_padding = 4.f;
 
-  const float trigger_radius = std::max(shape.width, shape.height) * 0.5f;
-  const float spawn_padding = std::max(PLAYER_SIZE.x, PLAYER_SIZE.y) * 0.75f;
-  spawn += dir * (trigger_radius + spawn_padding);
+  if (shape.width >= shape.height) {
+    const float dir_y = (spawn.y <= map_center.y) ? 1.f : -1.f;
+    spawn.y += dir_y * (shape.height * 0.5f + player_half.y + spawn_padding);
+  } else {
+    const float dir_x = (spawn.x <= map_center.x) ? 1.f : -1.f;
+    spawn.x += dir_x * (shape.width * 0.5f + player_half.x + spawn_padding);
+  }
 
   const float map_w = (float)(map.width * map.tile_width);
   const float map_h = (float)(map.height * map.tile_height);
-  const vec2 player_half = PLAYER_SIZE * 0.5f;
   spawn.x = std::clamp(spawn.x, player_half.x, map_w - player_half.x);
   spawn.y = std::clamp(spawn.y, player_half.y, map_h - player_half.y);
   return spawn;
@@ -145,13 +144,6 @@ vec2 get_entrance_spawn_by_name(const TileMap& map, const std::string& entrance_
     }
   }
   return {0.f, 0.f};
-}
-
-vec2 get_first_exit_spawn(const TileMap& map) {
-  if (map.exits.empty()) {
-    return {0.f, 0.f};
-  }
-  return get_safe_spawn_from_shape(map, map.exits.front());
 }
 
 bool is_crossroad_map_id(const std::string& map_id) {
@@ -1299,14 +1291,7 @@ void WorldSystem::start_game() {
   if (spawn_pos.x == 0 && spawn_pos.y == 0 &&
       cfg.is_crossroad && !last_crossroad_spawn_entrance_name.empty()) {
     spawn_pos = get_entrance_spawn_by_name(active_map, last_crossroad_spawn_entrance_name);
-  } else if (spawn_pos.x == 0 && spawn_pos.y == 0 &&
-             !cfg.is_tutorial && !cfg.is_crossroad && cfg.completed &&
-             !cfg.uses_biome_levels()) {
-    spawn_pos = tilemap_system.get_spawn_position(cfg.revisit_spawn_name);
-    if (spawn_pos.x == 0 && spawn_pos.y == 0) {
-      spawn_pos = get_first_exit_spawn(active_map);
-    }
-  }
+  } 
   if (spawn_pos.x == 0 && spawn_pos.y == 0) {
     spawn_pos = tilemap_system.get_spawn_position("player");
   }
@@ -1361,32 +1346,6 @@ void WorldSystem::load_current_map() {
   renderer->loadLootTextures();
   renderer->loadPlayerShadowTexture();
   renderer->loadSwordTextures();
-
-  TileMap& map = tilemap_system.mutable_map();
-  const BiomeConfig& cfg = level_manager.current_biome();
-  if (cfg.is_crossroad) {
-    auto is_open_fence = [&](const std::string& fence_name) {
-      for (int i = 1; i < level_manager.total_biomes(); ++i) {
-        const BiomeConfig& area = level_manager.all_biomes()[i];
-        if (area.crossroad_fence_name == fence_name) {
-          return level_manager.is_biome_unlocked(i);
-        }
-      }
-      return false;
-    };
-
-    for (auto& layer : map.layers) {
-      if (layer.name.find("_fence") != std::string::npos) {
-        layer.visible = !is_open_fence(layer.name);
-      }
-    }
-
-    for (const auto& fence : map.fences) {
-      if (!is_open_fence(fence.name)) {
-        map.collisions.push_back(fence);
-      }
-    }
-  }
 
   const auto &spawn_zones = tilemap_system.get_map().spawn_zones;
   for (const auto &zone : spawn_zones) {

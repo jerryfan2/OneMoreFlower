@@ -19,7 +19,6 @@ void LevelManager::init() {
     forest.level_number = 1;
     forest.display_name = "Forest";
     forest.crossroad_entrance_name = "area_2_entrance";
-    forest.crossroad_fence_name = "area_2_fence";
     forest.completed = false;
 
     BiomeLevelConfig forest_map_1;
@@ -59,7 +58,6 @@ void LevelManager::init() {
     winter.level_number = 2;
     winter.display_name = "Winter";
     winter.crossroad_entrance_name = "area_1_entrance";
-    winter.crossroad_fence_name = "area_1_fence";
     winter.completed = false;
 
     BiomeLevelConfig winter_map_1;

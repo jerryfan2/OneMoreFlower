@@ -209,11 +209,6 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                                 continue;
                             }
 
-                            if (has_suffix(shape.name, "_fence")) {
-                                current_map.fences.push_back(shape);
-                                continue;
-                            }
-                            
                             current_map.collisions.push_back(shape);
                         }
                     }

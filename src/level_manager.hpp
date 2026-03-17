@@ -29,8 +29,6 @@ struct BiomeConfig {
     bool is_tutorial = false;
     bool is_crossroad = false;
     std::string crossroad_entrance_name;
-    std::string crossroad_fence_name;
-    std::string revisit_spawn_name = "portal";
     bool completed = false;
 
     bool uses_biome_levels() const { return !levels.empty(); }
