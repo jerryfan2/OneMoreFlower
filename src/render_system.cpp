@@ -1123,6 +1123,8 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
 
 void RenderSystem::renderText(const std::string &text, float x, float y,
                               float scale, vec3 color) {
+  if (text.empty()) return;
+
   glUseProgram(text_shader);
   glUniform3f(glGetUniformLocation(text_shader, "textColor"), color.x, color.y,
               color.z);
@@ -1133,34 +1135,41 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
                      GL_FALSE, (float *)&projection);
 
   glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D, font_atlas_texture);
   glBindVertexArray(text_VAO);
 
-  for (auto c = text.begin(); c != text.end(); c++) {
-    auto it = Characters.find(*c);
-    if (it == Characters.end())
-      continue;
-    Character ch = it->second;
+  std::vector<float> verts;
+  verts.reserve(text.size() * 24);
 
-    float xpos = x + ch.bearing.x * scale;
+  float cursor = x;
+  for (char c : text) {
+    auto it = Characters.find(c);
+    if (it == Characters.end()) continue;
+    const Character &ch = it->second;
+
+    float xpos = cursor + ch.bearing.x * scale;
     float ypos = y - (ch.size.y - ch.bearing.y) * scale;
-
     float w = ch.size.x * scale;
     float h = ch.size.y * scale;
 
-    float vertices[6][4] = {
-        {xpos, ypos + h, 0.0f, 1.0f},    {xpos, ypos, 0.0f, 0.0f},
-        {xpos + w, ypos, 1.0f, 0.0f},
+    float v[] = {
+        xpos,     ypos + h, ch.uv_x0, ch.uv_y1,
+        xpos,     ypos,     ch.uv_x0, ch.uv_y0,
+        xpos + w, ypos,     ch.uv_x1, ch.uv_y0,
+        xpos,     ypos + h, ch.uv_x0, ch.uv_y1,
+        xpos + w, ypos,     ch.uv_x1, ch.uv_y0,
+        xpos + w, ypos + h, ch.uv_x1, ch.uv_y1,
+    };
+    verts.insert(verts.end(), v, v + 24);
 
-        {xpos, ypos + h, 0.0f, 1.0f},    {xpos + w, ypos, 1.0f, 0.0f},
-        {xpos + w, ypos + h, 1.0f, 1.0f}};
+    cursor += (ch.advance >> 6) * scale;
+  }
 
-    glBindTexture(GL_TEXTURE_2D, ch.texture_id);
+  if (!verts.empty()) {
     glBindBuffer(GL_ARRAY_BUFFER, text_VBO);
-    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
-
-    x += (ch.advance >> 6) * scale;
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(verts.size() * sizeof(float)),
+                 verts.data(), GL_DYNAMIC_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(verts.size() / 4));
   }
 
   glBindVertexArray(global_vao);
@@ -1168,12 +1177,18 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
 }
 
 float RenderSystem::getTextWidth(const std::string &text, float scale) {
+  size_t h = std::hash<std::string>{}(text);
+  h ^= std::hash<float>{}(scale) + 0x9e3779b9 + (h << 6) + (h >> 2);
+  auto cached = text_width_cache.find(h);
+  if (cached != text_width_cache.end()) return cached->second;
+
   float width = 0.f;
   for (char c : text) {
     auto it = Characters.find(c);
     if (it != Characters.end())
       width += (it->second.advance >> 6) * scale;
   }
+  text_width_cache[h] = width;
   return width;
 }
 

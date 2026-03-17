@@ -65,6 +65,26 @@ A screenshot showing level 3 of the game in debug mode. FPS has also been toggle
 of the map, causing the camera to be clamped on the map. The player is being chased by a mama boar and other boars. The green lines show the collision boxes of each entity, the orange lines show the collision
 boundaries for objects in the game, and the blue squares show the A* pathfinding path that is currently being followed.
 
+## Milestone 3
+### Milestone Required Elements
+
+#### Realtime Performance
+We used the in-game FPS counter and source-level analysis of the OpenGL render path to profile performance. We focused on the UI text rendering path in `render_system.cpp` and the HUD rebuild logic in `world_system.cpp`.
+
+The main bottleneck was text rendering. FPS dropped when text-heavy UI panels (challenge board, challenge log, upgrade menu) were open. The cause: every single glyph had its own GL texture, and rendering each character meant a separate `glBindTexture` + `glBufferSubData` + `glDrawArrays`. A 20-character string was 60 GL calls, and with panels open we'd hit 1,200+ GL calls per frame just for text. On top of that, `getTextWidth()` re-walked every character of static strings every frame, and `update_hud_text()` rebuilt the entire HUD draw list every frame even when nothing changed.
+
+Changes made:
+1. Font texture atlas (`render_system_init.cpp`) — packed all 128 ASCII glyphs into a single atlas texture during `initFreeType` so we never switch textures between glyphs.
+2. Batched text rendering (`render_system.cpp`) — `renderText()` now builds all glyph quads for a whole string into one vertex buffer and draws them in a single `glDrawArrays` call instead of one call per character.
+3. `getTextWidth()` caching (`render_system.cpp`) — results are cached in a hash map so repeated calls for the same string skip the per-character loop.
+
+This cut per-frame GL calls for text by ~95% when panels are open (from ~1,200 to ~20-30). FPS no longer drops when opening UI panels.
+
+Known remaining issues (not yet fixed):
+- `update_hud_text()` still fully rebuilds every frame; a dirty flag could skip it when nothing changed.
+- Filled rectangles and UI sprites still issue individual draw calls; they could be batched too, though they're already cheap compared to what text was.
+- The text width cache never evicts entries, so it could grow for very long sessions with lots of unique dynamic strings.
+
 # Proposal
 [Proposal](doc/proposal.pdf)
 
