@@ -53,6 +53,23 @@ void LevelManager::init() {
     forest.levels.push_back(forest_map_boss);
 
     biomes.push_back(forest);
+
+    BiomeConfig winter;
+    winter.id = "winter";
+    winter.level_number = 2;
+    winter.display_name = "Winter";
+    winter.crossroad_entrance_name = "area_1_entrance";
+    winter.crossroad_fence_name = "area_1_fence";
+    winter.completed = false;
+
+    BiomeLevelConfig winter_map_1;
+    winter_map_1.id = "winter_map_1";
+    winter_map_1.display_name = "Winter 1";
+    winter_map_1.map_path = maps_path("wintermap1.tmj");
+    winter_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 4, "spawn_zone"});
+    winter.levels.push_back(winter_map_1);
+
+    biomes.push_back(winter);
 }
 
 const BiomeConfig& LevelManager::current_biome() const {
