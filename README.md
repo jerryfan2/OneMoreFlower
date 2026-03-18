@@ -69,21 +69,40 @@ boundaries for objects in the game, and the blue squares show the A* pathfinding
 ### Milestone Required Elements
 
 #### Realtime Performance
-We used the macOS `sample` profiler to capture CPU call stacks during gameplay, along with the in-game FPS counter to observe frame rate drops. We focused on the UI text rendering path in `render_system.cpp` and the HUD rebuild logic in `world_system.cpp`.
+Tool used: macOS `sample` profiler and the in-game FPS counter.
 
-The main bottleneck was text rendering. FPS dropped when text-heavy UI panels such as the challenge board, challenge log, and upgrade menu were open. This was because every single glyph had its own GL texture, and rendering each character meant a separate `glBindTexture` + `glBufferSubData` + `glDrawArrays`. A 20-character string was 60 GL calls, and with panels open we'd hit 1,200+ GL calls per frame just for text. Additionally, `getTextWidth()` re-walked every character of static strings every frame, and `update_hud_text()` rebuilt the entire HUD draw list every frame even when nothing changed.
+The main bottleneck was text rendering. FPS dropped when text-heavy UI panels (challenge board, challenge log, upgrade menu) were open because every glyph had its own GL texture. Rendering each character required a separate `glBindTexture` + `glBufferSubData` + `glDrawArrays`. A 20-character string cost 60 GL calls, and with panels open we hit 1,200+ GL calls per frame just for text. `getTextWidth()` also re-walked every character of static strings every frame, and `update_hud_text()` rebuilt the entire HUD draw list every frame even when nothing changed.
 
 Changes made:
-1. Font texture atlas (`render_system_init.cpp`): packed all 128 ASCII glyphs into a single atlas texture during `initFreeType` so we never switch textures between glyphs.
-2. Batched text rendering (`render_system.cpp`): `renderText()` now builds all glyph quads for a whole string into one vertex buffer and draws them in a single `glDrawArrays` call instead of one call per character.
-3. `getTextWidth()` caching (`render_system.cpp`): results are cached in a hash map so repeated calls for the same string skip the per-character loop.
+1. Font texture atlas (render_system_init.cpp): packed all 128 ASCII glyphs into one atlas texture during `initFreeType` so we never switch textures between glyphs.
+2. Batched text rendering (render_system.cpp): `renderText()` now builds all glyph quads into one vertex buffer and draws them in a single `glDrawArrays` call instead of one per character.
+3. `getTextWidth()` caching (render_system.cpp): results are cached in a hash map so repeated calls for the same string skip the per-character loop.
 
 This cut per-frame GL calls for text by ~95% when panels are open (from ~1,200 to ~20-30). FPS no longer drops when opening UI panels.
 
-Known remaining issues (not yet fixed):
-- `update_hud_text()` still fully rebuilds every frame, but a dirty flag could skip it when nothing changed.
-- Filled rectangles and UI sprites still issue individual draw calls. They could be batched too, though they're already cheap compared to what text was.
-- The text width cache is capped at 1024 entries and does a full clear when the limit is reached, which may cause a brief spike if many unique strings are on screen at once.
+Known remaining issues:
+- `update_hud_text()` still fully rebuilds every frame. A dirty flag could skip it when nothing changed.
+- Filled rectangles and UI sprites still issue individual draw calls, though they're cheap compared to what text was.
+- The text width cache is capped at 1024 entries and does a full clear when the limit is reached.
+
+#### Memory Management
+Tool used: macOS `leaks` command (built-in) and a manual code audit. `leaks` attaches to a running process and reports heap allocations that are not reachable.
+
+We ran the game and sampled the process three times:
+- ~5s after launch: 48,169 heap nodes, 12,252 KB heap, 320.9 MB footprint, 0 leaks.
+- ~25s after launch: 50,369 heap nodes, 12,600 KB heap, 323.2 MB footprint (peak 327.9 MB), 0 leaks.
+- ~55s after launch (after a level transition): 53,007 heap nodes, 13,071 KB heap, 321.6 MB footprint (peak 327.9 MB), 0 leaks.
+
+Footprint dropped between the second and third samples even after a level reload, and heap only grew ~800 KB over 50 seconds. No memory hoarding.
+
+Issues found and fixed:
+1. Audio system overwrite leak (audio_system.cpp): `loadSoundAtPath` and `loadMusic` stored Mix_Chunk*/Mix_Music* in maps keyed by name. Loading the same name twice overwrote the old pointer without freeing it. Fix: check if the key exists and call Mix_FreeChunk/Mix_FreeMusic on the old value before inserting.
+2. Shader error-path leak (render_system_init.cpp): in `loadEffectFromFile`, if the fragment shader failed to compile the vertex shader was never deleted, and if linking failed neither shader was deleted. Fix: added glDeleteShader on compile failure and glDetachShader + glDeleteShader + glDeleteProgram on link failure.
+3. Tilemap texture leak at shutdown (world_system.cpp): `tilemap_system` is a global that gets destroyed after main() returns, but by then the GL context is already gone so its textures were never freed. Fix: added a `tilemap_system.clear()` call in WorldSystem's destructor before glfwDestroyWindow.
+
+Known remaining issues:
+- `ComponentContainer<Mesh*> meshPtrs` in registry.hpp stores raw pointers without owning them. Currently unused, but if populated, removed entries would leak.
+- `AudioSystem::current_music` becomes a dangling pointer after cleanup() is called. Safe because nothing reads it after shutdown.
 
 # Proposal
 [Proposal](doc/proposal.pdf)

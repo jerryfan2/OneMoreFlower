@@ -458,11 +458,13 @@ bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,
   // Compiling
   if (!gl_compile_shader(vertex)) {
     fprintf(stderr, "Vertex compilation failed");
+    glDeleteShader(fragment);
     assert(false);
     return false;
   }
   if (!gl_compile_shader(fragment)) {
     fprintf(stderr, "Fragment compilation failed");
+    glDeleteShader(vertex);
     assert(false);
     return false;
   }
@@ -485,6 +487,11 @@ bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,
       gl_has_errors();
 
       fprintf(stderr, "Link error: %s", log.data());
+      glDetachShader(out_program, vertex);
+      glDetachShader(out_program, fragment);
+      glDeleteShader(vertex);
+      glDeleteShader(fragment);
+      glDeleteProgram(out_program);
       assert(false);
       return false;
     }

@@ -31,6 +31,7 @@ WorldSystem::~WorldSystem() {
   }
   persist_game_progress();
   registry.clear_all_components();
+  tilemap_system.clear();
   if (custom_cursor != nullptr) {
     glfwDestroyCursor(custom_cursor);
     custom_cursor = nullptr;

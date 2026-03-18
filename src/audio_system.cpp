@@ -9,6 +9,10 @@ void AudioSystem::loadSoundAtPath(const std::string& name, const std::string& fu
         std::cerr << "Failed to load sound " << name << ": " << Mix_GetError() << std::endl;
         return;
     }
+    auto it = sounds.find(name);
+    if (it != sounds.end()) {
+        Mix_FreeChunk(it->second);
+    }
     sounds[name] = chunk;
 }
 
@@ -28,6 +32,10 @@ void AudioSystem::loadMusic(const std::string& name, const std::string& filename
     if (mus == nullptr) {
         std::cerr << "Failed to load music " << name << ": " << Mix_GetError() << std::endl;
         return;
+    }
+    auto it = music.find(name);
+    if (it != music.end()) {
+        Mix_FreeMusic(it->second);
     }
     music[name] = mus;
 }
