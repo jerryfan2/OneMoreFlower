@@ -87,6 +87,18 @@ void update_enemy_facing_towards_player(Entity enemy_entity, const vec2& to_play
         return;
     }
 
+    Enemy& enemy = registry.enemies.get(enemy_entity);
+    SpriteSheet& ss = registry.spriteSheets.get(enemy_entity);
+
+    if (enemy.etype == EnemyType::BAT) {
+        enemy.facing_row = 0;
+        ss.row = 0;
+        if (std::abs(to_player.x) > 0.01f) {
+            ss.flip_x = to_player.x < 0.f;
+        }
+        return;
+    }
+
     int row = 0;
     if (std::abs(to_player.x) >= std::abs(to_player.y)) {
         row = to_player.x > 0.f ? 3 : 2;
@@ -94,8 +106,9 @@ void update_enemy_facing_towards_player(Entity enemy_entity, const vec2& to_play
         row = to_player.y > 0.f ? 0 : 1;
     }
 
-    registry.enemies.get(enemy_entity).facing_row = row;
-    registry.spriteSheets.get(enemy_entity).row = row;
+    enemy.facing_row = row;
+    ss.row = row;
+    ss.flip_x = false;
 }
 
 void start_enemy_attack(Entity enemy_entity, Enemy& enemy, const vec2& to_player) {

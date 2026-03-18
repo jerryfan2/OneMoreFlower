@@ -24,6 +24,8 @@ vec2 enemy_spawn_size(EnemyType type) {
   case EnemyType::BEHOLDER2:
   case EnemyType::BEHOLDER3:
     return {36.f, 36.f};
+  case EnemyType::BAT:
+    return {28.f, 28.f};
   default:
     return ENEMY_SIZE;
   }

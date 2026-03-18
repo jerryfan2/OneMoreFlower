@@ -571,7 +571,7 @@ void RenderSystem::loadEnemyTextures() {
   std::unordered_set<int> loaded_textures;
 
   for (int enemy_index = (int)EnemyType::BOAR;
-       enemy_index <= (int)EnemyType::SLIME3; ++enemy_index) {
+       enemy_index <= (int)EnemyType::BAT; ++enemy_index) {
     EnemyType enemy_type = static_cast<EnemyType>(enemy_index);
     for (EnemyAnimationState state : animation_states) {
       EnemyAnimationConfig cfg = get_enemy_animation_config(enemy_type, state);

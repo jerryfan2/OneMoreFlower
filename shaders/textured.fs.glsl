@@ -15,13 +15,13 @@ layout(location = 0) out  vec4 color;
 void main()
 {
 	vec4 texColor = texture(sampler0, vec2(texcoord.x, texcoord.y));
-	
+
 	// Normal colored output with alpha support
 	vec4 normal = vec4(fcolor, u_alpha) * texColor;
-	
+
 	// Whiteout: all opaque pixels become white (preserves transparency)
 	vec4 white = vec4(1.0, 1.0, 1.0, texColor.a);
-	
+
 	// Mix between normal and whiteout based on u_whiteout uniform
 	color = mix(normal, white, u_whiteout);
 }

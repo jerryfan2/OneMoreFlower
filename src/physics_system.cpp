@@ -8,6 +8,11 @@
 #include <algorithm>
 #include <limits>
 
+static bool ignores_physical_collisions(Entity entity) {
+  return registry.enemies.has(entity) &&
+         registry.enemies.get(entity).etype == EnemyType::BAT;
+}
+
 static void get_static_collision_rect(Entity entity, const Motion &motion,
                                       vec2 &out_center, vec2 &out_half) {
   out_half = get_collision_box(motion) * 0.5f;
@@ -169,6 +174,10 @@ static bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
 }
 
 static bool check_static_collision(Entity entity, const Motion &motion) {
+  if (ignores_physical_collisions(entity)) {
+    return false;
+  }
+
   vec2 collision_center, collision_half;
   get_static_collision_rect(entity, motion, collision_center, collision_half);
 
@@ -294,6 +303,10 @@ void PhysicsSystem::step(float elapsed_ms) {
       Motion &motion_j = motion_container.components[j];
       Entity entity_j = motion_container.entities[j];
       if (registry.enemies.has(entity_i) && registry.enemies.has(entity_j)) {
+        if (ignores_physical_collisions(entity_i) ||
+            ignores_physical_collisions(entity_j)) {
+          continue;
+        }
         if (collides(motion_i, motion_j)) {
           const vec2 half_i = get_collision_box(motion_i) * 0.5f;
           const vec2 half_j = get_collision_box(motion_j) * 0.5f;

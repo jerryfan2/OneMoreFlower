@@ -290,6 +290,20 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
     default:
       return {};
     }
+  case EnemyType::BAT:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return {TEXTURE_ASSET_ID::BAT_IDLE, 1, 4, 4, 80.f, true, 0, true};
+    case EnemyAnimationState::HURT:
+      return {TEXTURE_ASSET_ID::BAT_HURT, 1, 4, 4, 70.f, false, 0, true};
+    case EnemyAnimationState::DEATH:
+      return {TEXTURE_ASSET_ID::BAT_DEATH, 1, 5, 5, 95.f, false, 0, true};
+    case EnemyAnimationState::ATTACK:
+      return {TEXTURE_ASSET_ID::BAT_ATTACK, 1, 8, 8, 65.f, false, 0, true};
+    }
+    break;
   default:
     return {};
   }
@@ -346,6 +360,20 @@ std::string get_enemy_texture_asset_path(EnemyType etype,
     default:
       return "";
     }
+  case EnemyType::BAT:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return "textures/sprites/enemies/Bat/Idle/SimpleEnemies Bat_Idle Spritesheet.png";
+    case EnemyAnimationState::HURT:
+      return "textures/sprites/enemies/Bat/Hit/SimpleEnemies Bat_Hit Spritesheet.png";
+    case EnemyAnimationState::DEATH:
+      return "textures/sprites/enemies/Bat/Death/SimpleEnemies Bat_Death Spritesheet.png";
+    case EnemyAnimationState::ATTACK:
+      return "textures/sprites/enemies/Bat/Attack/SimpleEnemies Bat_Attack Spritesheet.png";
+    }
+    break;
   default:
     return "";
   }
@@ -492,6 +520,10 @@ Enemy get_mob_default_stats(EnemyType etype) {
     return make_enemy(etype, 718, 62, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
                       BOAR_AGGRO_RADIUS, 400.f, 12, 64, false, 150.f, 300.f,
                       true, true, true, false);
+  case EnemyType::BAT:
+    return make_enemy(etype, 180, 14, 135.f, {0.3f, 0.3f}, 16.f, 850.f,
+                      210.f, 620.f, 7, 30, false, 120.f, 260.f, true, false,
+                      true, false);
   default:
     return make_enemy(EnemyType::BOAR, 40, 6, 45.f, BOAR_HITBOX_SCALE, 18.f,
                       900.f, BOAR_AGGRO_RADIUS, 400.f, 2, 12, false, 180.f,

@@ -95,7 +95,8 @@ enum EnemyType {
   BEHOLDER3,
   SLIME1,
   SLIME2,
-  SLIME3
+  SLIME3,
+  BAT
 };
 
 enum class ItemType { BOAR_DROP, HARE_DROP, MAMA_BOAR_DROP };
@@ -428,7 +429,11 @@ enum class TEXTURE_ASSET_ID {
   SLIME3_HURT = SLIME3_RUN + 1,
   SLIME3_DEATH = SLIME3_HURT + 1,
   SLIME3_ATTACK = SLIME3_DEATH + 1,
-  SNOWBALL = SLIME3_ATTACK + 1,
+  BAT_IDLE = SLIME3_ATTACK + 1,
+  BAT_ATTACK = BAT_IDLE + 1,
+  BAT_HURT = BAT_ATTACK + 1,
+  BAT_DEATH = BAT_HURT + 1,
+  SNOWBALL = BAT_DEATH + 1,
   TEXTURE_COUNT = SNOWBALL + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -522,6 +527,11 @@ struct AIState {
 
   float path_recalc_timer_ms = 0.f;
   float snowball_shoot_timer_ms = 0.f;
+  float swarm_phase_timer_ms = 0.f;
+  float swarm_orbit_angle = 0.f;
+  float swarm_attack_cooldown_ms = 0.f;
+  bool swarm_retreating = false;
+  vec2 swarm_anchor_position = {0.f, 0.f};
 };
 
 struct SpriteSheet {

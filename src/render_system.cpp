@@ -427,6 +427,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
   gl_has_errors();
 }
 
+
 void RenderSystem::drawHitboxOverlay(Entity entity, const mat3 &projection) {
   if (!registry.motions.has(entity))
     return;

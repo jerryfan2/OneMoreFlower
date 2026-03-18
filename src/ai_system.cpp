@@ -10,6 +10,15 @@
 #include <vector>
 
 static const float PATH_WAYPOINT_RADIUS = 12.f;
+static const float BAT_SWARM_NEIGHBOR_RADIUS = 90.f;
+static const float BAT_SWARM_SEPARATION_RADIUS = 24.f;
+static const float BAT_SWARM_ATTACK_RADIUS = 50.f;
+static const float BAT_SWARM_ORBIT_RADIUS = 58.f;
+static const float BAT_SWARM_ATTACK_COMMIT_MS = 420.f;
+static const float BAT_SWARM_ATTACK_RECOVERY_MS = 2600.f;
+static const float BAT_SWARM_RETREAT_MIN_MS = 1500.f;
+static const float BAT_SWARM_RETREAT_MAX_MS = 2200.f;
+static const float BAT_SWARM_RETREAT_DISTANCE = 560.f;
 
 static int octile_dist(int ax, int ay, int bx, int by) {
     int dx = std::abs(ax - bx);
@@ -116,6 +125,10 @@ static bool is_beholder_enemy_type(EnemyType etype) {
            etype == EnemyType::BEHOLDER3;
 }
 
+static bool is_bat_enemy_type(EnemyType etype) {
+    return etype == EnemyType::BAT;
+}
+
 static bool uses_close_range_attack(EnemyType etype) {
     return etype == EnemyType::BOAR || is_slime_enemy_type(etype) ||
            is_ghost_enemy_type(etype) || is_demon_enemy_type(etype) ||
@@ -123,11 +136,31 @@ static bool uses_close_range_attack(EnemyType etype) {
 }
 
 static int movement_row_for_enemy(Entity entity, vec2 vel) {
+    if (registry.enemies.has(entity) &&
+        is_bat_enemy_type(registry.enemies.get(entity).etype)) {
+        return 0;
+    }
+
     int row = direction_row(vel);
     if (is_fox_enemy(entity) && std::abs(vel.x) >= std::abs(vel.y)) {
         return vel.x > 0.f ? 2 : 3;
     }
     return row;
+}
+
+// bats only have single direction sprite
+static void update_enemy_sprite_flip(Entity entity, vec2 dir) {
+    if (!registry.spriteSheets.has(entity) || !registry.enemies.has(entity)) {
+        return;
+    }
+
+    SpriteSheet& ss = registry.spriteSheets.get(entity);
+    if (is_bat_enemy_type(registry.enemies.get(entity).etype)) {
+        ss.flip_x = dir.x < 0.f;
+        return;
+    }
+
+    ss.flip_x = false;
 }
 
 static void update_enemy_facing(Entity entity, vec2 dir) {
@@ -138,6 +171,7 @@ static void update_enemy_facing(Entity entity, vec2 dir) {
     int row = movement_row_for_enemy(entity, dir);
     registry.spriteSheets.get(entity).row = row;
     registry.enemies.get(entity).facing_row = row;
+    update_enemy_sprite_flip(entity, dir);
 }
 
 static void set_enemy_idle_anim(Entity entity) {
@@ -486,8 +520,117 @@ static void enemy_wander(Entity entity, float elapsed_ms) {
     ai.target_velocity = ai.wander_target;
 }
 
-static bool in_range(Motion& m1, Motion& m2, float range) {
+static bool in_range(const Motion& m1, const Motion& m2, float range) {
     return glm::length(m2.position - m1.position) <= range;
+}
+
+static vec2 bat_swarm_velocity(Entity entity, const Motion& motion,
+                               const Enemy& enemy, AIState& ai,
+                               const Motion& player_motion) {
+    // separation keeps bats from stacking,
+    // cohesion pulls them toward the local flock center,
+    // alignment nudges them toward the local flock heading.
+    vec2 separation = {0.f, 0.f};
+    vec2 cohesion_center = {0.f, 0.f};
+    vec2 alignment = {0.f, 0.f};
+    vec2 pressure = {0.f, 0.f};
+    int neighbors = 0;
+
+    for (Entity other : registry.enemies.entities) {
+        if (other == entity || !registry.enemies.has(other) || !registry.motions.has(other)) {
+            continue;
+        }
+
+        const Enemy& other_enemy = registry.enemies.get(other);
+        if (!is_bat_enemy_type(other_enemy.etype)) {
+            continue;
+        }
+
+        const Motion& other_motion = registry.motions.get(other);
+        vec2 offset = other_motion.position - motion.position;
+        float dist = glm::length(offset);
+        if (dist > BAT_SWARM_NEIGHBOR_RADIUS) {
+            continue;
+        }
+
+        ++neighbors;
+        cohesion_center += other_motion.position;
+        alignment += other_motion.velocity;
+        if (dist < BAT_SWARM_SEPARATION_RADIUS) {
+            float repel = 1.f - dist / BAT_SWARM_SEPARATION_RADIUS;
+            separation -= (offset / dist) * repel;
+        }
+    }
+
+    vec2 to_player = player_motion.position - motion.position;
+    float player_dist = glm::length(to_player);
+    vec2 player_dir = player_dist > 0.001f ? to_player / player_dist : vec2{1.f, 0.f};
+
+    if (neighbors > 0) {
+        cohesion_center /= static_cast<float>(neighbors);
+        vec2 to_center = cohesion_center - motion.position;
+        float center_len = glm::length(to_center);
+        pressure += (to_center / center_len) * 0.7f;
+
+        float align_len = glm::length(alignment);
+        if (align_len > 0.001f) {
+            pressure += (alignment / align_len) * 0.22f;
+        }
+    }
+
+    pressure += separation * 0.65f;
+
+    if (ai.swarm_retreating) {
+        vec2 to_anchor = ai.swarm_anchor_position - motion.position;
+        float anchor_dist = glm::length(to_anchor);
+        if (anchor_dist > 0.001f) {
+            pressure += (to_anchor / anchor_dist) * 2.6f;
+        }
+        pressure -= player_dir * 0.7f;
+    } else if (ai.swarm_phase_timer_ms > 0.f) {
+        pressure += player_dir * 2.2f;
+        vec2 tangent = {-player_dir.y, player_dir.x};
+        pressure += tangent * 0.12f * std::sin(ai.swarm_orbit_angle);
+    } else if (ai.swarm_attack_cooldown_ms > 600.f) {
+        vec2 to_anchor = ai.swarm_anchor_position - motion.position;
+        float anchor_dist = glm::length(to_anchor);
+        if (anchor_dist > 0.001f) {
+            pressure += (to_anchor / anchor_dist) * 2.1f;
+        }
+        pressure -= player_dir * 0.8f;
+    } else {
+        pressure += player_dir * 0.35f;
+
+        vec2 tangent = {-player_dir.y, player_dir.x};
+        float desired_orbit = BAT_SWARM_ORBIT_RADIUS + 3.f * std::sin(ai.swarm_orbit_angle);
+        if (player_dist > desired_orbit + 6.f) {
+            pressure += player_dir * 1.25f;
+        } else if (player_dist < desired_orbit - 6.f) {
+            pressure -= player_dir * 1.45f;
+        } else {
+            pressure += tangent * 1.55f;
+        }
+    }
+
+    float pressure_len = glm::length(pressure);
+    if (pressure_len <= 0.001f) {
+        return {0.f, 0.f};
+    }
+
+    float speed_scale = 1.f;
+    if (ai.swarm_retreating) {
+        speed_scale = 1.2f;
+    } else if (ai.swarm_phase_timer_ms > 0.f) {
+        speed_scale = 1.25f;
+    } else if (ai.swarm_attack_cooldown_ms > 600.f) {
+        speed_scale = 1.05f;
+    } else if (player_dist < BAT_SWARM_ATTACK_RADIUS) {
+        speed_scale = 0.95f;
+    } else if (player_dist > enemy.detection_radius * 0.75f) {
+        speed_scale = 0.8f;
+    }
+
+    return (pressure / pressure_len) * enemy.move_speed * speed_scale;
 }
 
 namespace {
@@ -1329,12 +1472,139 @@ namespace {
 
         return root;
     }
+
+    std::shared_ptr<DT::Node> initialize_bat_dt() {
+        auto pursue_swarm = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.aiStates.has(entity) || !registry.motions.has(entity) ||
+                !registry.enemies.has(entity) || registry.players.entities.empty()) {
+                return;
+            }
+
+            AIState& ai = registry.aiStates.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            Enemy& enemy = registry.enemies.get(entity);
+            Entity player = registry.players.entities[0];
+            if (!registry.motions.has(player)) {
+                return;
+            }
+
+            const Motion& player_motion = registry.motions.get(player);
+            ai.state = MobState::CHASE;
+            ai.target_entity = player;
+            ai.last_seen_position = player_motion.position;
+            ai.has_last_seen_position = true;
+            ai.swarm_orbit_angle += elapsed_ms * 0.0045f;
+
+            vec2 to_player = player_motion.position - motion.position;
+            float dist = glm::length(to_player);
+            const float close_no_loiter_radius =
+                std::max(enemy.attack_range * 2.f, 24.f);
+            if (ai.swarm_anchor_position == vec2{0.f, 0.f}) {
+                vec2 away = glm::length(to_player) > 0.001f ? -glm::normalize(to_player) : vec2{-1.f, 0.f};
+                ai.swarm_anchor_position =
+                    player_motion.position + away * BAT_SWARM_RETREAT_DISTANCE;
+            }
+
+            if (ai.swarm_retreating) {
+                vec2 to_anchor = ai.swarm_anchor_position - motion.position;
+                float anchor_dist = glm::length(to_anchor);
+                if (ai.swarm_phase_timer_ms <= 0.f ||
+                    (anchor_dist < 18.f && dist > BAT_SWARM_ATTACK_RADIUS * 1.35f)) {
+                    ai.swarm_retreating = false;
+                    ai.swarm_phase_timer_ms = 0.f;
+                }
+            } else if (ai.swarm_phase_timer_ms <= 0.f &&
+                       ai.swarm_attack_cooldown_ms <= 0.f &&
+                       dist < BAT_SWARM_ATTACK_RADIUS * 1.05f) {
+                ai.swarm_phase_timer_ms = BAT_SWARM_ATTACK_COMMIT_MS;
+                ai.swarm_attack_cooldown_ms = BAT_SWARM_ATTACK_RECOVERY_MS +
+                    uniform_dist(rng) * 700.f;
+            } else if (ai.swarm_phase_timer_ms <= 0.f &&
+                       dist < close_no_loiter_radius &&
+                       (ai.swarm_attack_cooldown_ms > 0.f ||
+                        enemy.current_attack_cooldown_ms > 0.f)) {
+                ai.swarm_retreating = true;
+                ai.swarm_phase_timer_ms =
+                    BAT_SWARM_RETREAT_MIN_MS +
+                    uniform_dist(rng) * (BAT_SWARM_RETREAT_MAX_MS - BAT_SWARM_RETREAT_MIN_MS);
+
+                vec2 retreat_dir = glm::length(to_player) > 0.001f
+                    ? -glm::normalize(to_player)
+                    : vec2{-1.f, 0.f};
+                vec2 tangent = {-retreat_dir.y, retreat_dir.x};
+                float tangent_sign = uniform_dist(rng) < 0.5f ? -1.f : 1.f;
+                ai.swarm_anchor_position =
+                    player_motion.position +
+                    retreat_dir * BAT_SWARM_RETREAT_DISTANCE +
+                    tangent * tangent_sign * (BAT_SWARM_RETREAT_DISTANCE * 0.45f);
+            } else if (ai.swarm_phase_timer_ms > 0.f && dist < 18.f) {
+                ai.swarm_retreating = true;
+                ai.swarm_phase_timer_ms =
+                    BAT_SWARM_RETREAT_MIN_MS +
+                    uniform_dist(rng) * (BAT_SWARM_RETREAT_MAX_MS - BAT_SWARM_RETREAT_MIN_MS);
+
+                vec2 attack_dir = glm::length(to_player) > 0.001f ? to_player / dist : vec2{1.f, 0.f};
+                vec2 retreat_dir = -attack_dir;
+                vec2 tangent = {-attack_dir.y, attack_dir.x};
+                float tangent_sign = uniform_dist(rng) < 0.5f ? -1.f : 1.f;
+                ai.swarm_anchor_position =
+                    player_motion.position +
+                    retreat_dir * BAT_SWARM_RETREAT_DISTANCE +
+                    tangent * tangent_sign * (BAT_SWARM_RETREAT_DISTANCE * 0.45f);
+            }
+
+            ai.target_velocity = bat_swarm_velocity(entity, motion, enemy, ai, player_motion);
+            if (glm::length(ai.target_velocity) > 0.01f) {
+                set_enemy_run_anim(entity, ai.target_velocity);
+            } else {
+                set_enemy_idle_anim(entity);
+            }
+        });
+
+        auto wander = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            enemy_wander(entity, elapsed_ms);
+        });
+
+        auto set_wander_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            set_enemy_wander_anim(entity);
+        });
+
+        auto idle_sequence = std::make_shared<DT::Sequence>();
+        idle_sequence->add_node(wander);
+        idle_sequence->add_node(set_wander_anim);
+
+        auto root = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.motions.has(entity) || !registry.enemies.has(entity) ||
+                !registry.aiStates.has(entity) || registry.players.entities.empty()) {
+                return false;
+            }
+
+            AIState& ai = registry.aiStates.get(entity);
+            Enemy& enemy = registry.enemies.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            Entity player = registry.players.entities[0];
+            if (!registry.motions.has(player)) {
+                return false;
+            }
+
+            const Motion& player_motion = registry.motions.get(player);
+            if (ai.state == MobState::CHASE) {
+                return glm::length(player_motion.position - motion.position) <=
+                    enemy.detection_radius * 1.3f;
+            }
+
+            return in_range(motion, player_motion, enemy.detection_radius);
+        }, pursue_swarm, idle_sequence);
+
+        return root;
+    }
 }
 
 AISystem::AISystem() {
 
     std::shared_ptr<DT::Node> close_range_dt_root = initialize_close_range_dt();
     std::shared_ptr<DT::Node> mama_boar_dt_root = initialize_mama_boar_dt();
+    std::shared_ptr<DT::Node> bat_dt_root = initialize_bat_dt();
 
 	decision_trees[(int)EnemyType::BOAR] = close_range_dt_root;
     decision_trees[(int)EnemyType::FOX] = close_range_dt_root;
@@ -1357,6 +1627,7 @@ AISystem::AISystem() {
     decision_trees[(int)EnemyType::SLIME1] = close_range_dt_root;
     decision_trees[(int)EnemyType::SLIME2] = close_range_dt_root;
     decision_trees[(int)EnemyType::SLIME3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::BAT] = bat_dt_root;
 }
 
 void AISystem::step(float elapsed_ms) {
@@ -1414,6 +1685,13 @@ void AISystem::step(float elapsed_ms) {
             if (ai.path_recalc_timer_ms > 0.f) {
                 ai.path_recalc_timer_ms -= elapsed_ms;
             }
+            if (ai.swarm_phase_timer_ms > 0.f) {
+                ai.swarm_phase_timer_ms = std::max(0.f, ai.swarm_phase_timer_ms - elapsed_ms);
+            }
+            if (ai.swarm_attack_cooldown_ms > 0.f) {
+                ai.swarm_attack_cooldown_ms =
+                    std::max(0.f, ai.swarm_attack_cooldown_ms - elapsed_ms);
+            }
 
             if (enemy.etype == EnemyType::SNOW_GOLEM) {
                 ai.snowball_shoot_timer_ms -= elapsed_ms;
@@ -1452,6 +1730,10 @@ void AISystem::step(float elapsed_ms) {
         if (registry.aiStates.has(entity) && registry.motions.has(entity)) {
             AIState& ai = registry.aiStates.get(entity);
             Motion& motion = registry.motions.get(entity);
+            if (is_bat_enemy_type(enemy.etype)) {
+                ai.last_position = motion.position;
+                continue;
+            }
             if (glm::length(motion.velocity) > 10.f) {
                 ai.stuck_check_timer_ms -= elapsed_ms;
                 if (ai.stuck_check_timer_ms <= 0.f) {
