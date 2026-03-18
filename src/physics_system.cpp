@@ -48,6 +48,123 @@ static bool rect_ellipse_collision(vec2 rect_center, vec2 rect_half,
   return (closest_x * closest_x + closest_y * closest_y) <= 1.0f;
 }
 
+static bool point_in_polygon(vec2 p, const std::vector<vec2> &poly) {
+  bool inside = false;
+  const int n = (int)poly.size();
+  for (int i = 0, j = n - 1; i < n; j = i++) {
+    const vec2 &a = poly[i];
+    const vec2 &b = poly[j];
+    const bool crosses =
+        ((a.y > p.y) != (b.y > p.y)) &&
+        (p.x < (b.x - a.x) * (p.y - a.y) / ((b.y - a.y) + 1e-6f) + a.x);
+    if (crosses)
+      inside = !inside;
+  }
+  return inside;
+}
+
+static float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
+
+static bool segments_intersect(vec2 p1, vec2 p2, vec2 q1, vec2 q2) {
+  const vec2 r = p2 - p1;
+  const vec2 s = q2 - q1;
+  const float denom = cross2(r, s);
+  const float numer_u = cross2(q1 - p1, r);
+  const float numer_t = cross2(q1 - p1, s);
+  constexpr float eps = 1e-5f;
+
+  if (std::abs(denom) < eps) {
+    if (std::abs(numer_u) >= eps || std::abs(numer_t) >= eps)
+      return false;
+
+    const float rr = glm::dot(r, r);
+    if (rr < eps)
+      return glm::dot(q1 - p1, q1 - p1) < eps ||
+             glm::dot(q2 - p1, q2 - p1) < eps;
+
+    float t0 = glm::dot(q1 - p1, r) / rr;
+    float t1 = glm::dot(q2 - p1, r) / rr;
+    if (t0 > t1)
+      std::swap(t0, t1);
+    return t0 <= 1.f + eps && t1 >= -eps;
+  }
+
+  const float t = numer_t / denom;
+  const float u = numer_u / denom;
+  return t >= -eps && t <= 1.f + eps && u >= -eps && u <= 1.f + eps;
+}
+
+static bool polygon_polygon_collision(const std::vector<vec2> &a,
+                                      const std::vector<vec2> &b) {
+  if (a.empty() || b.empty())
+    return false;
+
+  for (int i = 0; i < (int)a.size(); ++i) {
+    const vec2 a0 = a[i];
+    const vec2 a1 = a[(i + 1) % a.size()];
+    for (int j = 0; j < (int)b.size(); ++j) {
+      const vec2 b0 = b[j];
+      const vec2 b1 = b[(j + 1) % b.size()];
+      if (segments_intersect(a0, a1, b0, b1))
+        return true;
+    }
+  }
+
+  return point_in_polygon(a[0], b) || point_in_polygon(b[0], a);
+}
+
+static bool point_in_ellipse(vec2 p, vec2 center, float half_w, float half_h) {
+  const vec2 rel = p - center;
+  const float x = rel.x / half_w;
+  const float y = rel.y / half_h;
+  return x * x + y * y <= 1.f;
+}
+
+static bool segment_ellipse_intersection(vec2 a, vec2 b, vec2 center,
+                                         float half_w, float half_h) {
+  const vec2 p0 = {(a.x - center.x) / half_w, (a.y - center.y) / half_h};
+  const vec2 p1 = {(b.x - center.x) / half_w, (b.y - center.y) / half_h};
+  const vec2 d = p1 - p0;
+
+  const float qa = glm::dot(d, d);
+  const float qb = 2.f * glm::dot(p0, d);
+  const float qc = glm::dot(p0, p0) - 1.f;
+
+  if (qa <= 1e-6f)
+    return qc <= 0.f;
+
+  const float disc = qb * qb - 4.f * qa * qc;
+  if (disc < 0.f)
+    return false;
+
+  const float sqrt_disc = std::sqrt(disc);
+  const float inv = 0.5f / qa;
+  const float t0 = (-qb - sqrt_disc) * inv;
+  const float t1 = (-qb + sqrt_disc) * inv;
+  return (t0 >= 0.f && t0 <= 1.f) || (t1 >= 0.f && t1 <= 1.f);
+}
+
+static bool polygon_ellipse_collision(const std::vector<vec2> &poly,
+                                      vec2 ellipse_center, float half_w,
+                                      float half_h) {
+  if (poly.empty())
+    return false;
+
+  for (const vec2 &v : poly) {
+    if (point_in_ellipse(v, ellipse_center, half_w, half_h))
+      return true;
+  }
+
+  for (int i = 0; i < (int)poly.size(); ++i) {
+    if (segment_ellipse_intersection(poly[i], poly[(i + 1) % poly.size()],
+                                     ellipse_center, half_w, half_h)) {
+      return true;
+    }
+  }
+
+  return point_in_polygon(ellipse_center, poly);
+}
+
 static bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
                           vec2 box_half);
 
@@ -74,19 +191,76 @@ static float point_segment_distance_sq(vec2 p, vec2 a, vec2 b) {
   return glm::dot(d, d);
 }
 
-static bool get_static_slide_tangent(vec2 rect_center, vec2 rect_half,
-                                     vec2 move_dir, vec2 &out_tangent) {
+static vec2 closest_point_on_segment(vec2 p, vec2 a, vec2 b,
+                                     float *out_t = nullptr) {
+  vec2 ab = b - a;
+  const float ab_len_sq = glm::dot(ab, ab);
+  if (ab_len_sq <= 1e-6f) {
+    if (out_t)
+      *out_t = 0.f;
+    return a;
+  }
+  float t = glm::dot(p - a, ab) / ab_len_sq;
+  t = std::clamp(t, 0.f, 1.f);
+  if (out_t)
+    *out_t = t;
+  return a + ab * t;
+}
+
+static vec2 closest_point_on_polygon_to_ellipse(
+    const std::vector<vec2> &poly, vec2 ellipse_center, float half_w,
+    float half_h) {
+  vec2 best_point = ellipse_center;
+  float best_dist_sq = std::numeric_limits<float>::max();
+
+  for (int i = 0; i < (int)poly.size(); ++i) {
+    const vec2 a = poly[i];
+    const vec2 b = poly[(i + 1) % poly.size()];
+    const vec2 a_norm = {(a.x - ellipse_center.x) / half_w,
+                         (a.y - ellipse_center.y) / half_h};
+    const vec2 b_norm = {(b.x - ellipse_center.x) / half_w,
+                         (b.y - ellipse_center.y) / half_h};
+    float t = 0.f;
+    const vec2 closest_norm =
+        closest_point_on_segment({0.f, 0.f}, a_norm, b_norm, &t);
+    const float dist_sq = glm::dot(closest_norm, closest_norm);
+    if (dist_sq < best_dist_sq) {
+      best_dist_sq = dist_sq;
+      best_point = a + (b - a) * t;
+    }
+  }
+
+  return best_point;
+}
+
+struct SlideContact {
+  vec2 tangent = {0.f, 0.f};
+  vec2 normal = {0.f, 0.f};
+  bool allow_opposite_tangent = false;
+};
+
+static bool get_static_slide_contact(vec2 rect_center, vec2 rect_half,
+                                     vec2 move_dir, SlideContact &out_contact) {
   const TileMap &map = tilemap_system.get_map();
   float best_dist_sq = std::numeric_limits<float>::max();
   bool found = false;
 
-  auto try_tangent = [&](vec2 tangent, float d_sq) {
+  auto try_contact = [&](vec2 tangent, vec2 normal, float d_sq,
+                         bool allow_opposite_tangent) {
     if (d_sq >= best_dist_sq)
       return;
     best_dist_sq = d_sq;
     if (glm::dot(tangent, move_dir) < 0.f)
       tangent = -tangent;
-    out_tangent = tangent;
+    if (glm::length(normal) > 1e-6f)
+      normal = glm::normalize(normal);
+    else
+      normal = {-tangent.y, tangent.x};
+    if (glm::dot(normal, move_dir) > 0.f)
+      normal = -normal;
+    out_contact.tangent = tangent;
+    out_contact.normal = normal;
+    out_contact.allow_opposite_tangent = allow_opposite_tangent;
     found = true;
   };
 
@@ -104,7 +278,12 @@ static bool get_static_slide_tangent(vec2 rect_center, vec2 rect_half,
                   shape.y + shape.polygon_points[(i + 1) % n].y};
         vec2 edge = b - a;
         float len = glm::length(edge);
-        try_tangent(edge / len, point_segment_distance_sq(rect_center, a, b));
+        if (len <= 1e-6f)
+          continue;
+        vec2 closest = closest_point_on_segment(rect_center, a, b);
+        vec2 normal = rect_center - closest;
+        try_contact(edge / len, normal,
+                    point_segment_distance_sq(rect_center, a, b), false);
       }
 
     } else if (shape.type == CollisionShape::Type::ELLIPSE) {
@@ -118,9 +297,10 @@ static bool get_static_slide_tangent(vec2 rect_center, vec2 rect_half,
       vec2 rel = rect_center - ellipse_center;
       vec2 normal = {rel.x / (half_w * half_w), rel.y / (half_h * half_h)};
       float nlen = glm::length(normal);
-
+      if (nlen <= 1e-6f)
+        continue;
       vec2 tangent = {-normal.y / nlen, normal.x / nlen};
-      try_tangent(tangent, glm::dot(rel, rel));
+      try_contact(tangent, normal, glm::dot(rel, rel), true);
     }
   }
 
@@ -135,6 +315,67 @@ static std::vector<vec2> get_world_mesh(const Motion &motion,
   for (const auto &v : local_verts)
     world.push_back(motion.position + vec2{v.x * box.x, v.y * box.y});
   return world;
+}
+
+static std::vector<vec2> clip_polygon_bottom(const std::vector<vec2> &poly,
+                                             float min_y) {
+  std::vector<vec2> clipped;
+  if (poly.empty())
+    return clipped;
+
+  auto inside = [min_y](const vec2 &v) { return v.y >= min_y; };
+  auto intersect = [min_y](const vec2 &a, const vec2 &b) {
+    const float dy = b.y - a.y;
+    const float t = (std::abs(dy) > 1e-6f) ? (min_y - a.y) / dy : 0.f;
+    return vec2{a.x + (b.x - a.x) * t, min_y};
+  };
+
+  for (int i = 0; i < (int)poly.size(); ++i) {
+    const vec2 &curr = poly[i];
+    const vec2 &next = poly[(i + 1) % poly.size()];
+    const bool curr_inside = inside(curr);
+    const bool next_inside = inside(next);
+
+    if (curr_inside && next_inside) {
+      clipped.push_back(next);
+    } else if (curr_inside && !next_inside) {
+      clipped.push_back(intersect(curr, next));
+    } else if (!curr_inside && next_inside) {
+      clipped.push_back(intersect(curr, next));
+      clipped.push_back(next);
+    }
+  }
+
+  return clipped;
+}
+
+static std::vector<vec2> get_static_collision_mesh(Entity entity,
+                                                   const Motion &motion) {
+  std::vector<vec2> local_verts = registry.collisionMeshes.get(entity).vertices;
+  local_verts = clip_polygon_bottom(local_verts, 0.25f);
+  return get_world_mesh(motion, local_verts);
+}
+
+static bool shape_collision_with_mesh(const CollisionShape &shape,
+                                      const std::vector<vec2> &mesh) {
+  if (shape.type == CollisionShape::Type::ELLIPSE) {
+    const vec2 ellipse_center = {shape.x + shape.width * 0.5f,
+                                 shape.y + shape.height * 0.5f};
+    return polygon_ellipse_collision(mesh, ellipse_center, shape.width * 0.5f,
+                                     shape.height * 0.5f);
+  }
+
+  if (shape.type == CollisionShape::Type::POLYGON &&
+      !shape.polygon_points.empty()) {
+    std::vector<vec2> poly;
+    poly.reserve(shape.polygon_points.size());
+    for (const auto &pt : shape.polygon_points) {
+      poly.push_back({shape.x + pt.x, shape.y + pt.y});
+    }
+    return polygon_polygon_collision(mesh, poly);
+  }
+
+  return false;
 }
 
 static bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
@@ -180,11 +421,24 @@ static bool check_static_collision(Entity entity, const Motion &motion) {
   }
 
   vec2 collision_center, collision_half;
+  const bool use_player_mesh =
+      registry.players.has(entity) && registry.collisionMeshes.has(entity);
+  std::vector<vec2> world_mesh;
+  if (use_player_mesh) {
+    world_mesh = get_static_collision_mesh(entity, motion);
+  }
   get_static_collision_rect(entity, motion, collision_center, collision_half);
 
   const TileMap &map = tilemap_system.get_map();
 
   for (const auto &shape : map.collisions) {
+    if (use_player_mesh) {
+      if (shape_collision_with_mesh(shape, world_mesh)) {
+        return true;
+      }
+      continue;
+    }
+
     if (shape.type == CollisionShape::Type::ELLIPSE) {
       vec2 ellipse_center = {shape.x + shape.width * 0.5f,
                              shape.y + shape.height * 0.5f};
@@ -203,6 +457,80 @@ static bool check_static_collision(Entity entity, const Motion &motion) {
   }
 
   return false;
+}
+
+static bool get_static_slide_contact(Entity entity, const Motion &motion,
+                                     vec2 move_dir, SlideContact &out_contact) {
+  if (!(registry.players.has(entity) && registry.collisionMeshes.has(entity))) {
+    vec2 rect_center, rect_half;
+    get_static_collision_rect(entity, motion, rect_center, rect_half);
+    return get_static_slide_contact(rect_center, rect_half, move_dir,
+                                    out_contact);
+  }
+
+  const TileMap &map = tilemap_system.get_map();
+  const auto world_mesh = get_static_collision_mesh(entity, motion);
+  float best_dist_sq = std::numeric_limits<float>::max();
+  bool found = false;
+
+  auto try_contact = [&](vec2 tangent, vec2 normal, float d_sq,
+                         bool allow_opposite_tangent) {
+    if (d_sq >= best_dist_sq)
+      return;
+    best_dist_sq = d_sq;
+    if (glm::dot(tangent, move_dir) < 0.f)
+      tangent = -tangent;
+    if (glm::length(normal) > 1e-6f)
+      normal = glm::normalize(normal);
+    else
+      normal = {-tangent.y, tangent.x};
+    if (glm::dot(normal, move_dir) > 0.f)
+      normal = -normal;
+    out_contact.tangent = tangent;
+    out_contact.normal = normal;
+    out_contact.allow_opposite_tangent = allow_opposite_tangent;
+    found = true;
+  };
+
+  for (const auto &shape : map.collisions) {
+    if (!shape_collision_with_mesh(shape, world_mesh))
+      continue;
+
+    if (shape.type == CollisionShape::Type::POLYGON &&
+        !shape.polygon_points.empty()) {
+      const int n = (int)shape.polygon_points.size();
+      for (int i = 0; i < n; ++i) {
+        vec2 a = {shape.x + shape.polygon_points[i].x,
+                  shape.y + shape.polygon_points[i].y};
+        vec2 b = {shape.x + shape.polygon_points[(i + 1) % n].x,
+                  shape.y + shape.polygon_points[(i + 1) % n].y};
+        vec2 edge = b - a;
+        const float len = glm::length(edge);
+        if (len > 1e-6f) {
+          vec2 closest = closest_point_on_segment(motion.position, a, b);
+          vec2 normal = motion.position - closest;
+          try_contact(edge / len, normal,
+                      point_segment_distance_sq(motion.position, a, b), false);
+        }
+      }
+    } else if (shape.type == CollisionShape::Type::ELLIPSE) {
+      const vec2 ellipse_center = {shape.x + shape.width * 0.5f,
+                                   shape.y + shape.height * 0.5f};
+      const float half_w = std::max(shape.width * 0.5f, 1e-6f);
+      const float half_h = std::max(shape.height * 0.5f, 1e-6f);
+      const vec2 contact_point = closest_point_on_polygon_to_ellipse(
+          world_mesh, ellipse_center, half_w, half_h);
+      const vec2 rel = contact_point - ellipse_center;
+      vec2 normal = {rel.x / (half_w * half_w), rel.y / (half_h * half_h)};
+      const float nlen = glm::length(normal);
+      if (nlen > 1e-6f) {
+        vec2 tangent = {-normal.y / nlen, normal.x / nlen};
+        try_contact(tangent, normal, glm::dot(rel, rel), true);
+      }
+    }
+  }
+
+  return found;
 }
 
 void PhysicsSystem::step(float elapsed_ms) {
@@ -265,20 +593,37 @@ void PhysicsSystem::step(float elapsed_ms) {
         // When pushing into polygon edges, keep moving by sliding along
         // the nearest polygon edge tangent.
         if (blocked_x || blocked_y) {
-          float speed = glm::length(motion.velocity);
+          const vec2 desired_delta = new_pos - motion.position;
           Motion probe_motion = motion;
-          probe_motion.position = new_pos; // attempted position that collided
-          vec2 rect_center, rect_half;
-          get_static_collision_rect(entity, probe_motion, rect_center,
-                                    rect_half);
-          vec2 tangent = {0.f, 0.f};
-          if (get_static_slide_tangent(rect_center, rect_half,
-                                       motion.velocity / speed, tangent)) {
-            Motion slide_motion = motion;
-            slide_motion.position =
-                motion.position + tangent * speed * step_seconds;
-            if (!check_static_collision(entity, slide_motion)) {
-              test_motion.position = slide_motion.position;
+          probe_motion.position = new_pos;
+          const float delta_len = glm::length(desired_delta);
+          SlideContact contact;
+          if (delta_len > 1e-6f &&
+              get_static_slide_contact(entity, probe_motion,
+                                       desired_delta / delta_len, contact)) {
+            float tangent_amount = glm::dot(desired_delta, contact.tangent);
+            if (contact.allow_opposite_tangent) {
+              tangent_amount = delta_len;
+            }
+
+            const float pushout_amount =
+                contact.allow_opposite_tangent ? 0.18f
+                : (blocked_x && blocked_y)   ? 0.08f
+                                             : 0.04f;
+            const vec2 pushout = contact.normal * pushout_amount;
+
+            if (std::abs(tangent_amount) > 1e-4f) {
+              const float try_scales[] = {1.f, 0.75f, 0.5f, 0.25f};
+              for (float scale : try_scales) {
+                Motion slide_motion = motion;
+                slide_motion.position =
+                    motion.position + pushout +
+                    contact.tangent * (tangent_amount * scale);
+                if (!check_static_collision(entity, slide_motion)) {
+                  test_motion.position = slide_motion.position;
+                  break;
+                }
+              }
             }
           }
         }
