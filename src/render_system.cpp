@@ -1188,6 +1188,7 @@ float RenderSystem::getTextWidth(const std::string &text, float scale) {
     if (it != Characters.end())
       width += (it->second.advance >> 6) * scale;
   }
+  if (text_width_cache.size() >= 1024) text_width_cache.clear();
   text_width_cache[h] = width;
   return width;
 }
