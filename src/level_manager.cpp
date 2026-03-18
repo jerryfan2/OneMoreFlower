@@ -65,6 +65,7 @@ void LevelManager::init() {
     winter_map_1.display_name = "Winter 1";
     winter_map_1.map_path = maps_path("wintermap1.tmj");
     winter_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 4, "spawn_zone"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SNOW_GOLEM, 1, 1, "spawn_zone"});
     winter.levels.push_back(winter_map_1);
 
     biomes.push_back(winter);

@@ -582,8 +582,13 @@ void CombatSystem::step(float elapsed_ms) {
             flash_done.push_back(registry.hitFlashes.entities[i]);
     }
     for (Entity e : flash_done) {
-        if (registry.colors.has(e))
-            registry.colors.get(e) = {1.f, 1.f, 1.f};
+        if (registry.colors.has(e)) {
+            vec3 reset_color = {1.f, 1.f, 1.f};
+            if (registry.enemies.has(e)) {
+                reset_color = registry.enemies.get(e).color;
+            }
+            registry.colors.get(e) = reset_color;
+        }
         registry.hitFlashes.remove(e);
     }
 

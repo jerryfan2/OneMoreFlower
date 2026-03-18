@@ -108,7 +108,7 @@ static bool is_demon_enemy_type(EnemyType etype) {
 
 static bool is_golem_enemy_type(EnemyType etype) {
     return etype == EnemyType::GOLEM1 || etype == EnemyType::GOLEM2 ||
-           etype == EnemyType::GOLEM3;
+           etype == EnemyType::GOLEM3 || etype == EnemyType::SNOW_GOLEM;
 }
 
 static bool is_beholder_enemy_type(EnemyType etype) {
@@ -1350,6 +1350,7 @@ AISystem::AISystem() {
     decision_trees[(int)EnemyType::GOLEM1] = close_range_dt_root;
     decision_trees[(int)EnemyType::GOLEM2] = close_range_dt_root;
     decision_trees[(int)EnemyType::GOLEM3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::SNOW_GOLEM] = close_range_dt_root;
     decision_trees[(int)EnemyType::BEHOLDER1] = close_range_dt_root;
     decision_trees[(int)EnemyType::BEHOLDER2] = close_range_dt_root;
     decision_trees[(int)EnemyType::BEHOLDER3] = close_range_dt_root;

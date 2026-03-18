@@ -18,6 +18,7 @@ vec2 enemy_spawn_size(EnemyType type) {
   case EnemyType::GOLEM1:
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
+  case EnemyType::SNOW_GOLEM:
     return {100.f, 100.f};
   case EnemyType::BEHOLDER1:
   case EnemyType::BEHOLDER2:

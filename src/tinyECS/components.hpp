@@ -89,6 +89,7 @@ enum EnemyType {
   GOLEM1,
   GOLEM2,
   GOLEM3,
+  SNOW_GOLEM,
   BEHOLDER1,
   BEHOLDER2,
   BEHOLDER3,
@@ -123,6 +124,7 @@ struct Enemy {
   int level = 1;
   int base_exp = 0;
   bool is_boss = false;
+  vec3 color = {1.f, 1.f, 1.f};
   float attack_windup_ms = 250.f;
   float attack_duration_ms = 400.f;
   float attack_animation_timer_ms = 0.f;

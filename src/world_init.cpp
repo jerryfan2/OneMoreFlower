@@ -117,8 +117,9 @@ EnemyStateSpec get_custom_enemy_state_spec(EnemyType etype,
   }
   case EnemyType::GOLEM1:
   case EnemyType::GOLEM2:
-  case EnemyType::GOLEM3: {
-    const int variant = (int)etype - (int)EnemyType::GOLEM1 + 1;
+  case EnemyType::GOLEM3:
+  case EnemyType::SNOW_GOLEM: {
+    const int variant = (etype == EnemyType::SNOW_GOLEM) ? 1 : ((int)etype - (int)EnemyType::GOLEM1 + 1);
     switch (state) {
     case EnemyAnimationState::IDLE:
       return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_IDLE, (variant - 1) * 6), 4, 4, 4, 135.f, true, 0,
@@ -387,6 +388,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
     enemy.level = level;
     enemy.base_exp = base_exp;
     enemy.is_boss = is_boss;
+    enemy.color = (type == EnemyType::SNOW_GOLEM) ? vec3(0.2f, 0.5f, 1.0f) : vec3(1.0f, 1.0f, 1.0f);
     enemy.attack_windup_ms = attack_windup_ms;
     enemy.attack_duration_ms = attack_duration_ms;
     enemy.attack_animation_timer_ms = 0.f;
@@ -457,6 +459,10 @@ Enemy get_mob_default_stats(EnemyType etype) {
                         true, true, true, false);
     return make_enemy(etype, 1072, 86, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
                       BOAR_AGGRO_RADIUS, 350.f, 15, 92, false, 220.f, 460.f,
+                      true, true, true, false);
+  case EnemyType::SNOW_GOLEM:
+    return make_enemy(etype, 718, 62, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
+                      BOAR_AGGRO_RADIUS, 350.f, 12, 60, false, 220.f, 460.f,
                       true, true, true, false);
   case EnemyType::BEHOLDER1:
   case EnemyType::BEHOLDER2:
@@ -580,7 +586,7 @@ Entity createEnemy(vec2 position, vec2 size, vec3 color,
   motion.scale = size;
   motion.hitbox_scale = enemy_data.hitbox_scale;
 
-  registry.colors.emplace(entity, color);
+  registry.colors.emplace(entity, enemy_data.color);
 
   registry.enemies.emplace(entity, enemy_data);
   registry.enemySpawnOrigins.emplace(entity, EnemySpawnOrigin{spawn_source_name, enemy_data.etype});
