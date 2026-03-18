@@ -1513,13 +1513,12 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
   float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
 
   vec2 dir_vec = {x_dir, y_dir};
-  const float step_seconds = std::max(0.f, elapsed_ms) / 1000.f;
-  const float max_speed_delta = PLAYER_GROUND_ACCELERATION * step_seconds;
-
   bool is_on_ice = tilemap_system.is_on_layer(motion.position, "ice");
   motion.linear_damping = is_on_ice ? ICE_LINEAR_DAMPING : PLAYER_LINEAR_DAMPING;
   const float speed_mult = progression_system.get_speed_multiplier(player_entity);
   const float full_run_speed = PLAYER_SPEED * speed_mult;
+  const float surface_speed_scale =
+      is_on_ice ? ICE_SPEED_MULTIPLIER : GROUND_SPEED_MULTIPLIER;
   const float speed_scale =
       bow_aiming ? BowAttack::MOVE_SPEED_MULTIPLIER : 1.f;
 
@@ -1546,14 +1545,13 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
       player.facing_row = ss.row;
     }
 
-    const float target_speed = full_run_speed * speed_scale;
+    const float target_speed = full_run_speed * surface_speed_scale * speed_scale;
     
     if (is_on_ice) {
       vec2 target_velocity = dir_vec * target_speed;
       motion.velocity = motion.velocity * (1.f - ICE_ACCEL_FACTOR) + target_velocity * ICE_ACCEL_FACTOR;
     } else {
-      motion.velocity =
-          move_towards(motion.velocity, dir_vec * target_speed, max_speed_delta);
+      motion.velocity = dir_vec * target_speed;
     }
 
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
@@ -1563,6 +1561,10 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
     }
   } else {
     motion.is_receiving_input = false;
+
+    if (!is_on_ice) {
+      motion.velocity = {0.f, 0.f};
+    }
 
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
