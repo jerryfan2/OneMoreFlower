@@ -1,0 +1,14 @@
+{ "columns":43,
+ "image":"..\/textures\/sources\/cave\/PNG\/lava_detilazation_source.png",
+ "imageheight":576,
+ "imagewidth":688,
+ "margin":0,
+ "name":"lava_detilazation_source",
+ "spacing":0,
+ "tilecount":1548,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

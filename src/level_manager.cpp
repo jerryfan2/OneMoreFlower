@@ -68,6 +68,21 @@ void LevelManager::init() {
     winter.levels.push_back(winter_map_1);
 
     biomes.push_back(winter);
+
+    BiomeConfig cave;
+    cave.id = "cave";
+    cave.level_number = 3;
+    cave.display_name = "Cave";
+    cave.crossroad_entrance_name = "area_3_entrance";
+    cave.completed = false;
+
+    BiomeLevelConfig cave_map_1;
+    cave_map_1.id = "cave_map_1";
+    cave_map_1.display_name = "Cave 1";
+    cave_map_1.map_path = maps_path("cave_map_1.tmj");
+    cave.levels.push_back(cave_map_1);
+
+    biomes.push_back(cave);
 }
 
 const BiomeConfig& LevelManager::current_biome() const {

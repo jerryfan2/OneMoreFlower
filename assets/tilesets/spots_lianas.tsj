@@ -1,0 +1,14 @@
+{ "columns":21,
+ "image":"..\/textures\/sources\/forestv2\/PNG\/spots_lianas.png",
+ "imageheight":544,
+ "imagewidth":336,
+ "margin":0,
+ "name":"spots_lianas",
+ "spacing":0,
+ "tilecount":714,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

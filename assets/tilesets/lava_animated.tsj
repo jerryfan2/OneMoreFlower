@@ -1,0 +1,14 @@
+{ "columns":33,
+ "image":"..\/textures\/sources\/cave\/PNG\/Objects_animated_source.png",
+ "imageheight":576,
+ "imagewidth":528,
+ "margin":0,
+ "name":"lava_animated",
+ "spacing":0,
+ "tilecount":1188,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

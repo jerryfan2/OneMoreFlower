@@ -1,0 +1,14 @@
+{ "columns":68,
+ "image":"..\/textures\/sources\/cave\/PNG\/ground_source.png",
+ "imageheight":128,
+ "imagewidth":1088,
+ "margin":0,
+ "name":"cave_ground",
+ "spacing":0,
+ "tilecount":544,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}
