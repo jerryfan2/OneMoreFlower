@@ -2,6 +2,7 @@
 
 #include <array>
 #include <map>
+#include <unordered_map>
 #include <utility>
 
 #include "common.hpp"
@@ -11,10 +12,10 @@
 #include "world_system.hpp"
 
 struct Character {
-  unsigned int texture_id;
   ivec2 size;
   ivec2 bearing;
   unsigned int advance;
+  float uv_x0, uv_y0, uv_x1, uv_y1;
 };
 
 struct CameraView {
@@ -54,9 +55,11 @@ class RenderSystem {
   std::array<Mesh, geometry_count> meshes;
 
   std::map<char, Character> Characters;
+  GLuint font_atlas_texture = 0;
   GLuint text_VAO = 0;
   GLuint text_VBO = 0;
   GLuint text_shader = 0;
+  std::unordered_map<size_t, float> text_width_cache;
 
 public:
   float vignette_trigger_time = -1.0f;

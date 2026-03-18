@@ -101,30 +101,74 @@ void RenderSystem::initFreeType(const std::string &font_file,
 
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
+  struct GlyphData {
+    int width, height, bearing_x, bearing_y;
+    unsigned int advance;
+    std::vector<unsigned char> buffer;
+  };
+  std::map<unsigned char, GlyphData> glyph_data;
+  int atlas_width = 0;
+  int atlas_height = 0;
+
   for (unsigned char c = 0; c < 128; c++) {
     if (FT_Load_Char(face, c, FT_LOAD_RENDER)) {
       fprintf(stderr, "WARNING: Failed to load glyph '%c'\n", c);
       continue;
     }
 
-    unsigned int texture;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, face->glyph->bitmap.width,
-                 face->glyph->bitmap.rows, 0, GL_RED, GL_UNSIGNED_BYTE,
-                 face->glyph->bitmap.buffer);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    GlyphData gd;
+    gd.width = (int)face->glyph->bitmap.width;
+    gd.height = (int)face->glyph->bitmap.rows;
+    gd.bearing_x = face->glyph->bitmap_left;
+    gd.bearing_y = face->glyph->bitmap_top;
+    gd.advance = (unsigned int)face->glyph->advance.x;
+    int buf_size = gd.width * gd.height;
+    gd.buffer.resize(buf_size);
+    if (buf_size > 0)
+      std::memcpy(gd.buffer.data(), face->glyph->bitmap.buffer, buf_size);
 
-    Character character = {texture,
-                           ivec2(face->glyph->bitmap.width,
-                                 face->glyph->bitmap.rows),
-                           ivec2(face->glyph->bitmap_left,
-                                 face->glyph->bitmap_top),
-                           (unsigned int)face->glyph->advance.x};
-    Characters.insert(std::pair<char, Character>(c, character));
+    atlas_width += gd.width + 1;
+    atlas_height = std::max(atlas_height, gd.height);
+    glyph_data[c] = std::move(gd);
+  }
+
+  if (atlas_width == 0) atlas_width = 1;
+  if (atlas_height == 0) atlas_height = 1;
+
+  glGenTextures(1, &font_atlas_texture);
+  glBindTexture(GL_TEXTURE_2D, font_atlas_texture);
+  std::vector<unsigned char> zeroes(atlas_width * atlas_height, 0);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, atlas_width, atlas_height, 0,
+               GL_RED, GL_UNSIGNED_BYTE, zeroes.data());
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+  int x_offset = 0;
+  float inv_w = 1.f / (float)atlas_width;
+  float inv_h = 1.f / (float)atlas_height;
+  for (unsigned char c = 0; c < 128; c++) {
+    auto it = glyph_data.find(c);
+    if (it == glyph_data.end()) continue;
+    const GlyphData &gd = it->second;
+
+    if (gd.width > 0 && gd.height > 0) {
+      glTexSubImage2D(GL_TEXTURE_2D, 0, x_offset, 0, gd.width, gd.height,
+                      GL_RED, GL_UNSIGNED_BYTE, gd.buffer.data());
+    }
+
+    Character ch;
+    ch.size = {gd.width, gd.height};
+    ch.bearing = {gd.bearing_x, gd.bearing_y};
+    ch.advance = gd.advance;
+    ch.uv_x0 = (float)x_offset * inv_w;
+    ch.uv_y0 = 0.f;
+    ch.uv_x1 = (float)(x_offset + gd.width) * inv_w;
+    ch.uv_y1 = (float)gd.height * inv_h;
+    Characters[c] = ch;
+
+    x_offset += gd.width + 1;
   }
 
   glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
@@ -141,7 +185,8 @@ void RenderSystem::initFreeType(const std::string &font_file,
   glGenBuffers(1, &text_VBO);
   glBindVertexArray(text_VAO);
   glBindBuffer(GL_ARRAY_BUFFER, text_VBO);
-  glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 6 * 4, NULL, GL_DYNAMIC_DRAW);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(float) * 6 * 4 * 512, NULL,
+               GL_DYNAMIC_DRAW);
   glEnableVertexAttribArray(0);
   glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), 0);
   glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -300,8 +345,8 @@ RenderSystem::~RenderSystem() {
   glDeleteRenderbuffers(1, &off_screen_render_buffer_depth);
 
   // Clean up text rendering resources
-  for (auto &pair : Characters)
-    glDeleteTextures(1, &pair.second.texture_id);
+  if (font_atlas_texture)
+    glDeleteTextures(1, &font_atlas_texture);
   if (text_VBO)
     glDeleteBuffers(1, &text_VBO);
   if (text_VAO)

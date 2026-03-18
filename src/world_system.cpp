@@ -240,8 +240,8 @@ GLFWwindow *WorldSystem::create_window() {
 
   GLFWmonitor *monitor = glfwGetPrimaryMonitor();
   const GLFWvidmode *mode = glfwGetVideoMode(monitor);
-  window = glfwCreateWindow(mode->width, mode->height,
-                            "One More Flower", monitor, nullptr);
+  window = glfwCreateWindow(1280, 720,
+                            "One More Flower", nullptr, nullptr);
   if (window == nullptr) {
     std::cerr << "ERROR: Failed to glfwCreateWindow in world_system.cpp"
               << std::endl;
