@@ -757,8 +757,8 @@ void RenderSystem::draw() {
     if (has_player_entity && entity == *player_entity_ptr)
       continue;
     if (registry.renderRequests.has(entity) &&
-        registry.renderRequests.get(entity).used_texture ==
-            TEXTURE_ASSET_ID::COMPASS_ARROW) {
+        (registry.renderRequests.get(entity).used_texture == TEXTURE_ASSET_ID::COMPASS_ARROW ||
+         registry.renderRequests.get(entity).used_texture == TEXTURE_ASSET_ID::SNOWBALL)) {
       render_topmost.push_back(entity);
       continue;
     }

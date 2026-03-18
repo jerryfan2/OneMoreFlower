@@ -428,7 +428,8 @@ enum class TEXTURE_ASSET_ID {
   SLIME3_HURT = SLIME3_RUN + 1,
   SLIME3_DEATH = SLIME3_HURT + 1,
   SLIME3_ATTACK = SLIME3_DEATH + 1,
-  TEXTURE_COUNT = SLIME3_ATTACK + 1
+  SNOWBALL = SLIME3_ATTACK + 1,
+  TEXTURE_COUNT = SNOWBALL + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -456,6 +457,11 @@ struct RenderRequest {
   TEXTURE_ASSET_ID used_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
   EFFECT_ASSET_ID used_effect = EFFECT_ASSET_ID::EFFECT_COUNT;
   GEOMETRY_BUFFER_ID used_geometry = GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
+};
+
+struct Projectile {
+  int damage = 10;
+  bool from_player = false;
 };
 
 struct Animation {
@@ -515,6 +521,7 @@ struct AIState {
   bool has_last_seen_position = false;
 
   float path_recalc_timer_ms = 0.f;
+  float snowball_shoot_timer_ms = 0.f;
 };
 
 struct SpriteSheet {

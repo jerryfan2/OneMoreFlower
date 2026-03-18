@@ -119,7 +119,7 @@ EnemyStateSpec get_custom_enemy_state_spec(EnemyType etype,
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
   case EnemyType::SNOW_GOLEM: {
-    const int variant = (etype == EnemyType::SNOW_GOLEM) ? 1 : ((int)etype - (int)EnemyType::GOLEM1 + 1);
+    const int variant = (etype == EnemyType::SNOW_GOLEM) ? 2 : ((int)etype - (int)EnemyType::GOLEM1 + 1);
     switch (state) {
     case EnemyAnimationState::IDLE:
       return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_IDLE, (variant - 1) * 6), 4, 4, 4, 135.f, true, 0,
@@ -388,7 +388,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
     enemy.level = level;
     enemy.base_exp = base_exp;
     enemy.is_boss = is_boss;
-    enemy.color = (type == EnemyType::SNOW_GOLEM) ? vec3(0.2f, 0.5f, 1.0f) : vec3(1.0f, 1.0f, 1.0f);
+    enemy.color = (type == EnemyType::SNOW_GOLEM) ? vec3(1.0f, 1.0f, 1.0f) : vec3(1.0f, 1.0f, 1.0f);
     enemy.attack_windup_ms = attack_windup_ms;
     enemy.attack_duration_ms = attack_duration_ms;
     enemy.attack_animation_timer_ms = 0.f;
@@ -704,6 +704,25 @@ Entity createWeaponHitbox(vec2 position, vec2 size, Entity owner) {
 
   WeaponHitbox &hitbox = registry.weaponHitboxes.emplace(entity);
   hitbox.owner = owner;
+
+  return entity;
+}
+
+Entity createSnowball(vec2 position, vec2 velocity, bool from_player) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(
+      entity,
+      {TEXTURE_ASSET_ID::SNOWBALL, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.position = position;
+  motion.velocity = velocity;
+  motion.scale = {12.f, 12.f};
+  motion.hitbox_scale = {0.8f, 0.8f};
+
+  registry.projectiles.emplace(entity, Projectile{10, from_player});
+  registry.deathTimers.emplace(entity, DeathTimer{3000.f});
 
   return entity;
 }

@@ -44,6 +44,7 @@ public:
   ComponentContainer<DodgeRoll> dodgeRolls;
   ComponentContainer<DodgeRollCooldown> dodgeRollCooldowns;
   ComponentContainer<DamageIndicator> damageIndicators;
+  ComponentContainer<Projectile> projectiles;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -81,6 +82,7 @@ public:
     registry_list.push_back(&dodgeRolls);
     registry_list.push_back(&dodgeRollCooldowns);
     registry_list.push_back(&damageIndicators);
+    registry_list.push_back(&projectiles);
   }
 
   void clear_all_components() {

@@ -279,6 +279,10 @@ void PhysicsSystem::step(float elapsed_ms) {
         motion.position.y =
             std::clamp(motion.position.y, sprite_half.y, map_h - sprite_half.y);
     }
+
+    if (registry.projectiles.has(entity)) {
+      motion.angle += 360.f * step_seconds;
+    }
   }
 
   ComponentContainer<Motion> &motion_container = registry.motions;

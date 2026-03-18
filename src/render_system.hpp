@@ -148,6 +148,7 @@ public:
   void loadEnemyTextures();
   void loadPortalTexture();
   void loadLootTextures();
+  void loadItemTextures();
   void loadPlayerShadowTexture();
   void loadSwordTextures();
   GLuint loadTextureFromFile(const std::string &path);

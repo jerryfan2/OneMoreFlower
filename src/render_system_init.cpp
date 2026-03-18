@@ -666,6 +666,38 @@ void RenderSystem::loadLootTextures() {
   load_to_id(hp_regen_path, TEXTURE_ASSET_ID::LOOT_MAMA_BOAR);
 }
 
+void RenderSystem::loadItemTextures() {
+  stbi_set_flip_vertically_on_load(false);
+
+  auto load_to_id = [&](const std::string &path, TEXTURE_ASSET_ID id) {
+    int width, height, channels;
+    unsigned char *data = stbi_load(path.c_str(), &width, &height, &channels, 4);
+    if (!data) {
+      std::cerr << "failed to load item texture: " << path << std::endl;
+      return;
+    }
+
+    GLuint &tex_id = texture_gl_handles[(int)id];
+    glBindTexture(GL_TEXTURE_2D, tex_id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, data);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    texture_dimensions[(int)id] = {width, height};
+
+    stbi_image_free(data);
+    gl_has_errors();
+    std::cout << "loaded item texture: " << path << " (" << width << "x"
+              << height << ")" << std::endl;
+  };
+
+  load_to_id(assets_path("textures/sprites/items/snowball.png"), TEXTURE_ASSET_ID::SNOWBALL);
+}
+
 void RenderSystem::loadPlayerShadowTexture() {
   std::string shadow_path = assets_path("textures/sprites/misc/playerShadow.png");
   

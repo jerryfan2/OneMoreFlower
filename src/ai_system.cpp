@@ -1414,6 +1414,20 @@ void AISystem::step(float elapsed_ms) {
             if (ai.path_recalc_timer_ms > 0.f) {
                 ai.path_recalc_timer_ms -= elapsed_ms;
             }
+
+            if (enemy.etype == EnemyType::SNOW_GOLEM) {
+                ai.snowball_shoot_timer_ms -= elapsed_ms;
+                if (ai.snowball_shoot_timer_ms <= 0.f) {
+                    Motion& motion = registry.motions.get(entity);
+                    float speed = 150.f;
+                    for (int i = 0; i < 8; ++i) {
+                        float angle = i * (M_PI / 4.f);
+                        vec2 velocity = { cos(angle) * speed, sin(angle) * speed };
+                        createSnowball(motion.position, velocity, false);
+                    }
+                    ai.snowball_shoot_timer_ms = 2000.f + (rand() % 2000);
+                }
+            }
         }
 
         // Accelerate towards target velocity

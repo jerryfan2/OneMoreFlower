@@ -1344,6 +1344,7 @@ void WorldSystem::load_current_map() {
   renderer->loadPlayerTexture();
   renderer->loadEnemyTextures();
   renderer->loadLootTextures();
+  renderer->loadItemTextures();
   renderer->loadPlayerShadowTexture();
   renderer->loadSwordTextures();
 
@@ -1501,6 +1502,7 @@ void WorldSystem::handle_collisions(float elapsed_ms) {
   }
 
   combat_system.handle_enemy_attacks(player_entity, elapsed_ms);
+  combat_system.handle_projectile_collisions(player_entity);
 
   registry.collisions.clear();
 }
