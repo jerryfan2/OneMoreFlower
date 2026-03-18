@@ -9,6 +9,7 @@
 class AudioSystem {
 public:
     void loadSound(const std::string& name, const std::string& filename);
+    void loadSoundAtPath(const std::string& name, const std::string& full_path);
     void playSound(const std::string& name);
     void loadMusic(const std::string& name, const std::string& filename);
     void playMusic(const std::string& name, int loops = -1);

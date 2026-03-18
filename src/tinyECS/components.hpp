@@ -37,14 +37,31 @@ struct SwordAttack {
   float phase_timer_ms = 0.f;
   vec2 aim_dir = {1.f, 0.f};
   bool hit_triggered = false;
-  Entity sword_entity = {};
-  Entity slice_entity = {};
+  Entity sword_entity = Entity::invalid();
+  Entity slice_entity = Entity::invalid();
   
   static constexpr float WINDUP_DURATION_MS = 75.f;
   static constexpr float HOLD_DURATION_MS = 250.f;
   static constexpr float SLICE_DURATION_MS = 120.f;
   static constexpr float SWORD_OFFSET_PERPENDICULAR = 12.f;
   static constexpr float SLICE_OFFSET_FORWARD = 11.f;
+};
+
+enum class BowAttackPhase { AIMING, RECOVERY };
+
+struct BowAttack {
+  BowAttackPhase phase = BowAttackPhase::AIMING;
+  float timer_ms = 0.f;
+  vec2 aim_dir = {1.f, 0.f};
+
+  static constexpr float ARROW_SPEED = 220.f;
+  static constexpr float ARROW_LIFETIME_MS = 1500.f;
+  static constexpr float RECOVERY_DURATION_MS = 400.f;
+  static constexpr float RECOIL_SPEED = 60.f;
+  static constexpr float MOVE_SPEED_MULTIPLIER = 0.6f;
+  static constexpr float BOW_FORWARD_OFFSET = 8.f;
+  static constexpr float NOCKED_ARROW_FORWARD_OFFSET = 11.f;
+  static constexpr float PROJECTILE_SPAWN_OFFSET = 11.f;
 };
 
 struct SliceEffect {
@@ -339,7 +356,11 @@ enum class TEXTURE_ASSET_ID {
   BLOB4 = BLOB3 + 1,
   COMPASS_ARROW = BLOB4 + 1,
   LIGHTBULB = COMPASS_ARROW + 1,
-  DEMON1_IDLE = LIGHTBULB + 1,
+  BOW1 = LIGHTBULB + 1,
+  BOW2 = BOW1 + 1,
+  ARROW = BOW2 + 1,
+  ARROW_SHADOW = ARROW + 1,
+  DEMON1_IDLE = ARROW_SHADOW + 1,
   DEMON1_WALK = DEMON1_IDLE + 1,
   DEMON1_RUN = DEMON1_WALK + 1,
   DEMON1_HURT = DEMON1_RUN + 1,
@@ -458,6 +479,13 @@ enum class GEOMETRY_BUFFER_ID {
 };
 const int geometry_count = (int)GEOMETRY_BUFFER_ID::GEOMETRY_COUNT;
 
+enum class RenderLayer {
+  DEFAULT = 0,
+  SHADOW = 1,
+  FRONT_OF_PLAYER = 2,
+  TOPMOST = 3
+};
+
 struct RenderRequest {
   TEXTURE_ASSET_ID used_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
   EFFECT_ASSET_ID used_effect = EFFECT_ASSET_ID::EFFECT_COUNT;
@@ -467,6 +495,9 @@ struct RenderRequest {
 struct Projectile {
   int damage = 10;
   bool from_player = false;
+  bool align_to_velocity = false;
+  float spin_speed_deg_per_s = 360.f;
+  Entity shadow_entity = Entity::invalid();
 };
 
 struct Animation {
@@ -496,7 +527,7 @@ struct HitInvincibility {
 };
 
 struct WeaponHitbox {
-  Entity owner = {};
+  Entity owner = Entity::invalid();
   bool has_hit = false;
 };
 
@@ -512,7 +543,7 @@ struct AIState {
   float wander_timer_ms = 0.f;
 
   std::vector<ivec2> path_tiles;
-  Entity target_entity;
+  Entity target_entity = Entity::invalid();
   ivec2 target_tile = { -1, -1 };
 
   vec2 last_position = {0.f, 0.f};

@@ -6,6 +6,7 @@
 #include "common.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 static bool ignores_physical_collisions(Entity entity) {
@@ -207,6 +208,7 @@ static bool check_static_collision(Entity entity, const Motion &motion) {
 void PhysicsSystem::step(float elapsed_ms) {
   // Move each entity that has motion based on velocity
   auto &motion_registry = registry.motions;
+  std::vector<Entity> blocked_projectiles;
 
   const TileMap& map = tilemap_system.get_map();
   float map_w = (float)(map.width * map.tile_width);
@@ -230,7 +232,14 @@ void PhysicsSystem::step(float elapsed_ms) {
     new_pos.x += motion.velocity.x * step_seconds;
     new_pos.y += motion.velocity.y * step_seconds;
 
-    if (registry.players.has(entity) || registry.enemies.has(entity)) {
+    if (registry.projectiles.has(entity)) {
+      Motion test_motion = motion;
+      test_motion.position = new_pos;
+      if (check_static_collision(entity, test_motion)) {
+        blocked_projectiles.push_back(entity);
+        continue;
+      }
+    } else if (registry.players.has(entity) || registry.enemies.has(entity)) {
       Motion test_motion = motion;
       test_motion.position = new_pos;
 
@@ -283,14 +292,46 @@ void PhysicsSystem::step(float elapsed_ms) {
     vec2 sprite_half = get_collision_box(motion) * 0.5f;
 
     if (map_w >= 2.f * sprite_half.x && map_h >= 2.f * sprite_half.y) {
+        const vec2 unclamped_position = motion.position;
         motion.position.x =
             std::clamp(motion.position.x, sprite_half.x, map_w - sprite_half.x);
         motion.position.y =
             std::clamp(motion.position.y, sprite_half.y, map_h - sprite_half.y);
+        if (registry.projectiles.has(entity) &&
+            (motion.position.x != unclamped_position.x ||
+             motion.position.y != unclamped_position.y)) {
+          blocked_projectiles.push_back(entity);
+          continue;
+        }
     }
 
     if (registry.projectiles.has(entity)) {
-      motion.angle += 360.f * step_seconds;
+      Projectile &projectile = registry.projectiles.get(entity);
+      if (projectile.align_to_velocity &&
+          glm::length(motion.velocity) > 0.01f) {
+        motion.angle = std::atan2(motion.velocity.y, motion.velocity.x) *
+                       180.f / (float)M_PI;
+      } else {
+        motion.angle += projectile.spin_speed_deg_per_s * step_seconds;
+      }
+
+      if (projectile.shadow_entity.is_valid() &&
+          registry.motions.has(projectile.shadow_entity)) {
+        Motion &shadow_motion = registry.motions.get(projectile.shadow_entity);
+        shadow_motion.position = motion.position + vec2{0.f, 4.f};
+        shadow_motion.angle = motion.angle;
+      }
+    }
+  }
+
+  for (Entity projectile_entity : blocked_projectiles) {
+    if (!registry.projectiles.has(projectile_entity)) {
+      continue;
+    }
+    const Entity shadow_entity = registry.projectiles.get(projectile_entity).shadow_entity;
+    registry.remove_all_components_of(projectile_entity);
+    if (shadow_entity.is_valid()) {
+      registry.remove_all_components_of(shadow_entity);
     }
   }
 

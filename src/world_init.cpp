@@ -746,6 +746,7 @@ Entity createSnowball(vec2 position, vec2 velocity, bool from_player) {
   registry.renderRequests.insert(
       entity,
       {TEXTURE_ASSET_ID::SNOWBALL, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(entity, RenderLayer::TOPMOST);
 
   Motion &motion = registry.motions.emplace(entity);
   motion.position = position;
@@ -753,8 +754,55 @@ Entity createSnowball(vec2 position, vec2 velocity, bool from_player) {
   motion.scale = {12.f, 12.f};
   motion.hitbox_scale = {0.8f, 0.8f};
 
-  registry.projectiles.emplace(entity, Projectile{10, from_player});
+  Projectile &projectile = registry.projectiles.emplace(entity);
+  projectile.damage = 10;
+  projectile.from_player = from_player;
+  projectile.align_to_velocity = false;
+  projectile.spin_speed_deg_per_s = 360.f;
   registry.deathTimers.emplace(entity, DeathTimer{3000.f});
+
+  return entity;
+}
+
+Entity createArrowProjectile(vec2 position, vec2 velocity, int damage) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(
+      entity,
+      {TEXTURE_ASSET_ID::ARROW, EFFECT_ASSET_ID::TEXTURED,
+       GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(
+      entity, velocity.y < 0.f ? RenderLayer::DEFAULT
+                               : RenderLayer::FRONT_OF_PLAYER);
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.position = position;
+  motion.velocity = velocity;
+  motion.scale = {13.f, 5.f};
+  motion.hitbox_scale = {0.8f, 0.8f};
+  motion.angle = std::atan2(velocity.y, velocity.x) * 180.f / (float)M_PI;
+
+  Entity shadow = Entity();
+  registry.renderRequests.insert(
+      shadow,
+      {TEXTURE_ASSET_ID::ARROW_SHADOW, EFFECT_ASSET_ID::TEXTURED,
+       GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(shadow, RenderLayer::SHADOW);
+  Motion &shadow_motion = registry.motions.emplace(shadow);
+  shadow_motion.position = position + vec2{0.f, 4.f};
+  shadow_motion.velocity = {0.f, 0.f};
+  shadow_motion.scale = {13.f, 5.f};
+  shadow_motion.hitbox_scale = {0.f, 0.f};
+  shadow_motion.angle = motion.angle;
+  registry.colors.emplace(shadow, vec3{1.f, 1.f, 1.f});
+
+  Projectile &projectile = registry.projectiles.emplace(entity);
+  projectile.damage = damage;
+  projectile.from_player = true;
+  projectile.align_to_velocity = true;
+  projectile.spin_speed_deg_per_s = 0.f;
+  projectile.shadow_entity = shadow;
+  registry.deathTimers.emplace(entity, DeathTimer{BowAttack::ARROW_LIFETIME_MS});
 
   return entity;
 }

@@ -12,6 +12,8 @@
 #include <vector>
 
 namespace {
+constexpr vec2 PROJECTILE_SHADOW_OFFSET = {0.f, 4.f};
+
 bool uses_phased_melee_attack(EnemyType etype) {
     return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR ||
            etype == EnemyType::DEMON1 || etype == EnemyType::DEMON2 ||
@@ -79,6 +81,151 @@ void create_damage_indicator(vec2 position, int amount, vec3 color) {
     di.life_ms = 700.f;
     di.max_life_ms = 700.f;
     di.color = color;
+}
+
+vec2 normalized_or(vec2 value, vec2 fallback) {
+    float len = glm::length(value);
+    if (len > 0.01f) {
+        return value / len;
+    }
+    return fallback;
+}
+
+void remove_projectile_with_shadow(Entity projectile_entity) {
+    Entity shadow_entity = Entity::invalid();
+    if (registry.projectiles.has(projectile_entity)) {
+        shadow_entity = registry.projectiles.get(projectile_entity).shadow_entity;
+    }
+    registry.remove_all_components_of(projectile_entity);
+    if (shadow_entity.is_valid()) {
+        registry.remove_all_components_of(shadow_entity);
+    }
+}
+
+void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int damage,
+                               vec2 hit_dir, float knockback_force,
+                               bool apply_player_recoil,
+                               float player_recoil_speed,
+                               RenderSystem* render_system,
+                               WorldSystem* world_system) {
+    if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
+        return;
+    }
+
+    Enemy& edata = registry.enemies.get(enemy_entity);
+    Motion& enemy_motion = registry.motions.get(enemy_entity);
+    const vec2 kb_dir = normalized_or(hit_dir, {1.f, 0.f});
+
+    edata.current_hp -= damage;
+    edata.hp_bar_visible_ms = 1500.f;
+    create_damage_indicator(enemy_motion.position + vec2{0.f, -10.f},
+                            damage, {1.f, 0.95f, 0.8f});
+
+    if (uses_phased_melee_attack(edata.etype) &&
+        registry.closeRangeAttacks.has(enemy_entity)) {
+        CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy_entity);
+        if (attack.phase != CloseRangeAttackPhase::NONE) {
+            attack.phase = CloseRangeAttackPhase::NONE;
+            attack.current_cooldown_ms = attack.cooldown_ms * 0.5f;
+        }
+    }
+
+    if (edata.etype == EnemyType::BOAR) {
+        audioSystem.playSound("pigsqueal");
+    }
+
+    particle_system.createDirectionalHitParticles(enemy_motion.position + kb_dir * 12.f,
+                                                  kb_dir);
+
+    if (render_system) {
+        render_system->startScreenShake(100.f, 1.f, 50.f);
+    }
+    if (world_system) {
+        world_system->triggerHitstop(50.f);
+    }
+
+    if (apply_player_recoil && registry.motions.has(player_entity)) {
+        if (registry.knockbacks.has(player_entity)) {
+            registry.knockbacks.remove(player_entity);
+        }
+
+        Knockback& kb = registry.knockbacks.emplace(player_entity);
+        kb.duration_ms = 150.f;
+        kb.velocity = -kb_dir * player_recoil_speed;
+        registry.motions.get(player_entity).velocity = kb.velocity;
+    }
+
+    if (registry.hitInvincibilities.has(enemy_entity)) {
+        registry.hitInvincibilities.remove(enemy_entity);
+    }
+    registry.hitInvincibilities.emplace(enemy_entity).duration_ms = 500.f;
+
+    float knockback_mult = 1.0f;
+    if (edata.etype == EnemyType::MAMA_BOAR) {
+        knockback_mult = 0.25f;
+    } else if (edata.etype == EnemyType::GOLEM1 ||
+               edata.etype == EnemyType::GOLEM2 ||
+               edata.etype == EnemyType::GOLEM3) {
+        knockback_mult = 0.4f;
+    }
+
+    const bool had_enemy_knockback = registry.knockbacks.has(enemy_entity);
+    Knockback* enemy_knockback = nullptr;
+    if (had_enemy_knockback) {
+        enemy_knockback = &registry.knockbacks.get(enemy_entity);
+    } else {
+        enemy_knockback = &registry.knockbacks.emplace(enemy_entity);
+    }
+
+    enemy_knockback->duration_ms = 300.f;
+    enemy_knockback->velocity = kb_dir * (knockback_force * knockback_mult);
+
+    if (edata.current_hp <= 0) {
+        if (world_system) {
+            world_system->on_enemy_killed(edata.etype);
+        }
+
+        const int player_level = registry.players.has(player_entity)
+            ? registry.players.get(player_entity).level
+            : 1;
+        const int exp_reward = world_system
+            ? world_system->get_enemy_exp_reward(edata, player_level)
+            : ProgressionSystem::get_enemy_exp_reward(edata, player_level);
+        ProgressionSystem::grant_exp(player_entity, exp_reward);
+
+        if (registry.colors.has(enemy_entity)) {
+            registry.colors.get(enemy_entity) = {1.f, 0.2f, 0.2f};
+        }
+        if (registry.spriteSheets.has(enemy_entity)) {
+            apply_enemy_animation(enemy_entity, EnemyAnimationState::DEATH,
+                                  edata.facing_row);
+        }
+
+        registry.motions.get(enemy_entity).velocity = enemy_knockback->velocity;
+        if (registry.aiStates.has(enemy_entity)) {
+            registry.aiStates.remove(enemy_entity);
+        }
+        if (registry.deathTimers.has(enemy_entity)) {
+            registry.deathTimers.get(enemy_entity).counter_ms = 800.f;
+        } else {
+            registry.deathTimers.emplace(enemy_entity).counter_ms = 800.f;
+        }
+        return;
+    }
+
+    if (registry.colors.has(enemy_entity)) {
+        registry.colors.get(enemy_entity) = {1.f, 0.2f, 0.2f};
+    }
+    if (!registry.hitFlashes.has(enemy_entity)) {
+        registry.hitFlashes.emplace(enemy_entity);
+    } else {
+        registry.hitFlashes.get(enemy_entity).duration_ms = 150.f;
+    }
+
+    enemy_knockback->stun_duration_ms = had_enemy_knockback ? 200.f : 150.f;
+    enemy_knockback->hurt_anim_delay_ms = 50.f;
+    enemy_knockback->hurt_anim_played = false;
+    registry.motions.get(enemy_entity).velocity = enemy_knockback->velocity;
 }
 
 void update_enemy_facing_towards_player(Entity enemy_entity, const vec2& to_player) {
@@ -247,122 +394,44 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
             dist_to_center > 0.01f &&
             glm::dot(aim_dir, to_enemy / dist_to_center) < cos_half) continue;
 
-        Enemy& edata = registry.enemies.get(enemy);
-        edata.current_hp -= damage;
-        edata.hp_bar_visible_ms = 1500.f;
-        create_damage_indicator(registry.motions.get(enemy).position +
-                                    vec2{0.f, -10.f},
-                                damage, {1.f, 0.95f, 0.8f});
-
-        // Interrupt boar attack and reset cooldown when hit
-        if (uses_phased_melee_attack(edata.etype) && registry.closeRangeAttacks.has(enemy)) {
-            CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy);
-            if (attack.phase != CloseRangeAttackPhase::NONE) {
-                attack.phase = CloseRangeAttackPhase::NONE;
-                attack.current_cooldown_ms = attack.cooldown_ms * 0.5f; // Half cooldown after being interrupted
-            }
-        }
-
-        if (edata.etype == EnemyType::BOAR) {
-          audioSystem.playSound("pigsqueal");
-        }
-        
         vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy / dist_to_center : aim_dir;
-        
-        vec2 particle_spawn_pos = registry.motions.get(enemy).position + kb_dir * 12.f;
-        particle_system.createDirectionalHitParticles(particle_spawn_pos, kb_dir);
-        
-        if (render_system) {
-            render_system->startScreenShake(100.f, 1.f, 50.f);
-        }
-        
-        if (world_system) {
-            world_system->triggerHitstop(50.f);
-        }
-        
-        
-        if (registry.motions.has(player_entity)) {
-            vec2 recoil_dir = -kb_dir;
-            float recoil_speed = 80.f;
-            
-            if (registry.knockbacks.has(player_entity)) {
-                registry.knockbacks.remove(player_entity);
-            }
-            
-            Knockback& kb = registry.knockbacks.emplace(player_entity);
-            kb.duration_ms = 150.f;
-            kb.velocity = recoil_dir * recoil_speed;
-            registry.motions.get(player_entity).velocity = kb.velocity;
-        }
-
-        registry.hitInvincibilities.emplace(enemy).duration_ms = 500.f;
-
-        float knockback_mult = 1.0f;
-        if (edata.etype == EnemyType::MAMA_BOAR) {
-            knockback_mult = 0.25f;
-        } else if (edata.etype == EnemyType::GOLEM1 ||
-                   edata.etype == EnemyType::GOLEM2 ||
-                   edata.etype == EnemyType::GOLEM3) {
-            knockback_mult = 0.4f;
-        }
-
-        if (edata.current_hp <= 0) {
-            if (world_system) {
-                world_system->on_enemy_killed(edata.etype);
-            }
-            const int player_level = registry.players.has(player_entity)
-                ? registry.players.get(player_entity).level
-                : 1;
-            const int exp_reward = world_system
-                ? world_system->get_enemy_exp_reward(edata, player_level)
-                : ProgressionSystem::get_enemy_exp_reward(edata, player_level);
-            ProgressionSystem::grant_exp(player_entity, exp_reward);
-
-            if (registry.colors.has(enemy))
-                registry.colors.get(enemy) = {1.f, 0.2f, 0.2f};
-
-            if (registry.spriteSheets.has(enemy)) {
-                apply_enemy_animation(enemy, EnemyAnimationState::DEATH,
-                                      edata.facing_row);
-            }
-
-            Knockback& kb = registry.knockbacks.emplace(enemy);
-            kb.duration_ms = 300.f;
-            kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
-            registry.motions.get(enemy).velocity = kb.velocity;
-
-            if (registry.aiStates.has(enemy))
-                registry.aiStates.remove(enemy);
-
-            registry.deathTimers.emplace(enemy).counter_ms = 800.f;
-        } else {
-            if (registry.colors.has(enemy))
-                registry.colors.get(enemy) = {1.f, 0.2f, 0.2f};
-
-            if (!registry.hitFlashes.has(enemy))
-                registry.hitFlashes.emplace(enemy);
-            else
-                registry.hitFlashes.get(enemy).duration_ms = 150.f;
-
-            if (!registry.knockbacks.has(enemy)) {
-                Knockback& kb = registry.knockbacks.emplace(enemy);
-                kb.duration_ms = 300.f;
-                kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
-                kb.stun_duration_ms = 150.f;
-                kb.hurt_anim_delay_ms = 50.f;
-                kb.hurt_anim_played = false;
-            } else {
-                Knockback& kb = registry.knockbacks.get(enemy);
-                kb.duration_ms = 300.f;
-                kb.velocity = kb_dir * (wep.knockback_force * knockback_mult);
-                kb.stun_duration_ms = 200.f;
-                kb.hurt_anim_delay_ms = 50.f;
-                kb.hurt_anim_played = false;
-            }
-            registry.motions.get(enemy).velocity =
-                registry.knockbacks.get(enemy).velocity;
-        }
+        apply_player_hit_to_enemy(player_entity, enemy, damage, kb_dir,
+                                  wep.knockback_force, true, 80.f,
+                                  render_system, world_system);
     }
+}
+
+void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
+    if (!registry.motions.has(player_entity) || !registry.weapons.has(player_entity)) {
+        return;
+    }
+
+    ProgressionSystem progression_system;
+    Motion& player_motion = registry.motions.get(player_entity);
+    const Weapon& weapon = registry.weapons.get(player_entity);
+    const vec2 normalized_aim = normalized_or(aim_dir, {1.f, 0.f});
+    const int damage = std::max(
+        1, (int)std::round(weapon.damage *
+                           progression_system.get_damage_multiplier(player_entity)));
+
+    if (registry.players.has(player_entity)) {
+        registry.players.get(player_entity).attack_aim_dir = normalized_aim;
+    }
+
+    const vec2 spawn_position =
+        player_motion.position + normalized_aim * BowAttack::PROJECTILE_SPAWN_OFFSET;
+    createArrowProjectile(spawn_position, normalized_aim * BowAttack::ARROW_SPEED,
+                          damage);
+    audioSystem.playSound("arrow");
+
+    if (registry.knockbacks.has(player_entity)) {
+        registry.knockbacks.remove(player_entity);
+    }
+
+    Knockback& kb = registry.knockbacks.emplace(player_entity);
+    kb.duration_ms = 150.f;
+    kb.velocity = -normalized_aim * BowAttack::RECOIL_SPEED;
+    player_motion.velocity = kb.velocity;
 }
 
 void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) {
@@ -588,6 +657,22 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
 
 void CombatSystem::step(float elapsed_ms) {
 
+    for (Entity projectile_entity : registry.projectiles.entities) {
+        if (!registry.motions.has(projectile_entity)) {
+            continue;
+        }
+
+        Projectile& projectile = registry.projectiles.get(projectile_entity);
+        Motion& projectile_motion = registry.motions.get(projectile_entity);
+
+        if (projectile.shadow_entity.is_valid() &&
+            registry.motions.has(projectile.shadow_entity)) {
+            Motion& shadow_motion = registry.motions.get(projectile.shadow_entity);
+            shadow_motion.position = projectile_motion.position + PROJECTILE_SHADOW_OFFSET;
+            shadow_motion.angle = projectile_motion.angle;
+        }
+    }
+
     std::vector<Entity> flash_done;
     for (uint i = 0; i < registry.hitFlashes.components.size(); ++i) {
         registry.hitFlashes.components[i].duration_ms -= elapsed_ms;
@@ -689,8 +774,13 @@ void CombatSystem::step(float elapsed_ms) {
         if (registry.deathTimers.components[i].counter_ms <= 0.f)
             dead_entities.push_back(registry.deathTimers.entities[i]);
     }
-    for (Entity e : dead_entities)
-        registry.remove_all_components_of(e);
+    for (Entity e : dead_entities) {
+        if (registry.projectiles.has(e)) {
+            remove_projectile_with_shadow(e);
+        } else {
+            registry.remove_all_components_of(e);
+        }
+    }
 
     for (uint i = 0; i < registry.enemies.components.size(); ++i) {
         Enemy& e = registry.enemies.components[i];
@@ -707,13 +797,36 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
     Player& player = registry.players.get(player_entity);
     Motion& pm = registry.motions.get(player_entity);
     ProgressionSystem progression_system;
+    const float player_knockback_force = registry.weapons.has(player_entity)
+        ? registry.weapons.get(player_entity).knockback_force
+        : 120.f;
 
     std::vector<Entity> to_remove;
     for (Entity projectile_entity : registry.projectiles.entities) {
         Projectile& projectile = registry.projectiles.get(projectile_entity);
         Motion& projectile_motion = registry.motions.get(projectile_entity);
 
-        if (!projectile.from_player) {
+        if (projectile.from_player) {
+            const vec2 hit_dir = normalized_or(projectile_motion.velocity,
+                                               player.attack_aim_dir);
+            for (uint i = 0; i < registry.enemies.components.size(); ++i) {
+                Entity enemy = registry.enemies.entities[i];
+                if (registry.deathTimers.has(enemy)) continue;
+                if (registry.hitInvincibilities.has(enemy)) continue;
+                if (!registry.motions.has(enemy)) continue;
+
+                if (!entities_collided_this_frame(projectile_entity, enemy)) {
+                    continue;
+                }
+
+                apply_player_hit_to_enemy(player_entity, enemy, projectile.damage,
+                                          hit_dir, player_knockback_force,
+                                          false, 0.f,
+                                          render_system, world_system);
+                to_remove.push_back(projectile_entity);
+                break;
+            }
+        } else {
             if (!registry.hitInvincibilities.has(player_entity) && entities_collided_this_frame(player_entity, projectile_entity)) {
                 const int damage_taken = std::max(
                     1, (int)std::round(projectile.damage * progression_system.get_defense_multiplier(player_entity)));
@@ -730,7 +843,8 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                 
                 registry.hitInvincibilities.emplace(player_entity).duration_ms = 1000.f;
                 
-                vec2 kb_dir = glm::normalize(pm.position - projectile_motion.position);
+                vec2 kb_dir = normalized_or(pm.position - projectile_motion.position,
+                                            {1.f, 0.f});
                 
                 if (player.hp <= 0) {
                     player.is_dying = true;
@@ -781,6 +895,8 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
         }
     }
     for (Entity e : to_remove) {
-        registry.remove_all_components_of(e);
+        if (registry.projectiles.has(e)) {
+            remove_projectile_with_shadow(e);
+        }
     }
 }

@@ -94,7 +94,7 @@ private:
   void show_controls_page();
   void clear_world_entities();
   int level_button_index_at(vec2 point) const;
-  void update_player_movement();
+  void update_player_movement(float elapsed_ms = 16.67f);
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
   void draw_challenge_log_ui() const;
@@ -130,9 +130,9 @@ private:
   GameState pre_pause_state = GameState::PLAYING;
 
   // gameplay entities
-  Entity player_entity;
-  Entity compass_arrow_entity;
-  Entity button_entity;
+  Entity player_entity = Entity::invalid();
+  Entity compass_arrow_entity = Entity::invalid();
+  Entity button_entity = Entity::invalid();
   std::string current_map_path;
   int current_level_number = 1;
   float play_time_ms = 0.f;

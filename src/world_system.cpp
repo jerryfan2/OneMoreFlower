@@ -45,6 +45,11 @@ namespace {
 constexpr float PASSIVE_REGEN_DELAY_MS = 5000.f;
 constexpr float PASSIVE_REGEN_TICK_MS = 1000.f;
 constexpr int PASSIVE_REGEN_AMOUNT = 5;
+constexpr float PLAYER_GROUND_ACCELERATION = 260.f;
+constexpr float PLAYER_FULL_SPEED_FRAME_TIME_MS = 140.f;
+constexpr float PLAYER_MIN_FRAME_TIME_MS = 90.f;
+constexpr float PLAYER_MAX_FRAME_TIME_MS = 260.f;
+constexpr float PLAYER_MIN_ANIM_SPEED = 4.f;
 constexpr vec2 CHALLENGE_ICON_SIZE = {54.f, 54.f};
 constexpr float CHALLENGE_ICON_MARGIN_RIGHT = 24.f;
 constexpr float CHALLENGE_ICON_Y = 74.f;
@@ -64,6 +69,55 @@ void glfw_err_cb(int error, const char *desc) {
 bool point_in_rect(vec2 point, vec2 top_left, vec2 size) {
   return point.x >= top_left.x && point.x <= top_left.x + size.x &&
          point.y >= top_left.y && point.y <= top_left.y + size.y;
+}
+
+vec2 normalized_or(vec2 value, vec2 fallback = {1.f, 0.f}) {
+  const float len = glm::length(value);
+  if (len > 0.01f) {
+    return value / len;
+  }
+  return fallback;
+}
+
+vec2 move_towards(vec2 current, vec2 target, float max_delta) {
+  const vec2 delta = target - current;
+  const float dist = glm::length(delta);
+  if (dist <= max_delta || dist <= 0.0001f) {
+    return target;
+  }
+  return current + (delta / dist) * max_delta;
+}
+
+void apply_player_aim_pose(Player& player, SpriteSheet& ss, vec2 aim) {
+  ss.row = (aim.y >= 0.f) ? 0 : 1;
+  ss.flip_x = (aim.x < 0.f);
+  player.facing_row = ss.row;
+  player.facing_left = ss.flip_x;
+  player.attack_aim_dir = aim;
+}
+
+int player_movement_frame_count_for_row(int row) {
+  return row == 1 ? 2 : 3;
+}
+
+void apply_player_movement_animation(SpriteSheet& ss, float speed,
+                                     float full_run_speed) {
+  if (speed <= PLAYER_MIN_ANIM_SPEED || full_run_speed <= 0.01f) {
+    ss.col = 0;
+    ss.frame_count = 1;
+    return;
+  }
+
+  ss.frame_count = player_movement_frame_count_for_row(ss.row);
+  if (ss.col >= ss.frame_count) {
+    ss.col = 0;
+  }
+
+  const float speed_ratio =
+      std::clamp(speed / full_run_speed, 0.15f, 1.6f);
+  ss.frame_time_ms =
+      std::clamp(PLAYER_FULL_SPEED_FRAME_TIME_MS / speed_ratio,
+                 PLAYER_MIN_FRAME_TIME_MS, PLAYER_MAX_FRAME_TIME_MS);
 }
 
 vec2 get_nearest_exit_center(const TileMap &map, vec2 from) {
@@ -261,6 +315,11 @@ void WorldSystem::update_exit_compass() {
         compass_arrow_entity,
         {TEXTURE_ASSET_ID::COMPASS_ARROW, EFFECT_ASSET_ID::TEXTURED,
          GEOMETRY_BUFFER_ID::SPRITE});
+    if (!registry.renderLayers.has(compass_arrow_entity)) {
+      registry.renderLayers.emplace(compass_arrow_entity, RenderLayer::TOPMOST);
+    }
+  } else if (registry.renderLayers.has(compass_arrow_entity)) {
+    registry.renderLayers.get(compass_arrow_entity) = RenderLayer::TOPMOST;
   }
 
   Motion &arrow_motion = registry.motions.get(compass_arrow_entity);
@@ -295,6 +354,8 @@ void WorldSystem::init_sounds() {
   // audioSystem.playMusic("background_music", -1); // Disabled for now
 
   audioSystem.loadSound("swordslash", "swordslash.wav");
+  audioSystem.loadSoundAtPath("arrow",
+                              assets_path("textures/sprites/misc/arrow.wav"));
   audioSystem.loadSound("pigsqueal", "pigsqueal.wav");
   audioSystem.loadSound("playerdamage", "playerdamage.wav");
   audioSystem.loadSound("exp", "exp.wav");
@@ -562,7 +623,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   glfwSetWindowTitle(window,
-                     "Playing: WASD move, mouse aims, C challenges, U upgrades");
+                     "Playing: WASD move, mouse aims, LMB sword, RMB bow, C challenges, U upgrades");
   if (!level_manager.current_biome().is_crossroad) {
     show_challenge_board = false;
     challenge_board_scroll = 0.f;
@@ -672,7 +733,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   update_exit_compass();
-  update_player_movement();
+  update_player_movement(elapsed_ms_since_last_update);
 
   challenge_system.step(elapsed_ms_since_last_update);
   combat_system.step(elapsed_ms_since_last_update);
@@ -695,6 +756,9 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   const int max_hp = progression_system.get_max_hp(player_entity);
 
   if (player.is_dying) {
+    if (registry.bowAttacks.has(player_entity)) {
+      registry.bowAttacks.remove(player_entity);
+    }
     if (registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished && !exit_transition_active) {
@@ -728,6 +792,62 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   } else {
     player.time_since_damage_ms = PASSIVE_REGEN_DELAY_MS;
     player.passive_regen_tick_ms = 0.f;
+  }
+
+  if (registry.bowAttacks.has(player_entity)) {
+    BowAttack &bow = registry.bowAttacks.get(player_entity);
+    bow.timer_ms += elapsed_ms;
+
+    if (bow.phase == BowAttackPhase::AIMING &&
+        registry.motions.has(player_entity)) {
+      const Motion &player_motion = registry.motions.get(player_entity);
+      const vec2 mouse_world = mouse_to_world();
+      bow.aim_dir = normalized_or(mouse_world - player_motion.position,
+                                  player.attack_aim_dir);
+    }
+
+    if (registry.spriteSheets.has(player_entity)) {
+      SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+      ss.total_rows = 4;
+      ss.total_cols = 4;
+      ss.loop = true;
+      ss.is_finished = false;
+      apply_player_aim_pose(player, ss, bow.aim_dir);
+
+      if (bow.phase == BowAttackPhase::AIMING) {
+        player.is_attacking = false;
+      } else {
+        ss.col = 1;
+        ss.frame_count = 3;
+        ss.frame_time_ms = 140.f;
+        ss.elapsed_time_ms = 0.f;
+        player.is_attacking = true;
+      }
+    }
+
+    if (bow.phase == BowAttackPhase::RECOVERY) {
+      if (registry.motions.has(player_entity) &&
+          !registry.knockbacks.has(player_entity)) {
+        registry.motions.get(player_entity).velocity = {0.f, 0.f};
+      }
+
+      if (bow.timer_ms >= BowAttack::RECOVERY_DURATION_MS) {
+        registry.bowAttacks.remove(player_entity);
+        player.is_attacking = false;
+
+        if (registry.spriteSheets.has(player_entity)) {
+          SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+          ss.total_rows = 4;
+          ss.total_cols = 4;
+          ss.frame_count = 3;
+          ss.frame_time_ms = 140.f;
+          ss.col = 0;
+          ss.loop = true;
+          ss.is_finished = false;
+        }
+        update_player_movement();
+      }
+    }
   }
 
   // Handle sword attack animation phases
@@ -858,7 +978,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         }
 
         // Update sword position to follow player (in case of knockback, etc.)
-        if (attack.sword_entity != Entity() && registry.motions.has(attack.sword_entity) &&
+        if (attack.sword_entity.is_valid() && registry.motions.has(attack.sword_entity) &&
             registry.motions.has(player_entity)) {
           Motion &pm = registry.motions.get(player_entity);
           Motion &sm = registry.motions.get(attack.sword_entity);
@@ -872,7 +992,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         }
 
         // Update slice position to follow player
-        if (attack.slice_entity != Entity() && registry.motions.has(attack.slice_entity) &&
+        if (attack.slice_entity.is_valid() && registry.motions.has(attack.slice_entity) &&
             registry.motions.has(player_entity)) {
           Motion &pm = registry.motions.get(player_entity);
           Motion &slm = registry.motions.get(attack.slice_entity);
@@ -887,11 +1007,13 @@ void WorldSystem::update_player_state(float elapsed_ms) {
 
       case AttackPhase::DONE: {
         // Cleanup sword and slice entities
-        if (attack.sword_entity != Entity()) {
+        if (attack.sword_entity.is_valid()) {
           registry.remove_all_components_of(attack.sword_entity);
+          attack.sword_entity = Entity::invalid();
         }
-        if (attack.slice_entity != Entity()) {
+        if (attack.slice_entity.is_valid()) {
           registry.remove_all_components_of(attack.slice_entity);
+          attack.slice_entity = Entity::invalid();
         }
 
         // Remove attack component and reset player state
@@ -1109,6 +1231,7 @@ void WorldSystem::show_controls_page() {
 
   row("WASD",        "Move");
   row("Left click",  "Swing sword toward cursor");
+  row("Right click", "Hold to aim bow, release to fire");
   row("U",           "Toggle upgrades panel");
   row("1..4",        "Upgrade STR/DEF/SPD/HP");
   row("SPACE",       "Start from crossroad");
@@ -1307,6 +1430,7 @@ void WorldSystem::start_game() {
   arrow_motion.velocity = {0.f, 0.f};
   arrow_motion.angle = 0.f;
   registry.colors.emplace(compass_arrow_entity, vec3(1.f, 1.f, 1.f));
+  registry.renderLayers.emplace(compass_arrow_entity, RenderLayer::TOPMOST);
   apply_saved_progress_to_player();
   if (registry.players.has(player_entity)) {
     tutorial_last_player_level = registry.players.get(player_entity).level;
@@ -1354,7 +1478,7 @@ void WorldSystem::load_current_map() {
   }
 }
 
-void WorldSystem::update_player_movement() {
+void WorldSystem::update_player_movement(float elapsed_ms) {
   if (game_state != GameState::PLAYING ||
       !registry.motions.has(player_entity)) {
     return;
@@ -1362,6 +1486,9 @@ void WorldSystem::update_player_movement() {
 
   Player &player = registry.players.get(player_entity);
   Motion &motion = registry.motions.get(player_entity);
+  const bool bow_aiming =
+      registry.bowAttacks.has(player_entity) &&
+      registry.bowAttacks.get(player_entity).phase == BowAttackPhase::AIMING;
 
   if (player.is_dying) {
     motion.velocity = {0.f, 0.f};
@@ -1385,15 +1512,21 @@ void WorldSystem::update_player_movement() {
   float y_dir = (movement_keys[1] ? 1.f : 0.f) - (movement_keys[0] ? 1.f : 0.f);
 
   vec2 dir_vec = {x_dir, y_dir};
+  const float step_seconds = std::max(0.f, elapsed_ms) / 1000.f;
+  const float max_speed_delta = PLAYER_GROUND_ACCELERATION * step_seconds;
 
   bool is_on_ice = tilemap_system.is_on_layer(motion.position, "ice");
   motion.linear_damping = is_on_ice ? ICE_LINEAR_DAMPING : PLAYER_LINEAR_DAMPING;
+  const float speed_mult = progression_system.get_speed_multiplier(player_entity);
+  const float full_run_speed = PLAYER_SPEED * speed_mult;
+  const float speed_scale =
+      bow_aiming ? BowAttack::MOVE_SPEED_MULTIPLIER : 1.f;
 
   if (glm::length(dir_vec) > 0.f) {
     dir_vec = glm::normalize(dir_vec);
     motion.is_receiving_input = true;
 
-    if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
+    if (!bow_aiming && !player.is_attacking && registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
 
       if (abs(x_dir) > 0.01f) {
@@ -1412,14 +1545,20 @@ void WorldSystem::update_player_movement() {
       player.facing_row = ss.row;
     }
 
-    float speed_mult = progression_system.get_speed_multiplier(player_entity);
-    float target_speed = PLAYER_SPEED * speed_mult;
+    const float target_speed = full_run_speed * speed_scale;
     
     if (is_on_ice) {
       vec2 target_velocity = dir_vec * target_speed;
       motion.velocity = motion.velocity * (1.f - ICE_ACCEL_FACTOR) + target_velocity * ICE_ACCEL_FACTOR;
     } else {
-      motion.velocity = dir_vec * target_speed;
+      motion.velocity =
+          move_towards(motion.velocity, dir_vec * target_speed, max_speed_delta);
+    }
+
+    if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
+      SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+      apply_player_movement_animation(ss, glm::length(motion.velocity),
+                                      full_run_speed);
     }
   } else {
     motion.is_receiving_input = false;
@@ -1672,6 +1811,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         Player &player = registry.players.get(player_entity);
         // Can't roll if: dying, attacking, already rolling, or on cooldown
         if (!player.is_dying && !player.is_attacking &&
+            !registry.bowAttacks.has(player_entity) &&
             !registry.dodgeRolls.has(player_entity) &&
             !registry.dodgeRollCooldowns.has(player_entity)) {
           // Need at least one movement key held
@@ -1766,15 +1906,12 @@ vec2 WorldSystem::mouse_to_world() {
 
 void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   (void)mods;
-  if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) {
-    return;
-  }
-
   const vec2 screen_point = {mouse_pos_x, mouse_pos_y};
 
   if (game_state == GameState::START_SCREEN ||
       game_state == GameState::END_SCREEN) {
-    if (is_point_in_start_button(screen_point)) {
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
+        is_point_in_start_button(screen_point)) {
       if (game_state == GameState::START_SCREEN) {
         level_manager.set_biome(level_manager.crossroad_biome_index());
         start_game();
@@ -1787,7 +1924,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
 
   if (game_state == GameState::LEVEL_SELECT) {
     int idx = level_button_index_at(screen_point);
-    if (idx >= 0 && level_manager.is_biome_unlocked(idx)) {
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
+        idx >= 0 && level_manager.is_biome_unlocked(idx)) {
       level_manager.set_biome(idx);
       start_game();
     }
@@ -1796,12 +1934,15 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
 
   if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
     if (show_challenge_log || show_challenge_board) {
-      handle_challenge_ui_click(screen_point);
-      update_hud_text();
+      if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+        handle_challenge_ui_click(screen_point);
+        update_hud_text();
+      }
       return;
     }
 
-    if (level_manager.current_biome().is_crossroad &&
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
+        level_manager.current_biome().is_crossroad &&
         point_in_rect(screen_point, challenge_icon_top_left(),
                       CHALLENGE_ICON_SIZE)) {
       show_challenge_board = true;
@@ -1814,13 +1955,78 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
 
     Player &player = registry.players.get(player_entity);
     if (player.is_dying) return;
-    // Can't attack while rolling
-    if (registry.dodgeRolls.has(player_entity)) return;
-    if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
+    if (!registry.spriteSheets.has(player_entity) ||
+        !registry.motions.has(player_entity)) {
+      return;
+    }
+
+    Motion& player_motion = registry.motions.get(player_entity);
+    SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+    vec2 aim = normalized_or(mouse_to_world() - player_motion.position,
+                             player.attack_aim_dir);
+
+    if (button == GLFW_MOUSE_BUTTON_RIGHT) {
+      if (action == GLFW_PRESS) {
+        if (registry.dodgeRolls.has(player_entity) || player.is_attacking ||
+            registry.swordAttacks.has(player_entity) ||
+            registry.bowAttacks.has(player_entity)) {
+          return;
+        }
+
+        BowAttack& bow = registry.bowAttacks.emplace(player_entity);
+        bow.phase = BowAttackPhase::AIMING;
+        bow.timer_ms = 0.f;
+        bow.aim_dir = aim;
+
+        ss.total_rows = 4;
+        ss.total_cols = 4;
+        ss.loop = true;
+        ss.is_finished = false;
+        ss.col = 0;
+        ss.frame_time_ms = 140.f;
+        ss.frame_count = 1;
+        apply_player_aim_pose(player, ss, aim);
+        player.is_attacking = false;
+        update_player_movement();
+        return;
+      }
+
+      if (action == GLFW_RELEASE && registry.bowAttacks.has(player_entity)) {
+        BowAttack& bow = registry.bowAttacks.get(player_entity);
+        if (bow.phase != BowAttackPhase::AIMING) {
+          return;
+        }
+
+        bow.aim_dir = aim;
+        bow.phase = BowAttackPhase::RECOVERY;
+        bow.timer_ms = 0.f;
+        apply_player_aim_pose(player, ss, aim);
+        ss.col = 1;
+        ss.elapsed_time_ms = 0.f;
+        player.is_attacking = true;
+        combat_system.fire_bow(player_entity, bow.aim_dir);
+        if (level_manager.current_biome().is_tutorial) {
+          tutorial_has_attacked = true;
+        }
+        return;
+      }
+
+      return;
+    }
+
+    if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) {
+      return;
+    }
+
+    // Can't attack while rolling or bow aiming/recovering
+    if (registry.dodgeRolls.has(player_entity) ||
+        registry.bowAttacks.has(player_entity)) {
+      return;
+    }
+    if (!player.is_attacking) {
       player.is_attacking = true;
       if (level_manager.current_biome().is_tutorial)
         tutorial_has_attacked = true;
-      SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       ss.total_rows = 4;
       ss.total_cols = 4;
       ss.frame_count = 3;
@@ -1830,25 +2036,10 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       ss.frame_time_ms = 60.f;
       // Stay on walk sheet - no texture swap
 
-	  Motion& player_motion = registry.motions.get(player_entity);
-
-      vec2 mouse_world = mouse_to_world();
-      vec2 aim = mouse_world - player_motion.position;
-      float len = glm::length(aim);
-      if (len > 0.01f) aim /= len;
-
       // Determine facing direction based on attack quadrant
       // Row 0 = down-facing, Row 1 = up-facing
       // flip_x = true when attacking left
-      if (aim.y >= 0) {
-        ss.row = 0;  // down-facing (attacking downward)
-      } else {
-        ss.row = 1;
-      }
-      ss.flip_x = (aim.x < 0.f);
-      player.facing_row = ss.row;
-      player.facing_left = ss.flip_x;
-      player.attack_aim_dir = aim;
+      apply_player_aim_pose(player, ss, aim);
 
       // Create sword attack component for animation phases
       SwordAttack& attack = registry.swordAttacks.emplace(player_entity);

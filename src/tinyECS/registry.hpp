@@ -40,11 +40,13 @@ public:
   ComponentContainer<ChargeAbility> chargeAbilities;
   ComponentContainer<StompAbility> stompAbilities;
   ComponentContainer<SwordAttack> swordAttacks;
+  ComponentContainer<BowAttack> bowAttacks;
   ComponentContainer<SliceEffect> sliceEffects;
   ComponentContainer<DodgeRoll> dodgeRolls;
   ComponentContainer<DodgeRollCooldown> dodgeRollCooldowns;
   ComponentContainer<DamageIndicator> damageIndicators;
   ComponentContainer<Projectile> projectiles;
+  ComponentContainer<RenderLayer> renderLayers;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -78,11 +80,13 @@ public:
     registry_list.push_back(&chargeAbilities);
     registry_list.push_back(&stompAbilities);
     registry_list.push_back(&swordAttacks);
+    registry_list.push_back(&bowAttacks);
     registry_list.push_back(&sliceEffects);
     registry_list.push_back(&dodgeRolls);
     registry_list.push_back(&dodgeRollCooldowns);
     registry_list.push_back(&damageIndicators);
     registry_list.push_back(&projectiles);
+    registry_list.push_back(&renderLayers);
   }
 
   void clear_all_components() {

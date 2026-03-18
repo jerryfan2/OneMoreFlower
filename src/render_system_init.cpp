@@ -732,7 +732,7 @@ void RenderSystem::loadSwordTextures() {
     int width, height, channels;
     unsigned char *data = stbi_load(path.c_str(), &width, &height, &channels, 4);
     if (!data) {
-      std::cerr << "failed to load sword/slice texture: " << path << std::endl;
+      std::cerr << "failed to load misc texture: " << path << std::endl;
       return;
     }
 
@@ -749,12 +749,16 @@ void RenderSystem::loadSwordTextures() {
     texture_dimensions[(int)id] = {width, height};
     stbi_image_free(data);
     gl_has_errors();
-    std::cout << "loaded sword texture: " << path << " (" << width << "x"
+    std::cout << "loaded misc texture: " << path << " (" << width << "x"
               << height << ")" << std::endl;
   };
 
   load_to_id(assets_path("textures/sprites/misc/sword.png"), TEXTURE_ASSET_ID::SWORD);
   load_to_id(assets_path("textures/sprites/misc/sliceAnim.png"), TEXTURE_ASSET_ID::SLICE_ANIM);
+  load_to_id(assets_path("textures/sprites/misc/bow1.png"), TEXTURE_ASSET_ID::BOW1);
+  load_to_id(assets_path("textures/sprites/misc/bow2.png"), TEXTURE_ASSET_ID::BOW2);
+  load_to_id(assets_path("textures/sprites/misc/arrow.png"), TEXTURE_ASSET_ID::ARROW);
+  load_to_id(assets_path("textures/sprites/misc/arrowShadow.png"), TEXTURE_ASSET_ID::ARROW_SHADOW);
   
   // Load blob textures for hit particles
   load_to_id(assets_path("textures/sprites/misc/blob1.png"), TEXTURE_ASSET_ID::BLOB1);

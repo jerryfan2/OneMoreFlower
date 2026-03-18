@@ -156,6 +156,11 @@ public:
 private:
   // Internal drawing functions for each entity type
   void drawTexturedMesh(Entity entity, const mat3 &projection);
+  void drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
+                       TEXTURE_ASSET_ID texture, const mat3 &projection,
+                       vec3 tint = {1.f, 1.f, 1.f});
+  void drawPlayerBowVisuals(Entity player_entity, const mat3 &projection,
+                            bool front_pass);
   void drawPlayerShadow(Entity player_entity, const mat3 &projection);
   void drawHitboxOverlay(Entity entity, const mat3 &projection);
   void drawTriggerRadius(Entity entity, const mat3 &projection);
@@ -188,7 +193,7 @@ private:
   GLuint off_screen_render_buffer_depth;
   int fb_width = 0, fb_height = 0;
 
-  Entity screen_state_entity;
+  Entity screen_state_entity = Entity::invalid();
 
   GLuint global_vao = 0;
   GLuint tile_vao = 0;

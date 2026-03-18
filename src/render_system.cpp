@@ -13,6 +13,10 @@
 #include "tinyECS/registry.hpp"
 
 namespace {
+constexpr vec2 PLAYER_BOW_SCALE = {6.f, 13.f};
+constexpr vec2 PLAYER_ARROW_SCALE = {13.f, 5.f};
+constexpr float BOW_ANGLE_OFFSET_DEG = 0.f;
+
 bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
                    vec2 box_half) {
   int n = (int)poly.size();
@@ -118,6 +122,20 @@ vec2 world_to_screen(const mat3 &projection, vec2 world_pos) {
   return {screen_x, screen_y};
 }
 
+RenderLayer entity_render_layer(Entity entity) {
+  if (registry.renderLayers.has(entity)) {
+    return registry.renderLayers.get(entity);
+  }
+  if (registry.renderRequests.has(entity)) {
+    const TEXTURE_ASSET_ID texture = registry.renderRequests.get(entity).used_texture;
+    if (texture == TEXTURE_ASSET_ID::COMPASS_ARROW ||
+        texture == TEXTURE_ASSET_ID::SNOWBALL) {
+      return RenderLayer::TOPMOST;
+    }
+  }
+  return RenderLayer::DEFAULT;
+}
+
 }
 
 void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
@@ -187,21 +205,19 @@ void RenderSystem::drawPlayerShadow(Entity player_entity, const mat3 &projection
   }
 
   Motion &motion = registry.motions.get(player_entity);
-  static bool printed = false;
-  if (!printed) {
-    printf("Shadow debug: pos=(%.1f,%.1f) scale=(%.1f,%.1f)\n",
-      motion.position.x, motion.position.y, motion.scale.x, motion.scale.y);
-    printed = true;
-  }
-
   vec2 shadow_pos = motion.position;
   shadow_pos.y += abs(motion.scale.y) * 0.12f;
+  drawWorldSprite(shadow_pos, {10.f, 3.f}, 0.f, TEXTURE_ASSET_ID::PLAYER_SHADOW,
+                  projection);
+}
 
-  vec2 shadow_scale = {10.f, 3.f};
-
+void RenderSystem::drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
+                                   TEXTURE_ASSET_ID texture,
+                                   const mat3 &projection, vec3 tint) {
   Transform transform;
-  transform.translate(shadow_pos);
-  transform.scale(shadow_scale);
+  transform.translate(position);
+  transform.rotate(radians(angle_deg));
+  transform.scale(scale);
 
   const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::TEXTURED];
   glUseProgram(program);
@@ -215,47 +231,82 @@ void RenderSystem::drawPlayerShadow(Entity player_entity, const mat3 &projection
 
   GLint in_position_loc = glGetAttribLocation(program, "in_position");
   GLint in_texcoord_loc = glGetAttribLocation(program, "in_texcoord");
-  gl_has_errors();
-
   glEnableVertexAttribArray(in_position_loc);
   glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
                         sizeof(TexturedVertex), (void *)0);
-  gl_has_errors();
-
   glEnableVertexAttribArray(in_texcoord_loc);
   glVertexAttribPointer(in_texcoord_loc, 2, GL_FLOAT, GL_FALSE,
                         sizeof(TexturedVertex), (void *)sizeof(vec3));
-  gl_has_errors();
 
   glActiveTexture(GL_TEXTURE0);
-  GLuint shadow_tex = texture_gl_handles[(GLuint)TEXTURE_ASSET_ID::PLAYER_SHADOW];
-  glBindTexture(GL_TEXTURE_2D, shadow_tex);
+  glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)texture]);
   gl_has_errors();
 
-  vec2 uv_offset = {0.f, 0.f};
-  vec2 uv_scale = {1.f, 1.f};
+  const vec2 uv_offset = {0.f, 0.f};
+  const vec2 uv_scale = {1.f, 1.f};
   GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
   GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
-  if (uv_offset_loc >= 0) glUniform2fv(uv_offset_loc, 1, (float *)&uv_offset);
-  if (uv_scale_loc >= 0) glUniform2fv(uv_scale_loc, 1, (float *)&uv_scale);
-  gl_has_errors();
+  if (uv_offset_loc >= 0)
+    glUniform2fv(uv_offset_loc, 1, (float *)&uv_offset);
+  if (uv_scale_loc >= 0)
+    glUniform2fv(uv_scale_loc, 1, (float *)&uv_scale);
 
   GLint color_uloc = glGetUniformLocation(program, "fcolor");
-  vec3 white = {1.f, 1.f, 1.f};
-  glUniform3fv(color_uloc, 1, (float *)&white);
-  gl_has_errors();
+  glUniform3fv(color_uloc, 1, (float *)&tint);
+
+  GLint alpha_uloc = glGetUniformLocation(program, "u_alpha");
+  if (alpha_uloc >= 0) {
+    glUniform1f(alpha_uloc, 1.f);
+  }
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+    glUniform1f(opacity_uloc, 1.f);
+  }
 
   GLint transform_uloc = glGetUniformLocation(program, "transform");
   GLint projection_uloc = glGetUniformLocation(program, "projection");
   glUniformMatrix3fv(transform_uloc, 1, GL_FALSE, (float *)&transform.mat);
   glUniformMatrix3fv(projection_uloc, 1, GL_FALSE, (float *)&projection);
-  gl_has_errors();
 
   GLint size = 0;
   glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
   GLsizei num_indices = size / sizeof(uint16_t);
   glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
   gl_has_errors();
+}
+
+void RenderSystem::drawPlayerBowVisuals(Entity player_entity,
+                                        const mat3 &projection,
+                                        bool front_pass) {
+  if (!registry.motions.has(player_entity) || !registry.bowAttacks.has(player_entity)) {
+    return;
+  }
+
+  const Motion &player_motion = registry.motions.get(player_entity);
+  const BowAttack &bow = registry.bowAttacks.get(player_entity);
+  const bool should_draw_front = bow.aim_dir.y >= 0.f;
+  if (should_draw_front != front_pass) {
+    return;
+  }
+
+  const float aim_angle_deg =
+      std::atan2(bow.aim_dir.y, bow.aim_dir.x) * 180.f / (float)M_PI;
+  const vec2 bow_pos =
+      player_motion.position + bow.aim_dir * BowAttack::BOW_FORWARD_OFFSET;
+  const TEXTURE_ASSET_ID bow_texture =
+      bow.phase == BowAttackPhase::RECOVERY ? TEXTURE_ASSET_ID::BOW2
+                                            : TEXTURE_ASSET_ID::BOW1;
+  drawWorldSprite(bow_pos, PLAYER_BOW_SCALE, aim_angle_deg + BOW_ANGLE_OFFSET_DEG,
+                  bow_texture, projection);
+
+  if (bow.phase != BowAttackPhase::AIMING) {
+    return;
+  }
+
+  const vec2 arrow_pos = player_motion.position +
+                         bow.aim_dir * BowAttack::NOCKED_ARROW_FORWARD_OFFSET;
+  drawWorldSprite(arrow_pos, PLAYER_ARROW_SCALE, aim_angle_deg,
+                  TEXTURE_ASSET_ID::ARROW, projection);
 }
 
 void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
@@ -749,7 +800,10 @@ void RenderSystem::draw() {
       draw_world_layers &&
       player_top_three_quarters_overlaps_obstacle(
           registry.motions.get(*player_entity_ptr), map);
+  std::vector<Entity> render_before_player;
   std::vector<Entity> render_after_obstacles;
+  std::vector<Entity> render_shadows;
+  std::vector<Entity> render_front_of_player;
   std::vector<Entity> render_topmost;
 
   for (Entity entity : registry.renderRequests.entities) {
@@ -757,10 +811,17 @@ void RenderSystem::draw() {
       continue;
     if (has_player_entity && entity == *player_entity_ptr)
       continue;
-    if (registry.renderRequests.has(entity) &&
-        (registry.renderRequests.get(entity).used_texture == TEXTURE_ASSET_ID::COMPASS_ARROW ||
-         registry.renderRequests.get(entity).used_texture == TEXTURE_ASSET_ID::SNOWBALL)) {
+    const RenderLayer layer = entity_render_layer(entity);
+    if (layer == RenderLayer::TOPMOST) {
       render_topmost.push_back(entity);
+      continue;
+    }
+    if (layer == RenderLayer::SHADOW) {
+      render_shadows.push_back(entity);
+      continue;
+    }
+    if (layer == RenderLayer::FRONT_OF_PLAYER) {
+      render_front_of_player.push_back(entity);
       continue;
     }
 
@@ -771,14 +832,32 @@ void RenderSystem::draw() {
       continue;
     }
 
+    render_before_player.push_back(entity);
+  }
+
+  for (Entity entity : render_shadows) {
+    if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
+      continue;
     drawTexturedMesh(entity, projection_2D);
   }
+
+  for (Entity entity : render_before_player) {
+    if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
+      continue;
+    drawTexturedMesh(entity, projection_2D);
+  }
+
+  auto draw_player_with_bow = [&](Entity entity) {
+    drawPlayerShadow(entity, projection_2D);
+    drawPlayerBowVisuals(entity, projection_2D, false);
+    drawTexturedMesh(entity, projection_2D);
+    drawPlayerBowVisuals(entity, projection_2D, true);
+  };
 
   if (has_player_entity && draw_obstacles_before_player) {
     render_after_obstacles.push_back(*player_entity_ptr);
   } else if (has_player_entity) {
-    drawPlayerShadow(*player_entity_ptr, projection_2D);
-    drawTexturedMesh(*player_entity_ptr, projection_2D);
+    draw_player_with_bow(*player_entity_ptr);
   }
 
   if (draw_world_layers) {
@@ -793,8 +872,15 @@ void RenderSystem::draw() {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
     if (has_player_entity && entity == *player_entity_ptr) {
-      drawPlayerShadow(entity, projection_2D);
+      draw_player_with_bow(entity);
+      continue;
     }
+    drawTexturedMesh(entity, projection_2D);
+  }
+
+  for (Entity entity : render_front_of_player) {
+    if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
+      continue;
     drawTexturedMesh(entity, projection_2D);
   }
 
