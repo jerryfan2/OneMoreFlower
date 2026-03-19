@@ -703,6 +703,8 @@ void RenderSystem::drawToScreen() {
       glGetUniformLocation(vignette_program, "darken_screen_factor");
   GLuint vignette_trigger_uloc =
       glGetUniformLocation(vignette_program, "vignette_trigger_time");
+  GLuint biome_postprocess_uloc =
+      glGetUniformLocation(vignette_program, "biome_postprocess_mode");
 
   glUniform1f(time_uloc, (float)(glfwGetTime()));
 
@@ -712,6 +714,13 @@ void RenderSystem::drawToScreen() {
 
   glUniform1f(dead_timer_uloc, screen.darken_screen_factor);
   glUniform1f(vignette_trigger_uloc, vignette_trigger_time);
+  if (biome_postprocess_uloc >= 0) {
+    const int biome_postprocess_mode =
+        world != nullptr
+            ? static_cast<int>(world->current_biome_postprocess_style())
+            : static_cast<int>(BiomePostProcessStyle::NONE);
+    glUniform1i(biome_postprocess_uloc, biome_postprocess_mode);
+  }
   gl_has_errors();
 
   // Set the vertex position and vertex texture coordinates (both stored in the
@@ -919,37 +928,6 @@ void RenderSystem::draw() {
 
   drawEnemyHealthBars(projection_2D);
 
-  if (!hp_bar_draw_calls.empty() || !ui_rect_draw_calls.empty()) {
-    mat3 screen_proj = createProjectionMatrix(
-        vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
-    for (const auto &rect : ui_rect_draw_calls) {
-      drawFilledRect(rect.x, rect.y, rect.w, rect.h, rect.color, screen_proj);
-    }
-    for (const auto &bar : hp_bar_draw_calls) {
-      const float b = 2.f;
-      drawFilledRect(bar.x - b, bar.y - b, bar.w + b * 2.f, bar.h + b * 2.f, {1.f, 1.f, 0.85f}, screen_proj);
-      drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f}, screen_proj);
-      float fill = (bar.max_hp > 0) ? (float)bar.hp / (float)bar.max_hp : 0.f;
-      fill = std::max(0.f, std::min(1.f, fill));
-      if (fill > 0.f)
-        drawFilledRect(bar.x, bar.y, bar.w * fill, bar.h, {0.15f, 0.8f, 0.2f}, screen_proj);
-    }
-  }
-
-  if (!ui_sprite_draw_calls.empty()) {
-    mat3 screen_proj = createProjectionMatrix(
-        vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
-    for (const auto& sprite : ui_sprite_draw_calls) {
-      drawUISprite(sprite.x, sprite.y, sprite.w, sprite.h, sprite.texture,
-                   sprite.tint, screen_proj);
-    }
-  }
-
-  // draw queued text
-  for (const auto &td : text_draw_calls) {
-    renderText(td.text, td.x, td.y, td.scale, td.color);
-  }
-
   for (Entity entity : render_topmost) {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
@@ -998,6 +976,45 @@ void RenderSystem::draw() {
   // draw framebuffer to screen
   // adding "vignette" effect when applied
   drawToScreen();
+
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glDisable(GL_DEPTH_TEST);
+  gl_has_errors();
+
+  if (!hp_bar_draw_calls.empty() || !ui_rect_draw_calls.empty()) {
+    mat3 screen_proj = createProjectionMatrix(
+        vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
+    for (const auto &rect : ui_rect_draw_calls) {
+      drawFilledRect(rect.x, rect.y, rect.w, rect.h, rect.color, screen_proj);
+    }
+    for (const auto &bar : hp_bar_draw_calls) {
+      const float b = 2.f;
+      drawFilledRect(bar.x - b, bar.y - b, bar.w + b * 2.f, bar.h + b * 2.f,
+                     {1.f, 1.f, 0.85f}, screen_proj);
+      drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f},
+                     screen_proj);
+      float fill = (bar.max_hp > 0) ? (float)bar.hp / (float)bar.max_hp : 0.f;
+      fill = std::max(0.f, std::min(1.f, fill));
+      if (fill > 0.f) {
+        drawFilledRect(bar.x, bar.y, bar.w * fill, bar.h,
+                       {0.15f, 0.8f, 0.2f}, screen_proj);
+      }
+    }
+  }
+
+  if (!ui_sprite_draw_calls.empty()) {
+    mat3 screen_proj = createProjectionMatrix(
+        vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
+    for (const auto &sprite : ui_sprite_draw_calls) {
+      drawUISprite(sprite.x, sprite.y, sprite.w, sprite.h, sprite.texture,
+                   sprite.tint, screen_proj);
+    }
+  }
+
+  for (const auto &td : text_draw_calls) {
+    renderText(td.text, td.x, td.y, td.scale, td.color);
+  }
 
   // flicker-free display with a double buffer
   glfwSwapBuffers(window);

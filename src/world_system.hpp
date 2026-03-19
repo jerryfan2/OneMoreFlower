@@ -64,6 +64,12 @@ public:
   vec2 camera_override_target() const;
   bool can_player_damage_enemy(Entity enemy_entity) const;
   bool should_render_enemy_hp_bar(Entity enemy_entity) const;
+  BiomePostProcessStyle current_biome_postprocess_style() const {
+    if (game_state != GameState::PLAYING && game_state != GameState::PAUSED) {
+      return BiomePostProcessStyle::NONE;
+    }
+    return level_manager.current_biome().post_process_style;
+  }
 
   // Hitstop functions for hit impact feel
   void triggerHitstop(float duration_ms);

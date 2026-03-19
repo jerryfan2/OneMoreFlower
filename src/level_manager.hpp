@@ -12,6 +12,12 @@ struct EnemySpawnConfig {
     std::string spawn_zone_tag;
 };
 
+enum class BiomePostProcessStyle {
+    NONE = 0,
+    FOREST = 1,
+    WINTER = 2,
+};
+
 struct BiomeLevelConfig {
     std::string id;
     std::string display_name;
@@ -30,6 +36,7 @@ struct BiomeConfig {
     bool is_crossroad = false;
     std::string crossroad_entrance_name;
     bool completed = false;
+    BiomePostProcessStyle post_process_style = BiomePostProcessStyle::NONE;
 
     bool uses_biome_levels() const { return !levels.empty(); }
 };

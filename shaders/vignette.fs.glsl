@@ -4,10 +4,30 @@ uniform sampler2D screen_texture;
 uniform float time;
 uniform float darken_screen_factor;
 uniform float vignette_trigger_time;
+uniform int biome_postprocess_mode = 0;
 
 in vec2 texcoord;
 
 layout(location = 0) out vec4 color;
+
+vec3 forest_grade(vec3 in_color)
+{
+    float luminance = dot(in_color, vec3(0.299, 0.587, 0.114));
+    vec3 desaturated = mix(vec3(luminance), in_color, 0.72);
+
+    vec3 forest_tint = vec3(0.56, 0.67, 0.62);
+    vec3 graded = mix(desaturated, forest_tint, 0.18);
+
+    float dist = distance(texcoord, vec2(0.5, 0.5));
+    float edge_fog = smoothstep(0.18, 0.95, dist) * 0.05;
+    float mist_wave_a = sin(texcoord.y * 8.0 + time * 0.22);
+    float mist_wave_b = sin((texcoord.x + texcoord.y) * 12.0 - time * 0.17);
+    float mist = clamp(0.06 + 0.04 * mist_wave_a + 0.03 * mist_wave_b + edge_fog,
+                       0.0, 0.16);
+
+    vec3 fog_color = vec3(0.82, 0.88, 0.84);
+    return mix(graded, fog_color, mist);
+}
 
 vec4 vignette(vec4 in_color) 
 {
@@ -43,9 +63,19 @@ vec4 fade_color(vec4 in_color)
 	return in_color;
 }
 
+vec3 apply_biome_postprocess(vec3 in_color)
+{
+    if (biome_postprocess_mode == 1) {
+        return forest_grade(in_color);
+    }
+
+    return in_color;
+}
+
 void main()
 {
     vec4 in_color = texture(screen_texture, texcoord);
+    in_color.rgb = apply_biome_postprocess(in_color.rgb);
     color = vignette(in_color);
     color = fade_color(color);
 }
