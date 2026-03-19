@@ -985,7 +985,7 @@
                         {
                          "name":"to",
                          "type":"string",
-                         "value":"cave_map_2"
+                         "value":"cave_map_boss"
                         }],
                  "rotation":0,
                  "type":"",

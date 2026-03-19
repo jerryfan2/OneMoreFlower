@@ -48,6 +48,12 @@ static bool rect_ellipse_collision(vec2 rect_center, vec2 rect_half,
   return (closest_x * closest_x + closest_y * closest_y) <= 1.0f;
 }
 
+static bool rect_rect_collision(vec2 a_center, vec2 a_half, vec2 b_center,
+                                vec2 b_half) {
+  const vec2 delta = abs(a_center - b_center);
+  return delta.x < (a_half.x + b_half.x) && delta.y < (a_half.y + b_half.y);
+}
+
 static bool point_in_polygon(vec2 p, const std::vector<vec2> &poly) {
   bool inside = false;
   const int n = (int)poly.size();
@@ -265,8 +271,10 @@ static bool get_static_slide_contact(vec2 rect_center, vec2 rect_half,
   };
 
   for (const auto &shape : map.collisions) {
-    if (shape.type == CollisionShape::Type::POLYGON &&
-        !shape.polygon_points.empty()) {
+    if (shape.type == CollisionShape::Type::RECT) {
+      continue;
+    } else if (shape.type == CollisionShape::Type::POLYGON &&
+               !shape.polygon_points.empty()) {
       if (!rect_polygon_collision(rect_center, rect_half, shape))
         continue;
 
@@ -358,6 +366,13 @@ static std::vector<vec2> get_static_collision_mesh(Entity entity,
 
 static bool shape_collision_with_mesh(const CollisionShape &shape,
                                       const std::vector<vec2> &mesh) {
+  if (shape.type == CollisionShape::Type::RECT) {
+    const vec2 rect_center = {shape.x + shape.width * 0.5f,
+                              shape.y + shape.height * 0.5f};
+    const vec2 rect_half = {shape.width * 0.5f, shape.height * 0.5f};
+    return sat_mesh_aabb(mesh, rect_center, rect_half);
+  }
+
   if (shape.type == CollisionShape::Type::ELLIPSE) {
     const vec2 ellipse_center = {shape.x + shape.width * 0.5f,
                                  shape.y + shape.height * 0.5f};
@@ -439,7 +454,15 @@ static bool check_static_collision(Entity entity, const Motion &motion) {
       continue;
     }
 
-    if (shape.type == CollisionShape::Type::ELLIPSE) {
+    if (shape.type == CollisionShape::Type::RECT) {
+      vec2 shape_center = {shape.x + shape.width * 0.5f,
+                           shape.y + shape.height * 0.5f};
+      vec2 shape_half = {shape.width * 0.5f, shape.height * 0.5f};
+      if (rect_rect_collision(collision_center, collision_half, shape_center,
+                              shape_half)) {
+        return true;
+      }
+    } else if (shape.type == CollisionShape::Type::ELLIPSE) {
       vec2 ellipse_center = {shape.x + shape.width * 0.5f,
                              shape.y + shape.height * 0.5f};
       float half_w = shape.width * 0.5f;
@@ -496,8 +519,10 @@ static bool get_static_slide_contact(Entity entity, const Motion &motion,
     if (!shape_collision_with_mesh(shape, world_mesh))
       continue;
 
-    if (shape.type == CollisionShape::Type::POLYGON &&
-        !shape.polygon_points.empty()) {
+    if (shape.type == CollisionShape::Type::RECT) {
+      continue;
+    } else if (shape.type == CollisionShape::Type::POLYGON &&
+               !shape.polygon_points.empty()) {
       const int n = (int)shape.polygon_points.size();
       for (int i = 0; i < n; ++i) {
         vec2 a = {shape.x + shape.polygon_points[i].x,

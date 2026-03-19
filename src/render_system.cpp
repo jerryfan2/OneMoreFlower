@@ -86,6 +86,12 @@ bool rect_polygon_collision(vec2 rect_center, vec2 rect_half,
   return sat_mesh_aabb(poly, rect_center, rect_half);
 }
 
+bool rect_rect_collision(vec2 a_center, vec2 a_half, vec2 b_center,
+                         vec2 b_half) {
+  const vec2 delta = abs(a_center - b_center);
+  return delta.x < (a_half.x + b_half.x) && delta.y < (a_half.y + b_half.y);
+}
+
 // if the player top 3/4 overlaps with an obstacle, we assume it's below it, so render player last. otherwise, the player is behind it
 bool player_top_three_quarters_overlaps_obstacle(const Motion &motion,
                                                  const TileMap &map) {
@@ -95,7 +101,15 @@ bool player_top_three_quarters_overlaps_obstacle(const Motion &motion,
   const vec2 top_region_center = motion.position - vec2{0.f, collision_box.y * 0.125f};
 
   for (const auto &shape : map.collisions) {
-    if (shape.type == CollisionShape::Type::ELLIPSE) {
+    if (shape.type == CollisionShape::Type::RECT) {
+      const vec2 shape_center = {shape.x + shape.width * 0.5f,
+                                 shape.y + shape.height * 0.5f};
+      const vec2 shape_half = {shape.width * 0.5f, shape.height * 0.5f};
+      if (rect_rect_collision(top_region_center, top_region_half, shape_center,
+                              shape_half)) {
+        return true;
+      }
+    } else if (shape.type == CollisionShape::Type::ELLIPSE) {
       const vec2 ellipse_center = {shape.x + shape.width * 0.5f,
                                    shape.y + shape.height * 0.5f};
       const float half_w = shape.width * 0.5f;
@@ -556,7 +570,16 @@ void RenderSystem::drawMapCollisionOverlay(const mat3 &projection) {
   const int ellipse_segments = 24;
 
   for (const CollisionShape &shape : map.collisions) {
-    if (shape.type == CollisionShape::Type::ELLIPSE) {
+    if (shape.type == CollisionShape::Type::RECT) {
+      const vec2 top_left = {shape.x, shape.y};
+      const vec2 top_right = {shape.x + shape.width, shape.y};
+      const vec2 bottom_right = {shape.x + shape.width, shape.y + shape.height};
+      const vec2 bottom_left = {shape.x, shape.y + shape.height};
+      drawDebugLine(top_left, top_right, obstacle_debug_color, projection);
+      drawDebugLine(top_right, bottom_right, obstacle_debug_color, projection);
+      drawDebugLine(bottom_right, bottom_left, obstacle_debug_color, projection);
+      drawDebugLine(bottom_left, top_left, obstacle_debug_color, projection);
+    } else if (shape.type == CollisionShape::Type::ELLIPSE) {
       const vec2 center = {shape.x + shape.width * 0.5f,
                            shape.y + shape.height * 0.5f};
       const float radius_x = shape.width * 0.5f;

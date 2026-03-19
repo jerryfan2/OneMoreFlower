@@ -82,7 +82,17 @@ void LevelManager::init() {
     cave_map_1.map_path = maps_path("cave_map_1.tmj");
     cave_map_1.enemy_spawns.push_back({EnemyType::DEMON1, 1, 1, "spawn_zone_1"});
     cave_map_1.enemy_spawns.push_back({EnemyType::BEHOLDER1, 1, 1, "spawn_zone_1"});
+    cave_map_1.enemy_spawns.push_back({EnemyType::BAT, 7, 12, "spawn_zone_2"});
     cave.levels.push_back(cave_map_1);
+
+    BiomeLevelConfig cave_map_boss;
+    cave_map_boss.id = "cave_map_boss";
+    cave_map_boss.display_name = "Cave Boss";
+    cave_map_boss.map_path = maps_path("cave_map_boss.tmj");
+    cave_map_boss.enemy_spawns.push_back({EnemyType::DEMON1, 2, 3, "spawn_zone_1"});
+    cave_map_boss.enemy_spawns.push_back({EnemyType::BEHOLDER1, 2, 3, "spawn_zone_2"});
+    cave_map_boss.enemy_spawns.push_back({EnemyType::BAT, 10, 14, "spawn_zone_3"});
+    cave.levels.push_back(cave_map_boss);
 
     biomes.push_back(cave);
 }

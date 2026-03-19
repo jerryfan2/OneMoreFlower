@@ -190,7 +190,7 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                                 }
                             }
                             else {
-                                shape.type = CollisionShape::Type::ELLIPSE;
+                                shape.type = CollisionShape::Type::RECT;
                             }
 
                             if (has_true_bool_property(obj, "isExit")) {
@@ -384,7 +384,12 @@ bool point_in_polygon_shape(float px, float py, const CollisionShape& shape) {
 
 bool point_in_collision(const TileMap& map, float world_x, float world_y) {
     for (const auto& shape : map.collisions) {
-        if (shape.type == CollisionShape::Type::ELLIPSE) {
+        if (shape.type == CollisionShape::Type::RECT) {
+            if (world_x >= shape.x && world_x <= shape.x + shape.width &&
+                world_y >= shape.y && world_y <= shape.y + shape.height) {
+                return true;
+            }
+        } else if (shape.type == CollisionShape::Type::ELLIPSE) {
             float cx = shape.x + shape.width * 0.5f;
             float cy = shape.y + shape.height * 0.5f;
             float hw = shape.width * 0.5f;

@@ -27,9 +27,9 @@ struct TileLayer {
 };
 
 struct CollisionShape {
-    enum class Type { ELLIPSE, POLYGON };
+    enum class Type { RECT, ELLIPSE, POLYGON };
     std::string name;
-    Type type = Type::ELLIPSE;
+    Type type = Type::RECT;
     float x = 0;
     float y = 0;
     float width = 0;
