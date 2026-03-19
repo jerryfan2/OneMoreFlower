@@ -151,6 +151,7 @@ struct Enemy {
   bool requires_contact_to_attack = false;
   bool can_damage_player = true;
   bool is_passive = false;
+  float knockback_multiplier = 1.f;
 };
 
 struct Healer {

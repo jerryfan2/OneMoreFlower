@@ -173,16 +173,6 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         }
     }
 
-    float knockback_mult = 1.0f;
-    if (edata.etype == EnemyType::MAMA_BOAR) {
-        knockback_mult = 0.25f;
-    } else if (edata.etype == EnemyType::GOLEM1 ||
-               edata.etype == EnemyType::GOLEM2 ||
-               edata.etype == EnemyType::GOLEM3 ||
-               edata.etype == EnemyType::SNOW_GOLEM) {
-        knockback_mult = 0.2f;
-    }
-
     const bool had_enemy_knockback = registry.knockbacks.has(enemy_entity);
     Knockback* enemy_knockback = nullptr;
     if (had_enemy_knockback) {
@@ -192,7 +182,8 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     }
 
     enemy_knockback->duration_ms = 300.f;
-    enemy_knockback->velocity = kb_dir * (knockback_force * knockback_mult);
+    enemy_knockback->velocity =
+        kb_dir * (knockback_force * edata.knockback_multiplier);
 
     audioSystem.playSound("hit");
 

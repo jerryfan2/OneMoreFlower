@@ -2665,6 +2665,80 @@ void WorldSystem::update_hud_text() const {
   }
 
   {
+    const auto active = challenge_system.active_challenges();
+    if (!active.empty() && !level_manager.current_biome().is_crossroad &&
+        !show_challenge_board && !show_challenge_log) {
+      const float row_h = 18.f;
+      const float right_margin = 35.f;
+      const float header_scale = 0.31f;
+      const float line_scale = 0.27f;
+      const float panel_y = show_fps ? (HUD_TEXT_Y + 56.f) : (HUD_TEXT_Y + 32.f);
+      const std::string header = "Challenges:";
+      float block_left = VIRTUAL_W - right_margin -
+                         renderer->getTextWidth(header, header_scale);
+
+      for (const ChallengeRuntimeState* state : active) {
+        const ChallengeDefinition* definition =
+            challenge_system.find_definition(state->challenge_id);
+        if (!definition) {
+          continue;
+        }
+
+        std::string title = definition->title;
+        if (title.size() > 12) {
+          title = title.substr(0, 11) + ".";
+        }
+
+        const int required = std::max(1, definition->kill_requirement.required_kills);
+        const int progress = std::clamp(state->progress, 0, required);
+        std::string line =
+            title + " " + std::to_string(progress) + "/" + std::to_string(required);
+        if (definition->kill_requirement.time_limit_ms > 0.f) {
+          const int secs =
+              std::max(0, (int)std::ceil(state->timer_remaining_ms / 1000.f));
+          line += " " + std::to_string(secs) + "s";
+        }
+        block_left = std::min(
+            block_left,
+            VIRTUAL_W - right_margin - renderer->getTextWidth(line, line_scale));
+      }
+      renderer->text_draw_calls.push_back(
+          {header, block_left, panel_y, header_scale, {0.92f, 0.92f, 0.92f}});
+
+      float row_y = panel_y + 18.f;
+      for (const ChallengeRuntimeState* state : active) {
+        const ChallengeDefinition* definition =
+            challenge_system.find_definition(state->challenge_id);
+        if (!definition) {
+          continue;
+        }
+
+        std::string title = definition->title;
+        if (title.size() > 12) {
+          title = title.substr(0, 11) + ".";
+        }
+
+        const int required = std::max(1, definition->kill_requirement.required_kills);
+        const int progress = std::clamp(state->progress, 0, required);
+        std::string line =
+            title + " " + std::to_string(progress) + "/" + std::to_string(required);
+        if (definition->kill_requirement.time_limit_ms > 0.f) {
+          const int secs =
+              std::max(0, (int)std::ceil(state->timer_remaining_ms / 1000.f));
+          line += " " + std::to_string(secs) + "s";
+        }
+        renderer->text_draw_calls.push_back(
+            {line, block_left, row_y, line_scale,
+             state->status != ChallengeRuntimeStatus::ACTIVE
+                 ? vec3(0.72f, 1.f, 0.72f)
+                 : vec3(0.76f, 0.76f, 0.76f)});
+
+        row_y += row_h;
+      }
+    }
+  }
+
+  {
     CameraView view =
         renderer->getCameraView(renderer->camera_position, CAMERA_ZOOM, true);
     const float world_w = view.right - view.left;
