@@ -20,6 +20,7 @@ void LevelManager::init() {
     forest.display_name = "Forest";
     forest.crossroad_entrance_name = "area_2_entrance";
     forest.completed = false;
+    forest.post_process_style = BiomePostProcessStyle::FOREST;
 
     BiomeLevelConfig forest_map_1;
     forest_map_1.id = "forest_map_1";
