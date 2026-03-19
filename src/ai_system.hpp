@@ -61,6 +61,7 @@ class AISystem
 public:
 	AISystem();
 	void step(float elapsed_ms);
+    static void trigger_all_boars_chase(Entity mama_boar_entity);
 private:
     std::unordered_map<int, std::shared_ptr<DT::Node>> decision_trees;
 };

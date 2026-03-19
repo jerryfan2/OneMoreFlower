@@ -1,4 +1,5 @@
 #include "combat_system.hpp"
+#include "ai_system.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "audio_system.hpp"
@@ -168,9 +169,13 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     if (!edata.is_passive && registry.aiStates.has(enemy_entity)) {
         AIState& ai = registry.aiStates.get(enemy_entity);
         if (ai.state != MobState::CHASE) {
-            ai.state = MobState::CHASE;
-            if (!registry.players.entities.empty()) {
-                ai.target_entity = registry.players.entities[0];
+            if (edata.etype == EnemyType::MAMA_BOAR) {
+                AISystem::trigger_all_boars_chase(enemy_entity);
+            } else {
+                ai.state = MobState::CHASE;
+                if (!registry.players.entities.empty()) {
+                    ai.target_entity = registry.players.entities[0];
+                }
             }
         }
     }
