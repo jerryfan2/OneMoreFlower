@@ -110,6 +110,8 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
                                vec2 hit_dir, float knockback_force,
                                bool apply_player_recoil,
                                float player_recoil_speed,
+                               bool from_bow,
+                               float kill_distance_px,
                                RenderSystem* render_system,
                                WorldSystem* world_system) {
     if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
@@ -193,7 +195,7 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         }
 
         if (world_system) {
-            world_system->on_enemy_killed(edata.etype);
+            world_system->on_enemy_killed(edata.etype, from_bow, kill_distance_px);
         }
 
         const int player_level = registry.players.has(player_entity)
@@ -408,6 +410,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy / dist_to_center : aim_dir;
         apply_player_hit_to_enemy(player_entity, enemy, damage, kb_dir,
                                   wep.knockback_force, true, 80.f,
+                                  false, 0.f,
                                   render_system, world_system);
     }
 }
@@ -832,7 +835,9 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
 
                 apply_player_hit_to_enemy(player_entity, enemy, projectile.damage,
                                           hit_dir, player_knockback_force,
-                                          false, 0.f,
+                                          false, 0.f, true,
+                                          glm::length(registry.motions.get(enemy).position -
+                                                      pm.position),
                                           render_system, world_system);
                 to_remove.push_back(projectile_entity);
                 break;

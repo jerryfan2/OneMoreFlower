@@ -20,7 +20,6 @@
 enum class GameState {
   START_SCREEN,
   LOGIN_SCREEN,
-  LEVEL_SELECT,
   PLAYING,
   END_SCREEN,
   CONTROLS,
@@ -52,7 +51,8 @@ public:
 
   // handle collisions (simplified - for future use)
   void handle_collisions(float elapsed_ms);
-  void on_enemy_killed(EnemyType enemy_type);
+  void on_enemy_killed(EnemyType enemy_type, bool from_bow = false,
+                       float kill_distance_px = 0.f);
 
   // should the game be over ?
   bool is_over() const;
@@ -124,11 +124,9 @@ private:
   void start_game();
   void show_start_screen();
   void show_login_screen();
-  void show_level_select();
   void show_end_screen();
   void show_controls_page();
   void clear_world_entities();
-  int level_button_index_at(vec2 point) const;
   void update_player_movement(float elapsed_ms = 16.67f);
   void update_player_state(float elapsed_ms);
   void update_hud_text() const;
@@ -195,8 +193,6 @@ private:
   vec2 start_button_size = {260.f, 90.f};
   vec2 login_button_center = {VIRTUAL_W * 0.5f, VIRTUAL_H * 0.72f};
   vec2 login_button_size = {320.f, 80.f};
-  std::vector<vec2> level_button_centers;
-  vec2 level_button_size = {120.f, 120.f};
   LevelManager level_manager;
   CombatSystem combat_system;
   ChallengeSystem challenge_system;

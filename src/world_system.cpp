@@ -715,8 +715,9 @@ int WorldSystem::get_enemy_exp_reward(const Enemy& enemy, int player_level) cons
   return ProgressionSystem::get_enemy_exp_reward(enemy, player_level);
 }
 
-void WorldSystem::on_enemy_killed(EnemyType enemy_type) {
-  challenge_system.on_enemy_killed(enemy_type);
+void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
+                                  float kill_distance_px) {
+  challenge_system.on_enemy_killed(enemy_type, from_bow, kill_distance_px);
 }
 
 void WorldSystem::begin_level_transition(int target_level_index,
@@ -904,11 +905,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   if (game_state == GameState::LOGIN_SCREEN) {
     glfwSetWindowTitle(window, "Player Login: Type an ID and press ENTER");
-    return true;
-  }
-
-  if (game_state == GameState::LEVEL_SELECT) {
-    glfwSetWindowTitle(window, "Level Select: Click a level or SPACE for Tutorial");
     return true;
   }
 
@@ -1637,7 +1633,6 @@ void WorldSystem::show_controls_page() {
   row("U",           "Toggle upgrades panel");
   row("1..4",        "Upgrade STR/DEF/SPD/HP");
   row("SPACE",       "Open player login");
-  row("M",           "Level select");
   row("F",           "Toggle FPS display");
   row("Q",           "Challenge log in gameplay");
   row("ESC",         "Quit");
@@ -1672,92 +1667,6 @@ void WorldSystem::show_end_screen() {
                                        VIRTUAL_H * 0.5f,
                                        0.7f,
                                        {0.7f, 0.7f, 0.7f}});
-}
-
-void WorldSystem::show_level_select() {
-  clear_world_entities();
-  renderer->text_draw_calls.clear();
-  renderer->hp_bar_draw_calls.clear();
-  renderer->ui_rect_draw_calls.clear();
-  renderer->ui_sprite_draw_calls.clear();
-  Entity screen_state = renderer->get_screen_state_entity();
-  if (registry.screenStates.has(screen_state)) {
-    registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
-  }
-  game_state = GameState::LEVEL_SELECT;
-  movement_keys = {false, false, false, false};
-  show_challenge_log = false;
-  show_challenge_board = false;
-  challenge_board_scroll = 0.f;
-  challenge_log_scroll = 0.f;
-
-  createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
-            {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
-
-  float title_scale = 0.9f;
-  float title_w = renderer->getTextWidth("Select Level", title_scale);
-  float title_x = (VIRTUAL_W - title_w) / 2.f;
-  renderer->text_draw_calls.push_back({"Select Level", title_x, 120.f, title_scale, {1.f, 1.f, 1.f}});
-
-  level_button_centers.clear();
-  const auto& all_lvls = level_manager.all_biomes();
-
-  const int cols = 5;
-  const float col_spacing = 150.f;
-  const float row_spacing = 160.f;
-  const float grid_w = (cols - 1) * col_spacing;
-  const float grid_start_x = VIRTUAL_W * 0.5f - grid_w * 0.5f;
-  const float grid_start_y = 220.f;
-
-  for (int i = 0; i < (int)all_lvls.size(); ++i) {
-    int col = i % cols;
-    int row = i / cols;
-    vec2 btn_center = {grid_start_x + col * col_spacing, grid_start_y + row * row_spacing};
-    level_button_centers.push_back(btn_center);
-    bool unlocked = level_manager.is_biome_unlocked(i);
-    vec3 btn_color = !unlocked ? vec3(0.4f, 0.4f, 0.4f) : (all_lvls[i].completed ? vec3(0.2f, 0.8f, 0.3f) : BUTTON_COLOR);
-    createButton(btn_center, level_button_size, btn_color);
-
-    float label_scale = 0.5f;
-    std::string label = unlocked ? all_lvls[i].display_name : "Locked";
-    float label_w = renderer->getTextWidth(label, label_scale);
-    float label_x = btn_center.x - label_w / 2.f;
-    float label_y = btn_center.y - 8.f;
-    vec3 label_color = unlocked ? vec3(0.1f, 0.1f, 0.1f) : vec3(0.7f, 0.7f, 0.7f);
-    renderer->text_draw_calls.push_back({label, label_x, label_y, label_scale, label_color});
-
-
-  }
-
-  float hint_scale = 0.45f;
-  bool tut_done = (all_lvls.size() > 1) ? all_lvls[1].completed : false;
-  std::string hint_text;
-  if (!tut_done) {
-    hint_text = "Press SPACE to start at Crossroad";
-  } else {
-    hint_text = "Press SPACE to return to Crossroad";
-  }
-  float hint_w = renderer->getTextWidth(hint_text, hint_scale);
-  float hint_x = (VIRTUAL_W - hint_w) / 2.f;
-  renderer->text_draw_calls.push_back({hint_text, hint_x, grid_start_y + 2 * row_spacing, hint_scale, {0.7f, 0.7f, 0.7f}});
-
-  float c_scale = 0.38f;
-  float c_w = renderer->getTextWidth("Press C for controls", c_scale);
-  float c_x = (VIRTUAL_W - c_w) / 2.f;
-  renderer->text_draw_calls.push_back({"Press C for controls", c_x, VIRTUAL_H - 22.f, c_scale, {0.5f, 0.5f, 0.5f}});
-}
-
-int WorldSystem::level_button_index_at(vec2 point) const {
-  const vec2 half = level_button_size * 0.5f;
-  for (int i = 0; i < (int)level_button_centers.size(); ++i) {
-    const vec2 min = level_button_centers[i] - half;
-    const vec2 max = level_button_centers[i] + half;
-    if (point.x >= min.x && point.x <= max.x &&
-        point.y >= min.y && point.y <= max.y) {
-      return i;
-    }
-  }
-  return -1;
 }
 
 void WorldSystem::start_game() {
@@ -2105,8 +2014,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       if (pre_controls_state == GameState::PLAYING) {
         game_state = GameState::PLAYING;
         update_hud_text();
-      } else if (pre_controls_state == GameState::LEVEL_SELECT) {
-        show_level_select();
       } else if (pre_controls_state == GameState::LOGIN_SCREEN) {
         show_login_screen();
       } else if (pre_controls_state == GameState::END_SCREEN) {
@@ -2130,24 +2037,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     } else if (game_state == GameState::END_SCREEN) {
       show_start_screen();
       return;
-    } else if (game_state == GameState::LEVEL_SELECT) {
-      if (current_player_id.empty()) {
-        show_login_screen();
-        return;
-      }
-      level_manager.set_biome(level_manager.crossroad_biome_index());
-      start_game();
-      return;
     }
-  }
-
-  if (key == GLFW_KEY_M && action == GLFW_PRESS) {
-    if (game_state == GameState::PLAYING) {
-      save_player_progression();
-      persist_game_progress();
-    }
-    show_level_select();
-    return;
   }
 
   if (key == GLFW_KEY_F && action == GLFW_PRESS) {
@@ -2168,8 +2058,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       if (pre_controls_state == GameState::PLAYING) {
         game_state = GameState::PLAYING;
         update_hud_text();
-      } else if (pre_controls_state == GameState::LEVEL_SELECT) {
-        show_level_select();
       } else if (pre_controls_state == GameState::LOGIN_SCREEN) {
         show_login_screen();
       } else if (pre_controls_state == GameState::START_SCREEN) {
@@ -2381,20 +2269,6 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
           screen_point.y >= min.y && screen_point.y <= max.y) {
         try_login_with_player_id();
       }
-    }
-    return;
-  }
-
-  if (game_state == GameState::LEVEL_SELECT) {
-    int idx = level_button_index_at(screen_point);
-    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
-        idx >= 0 && level_manager.is_biome_unlocked(idx)) {
-      if (current_player_id.empty()) {
-        show_login_screen();
-        return;
-      }
-      level_manager.set_biome(idx);
-      start_game();
     }
     return;
   }
@@ -2636,8 +2510,9 @@ void WorldSystem::draw_challenge_board_ui() const {
   std::snprintf(cooldown_buf, sizeof(cooldown_buf), "Next roll: %.0fs",
                 challenge_system.board_roll_cooldown_remaining_ms() / 1000.f);
   renderer->text_draw_calls.push_back(
-      {can_roll ? "Next roll: ready" : std::string(cooldown_buf), panel_x + pad,
-       panel_y + 74.f, 0.3f, {0.35f, 0.28f, 0.12f}});
+      {can_roll ? "Ready" : std::string(cooldown_buf),
+       roll_button_pos.x - (can_roll ? 44.f : 92.f), roll_button_pos.y + 6.f,
+       0.3f, {0.35f, 0.28f, 0.12f}});
 
   const auto available = challenge_system.board_challenges();
 
@@ -2647,7 +2522,7 @@ void WorldSystem::draw_challenge_board_ui() const {
   if (!challenge_system.can_accept_more()) {
     renderer->text_draw_calls.push_back(
         {"Challenge limit reached. Finish one from the C menu first.",
-         panel_x + pad, panel_y + 72.f, 0.34f, {0.6f, 0.18f, 0.12f}});
+         panel_x + pad, panel_y + 74.f, 0.34f, {0.6f, 0.18f, 0.12f}});
   }
 
   float card_y = viewport_y;
@@ -2981,19 +2856,9 @@ void WorldSystem::update_hud_text() const {
           continue;
         }
 
-        std::string title = definition->title;
-        if (title.size() > 12) {
-          title = title.substr(0, 11) + ".";
-        }
-
-        const int required = std::max(1, definition->kill_requirement.required_kills);
-        const int progress = std::clamp(state->progress, 0, required);
-        std::string line =
-            title + " " + std::to_string(progress) + "/" + std::to_string(required);
-        if (definition->kill_requirement.time_limit_ms > 0.f) {
-          const int secs =
-              std::max(0, (int)std::ceil(state->timer_remaining_ms / 1000.f));
-          line += " " + std::to_string(secs) + "s";
+        std::string line = challenge_system.progress_text(*state);
+        if (line.size() > 30) {
+          line = line.substr(0, 29) + ".";
         }
         block_left = std::min(
             block_left,
@@ -3010,19 +2875,9 @@ void WorldSystem::update_hud_text() const {
           continue;
         }
 
-        std::string title = definition->title;
-        if (title.size() > 12) {
-          title = title.substr(0, 11) + ".";
-        }
-
-        const int required = std::max(1, definition->kill_requirement.required_kills);
-        const int progress = std::clamp(state->progress, 0, required);
-        std::string line =
-            title + " " + std::to_string(progress) + "/" + std::to_string(required);
-        if (definition->kill_requirement.time_limit_ms > 0.f) {
-          const int secs =
-              std::max(0, (int)std::ceil(state->timer_remaining_ms / 1000.f));
-          line += " " + std::to_string(secs) + "s";
+        std::string line = challenge_system.progress_text(*state);
+        if (line.size() > 30) {
+          line = line.substr(0, 29) + ".";
         }
         renderer->text_draw_calls.push_back(
             {line, block_left, row_y, line_scale,

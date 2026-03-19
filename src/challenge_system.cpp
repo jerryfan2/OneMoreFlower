@@ -5,6 +5,8 @@
 #include <cstdio>
 
 namespace {
+constexpr float CHALLENGE_PIXELS_PER_METER = 20.f;
+
 std::string enemy_type_name(EnemyType type) {
   switch (type) {
   case EnemyType::BOAR:
@@ -38,6 +40,12 @@ std::string enemy_type_name(EnemyType type) {
   default:
     return "Enemies";
   }
+}
+
+std::string distance_meters_text(float distance_px) {
+  const int meters =
+      std::max(1, (int)std::round(distance_px / CHALLENGE_PIXELS_PER_METER));
+  return std::to_string(meters) + "m";
 }
 } // namespace
 
@@ -81,7 +89,17 @@ void ChallengeSystem::load_default_definitions() {
                          {150},
                          "",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
-                         {EnemyType::FOX, 4, 30000.f}});
+                         {EnemyType::FOX, 4, 30000.f},
+                         {}});
+
+  definitions.push_back({"sharpshooter",
+                         "Sharpshooter",
+                         "Kill 5 enemies with the bow from 3m away.",
+                         {170},
+                         "",
+                         ChallengeRequirementType::KILL_ENEMIES_FROM_DISTANCE,
+                         {},
+                         {5, 60.f, 0.f}});
 
   definitions.push_back({"boar_cleanup_2",
                          "Boar Cleanup II",
@@ -89,7 +107,8 @@ void ChallengeSystem::load_default_definitions() {
                          {260},
                          "boar_cleanup",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
-                         {EnemyType::BOAR, 25, 0.f}});
+                         {EnemyType::BOAR, 25, 0.f},
+                         {}});
 
   definitions.push_back({"boar_rush_2",
                          "Boar Rush II",
@@ -97,7 +116,8 @@ void ChallengeSystem::load_default_definitions() {
                          {320},
                          "boar_rush",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
-                         {EnemyType::BOAR, 20, 60000.f}});
+                         {EnemyType::BOAR, 20, 60000.f},
+                         {}});
 
   for (const ChallengeDefinition& definition : definitions) {
     runtime_states.emplace(
@@ -128,7 +148,29 @@ void ChallengeSystem::reset_active_progress(ChallengeRuntimeState& state,
                                             const ChallengeDefinition& definition) {
   state.progress = 0;
   state.timer_started = false;
-  state.timer_remaining_ms = definition.kill_requirement.time_limit_ms;
+  state.timer_remaining_ms = time_limit_ms(definition);
+}
+
+int ChallengeSystem::required_progress(const ChallengeDefinition& definition) const {
+  switch (definition.requirement_type) {
+  case ChallengeRequirementType::KILL_ENEMY_COUNT:
+    return definition.kill_requirement.required_kills;
+  case ChallengeRequirementType::KILL_ENEMIES_FROM_DISTANCE:
+    return definition.distance_kill_requirement.required_kills;
+  default:
+    return 1;
+  }
+}
+
+float ChallengeSystem::time_limit_ms(const ChallengeDefinition& definition) const {
+  switch (definition.requirement_type) {
+  case ChallengeRequirementType::KILL_ENEMY_COUNT:
+    return definition.kill_requirement.time_limit_ms;
+  case ChallengeRequirementType::KILL_ENEMIES_FROM_DISTANCE:
+    return definition.distance_kill_requirement.time_limit_ms;
+  default:
+    return 0.f;
+  }
 }
 
 bool ChallengeSystem::can_accept_more() const {
@@ -390,8 +432,8 @@ void ChallengeSystem::update_timed_challenge(ChallengeRuntimeState& state,
     return;
   }
 
-  const float time_limit_ms = definition->kill_requirement.time_limit_ms;
-  if (time_limit_ms <= 0.f || !state.timer_started ||
+  const float definition_time_limit_ms = time_limit_ms(*definition);
+  if (definition_time_limit_ms <= 0.f || !state.timer_started ||
       state.status != ChallengeRuntimeStatus::ACTIVE) {
     return;
   }
@@ -411,31 +453,46 @@ void ChallengeSystem::step(float elapsed_ms) {
   }
 }
 
-void ChallengeSystem::on_enemy_killed(EnemyType enemy_type) {
+void ChallengeSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
+                                      float kill_distance_px) {
   for (const ChallengeDefinition& definition : definitions) {
     ChallengeRuntimeState& state = runtime_states[definition.id];
     if (state.status != ChallengeRuntimeStatus::ACTIVE) {
       continue;
     }
 
-    if (definition.requirement_type !=
-        ChallengeRequirementType::KILL_ENEMY_COUNT) {
+    bool qualifies = false;
+    switch (definition.requirement_type) {
+    case ChallengeRequirementType::KILL_ENEMY_COUNT: {
+      const KillEnemyChallengeRequirement& requirement =
+          definition.kill_requirement;
+      qualifies = requirement.enemy_type == enemy_type;
+      break;
+    }
+    case ChallengeRequirementType::KILL_ENEMIES_FROM_DISTANCE: {
+      const KillFromDistanceChallengeRequirement& requirement =
+          definition.distance_kill_requirement;
+      qualifies = from_bow &&
+                  kill_distance_px >= requirement.minimum_distance_px;
+      break;
+    }
+    default:
+      break;
+    }
+
+    if (!qualifies) {
       continue;
     }
 
-    const KillEnemyChallengeRequirement& requirement =
-        definition.kill_requirement;
-    if (requirement.enemy_type != enemy_type) {
-      continue;
-    }
-
-    if (requirement.time_limit_ms > 0.f && !state.timer_started) {
+    const int required = std::max(1, required_progress(definition));
+    const float challenge_time_limit_ms = time_limit_ms(definition);
+    if (challenge_time_limit_ms > 0.f && !state.timer_started) {
       state.timer_started = true;
-      state.timer_remaining_ms = requirement.time_limit_ms;
+      state.timer_remaining_ms = challenge_time_limit_ms;
     }
 
-    state.progress = std::min(requirement.required_kills, state.progress + 1);
-    if (state.progress >= requirement.required_kills) {
+    state.progress = std::min(required, state.progress + 1);
+    if (state.progress >= required) {
       state.status = ChallengeRuntimeStatus::READY_TO_TURN_IN;
     }
   }
@@ -447,14 +504,26 @@ std::string ChallengeSystem::progress_text(const ChallengeRuntimeState& state) c
     return "Unknown challenge";
   }
 
-  const KillEnemyChallengeRequirement& requirement = definition->kill_requirement;
-  std::string text = std::to_string(state.progress) + "/" +
-                     std::to_string(requirement.required_kills) + " " +
-                     enemy_type_name(requirement.enemy_type);
+  std::string text;
+  float challenge_time_limit_ms = 0.f;
+  if (definition->requirement_type == ChallengeRequirementType::KILL_ENEMY_COUNT) {
+    const KillEnemyChallengeRequirement& requirement = definition->kill_requirement;
+    text = std::to_string(state.progress) + "/" +
+           std::to_string(requirement.required_kills) + " " +
+           enemy_type_name(requirement.enemy_type);
+    challenge_time_limit_ms = requirement.time_limit_ms;
+  } else {
+    const KillFromDistanceChallengeRequirement& requirement =
+        definition->distance_kill_requirement;
+    text = std::to_string(state.progress) + "/" +
+           std::to_string(requirement.required_kills) +
+           " bow kills from " + distance_meters_text(requirement.minimum_distance_px);
+    challenge_time_limit_ms = requirement.time_limit_ms;
+  }
 
   if (state.status == ChallengeRuntimeStatus::READY_TO_TURN_IN) {
     text += " | Ready to complete";
-  } else if (requirement.time_limit_ms > 0.f) {
+  } else if (challenge_time_limit_ms > 0.f) {
     if (state.timer_started) {
       char timer_buf[32];
       std::snprintf(timer_buf, sizeof(timer_buf), " | %.1fs left",
@@ -463,7 +532,7 @@ std::string ChallengeSystem::progress_text(const ChallengeRuntimeState& state) c
     } else {
       char timer_buf[32];
       std::snprintf(timer_buf, sizeof(timer_buf), " | %.0fs timer",
-                    requirement.time_limit_ms / 1000.f);
+                    challenge_time_limit_ms / 1000.f);
       text += timer_buf;
     }
   }

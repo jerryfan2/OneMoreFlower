@@ -1,5 +1,5 @@
 {
-  "active_player_id": "dingle1",
+  "active_player_id": "mikkielynn",
   "players": {
     "dingle1": {
       "challenge_board": {
@@ -55,7 +55,7 @@
           "timer_started": false
         }
       ],
-      "last_crossroad_spawn_entrance": "area_2_entrance",
+      "last_crossroad_spawn_entrance": "",
       "levels": [
         {
           "boss_intro_seen": false,
@@ -80,8 +80,8 @@
       ],
       "player": {
         "defense_points": 0,
-        "exp": 0,
-        "hp": 112,
+        "exp": 60,
+        "hp": 94,
         "level": 2,
         "max_hp_points": 0,
         "speed_points": 0,
@@ -90,8 +90,106 @@
       },
       "resume": {
         "map_id": "winter_map_1",
-        "x": 559.7146606445313,
-        "y": 232.0066375732422
+        "x": 222.9938201904297,
+        "y": 173.1297607421875
+      }
+    },
+    "mikkielynn": {
+      "challenge_board": {
+        "cooldown_remaining_ms": 57761.98828125,
+        "ids": [
+          "boar_cleanup",
+          "boar_rush"
+        ]
+      },
+      "challenges": [
+        {
+          "id": "boar_cleanup",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_rush",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 45000.0,
+          "timer_started": false
+        },
+        {
+          "id": "hare_hunt",
+          "progress": 5,
+          "status": 1,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "fox_pressure",
+          "progress": 0,
+          "status": 1,
+          "timer_remaining_ms": 30000.0,
+          "timer_started": false
+        },
+        {
+          "id": "sharpshooter",
+          "progress": 2,
+          "status": 1,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_cleanup_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_rush_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 60000.0,
+          "timer_started": false
+        }
+      ],
+      "last_crossroad_spawn_entrance": "area_2_entrance",
+      "levels": [
+        {
+          "boss_intro_seen": false,
+          "completed": true,
+          "id": "crossroad"
+        },
+        {
+          "boss_intro_seen": true,
+          "completed": false,
+          "id": "forest"
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": false,
+          "id": "winter"
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": false,
+          "id": "cave"
+        }
+      ],
+      "player": {
+        "defense_points": 2,
+        "exp": 94,
+        "hp": 136,
+        "level": 4,
+        "max_hp_points": 0,
+        "speed_points": 0,
+        "strength_points": 2,
+        "unspent_points": 3
+      },
+      "resume": {
+        "map_id": "crossroad",
+        "x": 115.24219512939453,
+        "y": 108.4751205444336
       }
     },
     "player1": {

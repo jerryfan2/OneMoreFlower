@@ -11,11 +11,20 @@ struct ChallengeReward {
   int exp = 0;
 };
 
-enum class ChallengeRequirementType { KILL_ENEMY_COUNT };
+enum class ChallengeRequirementType {
+  KILL_ENEMY_COUNT,
+  KILL_ENEMIES_FROM_DISTANCE
+};
 
 struct KillEnemyChallengeRequirement {
   EnemyType enemy_type = EnemyType::BOAR;
   int required_kills = 1;
+  float time_limit_ms = 0.f;
+};
+
+struct KillFromDistanceChallengeRequirement {
+  int required_kills = 1;
+  float minimum_distance_px = 0.f;
   float time_limit_ms = 0.f;
 };
 
@@ -28,6 +37,7 @@ struct ChallengeDefinition {
   ChallengeRequirementType requirement_type =
       ChallengeRequirementType::KILL_ENEMY_COUNT;
   KillEnemyChallengeRequirement kill_requirement;
+  KillFromDistanceChallengeRequirement distance_kill_requirement;
 };
 
 enum class ChallengeRuntimeStatus {
@@ -54,7 +64,8 @@ public:
 
   void reset();
   void step(float elapsed_ms);
-  void on_enemy_killed(EnemyType enemy_type);
+  void on_enemy_killed(EnemyType enemy_type, bool from_bow = false,
+                       float kill_distance_px = 0.f);
 
   bool can_accept_more() const;
   bool accept_challenge(const std::string& challenge_id, std::string& out_error);
@@ -87,6 +98,8 @@ private:
   void update_timed_challenge(ChallengeRuntimeState& state, float elapsed_ms);
   void reset_active_progress(ChallengeRuntimeState& state,
                              const ChallengeDefinition& definition);
+  int required_progress(const ChallengeDefinition& definition) const;
+  float time_limit_ms(const ChallengeDefinition& definition) const;
   bool is_available_for_board(const ChallengeDefinition& definition) const;
   bool prerequisites_met(const ChallengeDefinition& definition) const;
   void remove_from_board(const std::string& challenge_id);
