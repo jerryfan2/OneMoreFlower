@@ -12,6 +12,7 @@
 
 #include <cassert>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -61,7 +62,6 @@ constexpr float CHALLENGE_BUTTON_HEIGHT = 28.f;
 constexpr float CHALLENGE_CARD_GAP = 12.f;
 constexpr float CHALLENGE_BOARD_CARD_HEIGHT = 58.f;
 constexpr float CHALLENGE_LOG_CARD_HEIGHT = 64.f;
-
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
@@ -215,6 +215,36 @@ vec2 eased_lerp(vec2 from, vec2 to, float t) {
 vec2 challenge_icon_top_left() {
   return {VIRTUAL_W - CHALLENGE_ICON_MARGIN_RIGHT - CHALLENGE_ICON_SIZE.x,
           CHALLENGE_ICON_Y};
+}
+
+bool is_valid_player_id_char(char c) {
+  return std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_';
+}
+
+std::string normalize_player_id(std::string value) {
+  std::string normalized;
+  normalized.reserve(value.size());
+  for (char c : value) {
+    const char lowered =
+        static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (is_valid_player_id_char(lowered)) {
+      normalized.push_back(lowered);
+    }
+  }
+  return normalized;
+}
+
+char player_id_char_for_key(int key, int mods) {
+  if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z) {
+    return static_cast<char>('a' + (key - GLFW_KEY_A));
+  }
+  if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9) {
+    return static_cast<char>('0' + (key - GLFW_KEY_0));
+  }
+  if (key == GLFW_KEY_MINUS) {
+    return (mods & GLFW_MOD_SHIFT) ? '_' : '-';
+  }
+  return '\0';
 }
 
 } // namespace
@@ -383,6 +413,10 @@ void WorldSystem::reset_player_progression() {
   saved_progression.max_hp_points = 0;
   saved_progression.hp = 10;
   has_saved_progression = false;
+  has_saved_resume_state = false;
+  should_resume_saved_run = false;
+  saved_resume_map_id.clear();
+  saved_resume_position = {0.f, 0.f};
   area_runtime_state.clear();
   last_crossroad_spawn_entrance_name.clear();
   for (int i = 0; i < level_manager.total_biomes(); ++i) {
@@ -441,6 +475,10 @@ std::string WorldSystem::current_save_path() const {
 }
 
 void WorldSystem::load_game_progress() {
+  known_player_ids.clear();
+  pending_player_id.clear();
+  login_status_message.clear();
+
   std::ifstream file(current_save_path());
   if (!file.is_open()) {
     return;
@@ -454,21 +492,76 @@ void WorldSystem::load_game_progress() {
     return;
   }
 
-  if (root.contains("player") && root["player"].is_object()) {
-    const json& player = root["player"];
+  if (root.contains("players") && root["players"].is_object()) {
+    for (auto it = root["players"].begin(); it != root["players"].end(); ++it) {
+      known_player_ids.push_back(it.key());
+    }
+    std::sort(known_player_ids.begin(), known_player_ids.end());
+    pending_player_id = normalize_player_id(
+        root.value("active_player_id", std::string()));
+  }
+
+  if (pending_player_id.empty() && !known_player_ids.empty()) {
+    pending_player_id = known_player_ids.front();
+  }
+}
+
+bool WorldSystem::load_player_profile(const std::string& player_id) {
+  const std::string normalized_id = normalize_player_id(player_id);
+  if (normalized_id.empty()) {
+    return false;
+  }
+
+  reset_player_progression();
+
+  std::ifstream file(current_save_path());
+  if (!file.is_open()) {
+    current_player_id = normalized_id;
+    return false;
+  }
+
+  json root;
+  try {
+    file >> root;
+  } catch (const std::exception& e) {
+    std::cerr << "failed to parse save file: " << e.what() << std::endl;
+    current_player_id = normalized_id;
+    return false;
+  }
+
+  json profile;
+  if (root.contains("players") && root["players"].is_object()) {
+    const auto it = root["players"].find(normalized_id);
+    if (it == root["players"].end() || !it->is_object()) {
+      current_player_id = normalized_id;
+      return false;
+    }
+    profile = *it;
+  } else {
+    current_player_id = normalized_id;
+    return false;
+  }
+
+  if (profile.contains("player") && profile["player"].is_object()) {
+    const json& player = profile["player"];
     saved_progression.level = player.value("level", saved_progression.level);
     saved_progression.exp = player.value("exp", saved_progression.exp);
-    saved_progression.unspent_points = player.value("unspent_points", saved_progression.unspent_points);
-    saved_progression.strength_points = player.value("strength_points", saved_progression.strength_points);
-    saved_progression.defense_points = player.value("defense_points", saved_progression.defense_points);
-    saved_progression.speed_points = player.value("speed_points", saved_progression.speed_points);
-    saved_progression.max_hp_points = player.value("max_hp_points", saved_progression.max_hp_points);
+    saved_progression.unspent_points =
+        player.value("unspent_points", saved_progression.unspent_points);
+    saved_progression.strength_points =
+        player.value("strength_points", saved_progression.strength_points);
+    saved_progression.defense_points =
+        player.value("defense_points", saved_progression.defense_points);
+    saved_progression.speed_points =
+        player.value("speed_points", saved_progression.speed_points);
+    saved_progression.max_hp_points =
+        player.value("max_hp_points", saved_progression.max_hp_points);
     saved_progression.hp = player.value("hp", saved_progression.hp);
     has_saved_progression = true;
   }
 
-  if (root.contains("levels") && root["levels"].is_array()) {
-    for (const auto& level_entry : root["levels"]) {
+  if (profile.contains("levels") && profile["levels"].is_array()) {
+    for (const auto& level_entry : profile["levels"]) {
       const std::string id = level_entry.value("id", "");
       const bool completed = level_entry.value("completed", false);
       area_runtime_state[id].completed = completed;
@@ -478,7 +571,8 @@ void WorldSystem::load_game_progress() {
       const auto& biomes = level_manager.all_biomes();
       for (int i = 0; i < (int)biomes.size(); ++i) {
         if (biomes[i].id == id) {
-          level_manager.set_biome_completed(i, completed || biomes[i].is_crossroad);
+          level_manager.set_biome_completed(
+              i, completed || biomes[i].is_crossroad);
           break;
         }
       }
@@ -486,10 +580,10 @@ void WorldSystem::load_game_progress() {
   }
 
   last_crossroad_spawn_entrance_name =
-      root.value("last_crossroad_spawn_entrance", std::string());
+      profile.value("last_crossroad_spawn_entrance", std::string());
 
-  if (root.contains("resume") && root["resume"].is_object()) {
-    const json& resume = root["resume"];
+  if (profile.contains("resume") && profile["resume"].is_object()) {
+    const json& resume = profile["resume"];
     saved_resume_map_id = resume.value("map_id", std::string());
     saved_resume_position = {
         resume.value("x", 0.f),
@@ -499,8 +593,8 @@ void WorldSystem::load_game_progress() {
     should_resume_saved_run = has_saved_resume_state;
   }
 
-  if (root.contains("challenges") && root["challenges"].is_array()) {
-    for (const auto& challenge_entry : root["challenges"]) {
+  if (profile.contains("challenges") && profile["challenges"].is_array()) {
+    for (const auto& challenge_entry : profile["challenges"]) {
       ChallengeRuntimeState state;
       state.challenge_id = challenge_entry.value("id", std::string());
       state.progress = challenge_entry.value("progress", 0);
@@ -514,24 +608,48 @@ void WorldSystem::load_game_progress() {
     }
   }
 
-  if (root.contains("challenge_board") && root["challenge_board"].is_object()) {
+  if (profile.contains("challenge_board") &&
+      profile["challenge_board"].is_object()) {
     std::vector<std::string> board_ids;
-    if (root["challenge_board"].contains("ids") &&
-        root["challenge_board"]["ids"].is_array()) {
-      for (const auto& id : root["challenge_board"]["ids"]) {
+    if (profile["challenge_board"].contains("ids") &&
+        profile["challenge_board"]["ids"].is_array()) {
+      for (const auto& id : profile["challenge_board"]["ids"]) {
         board_ids.push_back(id.get<std::string>());
       }
     }
     const float cooldown_remaining_ms =
-        root["challenge_board"].value("cooldown_remaining_ms", 0.f);
+        profile["challenge_board"].value("cooldown_remaining_ms", 0.f);
     challenge_system.restore_board_state(board_ids, cooldown_remaining_ms);
   }
+
+  current_player_id = normalized_id;
+  return true;
 }
 
 void WorldSystem::persist_game_progress() const {
-  json root;
+  if (current_player_id.empty()) {
+    return;
+  }
+
+  json root = json::object();
+  std::ifstream in(current_save_path());
+  if (in.is_open()) {
+    try {
+      in >> root;
+    } catch (const std::exception& e) {
+      std::cerr << "failed to parse save file: " << e.what() << std::endl;
+      root = json::object();
+    }
+  }
+
+  if (!root.contains("players") || !root["players"].is_object()) {
+    root = json::object();
+    root["players"] = json::object();
+  }
+
+  json profile;
   if (has_saved_progression) {
-    root["player"] = {
+    profile["player"] = {
         {"level", saved_progression.level},
         {"exp", saved_progression.exp},
         {"unspent_points", saved_progression.unspent_points},
@@ -543,10 +661,10 @@ void WorldSystem::persist_game_progress() const {
     };
   }
 
-  root["levels"] = json::array();
+  profile["levels"] = json::array();
   for (const auto& biome : level_manager.all_biomes()) {
     const auto area_it = area_runtime_state.find(biome.id);
-    root["levels"].push_back({
+    profile["levels"].push_back({
         {"id", biome.id},
         {"completed", biome.completed},
         {"boss_intro_seen",
@@ -555,10 +673,10 @@ void WorldSystem::persist_game_progress() const {
     });
   }
 
-  root["challenges"] = json::array();
+  profile["challenges"] = json::array();
   for (const ChallengeRuntimeState& state :
        challenge_system.runtime_states_snapshot()) {
-    root["challenges"].push_back({
+    profile["challenges"].push_back({
         {"id", state.challenge_id},
         {"progress", state.progress},
         {"timer_started", state.timer_started},
@@ -566,19 +684,24 @@ void WorldSystem::persist_game_progress() const {
         {"status", (int)state.status},
     });
   }
-  root["challenge_board"] = {
+
+  profile["challenge_board"] = {
       {"ids", challenge_system.board_ids_snapshot()},
       {"cooldown_remaining_ms",
        challenge_system.board_roll_cooldown_remaining_ms()},
   };
-  root["last_crossroad_spawn_entrance"] = last_crossroad_spawn_entrance_name;
+  profile["last_crossroad_spawn_entrance"] = last_crossroad_spawn_entrance_name;
+
   if (has_saved_resume_state) {
-    root["resume"] = {
+    profile["resume"] = {
         {"map_id", saved_resume_map_id},
         {"x", saved_resume_position.x},
         {"y", saved_resume_position.y},
     };
   }
+
+  root["players"][current_player_id] = std::move(profile);
+  root["active_player_id"] = current_player_id;
 
   std::ofstream out(current_save_path());
   if (!out.is_open()) {
@@ -775,7 +898,12 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   assert(registry.screenStates.components.size() <= 1);
 
   if (game_state == GameState::START_SCREEN) {
-    glfwSetWindowTitle(window, "Start Screen: Click button or press SPACE");
+    glfwSetWindowTitle(window, "Start Screen: Click button or press ENTER");
+    return true;
+  }
+
+  if (game_state == GameState::LOGIN_SCREEN) {
+    glfwSetWindowTitle(window, "Player Login: Type an ID and press ENTER");
     return true;
   }
 
@@ -795,7 +923,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   if (game_state == GameState::PAUSED) {
-    glfwSetWindowTitle(window, "Paused - press P to resume");
+    glfwSetWindowTitle(window, "Paused - press P to resume, ESC to exit");
     return true;
   }
 
@@ -1362,18 +1490,114 @@ void WorldSystem::show_start_screen() {
       {"One More Flower", title_x, 180.f, title_scale, {1.f, 1.f, 1.f}});
 
   float btn_scale = 0.7f;
-  float btn_w = renderer->getTextWidth("Start", btn_scale);
+  float btn_w = renderer->getTextWidth("Continue", btn_scale);
   float btn_x = start_button_center.x - btn_w / 2.f;
   float btn_y = start_button_center.y - 10.f;
   renderer->text_draw_calls.push_back(
-      {"Start", btn_x, btn_y, btn_scale, {0.1f, 0.1f, 0.1f}});
+      {"Continue", btn_x, btn_y, btn_scale, {0.1f, 0.1f, 0.1f}});
 
   float hint_scale = 0.45f;
-  float hint_w = renderer->getTextWidth("Press SPACE to start", hint_scale);
+  float hint_w = renderer->getTextWidth("Press ENTER to choose player", hint_scale);
   float hint_x = start_button_center.x - hint_w / 2.f;
   float hint_y = start_button_center.y + start_button_size.y / 2.f + 30.f;
   renderer->text_draw_calls.push_back(
-      {"Press SPACE to start", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
+      {"Press ENTER to choose player", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
+}
+
+void WorldSystem::refresh_login_screen() {
+  renderer->text_draw_calls.clear();
+  renderer->hp_bar_draw_calls.clear();
+  renderer->ui_rect_draw_calls.clear();
+  renderer->ui_sprite_draw_calls.clear();
+  challenge_ui_buttons.clear();
+
+  float title_scale = 0.95f;
+  float title_w = renderer->getTextWidth("Player Login", title_scale);
+  renderer->text_draw_calls.push_back(
+      {"Player Login", (VIRTUAL_W - title_w) * 0.5f, 120.f, title_scale,
+       {1.f, 1.f, 1.f}});
+
+  const std::string prompt = "Enter player ID";
+  renderer->text_draw_calls.push_back(
+      {prompt, VIRTUAL_W * 0.5f - 180.f, 220.f, 0.48f, {0.85f, 0.85f, 0.85f}});
+
+  const std::string displayed_id =
+      pending_player_id.empty() ? "_" : pending_player_id + "_";
+  renderer->text_draw_calls.push_back(
+      {displayed_id, VIRTUAL_W * 0.5f - 180.f, 270.f, 0.72f,
+       {1.f, 0.95f, 0.55f}});
+
+  const std::string submit_label = "Enter: Resume or Create";
+  float submit_w = renderer->getTextWidth(submit_label, 0.52f);
+  renderer->text_draw_calls.push_back(
+      {submit_label, login_button_center.x - submit_w * 0.5f,
+       login_button_center.y - 10.f, 0.52f, {0.12f, 0.12f, 0.12f}});
+
+  if (!login_status_message.empty()) {
+    float status_w = renderer->getTextWidth(login_status_message, 0.4f);
+    renderer->text_draw_calls.push_back(
+        {login_status_message, (VIRTUAL_W - status_w) * 0.5f, 350.f, 0.4f,
+         {0.95f, 0.7f, 0.55f}});
+  }
+
+  renderer->text_draw_calls.push_back(
+      {"ESC: back to title", login_button_center.x - 90.f,
+       login_button_center.y + login_button_size.y * 0.5f + 28.f, 0.34f,
+       {0.1f, 0.1f, 0.1f}});
+}
+
+void WorldSystem::show_login_screen() {
+  clear_world_entities();
+  game_state = GameState::LOGIN_SCREEN;
+  movement_keys = {false, false, false, false};
+  show_upgrade_menu = false;
+  show_challenge_log = false;
+  show_challenge_board = false;
+  challenge_board_scroll = 0.f;
+  challenge_log_scroll = 0.f;
+  upgrade_feedback.clear();
+  upgrade_feedback_ms = 0.f;
+
+  createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
+            {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
+  button_entity =
+      createButton(login_button_center, login_button_size, BUTTON_COLOR);
+
+  Entity screen_state = renderer->get_screen_state_entity();
+  if (registry.screenStates.has(screen_state)) {
+    registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
+  }
+
+  refresh_login_screen();
+}
+
+void WorldSystem::try_login_with_player_id() {
+  pending_player_id = normalize_player_id(pending_player_id);
+  if (pending_player_id.empty()) {
+    login_status_message = "Player ID cannot be empty";
+    refresh_login_screen();
+    return;
+  }
+
+  const bool existing =
+      std::find(known_player_ids.begin(), known_player_ids.end(),
+                pending_player_id) != known_player_ids.end();
+  load_player_profile(pending_player_id);
+
+  if (!existing) {
+    current_player_id = pending_player_id;
+    if (std::find(known_player_ids.begin(), known_player_ids.end(),
+                  current_player_id) == known_player_ids.end()) {
+      known_player_ids.push_back(current_player_id);
+      std::sort(known_player_ids.begin(), known_player_ids.end());
+    }
+    login_status_message = "Created new world for " + current_player_id;
+  } else {
+    login_status_message = "Loaded " + current_player_id;
+  }
+
+  level_manager.set_biome(level_manager.crossroad_biome_index());
+  start_game();
 }
 
 void WorldSystem::show_controls_page() {
@@ -1412,7 +1636,7 @@ void WorldSystem::show_controls_page() {
   row("Right click", "Hold to aim bow, release to fire");
   row("U",           "Toggle upgrades panel");
   row("1..4",        "Upgrade STR/DEF/SPD/HP");
-  row("SPACE",       "Start from crossroad");
+  row("SPACE",       "Open player login");
   row("M",           "Level select");
   row("F",           "Toggle FPS display");
   row("Q",           "Challenge log in gameplay");
@@ -1568,7 +1792,9 @@ void WorldSystem::start_game() {
   challenge_ui_buttons.clear();
 
   vec2 resume_spawn_pos = {0.f, 0.f};
-  if (previous_state == GameState::START_SCREEN && should_resume_saved_run &&
+  if ((previous_state == GameState::START_SCREEN ||
+       previous_state == GameState::LOGIN_SCREEN) &&
+      should_resume_saved_run &&
       has_saved_resume_state && level_manager.set_current_map_id(saved_resume_map_id)) {
     resume_spawn_pos = saved_resume_position;
     next_player_spawn_name.clear();
@@ -1842,27 +2068,17 @@ void WorldSystem::triggerHitstop(float duration_ms) {
 }
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
-  (void)mod;
-
   if (action == GLFW_RELEASE && key == GLFW_KEY_P) {
-    if (game_state == GameState::PLAYING) {
-      pre_pause_state = GameState::PLAYING;
-      game_state = GameState::PAUSED;
-
-      renderer->text_draw_calls.clear();
-      renderer->hp_bar_draw_calls.clear();
-      renderer->ui_rect_draw_calls.clear();
-      renderer->ui_sprite_draw_calls.clear();
-      // maybe add paused icon
-    } else if (game_state == GameState::PAUSED) {
+    if (game_state == GameState::PAUSED) {
       game_state = pre_pause_state;
       movement_keys.fill(false);
       update_player_movement();
+      update_hud_text();
     }
   }
 
   if (action == GLFW_RELEASE && key == GLFW_KEY_ESCAPE) {
-    if (game_state == GameState::PLAYING || game_state == GameState::PAUSED) {
+    if (game_state == GameState::PLAYING) {
       const bool had_overlay =
           show_upgrade_menu || show_challenge_log || show_challenge_board;
       if (had_overlay) {
@@ -1874,40 +2090,55 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         challenge_log_scroll = 0.f;
         update_hud_text();
       } else {
-        save_player_progression();
-        save_resume_state_from_current_run();
-        persist_game_progress();
-        close_window();
+        pre_pause_state = GameState::PLAYING;
+        game_state = GameState::PAUSED;
+        movement_keys.fill(false);
+        update_player_movement();
+        update_hud_text();
       }
+    } else if (game_state == GameState::PAUSED) {
+      save_player_progression();
+      save_resume_state_from_current_run();
+      persist_game_progress();
+      close_window();
     } else if (game_state == GameState::CONTROLS) {
       if (pre_controls_state == GameState::PLAYING) {
         game_state = GameState::PLAYING;
         update_hud_text();
       } else if (pre_controls_state == GameState::LEVEL_SELECT) {
         show_level_select();
+      } else if (pre_controls_state == GameState::LOGIN_SCREEN) {
+        show_login_screen();
       } else if (pre_controls_state == GameState::END_SCREEN) {
         show_end_screen();
       } else {
         show_start_screen();
       }
+    } else if (game_state == GameState::LOGIN_SCREEN) {
+      show_start_screen();
     } else if (game_state == GameState::START_SCREEN) {
       close_window();
     }
     return;
   }
 
-  if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
+  if ((key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) &&
+      action == GLFW_PRESS) {
     if (game_state == GameState::START_SCREEN) {
-      level_manager.set_biome(level_manager.crossroad_biome_index());
-      start_game();
+      show_login_screen();
+      return;
     } else if (game_state == GameState::END_SCREEN) {
       show_start_screen();
+      return;
     } else if (game_state == GameState::LEVEL_SELECT) {
+      if (current_player_id.empty()) {
+        show_login_screen();
+        return;
+      }
       level_manager.set_biome(level_manager.crossroad_biome_index());
       start_game();
       return;
     }
-    // Don't return here - let SPACE fall through for roll handling during PLAYING state
   }
 
   if (key == GLFW_KEY_M && action == GLFW_PRESS) {
@@ -1939,6 +2170,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         update_hud_text();
       } else if (pre_controls_state == GameState::LEVEL_SELECT) {
         show_level_select();
+      } else if (pre_controls_state == GameState::LOGIN_SCREEN) {
+        show_login_screen();
       } else if (pre_controls_state == GameState::START_SCREEN) {
         show_start_screen();
       } else {
@@ -1953,6 +2186,32 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
   if (key == GLFW_KEY_MINUS && action == GLFW_PRESS) {
     debugging.in_debug_mode = !debugging.in_debug_mode;
+    return;
+  }
+
+  if (game_state == GameState::LOGIN_SCREEN) {
+    if (action == GLFW_PRESS || action == GLFW_REPEAT) {
+      if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
+        try_login_with_player_id();
+        return;
+      }
+      if (key == GLFW_KEY_BACKSPACE) {
+        if (!pending_player_id.empty()) {
+          pending_player_id.pop_back();
+          login_status_message.clear();
+          refresh_login_screen();
+        }
+        return;
+      }
+
+      const char typed = player_id_char_for_key(key, mod);
+      if (typed != '\0' && pending_player_id.size() < 24) {
+        pending_player_id.push_back(typed);
+        pending_player_id = normalize_player_id(pending_player_id);
+        login_status_message.clear();
+        refresh_login_screen();
+      }
+    }
     return;
   }
 
@@ -2106,10 +2365,21 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
         is_point_in_start_button(screen_point)) {
       if (game_state == GameState::START_SCREEN) {
-        level_manager.set_biome(level_manager.crossroad_biome_index());
-        start_game();
+        show_login_screen();
       } else {
         show_start_screen();
+      }
+    }
+    return;
+  }
+
+  if (game_state == GameState::LOGIN_SCREEN) {
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+      const vec2 min = login_button_center - login_button_size * 0.5f;
+      const vec2 max = login_button_center + login_button_size * 0.5f;
+      if (screen_point.x >= min.x && screen_point.x <= max.x &&
+          screen_point.y >= min.y && screen_point.y <= max.y) {
+        try_login_with_player_id();
       }
     }
     return;
@@ -2119,6 +2389,10 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     int idx = level_button_index_at(screen_point);
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
         idx >= 0 && level_manager.is_biome_unlocked(idx)) {
+      if (current_player_id.empty()) {
+        show_login_screen();
+        return;
+      }
       level_manager.set_biome(idx);
       start_game();
     }
@@ -2524,7 +2798,7 @@ void WorldSystem::try_upgrade_stat(ProgressionSystem::PlayerStat stat) {
 }
 
 void WorldSystem::update_hud_text() const {
-  if (game_state != GameState::PLAYING ||
+  if ((game_state != GameState::PLAYING && game_state != GameState::PAUSED) ||
       !registry.players.has(player_entity)) {
     return;
   }
@@ -2662,6 +2936,29 @@ void WorldSystem::update_hud_text() const {
     float fps_x = VIRTUAL_W - fps_w - HUD_TEXT_X;
     renderer->text_draw_calls.push_back(
         {fps_str, fps_x, HUD_TEXT_Y + 20.f, 0.45f, {1.f, 1.f, 0.f}});
+  }
+
+  if (game_state == GameState::PAUSED) {
+    const std::string paused_text = "Paused";
+    const float paused_scale = 0.9f;
+    const float paused_w = renderer->getTextWidth(paused_text, paused_scale);
+    renderer->text_draw_calls.push_back(
+        {paused_text, (VIRTUAL_W - paused_w) * 0.5f, VIRTUAL_H * 0.38f,
+         paused_scale, {0.1f, 0.1f, 0.1f}});
+
+    const std::string resume_text = "Press P to resume";
+    const float resume_scale = 0.45f;
+    const float resume_w = renderer->getTextWidth(resume_text, resume_scale);
+    renderer->text_draw_calls.push_back(
+        {resume_text, (VIRTUAL_W - resume_w) * 0.5f, VIRTUAL_H * 0.48f,
+         resume_scale, {0.1f, 0.1f, 0.1f}});
+
+    const std::string exit_text = "Press ESC to exit the game";
+    const float exit_scale = 0.45f;
+    const float exit_w = renderer->getTextWidth(exit_text, exit_scale);
+    renderer->text_draw_calls.push_back(
+        {exit_text, (VIRTUAL_W - exit_w) * 0.5f, VIRTUAL_H * 0.54f,
+         exit_scale, {0.1f, 0.1f, 0.1f}});
   }
 
   {

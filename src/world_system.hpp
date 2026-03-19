@@ -19,6 +19,7 @@
 
 enum class GameState {
   START_SCREEN,
+  LOGIN_SCREEN,
   LEVEL_SELECT,
   PLAYING,
   END_SCREEN,
@@ -122,6 +123,7 @@ private:
 
   void start_game();
   void show_start_screen();
+  void show_login_screen();
   void show_level_select();
   void show_end_screen();
   void show_controls_page();
@@ -140,7 +142,10 @@ private:
   void save_player_progression();
   void save_resume_state_from_current_run();
   void load_game_progress();
+  bool load_player_profile(const std::string& player_id);
   void persist_game_progress() const;
+  void refresh_login_screen();
+  void try_login_with_player_id();
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
   void set_custom_cursor();
@@ -188,6 +193,8 @@ private:
   std::string next_player_spawn_name;
   vec2 start_button_center = {VIRTUAL_W * 0.5f, VIRTUAL_H * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
+  vec2 login_button_center = {VIRTUAL_W * 0.5f, VIRTUAL_H * 0.72f};
+  vec2 login_button_size = {320.f, 80.f};
   std::vector<vec2> level_button_centers;
   vec2 level_button_size = {120.f, 120.f};
   LevelManager level_manager;
@@ -218,6 +225,10 @@ private:
   bool should_resume_saved_run = false;
   std::string saved_resume_map_id;
   vec2 saved_resume_position = {0.f, 0.f};
+  std::string current_player_id;
+  std::string pending_player_id;
+  std::string login_status_message;
+  std::vector<std::string> known_player_ids;
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
   std::string last_crossroad_spawn_entrance_name;
   BossIntroState boss_intro;
