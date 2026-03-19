@@ -4,4 +4,3 @@ build/
 ext/project_path.hpp
 .vscode/
 .DS_Store
-savegame.json
