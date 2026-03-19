@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 #include <unordered_map>
+#include <vector>
+#include <random>
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <SDL_mixer.h>
@@ -16,9 +18,11 @@ public:
     void setMusicVolume(int volume);
     void cleanup();
 private:
+    std::unordered_map<std::string, std::vector<Mix_Chunk*>> pitch_variants;
     std::unordered_map<std::string, Mix_Chunk*> sounds;
     std::unordered_map<std::string, Mix_Music*> music;
     Mix_Music* current_music = nullptr;
+    std::mt19937 rng{std::random_device{}()};
 };
 
 extern AudioSystem audioSystem;

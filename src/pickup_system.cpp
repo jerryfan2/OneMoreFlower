@@ -1,5 +1,6 @@
 #include "pickup_system.hpp"
 
+#include "audio_system.hpp"
 #include "tilemap_system.hpp"
 #include "tinyECS/registry.hpp"
 
@@ -80,5 +81,6 @@ bool PickupSystem::try_pickup(Entity player) {
     mutable_map.layers[flower_layer_idx].data[flower_tile_idx] = 0;
   }
 
+  audioSystem.playSound("pickup");
   return true;
 }

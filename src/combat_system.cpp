@@ -28,6 +28,10 @@ bool uses_phased_melee_attack(EnemyType etype) {
            etype == EnemyType::SLIME3;
 }
 
+bool uses_pig_death_sound(EnemyType etype) {
+    return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR;
+}
+
 void apply_enemy_animation(Entity entity, EnemyAnimationState state, int row) {
     if (!registry.enemies.has(entity) || !registry.spriteSheets.has(entity) ||
         !registry.renderRequests.has(entity)) {
@@ -133,10 +137,6 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         }
     }
 
-    if (edata.etype == EnemyType::BOAR) {
-        audioSystem.playSound("pigsqueal");
-    }
-
     particle_system.createDirectionalHitParticles(enemy_motion.position + kb_dir * 12.f,
                                                   kb_dir);
 
@@ -194,7 +194,13 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     enemy_knockback->duration_ms = 300.f;
     enemy_knockback->velocity = kb_dir * (knockback_force * knockback_mult);
 
+    audioSystem.playSound("hit");
+
     if (edata.current_hp <= 0) {
+        if (uses_pig_death_sound(edata.etype)) {
+            audioSystem.playSound("pigdeath");
+        }
+
         if (world_system) {
             world_system->on_enemy_killed(edata.etype);
         }

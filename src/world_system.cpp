@@ -46,7 +46,6 @@ namespace {
 constexpr float PASSIVE_REGEN_DELAY_MS = 5000.f;
 constexpr float PASSIVE_REGEN_TICK_MS = 1000.f;
 constexpr int PASSIVE_REGEN_AMOUNT = 5;
-constexpr float PLAYER_GROUND_ACCELERATION = 260.f;
 constexpr float PLAYER_FULL_SPEED_FRAME_TIME_MS = 140.f;
 constexpr float PLAYER_MIN_FRAME_TIME_MS = 90.f;
 constexpr float PLAYER_MAX_FRAME_TIME_MS = 260.f;
@@ -78,15 +77,6 @@ vec2 normalized_or(vec2 value, vec2 fallback = {1.f, 0.f}) {
     return value / len;
   }
   return fallback;
-}
-
-vec2 move_towards(vec2 current, vec2 target, float max_delta) {
-  const vec2 delta = target - current;
-  const float dist = glm::length(delta);
-  if (dist <= max_delta || dist <= 0.0001f) {
-    return target;
-  }
-  return current + (delta / dist) * max_delta;
 }
 
 void apply_player_aim_pose(Player& player, SpriteSheet& ss, vec2 aim) {
@@ -371,12 +361,14 @@ void WorldSystem::init_sounds() {
   audioSystem.loadMusic("background_music", "Debussy. Preludios. Libro I. Preludio nº 12 Minstrels [HX065QRAtPM].wav");
   // audioSystem.playMusic("background_music", -1); // Disabled for now
 
-  audioSystem.loadSound("swordslash", "swordslash.wav");
-  audioSystem.loadSoundAtPath("arrow",
-                              assets_path("textures/sprites/misc/arrow.wav"));
-  audioSystem.loadSound("pigsqueal", "pigsqueal.wav");
-  audioSystem.loadSound("playerdamage", "playerdamage.wav");
-  audioSystem.loadSound("exp", "exp.wav");
+  audioSystem.loadSound("hit", "hit.wav");
+  audioSystem.loadSound("arrow", "arrow.wav");
+  audioSystem.loadSound("pigdeath", "pigDeath.mp3");
+  audioSystem.loadSound("playerdamage", "playerDamage.wav");
+  audioSystem.loadSound("levelup", "levelUp.wav");
+  audioSystem.loadSound("roll", "roll.wav");
+  audioSystem.loadSound("whoosh", "whoosh.wav");
+  audioSystem.loadSound("pickup", "pickingup.wav");
 }
 
 void WorldSystem::reset_player_progression() {
@@ -892,7 +884,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   if (registry.players.has(player_entity)) {
     const int current_level = registry.players.get(player_entity).level;
     if (current_level > tutorial_last_player_level) {
-      audioSystem.playSound("exp");
+      audioSystem.playSound("levelup");
       tutorial_last_player_level = current_level;
       tutorial_has_leveled_up = true;
       level_up_banner_ms = 1800.f;
@@ -2050,6 +2042,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
               pm.velocity = move_dir * 120.f;
               pm.linear_damping = 1.75f;  // Reduced damping for slide effect
             }
+
+            audioSystem.playSound("roll");
           }
         }
       }
@@ -2251,7 +2245,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       attack.aim_dir = aim;
       attack.hit_triggered = false;
 
-      audioSystem.playSound("swordslash");
+      audioSystem.playSound("whoosh");
     }
   }
 }
