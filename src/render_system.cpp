@@ -1092,10 +1092,12 @@ void RenderSystem::triggerVignette() {
   vignette_trigger_time = (float)glfwGetTime();
 }
 
-void RenderSystem::startScreenShake(float duration_ms, float intensity, float frequency) {
+void RenderSystem::startScreenShake(float duration_ms, float intensity,
+                                    float frequency, float vertical_scale) {
   shake_duration_ms = duration_ms;
   shake_intensity = intensity;
   shake_frequency = frequency;
+  shake_vertical_scale = vertical_scale;
   shake_timer_ms = 0.f;
 }
 
@@ -1105,7 +1107,8 @@ vec2 RenderSystem::getShakeOffset() const {
   // Sine oscillation for screen shake
   float t = shake_timer_ms / 1000.f; // Convert to seconds
   float shake_x = std::sin(t * shake_frequency * 2.f * (float)M_PI) * shake_intensity;
-  float shake_y = std::cos(t * shake_frequency * 2.f * (float)M_PI * 1.3f) * shake_intensity * 0.7f;
+  float shake_y = std::cos(t * shake_frequency * 2.f * (float)M_PI * 1.3f) *
+                  shake_intensity * shake_vertical_scale;
 
   return {shake_x, shake_y};
 }

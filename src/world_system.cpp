@@ -1964,6 +1964,19 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (registry.knockbacks.has(player_entity)) {
+    const bool pressed = action != GLFW_RELEASE;
+    if (key == GLFW_KEY_W)
+      movement_keys[0] = pressed;
+    else if (key == GLFW_KEY_S)
+      movement_keys[1] = pressed;
+    else if (key == GLFW_KEY_A)
+      movement_keys[2] = pressed;
+    else if (key == GLFW_KEY_D)
+      movement_keys[3] = pressed;
+    return;
+  }
+
     if (key == GLFW_KEY_U && action == GLFW_PRESS) {
       show_upgrade_menu = !show_upgrade_menu;
       if (show_upgrade_menu) {
@@ -2154,6 +2167,10 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (player.is_dying) return;
     if (!registry.spriteSheets.has(player_entity) ||
         !registry.motions.has(player_entity)) {
+      return;
+    }
+
+    if (registry.knockbacks.has(player_entity)) {
       return;
     }
 
