@@ -2141,6 +2141,32 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     }
   }
 
+  if (game_state == GameState::LOGIN_SCREEN) {
+      if (action == GLFW_PRESS || action == GLFW_REPEAT) {
+          if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
+              try_login_with_player_id();
+              return;
+          }
+          if (key == GLFW_KEY_BACKSPACE) {
+              if (!pending_player_id.empty()) {
+                  pending_player_id.pop_back();
+                  login_status_message.clear();
+                  refresh_login_screen();
+              }
+              return;
+          }
+
+          const char typed = player_id_char_for_key(key, mod);
+          if (typed != '\0' && pending_player_id.size() < 24) {
+              pending_player_id.push_back(typed);
+              pending_player_id = normalize_player_id(pending_player_id);
+              login_status_message.clear();
+              refresh_login_screen();
+          }
+      }
+      return;
+  }
+
   if (key == GLFW_KEY_M && action == GLFW_PRESS) {
     if (game_state == GameState::PLAYING) {
       save_player_progression();
@@ -2186,32 +2212,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
 
   if (key == GLFW_KEY_MINUS && action == GLFW_PRESS) {
     debugging.in_debug_mode = !debugging.in_debug_mode;
-    return;
-  }
-
-  if (game_state == GameState::LOGIN_SCREEN) {
-    if (action == GLFW_PRESS || action == GLFW_REPEAT) {
-      if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
-        try_login_with_player_id();
-        return;
-      }
-      if (key == GLFW_KEY_BACKSPACE) {
-        if (!pending_player_id.empty()) {
-          pending_player_id.pop_back();
-          login_status_message.clear();
-          refresh_login_screen();
-        }
-        return;
-      }
-
-      const char typed = player_id_char_for_key(key, mod);
-      if (typed != '\0' && pending_player_id.size() < 24) {
-        pending_player_id.push_back(typed);
-        pending_player_id = normalize_player_id(pending_player_id);
-        login_status_message.clear();
-        refresh_login_screen();
-      }
-    }
     return;
   }
 
