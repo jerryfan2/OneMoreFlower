@@ -726,20 +726,48 @@ void PhysicsSystem::step(float elapsed_ms) {
           vec2 push = (len > 0.01f) ? delta / len : vec2{1.f, 0.f};
           float overlap_x = (half_i.x + half_j.x) - std::abs(delta.x);
           float overlap_y = (half_i.y + half_j.y) - std::abs(delta.y);
-          float sep = std::min(overlap_x, overlap_y) * 0.5f;
+          float overlap = std::min(overlap_x, overlap_y);
+
+          auto is_charging_mama_boar = [](Entity e) {
+            if (!registry.enemies.has(e) || !registry.specialAbilities.has(e)) return false;
+            const Enemy& enemy = registry.enemies.get(e);
+            const SpecialAbility& ability = registry.specialAbilities.get(e);
+            return enemy.etype == EnemyType::MAMA_BOAR && 
+                   ability.current_type == AbilityType::CHARGE && 
+                   ability.current_phase == AbilityPhase::ACTIVE;
+          };
+
+          bool i_is_charging = is_charging_mama_boar(entity_i);
+          bool j_is_charging = is_charging_mama_boar(entity_j);
+
+          float sep_i, sep_j;
+          if (i_is_charging && !j_is_charging) {
+            sep_i = 0.f;
+            sep_j = overlap;
+          } else if (!i_is_charging && j_is_charging) {
+            sep_i = overlap;
+            sep_j = 0.f;
+          } else {
+            sep_i = overlap * 0.5f;
+            sep_j = overlap * 0.5f;
+          }
           
-          vec2 new_pos_i = motion_i.position + push * sep;
-          Motion test_i = motion_i;
-          test_i.position = new_pos_i;
-          if (!check_static_collision(entity_i, test_i)) {
-            motion_i.position = new_pos_i;
+          if (sep_i > 0.f) {
+            vec2 new_pos_i = motion_i.position + push * sep_i;
+            Motion test_i = motion_i;
+            test_i.position = new_pos_i;
+            if (!check_static_collision(entity_i, test_i)) {
+              motion_i.position = new_pos_i;
+            }
           }
 
-          vec2 new_pos_j = motion_j.position - push * sep;
-          Motion test_j = motion_j;
-          test_j.position = new_pos_j;
-          if (!check_static_collision(entity_j, test_j)) {
-            motion_j.position = new_pos_j;
+          if (sep_j > 0.f) {
+            vec2 new_pos_j = motion_j.position - push * sep_j;
+            Motion test_j = motion_j;
+            test_j.position = new_pos_j;
+            if (!check_static_collision(entity_j, test_j)) {
+              motion_j.position = new_pos_j;
+            }
           }
         }
       } else {
