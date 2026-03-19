@@ -299,7 +299,7 @@ void apply_enemy_contact_damage(Entity player_entity, const Motion& player_motio
         }
     }
 
-    registry.hitInvincibilities.emplace(player_entity).duration_ms = 2000.f;
+    registry.hitInvincibilities.emplace(player_entity).duration_ms = PLAYER_HIT_INVINCIBILITY_TIME;
 
     vec2 to_player = player_motion.position - enemy_motion.position;
     float dist = glm::length(to_player);

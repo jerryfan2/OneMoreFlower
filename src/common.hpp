@@ -106,6 +106,8 @@ const float PLAYER_LINEAR_DAMPING = 11.0f;
 const float ICE_LINEAR_DAMPING = 1.5f;
 const float ICE_ACCEL_FACTOR = 0.05f;
 
+const float PLAYER_HIT_INVINCIBILITY_TIME = 500.f;
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
 #endif
