@@ -1069,16 +1069,7 @@ namespace {
         auto set_chase_state = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             AIState& ai = registry.aiStates.get(entity);
             if (ai.state == MobState::CHASE) return;
-            ai.state = MobState::CHASE;
-			ai.target_entity = registry.players.entities[0];
-            for (Entity other : registry.enemies.entities) {
-                if (other == entity) continue;
-                Enemy& enemy = registry.enemies.get(other);
-                if (enemy.etype != EnemyType::BOAR || !registry.aiStates.has(other)) continue;
-                AIState& other_ai = registry.aiStates.get(other);
-                other_ai.state = MobState::CHASE;
-                other_ai.target_entity = registry.players.entities[0];
-            }
+            AISystem::trigger_all_boars_chase(entity);
             });
 
         auto transition_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
@@ -1784,5 +1775,23 @@ void AISystem::step(float elapsed_ms) {
                 createDebugRect(hitbox_center, hitbox_size, { 1.f, 0.5f, 0.f }); // Orange for attack hitbox
             }
         }
+    }
+}
+
+void AISystem::trigger_all_boars_chase(Entity mama_boar_entity) {
+    if (registry.players.entities.empty()) return;
+    Entity player = registry.players.entities[0];
+
+    AIState& ai = registry.aiStates.get(mama_boar_entity);
+    ai.state = MobState::CHASE;
+    ai.target_entity = player;
+
+    for (Entity other : registry.enemies.entities) {
+        if (other == mama_boar_entity) continue;
+        Enemy& enemy = registry.enemies.get(other);
+        if (enemy.etype != EnemyType::BOAR || !registry.aiStates.has(other)) continue;
+        AIState& other_ai = registry.aiStates.get(other);
+        other_ai.state = MobState::CHASE;
+        other_ai.target_entity = player;
     }
 }
