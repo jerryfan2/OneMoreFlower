@@ -57,6 +57,12 @@ public:
   bool is_over() const;
 
   bool is_paused() const { return game_state == GameState::PAUSED; }
+  bool should_process_player_input() const;
+  bool should_run_enemy_ai() const;
+  bool has_camera_override() const;
+  vec2 camera_override_target() const;
+  bool can_player_damage_enemy(Entity enemy_entity) const;
+  bool should_render_enemy_hp_bar(Entity enemy_entity) const;
 
   // Hitstop functions for hit impact feel
   void triggerHitstop(float duration_ms);
@@ -66,6 +72,27 @@ public:
 private:
   struct AreaRuntimeState {
     bool completed = false;
+    bool boss_intro_seen = false;
+  };
+
+  struct BossIntroState {
+    enum class Phase {
+      NONE,
+      PAN_TO_BOSS,
+      HOLD_ON_BOSS,
+      PAN_BACK_TO_PLAYER,
+      PLAYER_GRACE
+    };
+
+    Phase phase = Phase::NONE;
+    Entity boss_entity = Entity::invalid();
+    vec2 override_camera = {0.f, 0.f};
+    vec2 player_camera_target = {0.f, 0.f};
+    vec2 boss_camera_target = {0.f, 0.f};
+    float phase_elapsed_ms = 0.f;
+    bool active = false;
+    bool boss_revealed = false;
+    bool encounter_live = true;
   };
 
   struct ChallengeButtonHitbox {
@@ -112,6 +139,9 @@ private:
   void load_current_map();
   void set_custom_cursor();
   void update_exit_compass();
+  void try_start_boss_intro();
+  void update_boss_intro(float elapsed_ms);
+  Entity find_boss_intro_target() const;
   void begin_level_transition(int target_level_index,
                               const std::string& target_map_id = std::string(),
                               const std::string& spawn_name = std::string());
@@ -184,6 +214,7 @@ private:
   vec2 saved_resume_position = {0.f, 0.f};
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
   std::string last_crossroad_spawn_entrance_name;
+  BossIntroState boss_intro;
 
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;

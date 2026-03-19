@@ -311,12 +311,12 @@ static void configure_phased_attack(Entity entity, CloseRangeAttack& attack) {
         attack.windup_duration_ms = 280.f;
         attack.strike_duration_ms = 220.f;
         attack.recovery_duration_ms = 320.f;
-        attack.attack_range = 18.f;
+        attack.attack_range = 28.f;
         attack.charge_speed = 85.f;
         attack.attack_hitbox_width = 25.f;
-        attack.attack_hitbox_depth = 25.f;
+        attack.attack_hitbox_depth = 34.f;
         attack.cooldown_ms = 1600.f;
-        attack.melee_range = 10.f;
+        attack.melee_range = 18.f;
     }
 }
 
@@ -331,7 +331,8 @@ static float get_close_range_attack_start_range(Entity entity) {
     case EnemyType::GOLEM1:
     case EnemyType::GOLEM2:
     case EnemyType::GOLEM3:
-        return 18.f;
+    case EnemyType::SNOW_GOLEM:
+        return 28.f;
     default:
         return 35.f;
     }

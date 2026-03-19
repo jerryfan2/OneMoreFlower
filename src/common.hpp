@@ -102,7 +102,7 @@ const float MAMA_BOAR_STOMP_RADIUS = 50.f;
 const float PLAYER_SPEED = 50.0f;
 const float GROUND_SPEED_MULTIPLIER = 1.0f;
 const float ICE_SPEED_MULTIPLIER = 0.7f;
-const float PLAYER_LINEAR_DAMPING = 11.0f; 
+const float PLAYER_LINEAR_DAMPING = 11.0f;
 const float ICE_LINEAR_DAMPING = 1.5f;
 const float ICE_ACCEL_FACTOR = 0.05f;
 
@@ -127,7 +127,7 @@ struct Transform {
 
 bool gl_has_errors();
 
-constexpr float ATTACK_CONE_HALF_ANGLE_RAD = 0.6f;
+constexpr float ATTACK_CONE_HALF_ANGLE_RAD = 0.8f;
 
 inline ivec2 get_grid_position_from_world(vec2 world_position) {
     return { (int)(world_position.x / GRID_CELL_SIZE),

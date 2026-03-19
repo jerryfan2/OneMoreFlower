@@ -478,18 +478,18 @@ Enemy get_mob_default_stats(EnemyType etype) {
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
     if (etype == EnemyType::GOLEM1)
-      return make_enemy(etype, 718, 62, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
+      return make_enemy(etype, 718, 62, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
                         BOAR_AGGRO_RADIUS, 350.f, 12, 60, false, 220.f, 460.f,
                         true, true, true, false);
     if (etype == EnemyType::GOLEM2)
-      return make_enemy(etype, 946, 78, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
+      return make_enemy(etype, 946, 78, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
                         BOAR_AGGRO_RADIUS, 350.f, 14, 76, false, 220.f, 460.f,
                         true, true, true, false);
-    return make_enemy(etype, 1072, 86, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
+    return make_enemy(etype, 1072, 86, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
                       BOAR_AGGRO_RADIUS, 350.f, 15, 92, false, 220.f, 460.f,
                       true, true, true, false);
   case EnemyType::SNOW_GOLEM:
-    return make_enemy(etype, 718, 62, 20.f, {0.2f, 0.3f}, 28.f, 2000.f,
+    return make_enemy(etype, 718, 62, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
                       BOAR_AGGRO_RADIUS, 350.f, 12, 60, false, 220.f, 460.f,
                       true, true, true, false);
   case EnemyType::BEHOLDER1:

@@ -79,7 +79,9 @@ int main() {
     world_system.step(elapsed_ms);
     
     if (!world_system.is_paused() && !world_system.isHitstopActive()) {
-      ai_system.step(elapsed_ms);
+      if (world_system.should_run_enemy_ai()) {
+        ai_system.step(elapsed_ms);
+      }
       physics_system.step(elapsed_ms);
     }
 

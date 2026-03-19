@@ -111,6 +111,9 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
         return;
     }
+    if (world_system && !world_system->can_player_damage_enemy(enemy_entity)) {
+        return;
+    }
 
     Enemy& edata = registry.enemies.get(enemy_entity);
     Motion& enemy_motion = registry.motions.get(enemy_entity);
@@ -175,8 +178,9 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         knockback_mult = 0.25f;
     } else if (edata.etype == EnemyType::GOLEM1 ||
                edata.etype == EnemyType::GOLEM2 ||
-               edata.etype == EnemyType::GOLEM3) {
-        knockback_mult = 0.4f;
+               edata.etype == EnemyType::GOLEM3 ||
+               edata.etype == EnemyType::SNOW_GOLEM) {
+        knockback_mult = 0.2f;
     }
 
     const bool had_enemy_knockback = registry.knockbacks.has(enemy_entity);

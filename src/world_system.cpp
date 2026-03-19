@@ -205,6 +205,23 @@ bool is_crossroad_map_id(const std::string& map_id) {
   return map_id == "cross_road";
 }
 
+bool is_boss_map_id(const std::string& map_id) {
+  return map_id.find("boss") != std::string::npos;
+}
+
+float ease_in_out_cubic(float t) {
+  t = std::clamp(t, 0.f, 1.f);
+  if (t < 0.5f) {
+    return 4.f * t * t * t;
+  }
+  const float inv = -2.f * t + 2.f;
+  return 1.f - 0.5f * inv * inv * inv;
+}
+
+vec2 eased_lerp(vec2 from, vec2 to, float t) {
+  return from + (to - from) * ease_in_out_cubic(t);
+}
+
 vec2 challenge_icon_top_left() {
   return {VIRTUAL_W - CHALLENGE_ICON_MARGIN_RIGHT - CHALLENGE_ICON_SIZE.x,
           CHALLENGE_ICON_Y};
@@ -463,6 +480,8 @@ void WorldSystem::load_game_progress() {
       const std::string id = level_entry.value("id", "");
       const bool completed = level_entry.value("completed", false);
       area_runtime_state[id].completed = completed;
+      area_runtime_state[id].boss_intro_seen =
+          level_entry.value("boss_intro_seen", false);
 
       const auto& biomes = level_manager.all_biomes();
       for (int i = 0; i < (int)biomes.size(); ++i) {
@@ -534,9 +553,13 @@ void WorldSystem::persist_game_progress() const {
 
   root["levels"] = json::array();
   for (const auto& biome : level_manager.all_biomes()) {
+    const auto area_it = area_runtime_state.find(biome.id);
     root["levels"].push_back({
         {"id", biome.id},
         {"completed", biome.completed},
+        {"boss_intro_seen",
+         area_it != area_runtime_state.end() &&
+             area_it->second.boss_intro_seen},
     });
   }
 
@@ -590,6 +613,167 @@ void WorldSystem::begin_level_transition(int target_level_index,
   exit_transition_active = true;
   exit_transition_ms = 0.f;
   renderer->ui_sprite_draw_calls.clear();
+}
+
+bool WorldSystem::should_process_player_input() const {
+  return game_state == GameState::PLAYING && !boss_intro.active;
+}
+
+bool WorldSystem::should_run_enemy_ai() const {
+  return game_state == GameState::PLAYING && !boss_intro.active;
+}
+
+bool WorldSystem::has_camera_override() const {
+  return boss_intro.active;
+}
+
+vec2 WorldSystem::camera_override_target() const {
+  return boss_intro.override_camera;
+}
+
+bool WorldSystem::can_player_damage_enemy(Entity enemy_entity) const {
+  return boss_intro.encounter_live || enemy_entity != boss_intro.boss_entity;
+}
+
+bool WorldSystem::should_render_enemy_hp_bar(Entity enemy_entity) const {
+  return enemy_entity != boss_intro.boss_entity || boss_intro.boss_revealed;
+}
+
+Entity WorldSystem::find_boss_intro_target() const {
+  for (Entity enemy_entity : registry.enemies.entities) {
+    if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity) ||
+        registry.deathTimers.has(enemy_entity)) {
+      continue;
+    }
+
+    const Enemy& enemy = registry.enemies.get(enemy_entity);
+    if (enemy.is_boss) {
+      return enemy_entity;
+    }
+  }
+
+  return Entity::invalid();
+}
+
+void WorldSystem::try_start_boss_intro() {
+  boss_intro = BossIntroState{};
+  boss_intro.encounter_live = true;
+
+  const std::string& map_id = level_manager.current_map_id();
+  const std::string& biome_id = level_manager.current_biome().id;
+  if (!is_boss_map_id(map_id) || !registry.motions.has(player_entity)) {
+    return;
+  }
+
+  const Entity boss_entity = find_boss_intro_target();
+  if (!boss_entity.is_valid() || !registry.motions.has(boss_entity)) {
+    return;
+  }
+
+  constexpr vec3 BOSS_PINK_TINT = {1.f, 0.55f, 0.78f};
+  if (registry.colors.has(boss_entity)) {
+    registry.colors.get(boss_entity) = BOSS_PINK_TINT;
+  }
+  if (registry.enemies.has(boss_entity)) {
+    Enemy& boss = registry.enemies.get(boss_entity);
+    boss.color = BOSS_PINK_TINT;
+    boss.can_damage_player = false;
+    boss.hp_bar_visible_ms = 0.f;
+  }
+
+  const bool intro_already_seen =
+      area_runtime_state[map_id].boss_intro_seen ||
+      area_runtime_state[biome_id].boss_intro_seen;
+  if (intro_already_seen) {
+    if (registry.enemies.has(boss_entity)) {
+      registry.enemies.get(boss_entity).can_damage_player = true;
+    }
+    return;
+  }
+
+  boss_intro.active = true;
+  boss_intro.encounter_live = false;
+  boss_intro.boss_entity = boss_entity;
+  boss_intro.phase = BossIntroState::Phase::PAN_TO_BOSS;
+  boss_intro.override_camera = registry.motions.get(player_entity).position;
+  boss_intro.player_camera_target = registry.motions.get(player_entity).position;
+  boss_intro.boss_camera_target = registry.motions.get(boss_entity).position;
+  movement_keys.fill(false);
+  update_player_movement();
+}
+
+void WorldSystem::update_boss_intro(float elapsed_ms) {
+  if (!boss_intro.active) {
+    return;
+  }
+
+  if (!registry.motions.has(player_entity) || !registry.motions.has(boss_intro.boss_entity)) {
+    boss_intro = BossIntroState{};
+    boss_intro.encounter_live = true;
+    return;
+  }
+
+  constexpr float PAN_TO_BOSS_DURATION_MS = 1200.f;
+  constexpr float HOLD_DURATION_MS = 900.f;
+  constexpr float PAN_BACK_DURATION_MS = 1650.f;
+  constexpr float PLAYER_GRACE_MS = 700.f;
+
+  boss_intro.player_camera_target = registry.motions.get(player_entity).position;
+  boss_intro.boss_camera_target = registry.motions.get(boss_intro.boss_entity).position;
+  boss_intro.phase_elapsed_ms += elapsed_ms;
+
+  switch (boss_intro.phase) {
+  case BossIntroState::Phase::PAN_TO_BOSS: {
+    const float t =
+        std::min(1.f, boss_intro.phase_elapsed_ms / PAN_TO_BOSS_DURATION_MS);
+    boss_intro.override_camera =
+        eased_lerp(boss_intro.player_camera_target, boss_intro.boss_camera_target, t);
+    if (t >= 1.f) {
+      boss_intro.phase = BossIntroState::Phase::HOLD_ON_BOSS;
+      boss_intro.phase_elapsed_ms = 0.f;
+      boss_intro.override_camera = boss_intro.boss_camera_target;
+    }
+    break;
+  }
+  case BossIntroState::Phase::HOLD_ON_BOSS:
+    boss_intro.override_camera = boss_intro.boss_camera_target;
+    if (!boss_intro.boss_revealed && boss_intro.phase_elapsed_ms >= HOLD_DURATION_MS) {
+      boss_intro.boss_revealed = true;
+      renderer->startScreenShake(240.f, 4.f, 24.f);
+      boss_intro.phase = BossIntroState::Phase::PAN_BACK_TO_PLAYER;
+      boss_intro.phase_elapsed_ms = 0.f;
+    }
+    break;
+  case BossIntroState::Phase::PAN_BACK_TO_PLAYER: {
+    const float t = std::min(1.f, boss_intro.phase_elapsed_ms / PAN_BACK_DURATION_MS);
+    boss_intro.override_camera =
+        eased_lerp(boss_intro.boss_camera_target, boss_intro.player_camera_target, t);
+    if (t >= 1.f) {
+      boss_intro.phase = BossIntroState::Phase::PLAYER_GRACE;
+      boss_intro.phase_elapsed_ms = 0.f;
+      boss_intro.override_camera = boss_intro.player_camera_target;
+    }
+    break;
+  }
+  case BossIntroState::Phase::PLAYER_GRACE:
+    boss_intro.override_camera = boss_intro.player_camera_target;
+    if (boss_intro.phase_elapsed_ms >= PLAYER_GRACE_MS) {
+      if (registry.enemies.has(boss_intro.boss_entity)) {
+        registry.enemies.get(boss_intro.boss_entity).can_damage_player = true;
+      }
+      renderer->camera_position =
+          renderer->getCameraView(boss_intro.player_camera_target, CAMERA_ZOOM, true).center;
+      renderer->camera_initialized = true;
+      area_runtime_state[level_manager.current_map_id()].boss_intro_seen = true;
+      area_runtime_state[level_manager.current_biome().id].boss_intro_seen = true;
+      boss_intro.active = false;
+      boss_intro.encounter_live = true;
+      boss_intro.phase = BossIntroState::Phase::NONE;
+    }
+    break;
+  case BossIntroState::Phase::NONE:
+    break;
+  }
 }
 
 bool WorldSystem::step(float elapsed_ms_since_last_update) {
@@ -703,6 +887,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   update_player_state(elapsed_ms_since_last_update);
   progression_system.step(player_entity, elapsed_ms_since_last_update);
+  update_boss_intro(elapsed_ms_since_last_update);
 
   if (registry.players.has(player_entity)) {
     const int current_level = registry.players.get(player_entity).level;
@@ -1432,6 +1617,12 @@ void WorldSystem::start_game() {
   arrow_motion.angle = 0.f;
   registry.colors.emplace(compass_arrow_entity, vec3(1.f, 1.f, 1.f));
   registry.renderLayers.emplace(compass_arrow_entity, RenderLayer::TOPMOST);
+
+  if (is_boss_map_id(level_manager.current_map_id())) {
+    renderer->camera_position = spawn_pos;
+    renderer->camera_initialized = true;
+  }
+
   apply_saved_progress_to_player();
   if (registry.players.has(player_entity)) {
     tutorial_last_player_level = registry.players.get(player_entity).level;
@@ -1453,6 +1644,7 @@ void WorldSystem::start_game() {
                                     cfg.is_tutorial,
                                     map_center,
                                     level_manager.current_map_display_name());
+  try_start_boss_intro();
 
   update_hud_text();
 }
@@ -1776,6 +1968,10 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (!should_process_player_input()) {
+    return;
+  }
+
     if (key == GLFW_KEY_U && action == GLFW_PRESS) {
       show_upgrade_menu = !show_upgrade_menu;
       if (show_upgrade_menu) {
@@ -1936,6 +2132,10 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   }
 
   if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
+    if (!should_process_player_input()) {
+      return;
+    }
+
     if (show_challenge_log || show_challenge_board) {
       if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
         handle_challenge_ui_click(screen_point);

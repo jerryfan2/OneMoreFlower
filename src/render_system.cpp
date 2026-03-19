@@ -779,9 +779,14 @@ void RenderSystem::draw() {
   if (!registry.players.entities.empty()) {
     Entity player_entity = registry.players.entities.front();
     if (registry.motions.has(player_entity)) {
-      vec2 player_pos = registry.motions.get(player_entity).position;
       world_zoom = CAMERA_ZOOM;
-      updateCamera(player_pos, world_zoom);
+      if (world && world->has_camera_override()) {
+        camera_position = world->camera_override_target();
+        camera_initialized = true;
+      } else {
+        vec2 player_pos = registry.motions.get(player_entity).position;
+        updateCamera(player_pos, world_zoom);
+      }
       camera_center = camera_position;
 
       vec2 shake_offset = getShakeOffset();
@@ -1190,6 +1195,8 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
     const Enemy &enemy = registry.enemies.get(enemy_entity);
     if (enemy.max_hp <= 0 || enemy.current_hp <= 0)
       continue;
+    if (world && !world->should_render_enemy_hp_bar(enemy_entity))
+      continue;
 
     const Motion &motion = registry.motions.get(enemy_entity);
     const bool near_player =
@@ -1227,7 +1234,7 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
     const vec2 bar_screen_pos = world_to_screen(projection, {x, y});
     text_draw_calls.push_back(
         {level_text, bar_screen_pos.x - level_width - 4.f, bar_screen_pos.y + 2.f,
-         level_scale, {1.f, 0.95f, 0.8f}});
+         level_scale, {0.f, 0.f, 0.f}});
   }
 }
 

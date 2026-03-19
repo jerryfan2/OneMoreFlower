@@ -12,9 +12,9 @@ struct Player {
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
-  bool facing_left = false; 
+  bool facing_left = false;
   vec2 attack_aim_dir = {1.f, 0.f};
-  int combo_count = 0; 
+  int combo_count = 0;
   struct ActiveEffect {
     enum class Type { STRENGTH, SPEED, HP_REGEN };
     Type type = Type::STRENGTH;
@@ -39,7 +39,7 @@ struct SwordAttack {
   bool hit_triggered = false;
   Entity sword_entity = Entity::invalid();
   Entity slice_entity = Entity::invalid();
-  
+
   static constexpr float WINDUP_DURATION_MS = 75.f;
   static constexpr float HOLD_DURATION_MS = 250.f;
   static constexpr float SLICE_DURATION_MS = 120.f;
@@ -86,8 +86,8 @@ struct DodgeRollCooldown {
 
 struct Weapon {
   int damage = 20;
-  float reach = 30.f;
-  float knockback_force = 120.f;
+  float reach = 17.f;
+  float knockback_force = 80.f;
 };
 
 struct Flower {};
@@ -550,7 +550,7 @@ struct AIState {
   float stuck_check_timer_ms = 350.f;
   bool force_pathfinding = false;
   float hare_timer_ms = 0.f;
-  
+
   vec2 target_velocity = {0.f, 0.f};
 
   vec2 last_seen_position = {0.f, 0.f};
