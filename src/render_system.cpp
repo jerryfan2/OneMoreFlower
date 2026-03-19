@@ -268,6 +268,11 @@ void RenderSystem::drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
   GLint color_uloc = glGetUniformLocation(program, "fcolor");
   glUniform3fv(color_uloc, 1, (float *)&tint);
 
+  GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
+  if (whiteout_uloc >= 0) {
+    glUniform1f(whiteout_uloc, 0.f);
+  }
+
   GLint alpha_uloc = glGetUniformLocation(program, "u_alpha");
   if (alpha_uloc >= 0) {
     glUniform1f(alpha_uloc, 1.f);
@@ -453,7 +458,7 @@ void RenderSystem::drawTexturedMesh(Entity entity, const mat3 &projection) {
 
   GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
   if (whiteout_uloc >= 0) {
-    float whiteout = (registry.hitFlashes.has(entity) && !registry.players.has(entity)) ? 1.0f : 0.0f;
+    float whiteout = registry.hitFlashes.has(entity) ? 1.0f : 0.0f;
     glUniform1f(whiteout_uloc, whiteout);
   }
 
@@ -1164,6 +1169,11 @@ void RenderSystem::drawUISprite(float x, float y, float w, float h,
   GLint color_uloc = glGetUniformLocation(program, "fcolor");
   glUniform3fv(color_uloc, 1, (float*)&tint);
 
+  GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
+  if (whiteout_uloc >= 0) {
+    glUniform1f(whiteout_uloc, 0.f);
+  }
+
   GLint transform_uloc = glGetUniformLocation(program, "transform");
   GLint projection_uloc = glGetUniformLocation(program, "projection");
   glUniformMatrix3fv(transform_uloc, 1, GL_FALSE, (float*)&transform.mat);
@@ -1405,6 +1415,11 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
 
   GLint color_loc = glGetUniformLocation(program, "fcolor");
   glUniform3fv(color_loc, 1, (float *)&tint);
+
+  GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
+  if (whiteout_uloc >= 0) {
+    glUniform1f(whiteout_uloc, 0.f);
+  }
 
   GLuint transform_loc = glGetUniformLocation(program, "transform");
   glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
