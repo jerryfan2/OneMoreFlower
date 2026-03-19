@@ -348,7 +348,7 @@ void apply_enemy_contact_damage(Entity player_entity, const Motion& player_motio
         }
     } else {
         if (registry.colors.has(player_entity))
-            registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+            registry.colors.get(player_entity) = PLAYER_COLOR;
         if (!registry.hitFlashes.has(player_entity))
             registry.hitFlashes.emplace(player_entity).duration_ms = 200.f;
         else
@@ -535,7 +535,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                         }
                     } else {
                         if (registry.colors.has(player_entity))
-                            registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+                            registry.colors.get(player_entity) = PLAYER_COLOR;
                         if (!registry.hitFlashes.has(player_entity))
                             registry.hitFlashes.emplace(player_entity).duration_ms = 200.f;
                         else
@@ -888,7 +888,7 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                     }
                 } else {
                     if (registry.colors.has(player_entity))
-                        registry.colors.get(player_entity) = {1.f, 0.2f, 0.2f};
+                        registry.colors.get(player_entity) = PLAYER_COLOR;
                     if (!registry.hitFlashes.has(player_entity))
                         registry.hitFlashes.emplace(player_entity).duration_ms = 200.f;
                     else
