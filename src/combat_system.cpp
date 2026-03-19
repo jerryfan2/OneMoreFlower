@@ -160,6 +160,16 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     }
     registry.hitInvincibilities.emplace(enemy_entity).duration_ms = 500.f;
 
+    if (!edata.is_passive && registry.aiStates.has(enemy_entity)) {
+        AIState& ai = registry.aiStates.get(enemy_entity);
+        if (ai.state != MobState::CHASE) {
+            ai.state = MobState::CHASE;
+            if (!registry.players.entities.empty()) {
+                ai.target_entity = registry.players.entities[0];
+            }
+        }
+    }
+
     float knockback_mult = 1.0f;
     if (edata.etype == EnemyType::MAMA_BOAR) {
         knockback_mult = 0.25f;
