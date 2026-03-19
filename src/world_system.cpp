@@ -898,7 +898,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   assert(registry.screenStates.components.size() <= 1);
 
   if (game_state == GameState::START_SCREEN) {
-    glfwSetWindowTitle(window, "Start Screen: Click button or press SPACE");
+    glfwSetWindowTitle(window, "Start Screen: Click button or press ENTER");
     return true;
   }
 
@@ -1497,11 +1497,11 @@ void WorldSystem::show_start_screen() {
       {"Continue", btn_x, btn_y, btn_scale, {0.1f, 0.1f, 0.1f}});
 
   float hint_scale = 0.45f;
-  float hint_w = renderer->getTextWidth("Press SPACE to choose player", hint_scale);
+  float hint_w = renderer->getTextWidth("Press ENTER to choose player", hint_scale);
   float hint_x = start_button_center.x - hint_w / 2.f;
   float hint_y = start_button_center.y + start_button_size.y / 2.f + 30.f;
   renderer->text_draw_calls.push_back(
-      {"Press SPACE to choose player", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
+      {"Press ENTER to choose player", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
 }
 
 void WorldSystem::refresh_login_screen() {
@@ -1543,7 +1543,7 @@ void WorldSystem::refresh_login_screen() {
   renderer->text_draw_calls.push_back(
       {"ESC: back to title", login_button_center.x - 90.f,
        login_button_center.y + login_button_size.y * 0.5f + 28.f, 0.34f,
-       {0.6f, 0.6f, 0.6f}});
+       {0.1f, 0.1f, 0.1f}});
 }
 
 void WorldSystem::show_login_screen() {
@@ -2122,11 +2122,14 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
-  if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
+  if ((key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) &&
+      action == GLFW_PRESS) {
     if (game_state == GameState::START_SCREEN) {
       show_login_screen();
+      return;
     } else if (game_state == GameState::END_SCREEN) {
       show_start_screen();
+      return;
     } else if (game_state == GameState::LEVEL_SELECT) {
       if (current_player_id.empty()) {
         show_login_screen();
@@ -2136,7 +2139,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       start_game();
       return;
     }
-    // Don't return here - let SPACE fall through for roll handling during PLAYING state
   }
 
   if (key == GLFW_KEY_M && action == GLFW_PRESS) {
@@ -2942,21 +2944,21 @@ void WorldSystem::update_hud_text() const {
     const float paused_w = renderer->getTextWidth(paused_text, paused_scale);
     renderer->text_draw_calls.push_back(
         {paused_text, (VIRTUAL_W - paused_w) * 0.5f, VIRTUAL_H * 0.38f,
-         paused_scale, {1.f, 1.f, 1.f}});
+         paused_scale, {0.1f, 0.1f, 0.1f}});
 
     const std::string resume_text = "Press P to resume";
     const float resume_scale = 0.45f;
     const float resume_w = renderer->getTextWidth(resume_text, resume_scale);
     renderer->text_draw_calls.push_back(
         {resume_text, (VIRTUAL_W - resume_w) * 0.5f, VIRTUAL_H * 0.48f,
-         resume_scale, {0.85f, 0.85f, 0.85f}});
+         resume_scale, {0.1f, 0.1f, 0.1f}});
 
     const std::string exit_text = "Press ESC to exit the game";
     const float exit_scale = 0.45f;
     const float exit_w = renderer->getTextWidth(exit_text, exit_scale);
     renderer->text_draw_calls.push_back(
         {exit_text, (VIRTUAL_W - exit_w) * 0.5f, VIRTUAL_H * 0.54f,
-         exit_scale, {0.95f, 0.8f, 0.65f}});
+         exit_scale, {0.1f, 0.1f, 0.1f}});
   }
 
   {
