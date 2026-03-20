@@ -1595,7 +1595,7 @@ namespace {
         return root;
     }
 
-    std::shared_ptr<DT::Node> initialize_demon_boss_dt(std::shared_ptr<DT::Node> basic_attack_dt) {
+    std::shared_ptr<DT::Node> initialize_demon_boss_dt(std::shared_ptr<DT::Node> basic_attack_dt, AISystem* ai_system) {
         auto set_idle = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             if (registry.aiStates.has(entity)) {
                 registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
@@ -1603,7 +1603,7 @@ namespace {
             set_enemy_idle_anim(entity);
             });
 
-        auto transition_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+        auto transition_special_ability = std::make_shared<DT::Action>([ai_system](Entity entity, float elapsed_ms) {
             if (!registry.specialAbilities.has(entity)) return;
             SpecialAbility& ability = registry.specialAbilities.get(entity);
             ability.curr_phase_timer_ms -= elapsed_ms;
@@ -1616,6 +1616,11 @@ namespace {
                 else if (ability.current_phase == AbilityPhase::WINDUP) {
                     ability.current_phase = AbilityPhase::ACTIVE;
                     ability.curr_phase_timer_ms = ability.active_duration_ms;
+                    if (ability.current_type == AbilityType::LAVA_RAIN) {
+                        if (ai_system->renderer_system != nullptr) {
+                            ai_system->renderer_system->startScreenShake(ability.active_duration_ms * 1.8f, 2.f, 50.f);
+                        }
+                    }
                 }
                 else if (ability.current_phase == AbilityPhase::RECOVERY) {
                     ability.current_phase = AbilityPhase::READY;
@@ -1766,7 +1771,7 @@ AISystem::AISystem() {
     std::shared_ptr<DT::Node> close_range_dt_root = initialize_close_range_dt();
     std::shared_ptr<DT::Node> mama_boar_dt_root = initialize_mama_boar_dt();
     std::shared_ptr<DT::Node> bat_dt_root = initialize_bat_dt();
-    std::shared_ptr<DT::Node> demon_boss_dt_root = initialize_demon_boss_dt(close_range_dt_root);
+    std::shared_ptr<DT::Node> demon_boss_dt_root = initialize_demon_boss_dt(close_range_dt_root, this);
 
 	decision_trees[(int)EnemyType::BOAR] = close_range_dt_root;
     decision_trees[(int)EnemyType::FOX] = close_range_dt_root;
