@@ -334,8 +334,8 @@
       ],
       "player": {
         "defense_points": 3,
-        "exp": 0,
-        "hp": 232,
+        "exp": 7,
+        "hp": 200,
         "level": 10,
         "max_hp_points": 3,
         "speed_points": 7,
@@ -343,9 +343,9 @@
         "unspent_points": 0
       },
       "resume": {
-        "map_id": "crossroad",
-        "x": 119.8046646118164,
-        "y": 138.90396118164063
+        "map_id": "forest_map_1",
+        "x": 421.1221618652344,
+        "y": 178.00149536132813
       }
     },
     "helloworld3": {

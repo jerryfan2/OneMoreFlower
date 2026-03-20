@@ -2,6 +2,7 @@
 
 #include "common.hpp"
 #include "tinyECS/components.hpp"
+#include "render_system.hpp"
 #include <functional>
 #include <unordered_map>
 #include <memory>
@@ -62,6 +63,8 @@ public:
 	AISystem();
 	void step(float elapsed_ms);
     static void trigger_all_boars_chase(Entity mama_boar_entity);
+
+    RenderSystem* renderer_system = nullptr;
 private:
     std::unordered_map<int, std::shared_ptr<DT::Node>> decision_trees;
 };
