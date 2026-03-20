@@ -835,15 +835,9 @@ void RenderSystem::draw() {
         continue;
       drawTileLayer(layer, projection_2D);
     }
-    drawParticles(projection_2D);
   }
 
-  const bool draw_obstacles_before_player =
-      draw_world_layers &&
-      player_top_three_quarters_overlaps_obstacle(
-          registry.motions.get(*player_entity_ptr), map);
-  std::vector<Entity> render_before_player;
-  std::vector<Entity> render_after_obstacles;
+  std::vector<Entity> render_world;
   std::vector<Entity> render_shadows;
   std::vector<Entity> render_front_of_player;
   std::vector<Entity> render_topmost;
@@ -851,31 +845,29 @@ void RenderSystem::draw() {
   for (Entity entity : registry.renderRequests.entities) {
     if (!registry.motions.has(entity))
       continue;
-    if (has_player_entity && entity == *player_entity_ptr)
-      continue;
+    
     const RenderLayer layer = entity_render_layer(entity);
     if (layer == RenderLayer::TOPMOST) {
       render_topmost.push_back(entity);
-      continue;
-    }
-    if (layer == RenderLayer::SHADOW) {
+    } else if (layer == RenderLayer::SHADOW) {
       render_shadows.push_back(entity);
-      continue;
-    }
-    if (layer == RenderLayer::FRONT_OF_PLAYER) {
+    } else if (layer == RenderLayer::FRONT_OF_PLAYER) {
       render_front_of_player.push_back(entity);
-      continue;
+    } else {
+      render_world.push_back(entity);
     }
-
-    if (registry.enemies.has(entity) &&
-        player_top_three_quarters_overlaps_obstacle(registry.motions.get(entity),
-                                                    map)) {
-      render_after_obstacles.push_back(entity);
-      continue;
-    }
-
-    render_before_player.push_back(entity);
   }
+
+  auto y_sort = [&](Entity a, Entity b) {
+    const Motion &ma = registry.motions.get(a);
+    const Motion &mb = registry.motions.get(b);
+    float y_a = ma.position.y + 0.5f * std::abs(ma.scale.y);
+    float y_b = mb.position.y + 0.5f * std::abs(mb.scale.y);
+    return y_a < y_b;
+  };
+
+  std::sort(render_world.begin(), render_world.end(), y_sort);
+  std::sort(render_front_of_player.begin(), render_front_of_player.end(), y_sort);
 
   for (Entity entity : render_shadows) {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
@@ -883,23 +875,8 @@ void RenderSystem::draw() {
     drawTexturedMesh(entity, projection_2D);
   }
 
-  for (Entity entity : render_before_player) {
-    if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
-      continue;
-    drawTexturedMesh(entity, projection_2D);
-  }
-
-  auto draw_player_with_bow = [&](Entity entity) {
-    drawPlayerShadow(entity, projection_2D);
-    drawPlayerBowVisuals(entity, projection_2D, false);
-    drawTexturedMesh(entity, projection_2D);
-    drawPlayerBowVisuals(entity, projection_2D, true);
-  };
-
-  if (has_player_entity && draw_obstacles_before_player) {
-    render_after_obstacles.push_back(*player_entity_ptr);
-  } else if (has_player_entity) {
-    draw_player_with_bow(*player_entity_ptr);
+  if (has_player_entity) {
+    drawPlayerShadow(*player_entity_ptr, projection_2D);
   }
 
   if (draw_world_layers) {
@@ -910,14 +887,24 @@ void RenderSystem::draw() {
     }
   }
 
-  for (Entity entity : render_after_obstacles) {
+  auto draw_player_with_bow = [&](Entity entity) {
+    drawPlayerBowVisuals(entity, projection_2D, false);
+    drawTexturedMesh(entity, projection_2D);
+    drawPlayerBowVisuals(entity, projection_2D, true);
+  };
+
+  for (Entity entity : render_world) {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
     if (has_player_entity && entity == *player_entity_ptr) {
       draw_player_with_bow(entity);
-      continue;
+    } else {
+      drawTexturedMesh(entity, projection_2D);
     }
-    drawTexturedMesh(entity, projection_2D);
+  }
+
+  if (draw_world_layers) {
+    drawParticles(projection_2D);
   }
 
   for (Entity entity : render_front_of_player) {
