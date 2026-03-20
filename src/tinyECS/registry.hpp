@@ -42,6 +42,7 @@ public:
   ComponentContainer<LavaRainAbility> lavaRainAbilities;
   ComponentContainer<LavaDrop> lavaDrops;
   ComponentContainer<ShootFireAbility> shootFireAbilities;
+  ComponentContainer<DemonBossState> demonBossStates;
   ComponentContainer<SwordAttack> swordAttacks;
   ComponentContainer<BowAttack> bowAttacks;
   ComponentContainer<SliceEffect> sliceEffects;
@@ -86,6 +87,7 @@ public:
     registry_list.push_back(&lavaRainAbilities);
     registry_list.push_back(&lavaDrops);
     registry_list.push_back(&shootFireAbilities);
+    registry_list.push_back(&demonBossStates);
     registry_list.push_back(&swordAttacks);
     registry_list.push_back(&bowAttacks);
     registry_list.push_back(&sliceEffects);

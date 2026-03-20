@@ -454,18 +454,18 @@ Enemy get_mob_default_stats(EnemyType etype) {
   case EnemyType::DEMON2:
   case EnemyType::DEMON3:
     if (etype == EnemyType::DEMON1)
-      return make_enemy(etype, 120, 16, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+      return make_enemy(etype, 120, 16, 65.f, {0.2f, 0.2f}, 20.f, 1000.f,
                         BOAR_AGGRO_RADIUS, 400.f, 7, 45, false, 180.f, 420.f,
                         true, true, true, false, 0.35f);
     if (etype == EnemyType::DEMON2)
-      return make_enemy(etype, 150, 19, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+      return make_enemy(etype, 150, 19, 65.f, {0.2f, 0.2f}, 22.f, 1000.f,
                         BOAR_AGGRO_RADIUS, 400.f, 8, 55, false, 180.f, 420.f,
                         true, true, true, false, 0.35f);
-    return make_enemy(etype, 185, 23, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+    return make_enemy(etype, 185, 19, 65.f, {0.2f, 0.2f}, 22.f, 1000.f,
                       BOAR_AGGRO_RADIUS, 400.f, 9, 65, false, 180.f, 420.f,
                       true, true, true, false, 0.35f);
   case EnemyType::DEMON_BOSS:
-      return make_enemy(etype, 1000, 60, 35.f, { 0.2f, 0.2f }, 35.f, 1500.f,
+      return make_enemy(etype, 1000, 25, 35.f, { 0.2f, 0.2f }, 35.f, 1500.f,
                         BOSS_AGGRO_RADIUS, 400.f, 12, 75, true, 250.f, 450.f,
                         true, true, true, false, 0.4f);
   case EnemyType::GHOST1:
@@ -504,14 +504,14 @@ Enemy get_mob_default_stats(EnemyType etype) {
   case EnemyType::BEHOLDER2:
   case EnemyType::BEHOLDER3:
     if (etype == EnemyType::BEHOLDER1)
-      return make_enemy(etype, 140, 18, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+      return make_enemy(etype, 140, 18, 70.f, {0.4f, 0.4f}, 20.f, 900.f,
                         BOAR_AGGRO_RADIUS, 400.f, 8, 52, false, 170.f, 340.f,
                         true, true, true, false, 0.35f);
     if (etype == EnemyType::BEHOLDER2)
-      return make_enemy(etype, 210, 24, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+      return make_enemy(etype, 210, 20, 70.f, {0.4f, 0.4f}, 22.f, 900.f,
                         BOAR_AGGRO_RADIUS, 400.f, 10, 68, false, 170.f, 340.f,
                         true, true, true, false, 0.35f);
-    return make_enemy(etype, 260, 29, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+    return make_enemy(etype, 260, 20, 70.f, {0.4f, 0.4f}, 22.f, 900.f,
                       BOAR_AGGRO_RADIUS, 400.f, 11, 82, false, 170.f, 340.f,
                       true, true, true, false, 0.35f);
   case EnemyType::SLIME1:
@@ -696,6 +696,7 @@ Entity createDemonBoss(vec2 position, vec2 size, vec3 color,
     ShootFireAbility& shootFire = registry.shootFireAbilities.emplace(entity);
     shootFire.fire_interval_ms = 400.f;
     shootFire.next_fire_timer_ms = 0.f;
+    registry.demonBossStates.emplace(entity);
     return entity;
 }
 

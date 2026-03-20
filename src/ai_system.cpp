@@ -19,6 +19,9 @@ static const float BAT_SWARM_ATTACK_RECOVERY_MS = 2600.f;
 static const float BAT_SWARM_RETREAT_MIN_MS = 1500.f;
 static const float BAT_SWARM_RETREAT_MAX_MS = 2200.f;
 static const float BAT_SWARM_RETREAT_DISTANCE = 560.f;
+static const float DEMON_BOSS_HEAL_TRIGGER_PCT = 10.f;
+static const float DEMON_BOSS_HEAL_TARGET_PCT = 75.f;
+static const vec3 DEMON_BOSS_ENRAGED_TINT = {0.72f, 0.12f, 0.12f};
 
 static int octile_dist(int ax, int ay, int bx, int by) {
     int dx = std::abs(ax - bx);
@@ -499,6 +502,39 @@ static void follow_tile_path(Entity entity) {
     }
     else {
         ai.target_velocity = {0.f, 0.f};
+    }
+}
+
+static void apply_demon_boss_enraged_tint(Entity entity) {
+    if (registry.enemies.has(entity)) {
+        registry.enemies.get(entity).color = DEMON_BOSS_ENRAGED_TINT;
+    }
+    if (registry.colors.has(entity)) {
+        registry.colors.get(entity) = DEMON_BOSS_ENRAGED_TINT;
+    }
+}
+
+static void spawn_demon_boss_reinforcements(Entity entity) {
+    if (!registry.motions.has(entity) || !registry.enemies.has(entity)) return;
+
+    const Motion& motion = registry.motions.get(entity);
+    const Enemy& boss = registry.enemies.get(entity);
+    Enemy demon_data = get_mob_default_stats(EnemyType::DEMON2);
+    demon_data.tag = boss.tag;
+
+    std::string spawn_source_name;
+    if (registry.enemySpawnOrigins.has(entity)) {
+        spawn_source_name = registry.enemySpawnOrigins.get(entity).source_name;
+    }
+
+    const vec2 offsets[] = {
+        {64.f, 0.f},
+        {-42.f, 48.f}
+    };
+
+    for (const vec2& offset : offsets) {
+        createEnemy(motion.position + offset, {85.f, 85.f}, ENEMY_COLOR,
+                    demon_data, spawn_source_name);
     }
 }
 
@@ -1598,10 +1634,136 @@ namespace {
     std::shared_ptr<DT::Node> initialize_demon_boss_dt(std::shared_ptr<DT::Node> basic_attack_dt) {
         auto set_idle = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             if (registry.aiStates.has(entity)) {
-                registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
+                registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+            }
+            if (registry.motions.has(entity)) {
+                registry.motions.get(entity).velocity = {0.f, 0.f};
             }
             set_enemy_idle_anim(entity);
-            });
+        });
+
+        auto start_panic_heal = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.demonBossStates.has(entity) || !registry.enemies.has(entity) ||
+                !registry.motions.has(entity) || registry.players.entities.empty()) {
+                return;
+            }
+
+            DemonBossState& boss_state = registry.demonBossStates.get(entity);
+            Enemy& enemy = registry.enemies.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            Entity player = registry.players.entities[0];
+            if (!registry.motions.has(player)) {
+                return;
+            }
+
+            if (boss_state.phase != DemonBossPhase::NORMAL || boss_state.heal_used ||
+                enemy.current_hp * 100 > enemy.max_hp * (int)DEMON_BOSS_HEAL_TRIGGER_PCT) {
+                return;
+            }
+
+            boss_state.heal_used = true;
+            boss_state.enraged = true;
+            boss_state.phase = DemonBossPhase::HEALING;
+            boss_state.heal_particle_timer_ms = 0.f;
+            boss_state.heal_fraction_accumulator = 0.f;
+            enemy.can_damage_player = false;
+
+            enemy.move_speed *= 1.2f;
+            apply_demon_boss_enraged_tint(entity);
+            spawn_demon_boss_reinforcements(entity);
+
+            if (registry.aiStates.has(entity)) {
+                AIState& ai = registry.aiStates.get(entity);
+                ai.state = MobState::IDLE;
+                ai.target_entity = player;
+                ai.target_velocity = {0.f, 0.f};
+                ai.path_tiles.clear();
+                ai.has_last_seen_position = false;
+                ai.force_pathfinding = false;
+            }
+
+            if (registry.closeRangeAttacks.has(entity)) {
+                CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
+                attack.phase = CloseRangeAttackPhase::NONE;
+                attack.phase_timer_ms = 0.f;
+                attack.current_cooldown_ms = boss_state.aggressive_special_cooldown_ms;
+            }
+
+            if (registry.specialAbilities.has(entity)) {
+                SpecialAbility& ability = registry.specialAbilities.get(entity);
+                ability.current_phase = AbilityPhase::READY;
+                ability.current_type = AbilityType::NONE;
+                ability.curr_phase_timer_ms = 0.f;
+                ability.current_cooldown_timer = boss_state.aggressive_special_cooldown_ms;
+            }
+
+            motion.velocity = {0.f, 0.f};
+        });
+
+        auto execute_panic_heal = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.demonBossStates.has(entity) || !registry.enemies.has(entity) ||
+                !registry.motions.has(entity) || !registry.aiStates.has(entity) ||
+                registry.players.entities.empty()) {
+                return;
+            }
+
+            DemonBossState& boss_state = registry.demonBossStates.get(entity);
+            Enemy& enemy = registry.enemies.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            AIState& ai = registry.aiStates.get(entity);
+            Entity player = registry.players.entities[0];
+            if (!registry.motions.has(player)) {
+                return;
+            }
+
+            ai.target_entity = player;
+
+            if (registry.specialAbilities.has(entity)) {
+                registry.specialAbilities.get(entity).current_cooldown_timer =
+                    boss_state.aggressive_special_cooldown_ms;
+            }
+
+            if (boss_state.phase == DemonBossPhase::HEALING) {
+                enemy.can_damage_player = false;
+                ai.state = MobState::IDLE;
+                ai.target_velocity = {0.f, 0.f};
+                ai.path_tiles.clear();
+                motion.velocity = {0.f, 0.f};
+                set_enemy_idle_anim(entity);
+
+                const vec2 boss_position = motion.position;
+                boss_state.heal_particle_timer_ms -= elapsed_ms;
+                while (boss_state.heal_particle_timer_ms <= 0.f) {
+                    particle_system.createBossHealParticle(boss_position);
+                    particle_system.createBossHealParticle(boss_position);
+                    boss_state.heal_particle_timer_ms += 24.f;
+                }
+
+                const int target_hp = (enemy.max_hp * (int)DEMON_BOSS_HEAL_TARGET_PCT + 99) / 100;
+                if (enemy.current_hp < target_hp) {
+                    boss_state.heal_fraction_accumulator +=
+                        boss_state.heal_rate_per_second * (elapsed_ms / 1000.f);
+                    int heal_amount = (int)boss_state.heal_fraction_accumulator;
+                    if (heal_amount > 0) {
+                        enemy.current_hp = std::min(target_hp, enemy.current_hp + heal_amount);
+                        boss_state.heal_fraction_accumulator -= heal_amount;
+                    }
+                }
+
+                if (enemy.current_hp >= target_hp) {
+                    enemy.current_hp = target_hp;
+                    enemy.can_damage_player = true;
+                    boss_state.phase = DemonBossPhase::NORMAL;
+                    ai.state = MobState::CHASE;
+                    ai.target_entity = player;
+                    boss_state.heal_fraction_accumulator = 0.f;
+                    if (registry.specialAbilities.has(entity)) {
+                        registry.specialAbilities.get(entity).current_cooldown_timer =
+                            boss_state.aggressive_special_cooldown_ms;
+                    }
+                }
+            }
+        });
 
         auto transition_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             if (!registry.specialAbilities.has(entity)) return;
@@ -1612,81 +1774,98 @@ namespace {
                 if (ability.current_phase == AbilityPhase::ACTIVE) {
                     ability.current_phase = AbilityPhase::RECOVERY;
                     ability.curr_phase_timer_ms = ability.recovery_duration_ms;
-                }
-                else if (ability.current_phase == AbilityPhase::WINDUP) {
+                } else if (ability.current_phase == AbilityPhase::WINDUP) {
                     ability.current_phase = AbilityPhase::ACTIVE;
                     ability.curr_phase_timer_ms = ability.active_duration_ms;
-                }
-                else if (ability.current_phase == AbilityPhase::RECOVERY) {
+                } else if (ability.current_phase == AbilityPhase::RECOVERY) {
                     ability.current_phase = AbilityPhase::READY;
                     ability.current_type = AbilityType::NONE;
                     ability.curr_phase_timer_ms = 0.f;
-                    if (!registry.enemies.has(entity)) return;
-                    Enemy& enemy = registry.enemies.get(entity);
-                    if (enemy.current_hp * 100 <= enemy.max_hp * 35) {
-                        ability.current_cooldown_timer = 400.f;
+
+                    float aggressive_cooldown_ms = -1.f;
+                    if (registry.demonBossStates.has(entity) &&
+                        registry.demonBossStates.get(entity).enraged) {
+                        aggressive_cooldown_ms =
+                            registry.demonBossStates.get(entity).aggressive_special_cooldown_ms;
                     }
-                    else {
-                        ability.current_cooldown_timer = ability.ability_cooldown_low_ms + (uniform_dist(rng) * (ability.ability_cooldown_high_ms - ability.ability_cooldown_low_ms));
+
+                    if (aggressive_cooldown_ms > 0.f) {
+                        ability.current_cooldown_timer = aggressive_cooldown_ms;
+                    } else if (registry.enemies.has(entity) &&
+                               registry.enemies.get(entity).current_hp * 100 <=
+                                   registry.enemies.get(entity).max_hp * 25) {
+                        ability.current_cooldown_timer = 750.f;
+                    } else {
+                        ability.current_cooldown_timer =
+                            ability.ability_cooldown_low_ms +
+                            (uniform_dist(rng) *
+                             (ability.ability_cooldown_high_ms -
+                              ability.ability_cooldown_low_ms));
                     }
                 }
             }
-            });
+        });
 
         auto execute_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             if (!registry.specialAbilities.has(entity)) return;
             SpecialAbility& ability = registry.specialAbilities.get(entity);
             Motion& motion = registry.motions.get(entity);
+            const vec2 boss_position = motion.position;
 
-            motion.velocity = { 0.f, 0.f };
+            motion.velocity = {0.f, 0.f};
             if (registry.aiStates.has(entity)) {
-                registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
+                registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
             }
 
             if (ability.current_phase == AbilityPhase::WINDUP) {
                 set_enemy_idle_anim(entity);
-            }
-            else if (ability.current_phase == AbilityPhase::ACTIVE) {
-                if (ability.current_type == AbilityType::LAVA_RAIN && registry.lavaRainAbilities.has(entity)) {
+            } else if (ability.current_phase == AbilityPhase::ACTIVE) {
+                if (ability.current_type == AbilityType::LAVA_RAIN &&
+                    registry.lavaRainAbilities.has(entity)) {
                     LavaRainAbility& lava = registry.lavaRainAbilities.get(entity);
                     if (lava.next_drop_timer_ms <= 0.f) {
                         lava.next_drop_timer_ms = lava.drop_interval_ms;
                         if (!registry.players.entities.empty()) {
                             Entity player = registry.players.entities[0];
-                            Motion& pm = registry.motions.get(player);
-                            vec2 target = pm.position + vec2{ (uniform_dist(rng) - 0.5f) * lava.drop_radius, (uniform_dist(rng) - 0.5f) * lava.drop_radius };
+                            const vec2 player_position = registry.motions.get(player).position;
+                            vec2 target = player_position + vec2{
+                                (uniform_dist(rng) - 0.5f) * lava.drop_radius,
+                                (uniform_dist(rng) - 0.5f) * lava.drop_radius};
                             createLavaDrop(target, lava.blast_radius, lava.damage);
                         }
                     }
-                }
-                else if (ability.current_type == AbilityType::SHOOT_FIRE && registry.shootFireAbilities.has(entity)) {
+                } else if (ability.current_type == AbilityType::SHOOT_FIRE &&
+                           registry.shootFireAbilities.has(entity)) {
                     ShootFireAbility& fire = registry.shootFireAbilities.get(entity);
                     if (fire.next_fire_timer_ms <= 0.f && !registry.players.entities.empty()) {
                         fire.next_fire_timer_ms = fire.fire_interval_ms;
                         Entity player = registry.players.entities[0];
-                        Motion& pm = registry.motions.get(player);
-                        vec2 to_player = pm.position - motion.position;
+                        const vec2 player_position = registry.motions.get(player).position;
+                        vec2 to_player = player_position - boss_position;
                         float dist = glm::length(to_player);
                         if (dist > 0.001f) {
                             vec2 dir = to_player / dist;
                             update_enemy_facing(entity, dir);
 
-                            float angles[] = { 0.f, 30.f * (float)M_PI / 180.f, -30.f * (float)M_PI / 180.f };
+                            float angles[] = {0.f, 30.f * (float)M_PI / 180.f,
+                                              -30.f * (float)M_PI / 180.f};
                             for (float angle_offset : angles) {
                                 float base_angle = std::atan2(dir.y, dir.x);
                                 float final_angle = base_angle + angle_offset;
-                                vec2 final_dir = { std::cos(final_angle), std::sin(final_angle) };
-                                vec2 spawn_pos = motion.position + final_dir * 25.f;
-                                createFireProjectile(spawn_pos, final_dir * fire.fire_speed, fire.damage);
+                                vec2 final_dir = {std::cos(final_angle),
+                                                  std::sin(final_angle)};
+                                vec2 spawn_pos = boss_position + final_dir * 25.f;
+                                createFireProjectile(spawn_pos,
+                                                     final_dir * fire.fire_speed,
+                                                     fire.damage);
                             }
                         }
                     }
                 }
-            }
-            else if (ability.current_phase == AbilityPhase::RECOVERY) {
+            } else if (ability.current_phase == AbilityPhase::RECOVERY) {
                 set_enemy_idle_anim(entity);
             }
-            });
+        });
 
         auto start_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             if (!registry.specialAbilities.has(entity)) return;
@@ -1706,7 +1885,7 @@ namespace {
                     registry.shootFireAbilities.get(entity).next_fire_timer_ms = 0.f;
                 }
             }
-            });
+        });
 
         auto special_ability_sequence = std::make_shared<DT::Sequence>();
         special_ability_sequence->add_node(transition_special_ability);
@@ -1715,9 +1894,7 @@ namespace {
         auto special_ability_decision = std::make_shared<DT::Decision>([](Entity entity) {
             if (!registry.specialAbilities.has(entity)) return false;
             return registry.specialAbilities.get(entity).current_phase != AbilityPhase::READY;
-            },
-            special_ability_sequence,
-            start_special_ability);
+        }, special_ability_sequence, start_special_ability);
 
         auto can_use_special_decision = std::make_shared<DT::Decision>([](Entity entity) {
             if (!registry.specialAbilities.has(entity) || registry.players.entities.empty()) return false;
@@ -1725,26 +1902,45 @@ namespace {
 
             if (ability.current_phase != AbilityPhase::READY) return true;
 
-            if (registry.aiStates.has(entity)) {
-                if (registry.aiStates.get(entity).state == MobState::IDLE) return false;
+            if (registry.aiStates.has(entity) &&
+                registry.aiStates.get(entity).state == MobState::IDLE) {
+                return false;
             }
 
-            if (registry.closeRangeAttacks.has(entity)) {
-                if (registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE) {
-                    return false;
-                }
+            if (registry.closeRangeAttacks.has(entity) &&
+                registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE) {
+                return false;
             }
 
             Motion& motion = registry.motions.get(entity);
             Motion& player_motion = registry.motions.get(registry.players.entities[0]);
             float dist = glm::length(player_motion.position - motion.position);
 
-            if (dist <= 150.f && ability.current_cooldown_timer <= 0.f) return true;
+            return dist <= 150.f && ability.current_cooldown_timer <= 0.f;
+        }, special_ability_decision, basic_attack_dt);
 
-            return false;
-            },
-            special_ability_decision,
-            basic_attack_dt);
+        auto panic_heal_sequence = std::make_shared<DT::Sequence>();
+        panic_heal_sequence->add_node(start_panic_heal);
+        panic_heal_sequence->add_node(execute_panic_heal);
+
+        auto panic_heal_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.demonBossStates.has(entity) || !registry.enemies.has(entity)) {
+                return false;
+            }
+
+            const DemonBossState& boss_state = registry.demonBossStates.get(entity);
+            if (boss_state.phase != DemonBossPhase::NORMAL) {
+                return true;
+            }
+
+            if (boss_state.heal_used) {
+                return false;
+            }
+
+            const Enemy& enemy = registry.enemies.get(entity);
+            return enemy.current_hp * 100 <=
+                   enemy.max_hp * (int)DEMON_BOSS_HEAL_TRIGGER_PCT;
+        }, panic_heal_sequence, can_use_special_decision);
 
         auto root = std::make_shared<DT::Decision>([](Entity entity) {
             return registry.motions.has(entity) &&
@@ -1752,10 +1948,9 @@ namespace {
                    registry.aiStates.has(entity) &&
                    registry.specialAbilities.has(entity) &&
                    registry.lavaRainAbilities.has(entity) &&
-                   registry.shootFireAbilities.has(entity);
-            },
-            can_use_special_decision,
-            set_idle);
+                   registry.shootFireAbilities.has(entity) &&
+                   registry.demonBossStates.has(entity);
+        }, panic_heal_decision, set_idle);
 
         return root;
     }
@@ -1800,7 +1995,11 @@ AISystem::AISystem() {
 }
 
 void AISystem::step(float elapsed_ms) {
-    for (Entity entity : registry.enemies.entities) {
+    const std::vector<Entity> enemy_snapshot = registry.enemies.entities;
+    for (Entity entity : enemy_snapshot) {
+        if (!registry.enemies.has(entity)) {
+            continue;
+        }
         if (registry.knockbacks.has(entity) || registry.deathTimers.has(entity)) {
             continue;
         }

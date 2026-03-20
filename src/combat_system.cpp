@@ -126,10 +126,15 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     Motion& enemy_motion = registry.motions.get(enemy_entity);
     const vec2 kb_dir = normalized_or(hit_dir, {1.f, 0.f});
 
-    edata.current_hp -= damage;
+    const bool boss_is_healing =
+        registry.demonBossStates.has(enemy_entity) &&
+        registry.demonBossStates.get(enemy_entity).phase == DemonBossPhase::HEALING;
+
+    const int applied_damage = damage;
+    edata.current_hp -= applied_damage;
     edata.hp_bar_visible_ms = 1500.f;
     create_damage_indicator(enemy_motion.position + vec2{0.f, -10.f},
-                            damage, {1.f, 0.95f, 0.8f});
+                            applied_damage, {1.f, 0.95f, 0.8f});
 
     if (uses_phased_melee_attack(edata.etype) &&
         registry.closeRangeAttacks.has(enemy_entity)) {
@@ -188,9 +193,10 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         enemy_knockback = &registry.knockbacks.emplace(enemy_entity);
     }
 
-    enemy_knockback->duration_ms = 300.f;
-    enemy_knockback->velocity =
-        kb_dir * (knockback_force * edata.knockback_multiplier);
+    enemy_knockback->duration_ms = boss_is_healing ? 0.f : 300.f;
+    enemy_knockback->velocity = boss_is_healing
+        ? vec2{0.f, 0.f}
+        : kb_dir * (knockback_force * edata.knockback_multiplier);
 
     audioSystem.playSound("hit");
 
@@ -240,9 +246,9 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         registry.hitFlashes.get(enemy_entity).duration_ms = 150.f;
     }
 
-    enemy_knockback->stun_duration_ms = had_enemy_knockback ? 200.f : 150.f;
-    enemy_knockback->hurt_anim_delay_ms = 50.f;
-    enemy_knockback->hurt_anim_played = false;
+    enemy_knockback->stun_duration_ms = boss_is_healing ? 0.f : (had_enemy_knockback ? 200.f : 150.f);
+    enemy_knockback->hurt_anim_delay_ms = boss_is_healing ? 0.f : 50.f;
+    enemy_knockback->hurt_anim_played = boss_is_healing;
     registry.motions.get(enemy_entity).velocity = enemy_knockback->velocity;
 }
 
@@ -431,7 +437,6 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     }
 
     ProgressionSystem progression_system;
-    Motion& player_motion = registry.motions.get(player_entity);
     const Weapon& weapon = registry.weapons.get(player_entity);
     const vec2 normalized_aim = normalized_or(aim_dir, {1.f, 0.f});
     const int damage = std::max(
@@ -442,8 +447,9 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
         registry.players.get(player_entity).attack_aim_dir = normalized_aim;
     }
 
+    const vec2 player_position = registry.motions.get(player_entity).position;
     const vec2 spawn_position =
-        player_motion.position + normalized_aim * BowAttack::PROJECTILE_SPAWN_OFFSET;
+        player_position + normalized_aim * BowAttack::PROJECTILE_SPAWN_OFFSET;
     createArrowProjectile(spawn_position, normalized_aim * BowAttack::ARROW_SPEED,
                           damage);
     audioSystem.playSound("arrow");
@@ -455,7 +461,7 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     Knockback& kb = registry.knockbacks.emplace(player_entity);
     kb.duration_ms = 150.f;
     kb.velocity = -normalized_aim * BowAttack::RECOIL_SPEED;
-    player_motion.velocity = kb.velocity;
+    registry.motions.get(player_entity).velocity = kb.velocity;
 }
 
 void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) {
@@ -474,6 +480,10 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
 
         Enemy& edata = registry.enemies.get(enemy);
         if (edata.is_passive) continue;
+        if (registry.demonBossStates.has(enemy) &&
+            registry.demonBossStates.get(enemy).phase == DemonBossPhase::HEALING) {
+            continue;
+        }
         if (registry.hitInvincibilities.has(player_entity)) continue;
         if (registry.dodgeRolls.has(player_entity)) continue;
 

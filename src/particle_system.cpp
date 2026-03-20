@@ -161,3 +161,19 @@ void ParticleSystem::createRegenParticle(vec2 position) {
     float vy = vel_dist(rng);
     createParticle(pos, {0.f, vy}, {s, s}, {0.0f, 1.0f, 0.0f}, life);
 }
+
+void ParticleSystem::createBossHealParticle(vec2 position) {
+    std::uniform_real_distribution<float> angle_dist(0.f, 2.f * M_PI);
+    std::uniform_real_distribution<float> speed_dist(90.f, 180.f);
+    std::uniform_real_distribution<float> life_dist(320.f, 620.f);
+    std::uniform_real_distribution<float> scale_dist(4.f, 8.f);
+    std::uniform_real_distribution<float> offset_dist(-16.f, 16.f);
+
+    float angle = angle_dist(rng);
+    float speed = speed_dist(rng);
+    vec2 velocity = {std::cos(angle) * speed, std::sin(angle) * speed};
+    vec2 pos = position + vec2{offset_dist(rng), offset_dist(rng)};
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    createParticle(pos, velocity, {s, s}, {1.0f, 0.38f, 0.02f}, life);
+}

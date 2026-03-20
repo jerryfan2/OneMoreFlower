@@ -200,7 +200,7 @@ struct LavaDrop {
     vec2 target_pos = { 0.f, 0.f };
     float blast_radius = 20.f;
     int damage = 30;
-    float telegraph_timer_ms = 250.f;
+    float telegraph_timer_ms = 500.f;
     Entity shadow_entity = Entity::invalid();
 };
 
@@ -209,12 +209,12 @@ struct LavaRainAbility {
     float drop_interval_ms = 100.f;
     float drop_radius = 80.f;
     float blast_radius = 20.f;
-    int damage = 30;
+    int damage = 15;
 };
 
 struct ShootFireAbility {
     float fire_speed = 250.f;
-    int damage = 20;
+    int damage = 15;
     float next_fire_timer_ms = 0.f;
     float fire_interval_ms = 400.f;
 };
@@ -225,6 +225,19 @@ struct Burn {
     float damage_interval_ms = 800.f;
     float next_damage_timer_ms = 0.f;
     int damage_per_tick = 5;
+};
+
+enum class DemonBossPhase { NORMAL, RETREATING, HEALING };
+
+struct DemonBossState {
+    DemonBossPhase phase = DemonBossPhase::NORMAL;
+    bool heal_used = false;
+    bool enraged = false;
+    float retreat_repath_timer_ms = 0.f;
+    float heal_particle_timer_ms = 0.f;
+    float heal_fraction_accumulator = 0.f;
+    float heal_rate_per_second = 50.f;
+    float aggressive_special_cooldown_ms = 750.f;
 };
 
 enum class CloseRangeAttackPhase { NONE, APPROACHING, WINDUP, STRIKE, RECOVERY };

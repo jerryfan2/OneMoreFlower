@@ -2993,14 +2993,14 @@ void WorldSystem::update_hud_text() const {
     const float str_now = player.strength_points * 5.f;
     const float str_next =
         std::min(player.strength_points + 1, max_stat_level) * 5.f;
-    const float def_now = std::min(45.f, player.defense_points * 3.f);
+    const float def_now = std::min(45.f, player.defense_points * 4.f);
     const float def_next =
-        std::min(45.f, std::min(player.defense_points + 1, max_stat_level) * 3.f);
+        std::min(45.f, std::min(player.defense_points + 1, max_stat_level) * 4.f);
     const float spd_now = player.speed_points * 2.5f;
     const float spd_next =
         std::min(player.speed_points + 1, max_stat_level) * 2.5f;
-    const float hp_now = player.max_hp_points * 6.f;
-    const float hp_next = std::min(player.max_hp_points + 1, max_stat_level) * 6.f;
+    const float hp_now = player.max_hp_points * 8.f;
+    const float hp_next = std::min(player.max_hp_points + 1, max_stat_level) * 8.f;
     const bool can_strength =
         player.strength_points < max_stat_level && player.unspent_points >= str_cost;
     const bool can_defense =
