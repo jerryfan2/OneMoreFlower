@@ -1,4 +1,5 @@
 #include "challenge_system.hpp"
+#include "world_init.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6,6 +7,11 @@
 
 namespace {
 constexpr float CHALLENGE_PIXELS_PER_METER = 20.f;
+constexpr int ANY_PLAYER_LEVEL = 999;
+
+int enemy_type_min_level(EnemyType type) {
+  return std::max(1, get_mob_default_stats(type).level);
+}
 
 std::string enemy_type_name(EnemyType type) {
   switch (type) {
@@ -33,6 +39,8 @@ std::string enemy_type_name(EnemyType type) {
   case EnemyType::BEHOLDER2:
   case EnemyType::BEHOLDER3:
     return "Beholders";
+  case EnemyType::BAT:
+    return "Bats";
   case EnemyType::SLIME1:
   case EnemyType::SLIME2:
   case EnemyType::SLIME3:
@@ -63,6 +71,7 @@ void ChallengeSystem::load_default_definitions() {
                          "Boar Cleanup",
                          "Cull 10 boars.",
                          {120},
+                         enemy_type_min_level(EnemyType::BOAR),
                          "",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
                          {EnemyType::BOAR, 10, 0.f}});
@@ -71,6 +80,7 @@ void ChallengeSystem::load_default_definitions() {
                          "Boar Rush",
                          "Kill 10 boars within 45 seconds.",
                          {180},
+                         enemy_type_min_level(EnemyType::BOAR),
                          "",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
                          {EnemyType::BOAR, 10, 45000.f}});
@@ -79,23 +89,45 @@ void ChallengeSystem::load_default_definitions() {
                          "Hare Hunt",
                          "Catch 6 hares.",
                          {90},
+                         enemy_type_min_level(EnemyType::HARE),
                          "",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
                          {EnemyType::HARE, 6, 0.f}});
+
+  definitions.push_back({"hare_hunt_2",
+                         "Hare Hunt II",
+                         "Catch 12 hares.",
+                         {150},
+                         enemy_type_min_level(EnemyType::HARE),
+                         "hare_hunt",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::HARE, 12, 0.f}});
 
   definitions.push_back({"fox_pressure",
                          "Fox Pressure",
                          "Kill 4 foxes within 30 seconds.",
                          {150},
+                         enemy_type_min_level(EnemyType::FOX),
                          "",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
                          {EnemyType::FOX, 4, 30000.f},
+                         {}});
+
+  definitions.push_back({"fox_pressure_2",
+                         "Fox Pressure II",
+                         "Kill 8 foxes within 45 seconds.",
+                         {230},
+                         enemy_type_min_level(EnemyType::FOX),
+                         "fox_pressure",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::FOX, 8, 45000.f},
                          {}});
 
   definitions.push_back({"sharpshooter",
                          "Sharpshooter",
                          "Kill 5 enemies with the bow from 3m away.",
                          {170},
+                         1,
                          "",
                          ChallengeRequirementType::KILL_ENEMIES_FROM_DISTANCE,
                          {},
@@ -105,6 +137,7 @@ void ChallengeSystem::load_default_definitions() {
                          "Boar Cleanup II",
                          "Cull 25 boars.",
                          {260},
+                         enemy_type_min_level(EnemyType::BOAR),
                          "boar_cleanup",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
                          {EnemyType::BOAR, 25, 0.f},
@@ -114,9 +147,70 @@ void ChallengeSystem::load_default_definitions() {
                          "Boar Rush II",
                          "Kill 20 boars within 60 seconds.",
                          {320},
+                         enemy_type_min_level(EnemyType::BOAR),
                          "boar_rush",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
                          {EnemyType::BOAR, 20, 60000.f},
+                         {}});
+
+  definitions.push_back({"bat_swarm",
+                         "Bat Swarm",
+                         "Cull 15 bats.",
+                         {120},
+                         enemy_type_min_level(EnemyType::BAT),
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::BAT, 15, 0.f},
+                         {}});
+
+  definitions.push_back({"bat_swarm_2",
+                         "Bat Swarm II",
+                         "Cull 25 bats.",
+                         {200},
+                         enemy_type_min_level(EnemyType::BAT),
+                         "bat_swarm",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::BAT, 25, 0.f},
+                         {}});
+
+  definitions.push_back({"demon_sweep",
+                         "Demon Sweep",
+                         "Slay 15 demons.",
+                         {220},
+                         enemy_type_min_level(EnemyType::DEMON1),
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::DEMON1, 15, 0.f},
+                         {}});
+
+  definitions.push_back({"demon_sweep_2",
+                         "Demon Sweep II",
+                         "Slay 20 demons.",
+                         {300},
+                         enemy_type_min_level(EnemyType::DEMON1),
+                         "demon_sweep",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::DEMON1, 20, 0.f},
+                         {}});
+
+  definitions.push_back({"beholder_break",
+                         "Beholder Break",
+                         "Destroy 15 beholders.",
+                         {240},
+                         enemy_type_min_level(EnemyType::BEHOLDER1),
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::BEHOLDER1, 15, 0.f},
+                         {}});
+
+  definitions.push_back({"beholder_break_2",
+                         "Beholder Break II",
+                         "Destroy 20 beholders.",
+                         {320},
+                         enemy_type_min_level(EnemyType::BEHOLDER1),
+                         "beholder_break",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::BEHOLDER1, 20, 0.f},
                          {}});
 
   for (const ChallengeDefinition& definition : definitions) {
@@ -127,7 +221,7 @@ void ChallengeSystem::load_default_definitions() {
   }
 
   std::string error;
-  roll_board(error, false);
+  roll_board(1, error, false);
 }
 
 void ChallengeSystem::reset() {
@@ -141,7 +235,7 @@ void ChallengeSystem::reset() {
   }
 
   std::string error;
-  roll_board(error, false);
+  roll_board(1, error, false);
 }
 
 void ChallengeSystem::reset_active_progress(ChallengeRuntimeState& state,
@@ -260,26 +354,38 @@ bool ChallengeSystem::can_roll_board() const {
   return board_roll_cooldown_remaining_ms_value <= 0.f;
 }
 
-bool ChallengeSystem::roll_board(std::string& out_error, bool consume_cooldown) {
+bool ChallengeSystem::roll_board(int player_level, std::string& out_error,
+                                 bool consume_cooldown) {
   if (consume_cooldown && !can_roll_board()) {
     out_error = "Board roll is on cooldown";
     return false;
   }
 
-  std::vector<std::string> eligible_ids;
+  std::vector<const ChallengeDefinition*> eligible_definitions;
   for (const ChallengeDefinition& definition : definitions) {
-    if (is_available_for_board(definition)) {
-      eligible_ids.push_back(definition.id);
+    if (is_available_for_board(definition, player_level)) {
+      eligible_definitions.push_back(&definition);
     }
   }
 
-  std::shuffle(eligible_ids.begin(), eligible_ids.end(), rng);
+  std::shuffle(eligible_definitions.begin(), eligible_definitions.end(), rng);
+  std::stable_sort(
+      eligible_definitions.begin(), eligible_definitions.end(),
+      [player_level](const ChallengeDefinition* lhs,
+                     const ChallengeDefinition* rhs) {
+        const int lhs_diff = std::abs(lhs->min_player_level - player_level);
+        const int rhs_diff = std::abs(rhs->min_player_level - player_level);
+        if (lhs_diff != rhs_diff) {
+          return lhs_diff < rhs_diff;
+        }
+        return lhs->min_player_level < rhs->min_player_level;
+      });
   board_challenge_ids.clear();
-  for (const std::string& challenge_id : eligible_ids) {
+  for (const ChallengeDefinition* definition : eligible_definitions) {
     if ((int)board_challenge_ids.size() >= MAX_BOARD_CHALLENGES) {
       break;
     }
-    board_challenge_ids.push_back(challenge_id);
+    board_challenge_ids.push_back(definition->id);
   }
 
   if (consume_cooldown) {
@@ -308,7 +414,7 @@ const ChallengeRuntimeState* ChallengeSystem::find_runtime(
 std::vector<const ChallengeDefinition*> ChallengeSystem::available_challenges() const {
   std::vector<const ChallengeDefinition*> result;
   for (const ChallengeDefinition& definition : definitions) {
-    if (is_available_for_board(definition)) {
+    if (is_available_for_board(definition, ANY_PLAYER_LEVEL)) {
       result.push_back(&definition);
     }
   }
@@ -333,7 +439,7 @@ std::vector<const ChallengeDefinition*> ChallengeSystem::board_challenges() cons
   result.reserve(board_challenge_ids.size());
   for (const std::string& challenge_id : board_challenge_ids) {
     if (const ChallengeDefinition* definition = find_definition(challenge_id)) {
-      if (is_available_for_board(*definition)) {
+      if (is_available_for_board(*definition, ANY_PLAYER_LEVEL)) {
         result.push_back(definition);
       }
     }
@@ -372,7 +478,7 @@ void ChallengeSystem::restore_board_state(const std::vector<std::string>& board_
   board_challenge_ids.clear();
   for (const std::string& challenge_id : board_ids) {
     const ChallengeDefinition* definition = find_definition(challenge_id);
-    if (!definition || !is_available_for_board(*definition)) {
+    if (!definition || !is_available_for_board(*definition, ANY_PLAYER_LEVEL)) {
       continue;
     }
     if ((int)board_challenge_ids.size() >= MAX_BOARD_CHALLENGES) {
@@ -387,7 +493,7 @@ void ChallengeSystem::restore_board_state(const std::vector<std::string>& board_
       std::max(0.f, cooldown_remaining_ms);
   if (board_challenge_ids.empty()) {
     std::string error;
-    roll_board(error, false);
+    roll_board(ANY_PLAYER_LEVEL, error, false);
   }
 }
 
@@ -409,12 +515,13 @@ bool ChallengeSystem::prerequisites_met(
 }
 
 bool ChallengeSystem::is_available_for_board(
-    const ChallengeDefinition& definition) const {
+    const ChallengeDefinition& definition, int player_level) const {
   auto it = runtime_states.find(definition.id);
   if (it == runtime_states.end()) {
     return false;
   }
   return it->second.status == ChallengeRuntimeStatus::AVAILABLE &&
+         player_level >= definition.min_player_level &&
          prerequisites_met(definition);
 }
 

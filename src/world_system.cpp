@@ -55,7 +55,7 @@ constexpr vec2 CHALLENGE_ICON_SIZE = {54.f, 54.f};
 constexpr float CHALLENGE_ICON_MARGIN_RIGHT = 24.f;
 constexpr float CHALLENGE_ICON_Y = 74.f;
 constexpr float CHALLENGE_PANEL_WIDTH = 620.f;
-constexpr float CHALLENGE_PANEL_HEIGHT = 400.f;
+constexpr float CHALLENGE_PANEL_HEIGHT = 500.f;
 constexpr float CHALLENGE_LOG_PANEL_HEIGHT = 320.f;
 constexpr float CHALLENGE_BUTTON_WIDTH = 110.f;
 constexpr float CHALLENGE_BUTTON_HEIGHT = 28.f;
@@ -308,6 +308,7 @@ GLFWwindow *WorldSystem::create_window() {
 
 void WorldSystem::set_custom_cursor() {
   const std::string cursor_path = assets_path("cursors/black/1.png");
+  constexpr int CURSOR_SCALE = 3;
   int width = 0;
   int height = 0;
   int channels = 0;
@@ -318,12 +319,28 @@ void WorldSystem::set_custom_cursor() {
     return;
   }
 
-  GLFWimage image;
-  image.width = width;
-  image.height = height;
-  image.pixels = data;
+  std::vector<unsigned char> scaled_pixels(width * height * 4 * CURSOR_SCALE *
+                                           CURSOR_SCALE);
+  const int scaled_width = width * CURSOR_SCALE;
+  const int scaled_height = height * CURSOR_SCALE;
+  for (int y = 0; y < scaled_height; ++y) {
+    for (int x = 0; x < scaled_width; ++x) {
+      const int src_x = x / CURSOR_SCALE;
+      const int src_y = y / CURSOR_SCALE;
+      const int src_index = (src_y * width + src_x) * 4;
+      const int dst_index = (y * scaled_width + x) * 4;
+      for (int c = 0; c < 4; ++c) {
+        scaled_pixels[dst_index + c] = data[src_index + c];
+      }
+    }
+  }
 
-  custom_cursor = glfwCreateCursor(&image, 0, 0);
+  GLFWimage image;
+  image.width = scaled_width;
+  image.height = scaled_height;
+  image.pixels = scaled_pixels.data();
+
+  custom_cursor = glfwCreateCursor(&image, scaled_width / 2, scaled_height / 2);
   stbi_image_free(data);
 
   if (custom_cursor != nullptr) {
@@ -2406,7 +2423,11 @@ void WorldSystem::handle_challenge_ui_click(vec2 point) {
 
     std::string error;
     if (button.action == ChallengeButtonHitbox::Action::ROLL) {
-      if (challenge_system.roll_board(error)) {
+      const int player_level =
+          registry.players.has(player_entity)
+              ? registry.players.get(player_entity).level
+              : 1;
+      if (challenge_system.roll_board(player_level, error)) {
         upgrade_feedback = "Challenge board rerolled";
         upgrade_feedback_ms = 1400.f;
         challenge_ui_buttons.clear();

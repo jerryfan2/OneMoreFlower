@@ -436,12 +436,12 @@ Enemy get_mob_default_stats(EnemyType etype) {
                       900.f, BOAR_AGGRO_RADIUS, 400.f, 2, 12, false, 180.f,
                       400.f, true, false, true, false, 1.f);
   case EnemyType::MAMA_BOAR:
-    return make_enemy(EnemyType::MAMA_BOAR, 226, 25, 30.f,
+    return make_enemy(EnemyType::MAMA_BOAR, 200, 20, 30.f,
                       MAMA_BOAR_HITBOX_SCALE, 30.f, 1500.f,
                       MAMA_BOAR_AGGRO_RADIUS, 400.f, 6, 28, true, 220.f,
                       420.f, true, false, true, false, 0.25f);
   case EnemyType::FOX:
-    return make_enemy(EnemyType::FOX, 126, 16, 70.f, {0.55f, 0.55f}, 24.f,
+    return make_enemy(EnemyType::FOX, 70, 12, 70.f, {0.55f, 0.55f}, 24.f,
                       700.f, BOAR_AGGRO_RADIUS, 400.f, 4, 24, false, 170.f,
                       320.f, false, false, true, false, 1.f);
   case EnemyType::HARE:
@@ -452,78 +452,78 @@ Enemy get_mob_default_stats(EnemyType etype) {
   case EnemyType::DEMON2:
   case EnemyType::DEMON3:
     if (etype == EnemyType::DEMON1)
-      return make_enemy(etype, 288, 30, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
-                        BOAR_AGGRO_RADIUS, 400.f, 7, 36, false, 180.f, 420.f,
+      return make_enemy(etype, 120, 16, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 7, 45, false, 180.f, 420.f,
                         true, true, true, false, 0.35f);
     if (etype == EnemyType::DEMON2)
-      return make_enemy(etype, 358, 36, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
-                        BOAR_AGGRO_RADIUS, 400.f, 8, 42, false, 180.f, 420.f,
+      return make_enemy(etype, 150, 19, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 8, 55, false, 180.f, 420.f,
                         true, true, true, false, 0.35f);
-    return make_enemy(etype, 436, 42, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
-                      BOAR_AGGRO_RADIUS, 400.f, 9, 50, false, 180.f, 420.f,
+    return make_enemy(etype, 185, 23, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
+                      BOAR_AGGRO_RADIUS, 400.f, 9, 65, false, 180.f, 420.f,
                       true, true, true, false, 0.35f);
   case EnemyType::GHOST1:
   case EnemyType::GHOST2:
   case EnemyType::GHOST3:
     if (etype == EnemyType::GHOST1)
-      return make_enemy(etype, 522, 48, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
-                        BOAR_AGGRO_RADIUS, 400.f, 10, 50, false, 160.f, 320.f,
+      return make_enemy(etype, 150, 26, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 10, 62, false, 160.f, 320.f,
                         true, true, true, false, 1.f);
     if (etype == EnemyType::GHOST2)
-      return make_enemy(etype, 718, 62, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
-                        BOAR_AGGRO_RADIUS, 400.f, 12, 64, false, 160.f, 320.f,
+      return make_enemy(etype, 210, 34, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 12, 82, false, 160.f, 320.f,
                         true, true, true, false, 1.f);
-    return make_enemy(etype, 828, 70, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
-                      BOAR_AGGRO_RADIUS, 400.f, 13, 72, false, 160.f, 320.f,
+    return make_enemy(etype, 260, 40, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+                      BOAR_AGGRO_RADIUS, 400.f, 13, 98, false, 160.f, 320.f,
                       true, true, true, false, 1.f);
   case EnemyType::GOLEM1:
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
     if (etype == EnemyType::GOLEM1)
-      return make_enemy(etype, 718, 62, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
-                        BOAR_AGGRO_RADIUS, 350.f, 12, 60, false, 220.f, 460.f,
+      return make_enemy(etype, 350, 24, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
+                        BOAR_AGGRO_RADIUS, 350.f, 12, 70, false, 220.f, 460.f,
                         true, true, true, false, 0.2f);
     if (etype == EnemyType::GOLEM2)
-      return make_enemy(etype, 946, 78, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
-                        BOAR_AGGRO_RADIUS, 350.f, 14, 76, false, 220.f, 460.f,
+      return make_enemy(etype, 500, 30, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
+                        BOAR_AGGRO_RADIUS, 350.f, 14, 90, false, 220.f, 460.f,
                         true, true, true, false, 0.2f);
-    return make_enemy(etype, 1072, 86, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
-                      BOAR_AGGRO_RADIUS, 350.f, 15, 92, false, 220.f, 460.f,
+    return make_enemy(etype, 650, 36, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
+                      BOAR_AGGRO_RADIUS, 350.f, 15, 110, false, 220.f, 460.f,
                       true, true, true, false, 0.2f);
   case EnemyType::SNOW_GOLEM:
-    return make_enemy(etype, 718, 62, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
-                      BOAR_AGGRO_RADIUS, 350.f, 12, 60, false, 220.f, 460.f,
+    return make_enemy(etype, 350, 24, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
+                      BOAR_AGGRO_RADIUS, 350.f, 12, 70, false, 220.f, 460.f,
                       true, true, true, false, 0.2f);
   case EnemyType::BEHOLDER1:
   case EnemyType::BEHOLDER2:
   case EnemyType::BEHOLDER3:
     if (etype == EnemyType::BEHOLDER1)
-      return make_enemy(etype, 358, 36, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
-                        BOAR_AGGRO_RADIUS, 400.f, 8, 40, false, 170.f, 340.f,
+      return make_enemy(etype, 140, 18, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 8, 52, false, 170.f, 340.f,
                         true, true, true, false, 0.35f);
     if (etype == EnemyType::BEHOLDER2)
-      return make_enemy(etype, 522, 48, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
-                        BOAR_AGGRO_RADIUS, 400.f, 10, 50, false, 170.f, 340.f,
+      return make_enemy(etype, 210, 24, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 10, 68, false, 170.f, 340.f,
                         true, true, true, false, 0.35f);
-    return make_enemy(etype, 616, 55, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
-                      BOAR_AGGRO_RADIUS, 400.f, 11, 58, false, 170.f, 340.f,
+    return make_enemy(etype, 260, 29, 70.f, {0.4f, 0.4f}, 24.f, 900.f,
+                      BOAR_AGGRO_RADIUS, 400.f, 11, 82, false, 170.f, 340.f,
                       true, true, true, false, 0.35f);
   case EnemyType::SLIME1:
   case EnemyType::SLIME2:
   case EnemyType::SLIME3:
     if (etype == EnemyType::SLIME1)
-      return make_enemy(etype, 436, 42, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
-                        BOAR_AGGRO_RADIUS, 400.f, 9, 44, false, 150.f, 300.f,
+      return make_enemy(etype, 180, 18, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 9, 58, false, 150.f, 300.f,
                         true, true, true, false, 1.f);
     if (etype == EnemyType::SLIME2)
-      return make_enemy(etype, 616, 55, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
-                        BOAR_AGGRO_RADIUS, 400.f, 11, 56, false, 150.f, 300.f,
+      return make_enemy(etype, 260, 24, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+                        BOAR_AGGRO_RADIUS, 400.f, 11, 76, false, 150.f, 300.f,
                         true, true, true, false, 1.f);
-    return make_enemy(etype, 718, 62, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
-                      BOAR_AGGRO_RADIUS, 400.f, 12, 64, false, 150.f, 300.f,
+    return make_enemy(etype, 320, 29, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+                      BOAR_AGGRO_RADIUS, 400.f, 12, 92, false, 150.f, 300.f,
                       true, true, true, false, 1.f);
   case EnemyType::BAT:
-    return make_enemy(etype, 180, 14, 135.f, {0.3f, 0.3f}, 16.f, 850.f,
+    return make_enemy(etype, 25, 12, 135.f, {0.3f, 0.3f}, 16.f, 850.f,
                       210.f, 620.f, 7, 30, false, 120.f, 260.f, true, false,
                       true, false, 1.f);
   default:

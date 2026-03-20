@@ -27,7 +27,7 @@ void LevelManager::init() {
     forest_map_1.display_name = "Forest 1";
     forest_map_1.map_path = maps_path("forest_map_1.tmj");
     forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 2, "spawn_zone_1"});
-    forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 4, "spawn_zone_2"});
+    forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 3, "spawn_zone_2"});
     forest_map_1.enemy_spawns.push_back({EnemyType::HARE, 2, 2, "spawn_zone_2"});
     forest.levels.push_back(forest_map_1);
 
@@ -35,9 +35,9 @@ void LevelManager::init() {
     forest_map_2.id = "forest_map_2";
     forest_map_2.display_name = "Forest 2";
     forest_map_2.map_path = maps_path("forest_map_2.tmj");
-    forest_map_2.enemy_spawns.push_back({EnemyType::BOAR, 2, 4, "spawn_zone_1"});
+    forest_map_2.enemy_spawns.push_back({EnemyType::BOAR, 2, 2, "spawn_zone_1"});
     forest_map_2.enemy_spawns.push_back({EnemyType::FOX, 2, 2, "spawn_zone_1"});
-    forest_map_2.enemy_spawns.push_back({EnemyType::FOX, 2, 4, "spawn_zone_2"});
+    forest_map_2.enemy_spawns.push_back({EnemyType::FOX, 1, 2, "spawn_zone_2"});
     forest_map_2.enemy_spawns.push_back({EnemyType::HARE, 3, 3, ""});
     forest.levels.push_back(forest_map_2);
 
@@ -45,8 +45,8 @@ void LevelManager::init() {
     forest_map_boss.id = "forest_map_boss";
     forest_map_boss.display_name = "Forest Boss";
     forest_map_boss.map_path = maps_path("forest_map_boss.tmj");
-    forest_map_boss.enemy_spawns.push_back({EnemyType::BOAR, 3, 5, "spawn_zone_1"});
-    forest_map_boss.enemy_spawns.push_back({EnemyType::FOX, 3, 5, "spawn_zone_1"});
+    forest_map_boss.enemy_spawns.push_back({EnemyType::BOAR, 3, 4, "spawn_zone_1"});
+    forest_map_boss.enemy_spawns.push_back({EnemyType::FOX, 2, 3, "spawn_zone_1"});
     forest_map_boss.enemy_spawns.push_back({EnemyType::MAMA_BOAR, 1, 1, "spawn_zone_2"});
     forest.levels.push_back(forest_map_boss);
 
@@ -82,7 +82,11 @@ void LevelManager::init() {
     cave_map_1.map_path = maps_path("cave_map_1.tmj");
     cave_map_1.enemy_spawns.push_back({EnemyType::DEMON1, 1, 1, "spawn_zone_1"});
     cave_map_1.enemy_spawns.push_back({EnemyType::BEHOLDER1, 1, 1, "spawn_zone_1"});
-    cave_map_1.enemy_spawns.push_back({EnemyType::BAT, 7, 12, "spawn_zone_2"});
+    cave_map_1.enemy_spawns.push_back({EnemyType::DEMON1, 2, 2, "spawn_zone_2"});
+    cave_map_1.enemy_spawns.push_back({EnemyType::DEMON1, 1, 1, "spawn_zone_3"});
+    cave_map_1.enemy_spawns.push_back({EnemyType::BEHOLDER1, 1, 1, "spawn_zone_3"});
+    cave_map_1.enemy_spawns.push_back({EnemyType::BAT, 5, 8, "spawn_zone_3"});
+    cave_map_1.enemy_spawns.push_back({EnemyType::BEHOLDER1, 1, 3, "spawn_zone_3"});
     cave.levels.push_back(cave_map_1);
 
     BiomeLevelConfig cave_map_boss;

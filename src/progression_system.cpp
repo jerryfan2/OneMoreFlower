@@ -7,7 +7,7 @@
 
 namespace {
 constexpr float DAMAGE_PER_STRENGTH_POINT = 0.05f;
-constexpr float DAMAGE_PER_LEVEL = 0.02f;
+constexpr float DAMAGE_PER_LEVEL = 0.05f;
 constexpr float SPEED_PER_SPEED_POINT = 0.025f;
 constexpr float DEFENSE_PER_POINT = 0.03f;
 constexpr float MAX_HP_PER_POINT = 0.06f;
@@ -121,9 +121,9 @@ int ProgressionSystem::get_exp_required_for_next_level(int level) {
       185, // 4->5
       295, // 5->6
       465, // 6->7
-      725, // 7->8
-      1120, // 8->9
-      1710, // 9->10
+      625, // 7->8
+      820, // 8->9
+      1110, // 9->10
       2600, // 10->11
       3935, // 11->12
       5940, // 12->13

@@ -33,6 +33,7 @@ struct ChallengeDefinition {
   std::string title;
   std::string description;
   ChallengeReward reward;
+  int min_player_level = 1;
   std::string prerequisite_challenge_id;
   ChallengeRequirementType requirement_type =
       ChallengeRequirementType::KILL_ENEMY_COUNT;
@@ -73,7 +74,8 @@ public:
   bool complete_challenge(const std::string& challenge_id, int& out_exp_reward,
                           std::string& out_error);
   bool can_roll_board() const;
-  bool roll_board(std::string& out_error, bool consume_cooldown = true);
+  bool roll_board(int player_level, std::string& out_error,
+                  bool consume_cooldown = true);
 
   const ChallengeDefinition* find_definition(const std::string& challenge_id) const;
   const ChallengeRuntimeState* find_runtime(const std::string& challenge_id) const;
@@ -100,7 +102,8 @@ private:
                              const ChallengeDefinition& definition);
   int required_progress(const ChallengeDefinition& definition) const;
   float time_limit_ms(const ChallengeDefinition& definition) const;
-  bool is_available_for_board(const ChallengeDefinition& definition) const;
+  bool is_available_for_board(const ChallengeDefinition& definition,
+                              int player_level) const;
   bool prerequisites_met(const ChallengeDefinition& definition) const;
   void remove_from_board(const std::string& challenge_id);
   static constexpr float BOARD_ROLL_COOLDOWN_MS = 60000.f;

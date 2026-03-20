@@ -46,6 +46,11 @@ bool has_suffix(const std::string& value, const std::string& suffix) {
            value.compare(value.size() - suffix.size(), suffix.size(), suffix) == 0;
 }
 
+bool has_prefix(const std::string& value, const std::string& prefix) {
+    return value.size() >= prefix.size() &&
+           value.compare(0, prefix.size(), prefix) == 0;
+}
+
 vec2 shape_min(const CollisionShape& shape) {
     if (shape.type == CollisionShape::Type::POLYGON && !shape.polygon_points.empty()) {
         vec2 min_b = {shape.x + shape.polygon_points[0].x,
@@ -217,13 +222,14 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
                             const bool is_point = obj.value("point", false);
+                            const std::string object_name = obj.value("name", "");
                             const float width = obj.value("width", 0.f);
                             const float height = obj.value("height", 0.f);
-                            const bool is_spawn_zone = has_true_bool_property(obj, "isSpawnZone");
+                            const bool is_spawn_zone = has_prefix(object_name, "spawn_zone");
 
                             if (is_spawn_zone) {
                                 SpawnZoneArea zone;
-                                zone.name = obj.value("name", "");
+                                zone.name = object_name;
                                 zone.position = {
                                     obj.value("x", 0.f),
                                     obj.value("y", 0.f)
@@ -232,7 +238,7 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                                 current_map.spawn_zones.push_back(zone);
                             } else if (is_point) {
                                 SpawnPoint spawn;
-                                spawn.name = obj.value("name", "");
+                                spawn.name = object_name;
                                 spawn.position = {
                                     obj.value("x", 0.f),
                                     obj.value("y", 0.f)
