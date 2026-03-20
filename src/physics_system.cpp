@@ -1,5 +1,6 @@
 // internal
 #include "physics_system.hpp"
+#include "render_system.hpp"
 #include "tilemap_system.hpp"
 #include "tinyECS/registry.hpp"
 
@@ -8,6 +9,18 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+
+namespace {
+constexpr float ROLL_WALL_BOUNCE_SPEED = 60.f;
+constexpr float ROLL_WALL_BOUNCE_DURATION_MS = 175.f;
+constexpr float ROLL_WALL_BOUNCE_DAMPING = 3.5f;
+constexpr float ROLL_WALL_SHAKE_DURATION_MS = 110.f;
+constexpr float ROLL_WALL_SHAKE_INTENSITY = 1.4f;
+constexpr float ROLL_WALL_SHAKE_FREQUENCY = 36.f;
+constexpr float ROLL_WALL_SHAKE_VERTICAL_SCALE = 0.1f;
+}
+
+void PhysicsSystem::init(RenderSystem *renderer) { render_system = renderer; }
 
 static bool ignores_physical_collisions(Entity entity) {
   return registry.enemies.has(entity) &&
@@ -615,9 +628,66 @@ void PhysicsSystem::step(float elapsed_ms) {
           blocked_y = true;
         }
 
+        bool bounced_off_roll_collision = false;
+        if (registry.players.has(entity) && registry.dodgeRolls.has(entity) &&
+            (blocked_x || blocked_y)) {
+          vec2 bounce_dir = {0.f, 0.f};
+          if (glm::length(motion.velocity) > 1e-4f) {
+            bounce_dir = -glm::normalize(motion.velocity);
+          } else {
+            bounce_dir = -registry.dodgeRolls.get(entity).direction;
+          }
+
+          registry.dodgeRolls.remove(entity);
+
+          if (!registry.dodgeRollCooldowns.has(entity)) {
+            registry.dodgeRollCooldowns.emplace(entity).timer_ms = 200.f;
+          }
+
+          if (registry.colors.has(entity)) {
+            registry.colors.get(entity) = PLAYER_COLOR;
+          }
+
+          if (registry.spriteSheets.has(entity)) {
+            SpriteSheet &ss = registry.spriteSheets.get(entity);
+            Player &player = registry.players.get(entity);
+            ss.row = player.facing_row;
+            ss.flip_x = player.facing_left;
+            ss.total_rows = 4;
+            ss.total_cols = 4;
+            ss.col = 0;
+            ss.frame_count = 1;
+            ss.frame_time_ms = 140.f;
+            ss.elapsed_time_ms = 0.f;
+            ss.loop = true;
+            ss.is_finished = false;
+          }
+
+          if (registry.knockbacks.has(entity)) {
+            registry.knockbacks.remove(entity);
+          }
+
+          Knockback &kb = registry.knockbacks.emplace(entity);
+          kb.duration_ms = ROLL_WALL_BOUNCE_DURATION_MS;
+          kb.velocity = bounce_dir * ROLL_WALL_BOUNCE_SPEED;
+          motion.velocity = kb.velocity;
+          motion.linear_damping = ROLL_WALL_BOUNCE_DAMPING;
+          motion.is_receiving_input = false;
+          test_motion.position = motion.position;
+          new_pos = motion.position;
+          bounced_off_roll_collision = true;
+
+          if (render_system) {
+            render_system->startScreenShake(ROLL_WALL_SHAKE_DURATION_MS,
+                                           ROLL_WALL_SHAKE_INTENSITY,
+                                           ROLL_WALL_SHAKE_FREQUENCY,
+                                           ROLL_WALL_SHAKE_VERTICAL_SCALE);
+          }
+        }
+
         // When pushing into polygon edges, keep moving by sliding along
         // the nearest polygon edge tangent.
-        if (blocked_x || blocked_y) {
+        if (!bounced_off_roll_collision && (blocked_x || blocked_y)) {
           const vec2 desired_delta = new_pos - motion.position;
           Motion probe_motion = motion;
           probe_motion.position = new_pos;

@@ -72,8 +72,10 @@ public:
   float shake_intensity = 0.f;
   float shake_frequency = 50.f;
   float shake_timer_ms = 0.f;
+  float shake_vertical_scale = 0.7f;
 
-  void startScreenShake(float duration_ms, float intensity, float frequency);
+  void startScreenShake(float duration_ms, float intensity, float frequency,
+                        float vertical_scale = 0.7f);
   vec2 getShakeOffset() const;
 
   // Initialize the window
