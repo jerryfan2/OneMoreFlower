@@ -334,18 +334,18 @@
       ],
       "player": {
         "defense_points": 3,
-        "exp": 7,
-        "hp": 200,
+        "exp": 130,
+        "hp": 150,
         "level": 10,
-        "max_hp_points": 3,
+        "max_hp_points": 10,
         "speed_points": 7,
         "strength_points": 7,
         "unspent_points": 0
       },
       "resume": {
-        "map_id": "forest_map_1",
-        "x": 421.1221618652344,
-        "y": 178.00149536132813
+        "map_id": "cave_map_boss",
+        "x": 105.40534973144531,
+        "y": 109.5125503540039
       }
     },
     "helloworld3": {

@@ -235,8 +235,8 @@ struct DemonBossState {
     bool enraged = false;
     float retreat_repath_timer_ms = 0.f;
     float heal_particle_timer_ms = 0.f;
-    float heal_fraction_accumulator = 0.f;
-    float heal_rate_per_second = 50.f;
+    float heal_tick_timer_ms = 0.f;
+    int heal_ticks_applied = 0;
     float aggressive_special_cooldown_ms = 750.f;
 };
 

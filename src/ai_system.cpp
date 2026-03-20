@@ -21,6 +21,9 @@ static const float BAT_SWARM_RETREAT_MAX_MS = 2200.f;
 static const float BAT_SWARM_RETREAT_DISTANCE = 560.f;
 static const float DEMON_BOSS_HEAL_TRIGGER_PCT = 10.f;
 static const float DEMON_BOSS_HEAL_TARGET_PCT = 75.f;
+static const float DEMON_BOSS_HEAL_PER_TICK_PCT = 5.f;
+static const int DEMON_BOSS_HEAL_MAX_TICKS = 15;
+static const float DEMON_BOSS_HEAL_TICK_INTERVAL_MS = 1000.f;
 static const vec3 DEMON_BOSS_ENRAGED_TINT = {0.72f, 0.12f, 0.12f};
 
 static int octile_dist(int ax, int ay, int bx, int by) {
@@ -528,8 +531,8 @@ static void spawn_demon_boss_reinforcements(Entity entity) {
     }
 
     const vec2 offsets[] = {
-        {64.f, 0.f},
-        {-42.f, 48.f}
+        {7.f, 0.f},
+        {0.f, 7.f}
     };
 
     for (const vec2& offset : offsets) {
@@ -1665,7 +1668,8 @@ namespace {
             boss_state.enraged = true;
             boss_state.phase = DemonBossPhase::HEALING;
             boss_state.heal_particle_timer_ms = 0.f;
-            boss_state.heal_fraction_accumulator = 0.f;
+            boss_state.heal_tick_timer_ms = DEMON_BOSS_HEAL_TICK_INTERVAL_MS;
+            boss_state.heal_ticks_applied = 0;
             enemy.can_damage_player = false;
 
             enemy.move_speed *= 1.2f;
@@ -1740,23 +1744,23 @@ namespace {
                 }
 
                 const int target_hp = (enemy.max_hp * (int)DEMON_BOSS_HEAL_TARGET_PCT + 99) / 100;
-                if (enemy.current_hp < target_hp) {
-                    boss_state.heal_fraction_accumulator +=
-                        boss_state.heal_rate_per_second * (elapsed_ms / 1000.f);
-                    int heal_amount = (int)boss_state.heal_fraction_accumulator;
-                    if (heal_amount > 0) {
-                        enemy.current_hp = std::min(target_hp, enemy.current_hp + heal_amount);
-                        boss_state.heal_fraction_accumulator -= heal_amount;
-                    }
+                const int heal_amount_per_tick = std::max(
+                    1, (int)std::ceil(enemy.max_hp * (DEMON_BOSS_HEAL_PER_TICK_PCT / 100.f)));
+                boss_state.heal_tick_timer_ms -= elapsed_ms;
+                while (boss_state.heal_tick_timer_ms <= 0.f &&
+                       boss_state.heal_ticks_applied < DEMON_BOSS_HEAL_MAX_TICKS) {
+                    enemy.current_hp = std::min(target_hp, enemy.current_hp + heal_amount_per_tick);
+                    boss_state.heal_ticks_applied += 1;
+                    boss_state.heal_tick_timer_ms += DEMON_BOSS_HEAL_TICK_INTERVAL_MS;
                 }
 
-                if (enemy.current_hp >= target_hp) {
-                    enemy.current_hp = target_hp;
+                if (boss_state.heal_ticks_applied >= DEMON_BOSS_HEAL_MAX_TICKS) {
                     enemy.can_damage_player = true;
                     boss_state.phase = DemonBossPhase::NORMAL;
                     ai.state = MobState::CHASE;
                     ai.target_entity = player;
-                    boss_state.heal_fraction_accumulator = 0.f;
+                    boss_state.heal_tick_timer_ms = 0.f;
+                    boss_state.heal_ticks_applied = 0;
                     if (registry.specialAbilities.has(entity)) {
                         registry.specialAbilities.get(entity).current_cooldown_timer =
                             boss_state.aggressive_special_cooldown_ms;
