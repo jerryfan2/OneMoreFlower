@@ -58,7 +58,7 @@ const int VIRTUAL_H = 600;
 constexpr vec3 MAP_COLOR = { 0.2f, 0.75f, 0.25f };
 constexpr vec3 PLAYER_COLOR = { 1.0f, 1.0f, 1.0f };
 constexpr vec3 ENEMY_COLOR = { 1.0f, 1.0f, 1.0f };
-constexpr vec3 MAMA_BOAR_COLOR = { 1.0f, 0.7f, 0.8f };
+constexpr vec3 BOSS_COLOR = { 1.0f, 0.7f, 0.8f };
 constexpr vec3 START_BG_COLOR = { 0.08f, 0.08f, 0.1f };
 constexpr vec3 END_BG_COLOR = { 0.1f, 0.05f, 0.05f };
 constexpr vec3 BUTTON_COLOR = { 0.95f, 0.95f, 0.95f };
@@ -92,7 +92,7 @@ const int MAP_HEIGHT_PX = MAP_HEIGHT_TILES * GRID_CELL_SIZE;
 const vec2 PLAYER_SPAWN_POSITION = { MAP_WIDTH_PX * 0.5f, MAP_HEIGHT_PX * 0.5f };
 
 const float BOAR_AGGRO_RADIUS = 60.f;
-const float MAMA_BOAR_AGGRO_RADIUS = 100.f;
+const float BOSS_AGGRO_RADIUS = 100.f;
 const float MAMA_BOAR_HEAL_RADIUS = (MAMA_BOAR_SIZE.x / 2) * MAMA_BOAR_HITBOX_SCALE.x + (float)(GRID_CELL_SIZE) / 2;
 const float MAMA_BOAR_HEAL_AMOUNT = 1.f;
 const float MAMA_BOAR_STOMP_RADIUS = 50.f;

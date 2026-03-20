@@ -194,7 +194,7 @@
     },
     "helloworld2": {
       "challenge_board": {
-        "cooldown_remaining_ms": 12310.36328125,
+        "cooldown_remaining_ms": 0.0,
         "ids": [
           "demon_sweep",
           "fox_pressure_2",
@@ -268,8 +268,8 @@
         },
         {
           "id": "bat_swarm",
-          "progress": 5,
-          "status": 1,
+          "progress": 15,
+          "status": 3,
           "timer_remaining_ms": 0.0,
           "timer_started": false
         },
@@ -309,7 +309,7 @@
           "timer_started": false
         }
       ],
-      "last_crossroad_spawn_entrance": "area_3_entrance",
+      "last_crossroad_spawn_entrance": "",
       "levels": [
         {
           "boss_intro_seen": false,
@@ -327,25 +327,25 @@
           "id": "winter"
         },
         {
-          "boss_intro_seen": false,
+          "boss_intro_seen": true,
           "completed": false,
           "id": "cave"
         }
       ],
       "player": {
-        "defense_points": 2,
-        "exp": 252,
-        "hp": 96,
-        "level": 7,
-        "max_hp_points": 2,
-        "speed_points": 2,
-        "strength_points": 6,
-        "unspent_points": 1
+        "defense_points": 3,
+        "exp": 0,
+        "hp": 226,
+        "level": 10,
+        "max_hp_points": 3,
+        "speed_points": 7,
+        "strength_points": 7,
+        "unspent_points": 0
       },
       "resume": {
         "map_id": "crossroad",
-        "x": 164.54193115234375,
-        "y": 135.1419677734375
+        "x": 112.90228271484375,
+        "y": 142.39488220214844
       }
     },
     "helloworld3": {

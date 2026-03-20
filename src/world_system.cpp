@@ -405,13 +405,13 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 }
 
 void WorldSystem::init_sounds() {
-  audioSystem.loadMusic("background_music", "Debussy. Preludios. Libro I. Preludio nº 12 Minstrels [HX065QRAtPM].wav");
-  // audioSystem.playMusic("background_music", -1); // Disabled for now
+  // No background music asset is currently present in data/audio.
+  // Re-enable this once a track is added to the project.
 
   audioSystem.loadSound("hit", "hit.wav");
   audioSystem.loadSound("arrow", "arrow.wav");
-  audioSystem.loadSound("pigdeath", "pigDeath.mp3");
-  audioSystem.loadSound("playerdamage", "playerDamage.wav");
+  audioSystem.loadSound("pigdeath", "pigDeath.wav");
+  audioSystem.loadSound("playerdamage", "playerdamage.wav");
   audioSystem.loadSound("levelup", "levelUp.wav");
   audioSystem.loadSound("roll", "roll.wav");
   audioSystem.loadSound("whoosh", "whoosh.wav");
@@ -1210,7 +1210,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
 
           // Spawn sword and slice
           if (registry.motions.has(player_entity)) {
-            Motion &pm = registry.motions.get(player_entity);
+            const vec2 player_pos = registry.motions.get(player_entity).position;
 
             // === SWORD ===
             // Perpendicular direction: +90 or -90 degrees based on combo
@@ -1223,7 +1223,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
               perp = {attack.aim_dir.y, -attack.aim_dir.x};   // -90 degrees
             }
 
-            vec2 sword_pos = pm.position + perp * 8.5f;
+            vec2 sword_pos = player_pos + perp * 8.5f;
 
             // Sword rotation: blade points along perpendicular (spec: atan2(perp.y, perp.x))
             float sword_angle_deg = std::atan2(perp.y, perp.x) * 180.f / (float)M_PI;
@@ -1244,7 +1244,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
             attack.sword_entity = sword;
 
             // === SLICE ===
-            vec2 slice_pos = pm.position + attack.aim_dir * 3.f;
+            vec2 slice_pos = player_pos + attack.aim_dir * 3.f;
             float slice_angle_deg = std::atan2(attack.aim_dir.y, attack.aim_dir.x) * 180.f / (float)M_PI;
 
             Entity slice = Entity();

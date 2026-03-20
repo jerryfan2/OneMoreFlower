@@ -440,7 +440,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
   case EnemyType::MAMA_BOAR:
     return make_enemy(EnemyType::MAMA_BOAR, 200, 20, 30.f,
                       MAMA_BOAR_HITBOX_SCALE, 30.f, 1500.f,
-                      MAMA_BOAR_AGGRO_RADIUS, 400.f, 6, 28, true, 220.f,
+                      BOSS_AGGRO_RADIUS, 400.f, 6, 28, true, 220.f,
                       420.f, true, false, true, false, 0.25f);
   case EnemyType::FOX:
     return make_enemy(EnemyType::FOX, 70, 12, 70.f, {0.55f, 0.55f}, 24.f,
@@ -466,7 +466,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
                       true, true, true, false, 0.35f);
   case EnemyType::DEMON_BOSS:
       return make_enemy(etype, 1000, 60, 35.f, { 0.2f, 0.2f }, 35.f, 1500.f,
-                        MAMA_BOAR_AGGRO_RADIUS, 400.f, 12, 75, true, 250.f, 450.f,
+                        BOSS_AGGRO_RADIUS, 400.f, 12, 75, true, 250.f, 450.f,
                         true, true, true, false, 0.4f);
   case EnemyType::GHOST1:
   case EnemyType::GHOST2:
@@ -825,12 +825,15 @@ Entity createArrowProjectile(vec2 position, vec2 velocity, int damage) {
       entity, velocity.y < 0.f ? RenderLayer::DEFAULT
                                : RenderLayer::FRONT_OF_PLAYER);
 
+  const float projectile_angle =
+      std::atan2(velocity.y, velocity.x) * 180.f / (float)M_PI;
+
   Motion &motion = registry.motions.emplace(entity);
   motion.position = position;
   motion.velocity = velocity;
   motion.scale = {13.f, 5.f};
   motion.hitbox_scale = {0.8f, 0.8f};
-  motion.angle = std::atan2(velocity.y, velocity.x) * 180.f / (float)M_PI;
+  motion.angle = projectile_angle;
 
   Entity shadow = Entity();
   registry.renderRequests.insert(
@@ -843,7 +846,7 @@ Entity createArrowProjectile(vec2 position, vec2 velocity, int damage) {
   shadow_motion.velocity = {0.f, 0.f};
   shadow_motion.scale = {13.f, 5.f};
   shadow_motion.hitbox_scale = {0.f, 0.f};
-  shadow_motion.angle = motion.angle;
+  shadow_motion.angle = projectile_angle;
   registry.colors.emplace(shadow, vec3{1.f, 1.f, 1.f});
 
   Projectile &projectile = registry.projectiles.emplace(entity);

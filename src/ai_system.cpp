@@ -1615,7 +1615,7 @@ namespace {
                 }
                 else if (ability.current_phase == AbilityPhase::WINDUP) {
                     ability.current_phase = AbilityPhase::ACTIVE;
-                    ability.curr_phase_timer_ms = ability.active_duration_ms; 
+                    ability.curr_phase_timer_ms = ability.active_duration_ms;
                 }
                 else if (ability.current_phase == AbilityPhase::RECOVERY) {
                     ability.current_phase = AbilityPhase::READY;
@@ -1623,8 +1623,8 @@ namespace {
                     ability.curr_phase_timer_ms = 0.f;
                     if (!registry.enemies.has(entity)) return;
                     Enemy& enemy = registry.enemies.get(entity);
-                    if (enemy.current_hp * 100 <= enemy.current_hp * 25) {
-                        ability.current_cooldown_timer = 500.f;
+                    if (enemy.current_hp * 100 <= enemy.max_hp * 35) {
+                        ability.current_cooldown_timer = 400.f;
                     }
                     else {
                         ability.current_cooldown_timer = ability.ability_cooldown_low_ms + (uniform_dist(rng) * (ability.ability_cooldown_high_ms - ability.ability_cooldown_low_ms));
@@ -1676,7 +1676,7 @@ namespace {
                                 float base_angle = std::atan2(dir.y, dir.x);
                                 float final_angle = base_angle + angle_offset;
                                 vec2 final_dir = { std::cos(final_angle), std::sin(final_angle) };
-                                vec2 spawn_pos = motion.position + final_dir * 25.f; 
+                                vec2 spawn_pos = motion.position + final_dir * 25.f;
                                 createFireProjectile(spawn_pos, final_dir * fire.fire_speed, fire.damage);
                             }
                         }
@@ -1691,10 +1691,10 @@ namespace {
         auto start_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             if (!registry.specialAbilities.has(entity)) return;
             SpecialAbility& ability = registry.specialAbilities.get(entity);
-            
+
             ability.current_phase = AbilityPhase::WINDUP;
             ability.curr_phase_timer_ms = ability.windup_duration_ms;
-            
+
             if (uniform_dist(rng) < 0.5f) {
                 ability.current_type = AbilityType::LAVA_RAIN;
                 if (registry.lavaRainAbilities.has(entity)) {
@@ -1722,13 +1722,13 @@ namespace {
         auto can_use_special_decision = std::make_shared<DT::Decision>([](Entity entity) {
             if (!registry.specialAbilities.has(entity) || registry.players.entities.empty()) return false;
             SpecialAbility& ability = registry.specialAbilities.get(entity);
-            
+
             if (ability.current_phase != AbilityPhase::READY) return true;
 
             if (registry.aiStates.has(entity)) {
                 if (registry.aiStates.get(entity).state == MobState::IDLE) return false;
             }
-            
+
             if (registry.closeRangeAttacks.has(entity)) {
                 if (registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE) {
                     return false;
@@ -1747,9 +1747,9 @@ namespace {
             basic_attack_dt);
 
         auto root = std::make_shared<DT::Decision>([](Entity entity) {
-            return registry.motions.has(entity) && 
-                   registry.enemies.has(entity) && 
-                   registry.aiStates.has(entity) && 
+            return registry.motions.has(entity) &&
+                   registry.enemies.has(entity) &&
+                   registry.aiStates.has(entity) &&
                    registry.specialAbilities.has(entity) &&
                    registry.lavaRainAbilities.has(entity) &&
                    registry.shootFireAbilities.has(entity);

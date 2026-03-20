@@ -116,10 +116,10 @@ void SpawnerSystem::spawn_region_enemy(const std::string& source_name,
     for (int i = 0; i < spawn_count; ++i) {
       vec2 enemy_pos = spawn_in_zone(*zone, size, rng, uniform_dist);
       if (enemy_cfg.type == EnemyType::MAMA_BOAR) {
-        createMamaBoar(enemy_pos, size, MAMA_BOAR_COLOR, enemy_data, source_name);
+        createMamaBoar(enemy_pos, size, BOSS_COLOR, enemy_data, source_name);
       }
       else if (enemy_cfg.type == EnemyType::DEMON_BOSS) {
-        createDemonBoss(enemy_pos, size, ENEMY_COLOR, enemy_data, source_name);
+        createDemonBoss(enemy_pos, size, BOSS_COLOR, enemy_data, source_name);
       }
       else {
         createEnemy(enemy_pos, size, ENEMY_COLOR, enemy_data, source_name);
@@ -135,7 +135,7 @@ void SpawnerSystem::spawn_region_enemy(const std::string& source_name,
 
   for (int i = 0; i < spawn_count; ++i) {
     if (enemy_cfg.type == EnemyType::MAMA_BOAR) {
-      createMamaBoar(spawn_pos, size, MAMA_BOAR_COLOR, enemy_data, source_name);
+      createMamaBoar(spawn_pos, size, BOSS_COLOR, enemy_data, source_name);
     }
     else if (enemy_cfg.type == EnemyType::DEMON_BOSS) {
       createDemonBoss(spawn_pos, size, ENEMY_COLOR, enemy_data, source_name);
@@ -205,7 +205,7 @@ void SpawnerSystem::initialize_for_map(const std::vector<EnemySpawnConfig>& spaw
     for (int i = 0; i < spawn_count; ++i) {
       vec2 fallback_pos = {140.f + spawn_counter * 30.f, 140.f};
       if (spawn_cfg.type == EnemyType::MAMA_BOAR) {
-        createMamaBoar(fallback_pos, size, MAMA_BOAR_COLOR, enemy_data);
+        createMamaBoar(fallback_pos, size, BOSS_COLOR, enemy_data);
       } else {
         createEnemy(fallback_pos, size, ENEMY_COLOR, enemy_data);
       }
