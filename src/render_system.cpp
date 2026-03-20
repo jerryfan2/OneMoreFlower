@@ -158,7 +158,7 @@ void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
 
   const Enemy &enemy = registry.enemies.get(entity);
   if (enemy.etype != EnemyType::BOAR && enemy.etype != EnemyType::MAMA_BOAR &&
-      enemy.etype != EnemyType::FOX)
+      enemy.etype != EnemyType::FOX && enemy.etype != EnemyType::DEMON_BOSS)
     return;
 
   if (registry.aiStates.get(entity).state != MobState::IDLE)

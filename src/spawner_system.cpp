@@ -15,6 +15,8 @@ vec2 enemy_spawn_size(EnemyType type) {
   case EnemyType::DEMON2:
   case EnemyType::DEMON3:
     return {85.f, 85.f};
+  case EnemyType::DEMON_BOSS:
+    return { 120.f, 120.f };
   case EnemyType::GOLEM1:
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
@@ -115,7 +117,11 @@ void SpawnerSystem::spawn_region_enemy(const std::string& source_name,
       vec2 enemy_pos = spawn_in_zone(*zone, size, rng, uniform_dist);
       if (enemy_cfg.type == EnemyType::MAMA_BOAR) {
         createMamaBoar(enemy_pos, size, MAMA_BOAR_COLOR, enemy_data, source_name);
-      } else {
+      }
+      else if (enemy_cfg.type == EnemyType::DEMON_BOSS) {
+        createDemonBoss(enemy_pos, size, ENEMY_COLOR, enemy_data, source_name);
+      }
+      else {
         createEnemy(enemy_pos, size, ENEMY_COLOR, enemy_data, source_name);
       }
     }
@@ -130,7 +136,11 @@ void SpawnerSystem::spawn_region_enemy(const std::string& source_name,
   for (int i = 0; i < spawn_count; ++i) {
     if (enemy_cfg.type == EnemyType::MAMA_BOAR) {
       createMamaBoar(spawn_pos, size, MAMA_BOAR_COLOR, enemy_data, source_name);
-    } else {
+    }
+    else if (enemy_cfg.type == EnemyType::DEMON_BOSS) {
+      createDemonBoss(spawn_pos, size, ENEMY_COLOR, enemy_data, source_name);
+    }
+    else {
       createEnemy(spawn_pos, size, ENEMY_COLOR, enemy_data, source_name);
     }
   }

@@ -95,6 +95,10 @@ static int direction_row(vec2 vel) {
     return vel.y > 0.f ? 0 : 1;
 }
 
+static bool is_boar_enemy(EnemyType etype) {
+    return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR;
+}
+
 static bool is_fox_enemy(Entity entity) {
     return registry.enemies.has(entity) &&
            registry.enemies.get(entity).etype == EnemyType::FOX;
@@ -112,7 +116,7 @@ static bool is_ghost_enemy_type(EnemyType etype) {
 
 static bool is_demon_enemy_type(EnemyType etype) {
     return etype == EnemyType::DEMON1 || etype == EnemyType::DEMON2 ||
-           etype == EnemyType::DEMON3;
+           etype == EnemyType::DEMON3 || etype == EnemyType::DEMON_BOSS;
 }
 
 static bool is_golem_enemy_type(EnemyType etype) {
@@ -130,7 +134,7 @@ static bool is_bat_enemy_type(EnemyType etype) {
 }
 
 static bool uses_close_range_attack(EnemyType etype) {
-    return etype == EnemyType::BOAR || is_slime_enemy_type(etype) ||
+    return is_boar_enemy(etype)|| is_slime_enemy_type(etype) ||
            is_ghost_enemy_type(etype) || is_demon_enemy_type(etype) ||
            is_golem_enemy_type(etype) || is_beholder_enemy_type(etype);
 }
@@ -1590,6 +1594,171 @@ namespace {
 
         return root;
     }
+
+    std::shared_ptr<DT::Node> initialize_demon_boss_dt(std::shared_ptr<DT::Node> basic_attack_dt) {
+        auto set_idle = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
+            }
+            set_enemy_idle_anim(entity);
+            });
+
+        auto transition_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.specialAbilities.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            ability.curr_phase_timer_ms -= elapsed_ms;
+
+            if (ability.curr_phase_timer_ms <= 0.f) {
+                if (ability.current_phase == AbilityPhase::ACTIVE) {
+                    ability.current_phase = AbilityPhase::RECOVERY;
+                    ability.curr_phase_timer_ms = ability.recovery_duration_ms;
+                }
+                else if (ability.current_phase == AbilityPhase::WINDUP) {
+                    ability.current_phase = AbilityPhase::ACTIVE;
+                    ability.curr_phase_timer_ms = ability.active_duration_ms; 
+                }
+                else if (ability.current_phase == AbilityPhase::RECOVERY) {
+                    ability.current_phase = AbilityPhase::READY;
+                    ability.current_type = AbilityType::NONE;
+                    ability.curr_phase_timer_ms = 0.f;
+                    if (!registry.enemies.has(entity)) return;
+                    Enemy& enemy = registry.enemies.get(entity);
+                    if (enemy.current_hp * 100 <= enemy.current_hp * 25) {
+                        ability.current_cooldown_timer = 500.f;
+                    }
+                    else {
+                        ability.current_cooldown_timer = ability.ability_cooldown_low_ms + (uniform_dist(rng) * (ability.ability_cooldown_high_ms - ability.ability_cooldown_low_ms));
+                    }
+                }
+            }
+            });
+
+        auto execute_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.specialAbilities.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            Motion& motion = registry.motions.get(entity);
+
+            motion.velocity = { 0.f, 0.f };
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
+            }
+
+            if (ability.current_phase == AbilityPhase::WINDUP) {
+                set_enemy_idle_anim(entity);
+            }
+            else if (ability.current_phase == AbilityPhase::ACTIVE) {
+                if (ability.current_type == AbilityType::LAVA_RAIN && registry.lavaRainAbilities.has(entity)) {
+                    LavaRainAbility& lava = registry.lavaRainAbilities.get(entity);
+                    if (lava.next_drop_timer_ms <= 0.f) {
+                        lava.next_drop_timer_ms = lava.drop_interval_ms;
+                        if (!registry.players.entities.empty()) {
+                            Entity player = registry.players.entities[0];
+                            Motion& pm = registry.motions.get(player);
+                            vec2 target = pm.position + vec2{ (uniform_dist(rng) - 0.5f) * lava.drop_radius, (uniform_dist(rng) - 0.5f) * lava.drop_radius };
+                            createLavaDrop(target, lava.blast_radius, lava.damage);
+                        }
+                    }
+                }
+                else if (ability.current_type == AbilityType::SHOOT_FIRE && registry.shootFireAbilities.has(entity)) {
+                    ShootFireAbility& fire = registry.shootFireAbilities.get(entity);
+                    if (fire.next_fire_timer_ms <= 0.f && !registry.players.entities.empty()) {
+                        fire.next_fire_timer_ms = fire.fire_interval_ms;
+                        Entity player = registry.players.entities[0];
+                        Motion& pm = registry.motions.get(player);
+                        vec2 to_player = pm.position - motion.position;
+                        float dist = glm::length(to_player);
+                        if (dist > 0.001f) {
+                            vec2 dir = to_player / dist;
+                            update_enemy_facing(entity, dir);
+
+                            float angles[] = { 0.f, 30.f * (float)M_PI / 180.f, -30.f * (float)M_PI / 180.f };
+                            for (float angle_offset : angles) {
+                                float base_angle = std::atan2(dir.y, dir.x);
+                                float final_angle = base_angle + angle_offset;
+                                vec2 final_dir = { std::cos(final_angle), std::sin(final_angle) };
+                                vec2 spawn_pos = motion.position + final_dir * 25.f; 
+                                createFireProjectile(spawn_pos, final_dir * fire.fire_speed, fire.damage);
+                            }
+                        }
+                    }
+                }
+            }
+            else if (ability.current_phase == AbilityPhase::RECOVERY) {
+                set_enemy_idle_anim(entity);
+            }
+            });
+
+        auto start_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.specialAbilities.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            
+            ability.current_phase = AbilityPhase::WINDUP;
+            ability.curr_phase_timer_ms = ability.windup_duration_ms;
+            
+            if (uniform_dist(rng) < 0.5f) {
+                ability.current_type = AbilityType::LAVA_RAIN;
+                if (registry.lavaRainAbilities.has(entity)) {
+                    registry.lavaRainAbilities.get(entity).next_drop_timer_ms = 0.f;
+                }
+            } else {
+                ability.current_type = AbilityType::SHOOT_FIRE;
+                if (registry.shootFireAbilities.has(entity)) {
+                    registry.shootFireAbilities.get(entity).next_fire_timer_ms = 0.f;
+                }
+            }
+            });
+
+        auto special_ability_sequence = std::make_shared<DT::Sequence>();
+        special_ability_sequence->add_node(transition_special_ability);
+        special_ability_sequence->add_node(execute_special_ability);
+
+        auto special_ability_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.specialAbilities.has(entity)) return false;
+            return registry.specialAbilities.get(entity).current_phase != AbilityPhase::READY;
+            },
+            special_ability_sequence,
+            start_special_ability);
+
+        auto can_use_special_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.specialAbilities.has(entity) || registry.players.entities.empty()) return false;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            
+            if (ability.current_phase != AbilityPhase::READY) return true;
+
+            if (registry.aiStates.has(entity)) {
+                if (registry.aiStates.get(entity).state == MobState::IDLE) return false;
+            }
+            
+            if (registry.closeRangeAttacks.has(entity)) {
+                if (registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE) {
+                    return false;
+                }
+            }
+
+            Motion& motion = registry.motions.get(entity);
+            Motion& player_motion = registry.motions.get(registry.players.entities[0]);
+            float dist = glm::length(player_motion.position - motion.position);
+
+            if (dist <= 150.f && ability.current_cooldown_timer <= 0.f) return true;
+
+            return false;
+            },
+            special_ability_decision,
+            basic_attack_dt);
+
+        auto root = std::make_shared<DT::Decision>([](Entity entity) {
+            return registry.motions.has(entity) && 
+                   registry.enemies.has(entity) && 
+                   registry.aiStates.has(entity) && 
+                   registry.specialAbilities.has(entity) &&
+                   registry.lavaRainAbilities.has(entity) &&
+                   registry.shootFireAbilities.has(entity);
+            },
+            can_use_special_decision,
+            set_idle);
+
+        return root;
+    }
 }
 
 AISystem::AISystem() {
@@ -1597,6 +1766,7 @@ AISystem::AISystem() {
     std::shared_ptr<DT::Node> close_range_dt_root = initialize_close_range_dt();
     std::shared_ptr<DT::Node> mama_boar_dt_root = initialize_mama_boar_dt();
     std::shared_ptr<DT::Node> bat_dt_root = initialize_bat_dt();
+    std::shared_ptr<DT::Node> demon_boss_dt_root = initialize_demon_boss_dt(close_range_dt_root);
 
 	decision_trees[(int)EnemyType::BOAR] = close_range_dt_root;
     decision_trees[(int)EnemyType::FOX] = close_range_dt_root;
@@ -1606,19 +1776,26 @@ AISystem::AISystem() {
     decision_trees[(int)EnemyType::DEMON1] = close_range_dt_root;
     decision_trees[(int)EnemyType::DEMON2] = close_range_dt_root;
     decision_trees[(int)EnemyType::DEMON3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::DEMON_BOSS] = demon_boss_dt_root;
+
     decision_trees[(int)EnemyType::GHOST1] = close_range_dt_root;
     decision_trees[(int)EnemyType::GHOST2] = close_range_dt_root;
     decision_trees[(int)EnemyType::GHOST3] = close_range_dt_root;
+
     decision_trees[(int)EnemyType::GOLEM1] = close_range_dt_root;
     decision_trees[(int)EnemyType::GOLEM2] = close_range_dt_root;
     decision_trees[(int)EnemyType::GOLEM3] = close_range_dt_root;
+
     decision_trees[(int)EnemyType::SNOW_GOLEM] = close_range_dt_root;
+
     decision_trees[(int)EnemyType::BEHOLDER1] = close_range_dt_root;
     decision_trees[(int)EnemyType::BEHOLDER2] = close_range_dt_root;
     decision_trees[(int)EnemyType::BEHOLDER3] = close_range_dt_root;
+
     decision_trees[(int)EnemyType::SLIME1] = close_range_dt_root;
     decision_trees[(int)EnemyType::SLIME2] = close_range_dt_root;
     decision_trees[(int)EnemyType::SLIME3] = close_range_dt_root;
+
     decision_trees[(int)EnemyType::BAT] = bat_dt_root;
 }
 
@@ -1657,6 +1834,16 @@ void AISystem::step(float elapsed_ms) {
         if (registry.specialAbilities.has(entity)) {
 			SpecialAbility& ability = registry.specialAbilities.get(entity);
 			ability.current_cooldown_timer -= elapsed_ms;
+        }
+
+        if (registry.lavaRainAbilities.has(entity)) {
+            LavaRainAbility& lava = registry.lavaRainAbilities.get(entity);
+            if (lava.next_drop_timer_ms > 0.f) lava.next_drop_timer_ms -= elapsed_ms;
+        }
+
+        if (registry.shootFireAbilities.has(entity)) {
+            ShootFireAbility& fire = registry.shootFireAbilities.get(entity);
+            if (fire.next_fire_timer_ms > 0.f) fire.next_fire_timer_ms -= elapsed_ms;
         }
 
         // Update close-range attack cooldown

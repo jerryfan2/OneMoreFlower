@@ -18,6 +18,10 @@ Entity createMamaBoar(vec2 position, vec2 size, vec3 color,
 	const Enemy& enemy_data,
     const std::string& spawn_source_name = "");
 
+Entity createDemonBoss(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data,
+    const std::string& spawn_source_name = "");
+
 Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size);
 
 Entity createFlower(vec2 position, vec2 size, vec3 color);
@@ -50,5 +54,9 @@ Entity createWeaponHitbox(vec2 position, vec2 size, Entity owner);
 
 Entity createSnowball(vec2 position, vec2 velocity, bool from_player);
 Entity createArrowProjectile(vec2 position, vec2 velocity, int damage);
+
+Entity createLavaDrop(vec2 target_pos, float blast_radius, int damage);
+
+Entity createFireProjectile(vec2 position, vec2 velocity, int damage);
 
 Entity createDebugRect(vec2 position, vec2 size, vec3 color);

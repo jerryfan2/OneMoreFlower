@@ -748,6 +748,8 @@ void RenderSystem::loadItemTextures() {
   };
 
   load_to_id(assets_path("textures/sprites/items/snowball.png"), TEXTURE_ASSET_ID::SNOWBALL);
+  load_to_id(assets_path("textures/sprites/items/lavarain.png"), TEXTURE_ASSET_ID::LAVA_RAIN);
+  load_to_id(assets_path("textures/sprites/items/shootingfire.png"), TEXTURE_ASSET_ID::SHOOT_FIRE);
 }
 
 void RenderSystem::loadPlayerShadowTexture() {

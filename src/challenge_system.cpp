@@ -27,6 +27,8 @@ std::string enemy_type_name(EnemyType type) {
   case EnemyType::DEMON2:
   case EnemyType::DEMON3:
     return "Demons";
+  case EnemyType::DEMON_BOSS:
+    return "Demon Bosses";
   case EnemyType::GHOST1:
   case EnemyType::GHOST2:
   case EnemyType::GHOST3:

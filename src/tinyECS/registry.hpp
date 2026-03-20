@@ -39,6 +39,9 @@ public:
   ComponentContainer<CloseRangeAttack> closeRangeAttacks;
   ComponentContainer<ChargeAbility> chargeAbilities;
   ComponentContainer<StompAbility> stompAbilities;
+  ComponentContainer<LavaRainAbility> lavaRainAbilities;
+  ComponentContainer<LavaDrop> lavaDrops;
+  ComponentContainer<ShootFireAbility> shootFireAbilities;
   ComponentContainer<SwordAttack> swordAttacks;
   ComponentContainer<BowAttack> bowAttacks;
   ComponentContainer<SliceEffect> sliceEffects;
@@ -47,6 +50,7 @@ public:
   ComponentContainer<DamageIndicator> damageIndicators;
   ComponentContainer<Projectile> projectiles;
   ComponentContainer<RenderLayer> renderLayers;
+  ComponentContainer<Burn> burns;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -79,6 +83,9 @@ public:
     registry_list.push_back(&closeRangeAttacks);
     registry_list.push_back(&chargeAbilities);
     registry_list.push_back(&stompAbilities);
+    registry_list.push_back(&lavaRainAbilities);
+    registry_list.push_back(&lavaDrops);
+    registry_list.push_back(&shootFireAbilities);
     registry_list.push_back(&swordAttacks);
     registry_list.push_back(&bowAttacks);
     registry_list.push_back(&sliceEffects);
@@ -87,6 +94,7 @@ public:
     registry_list.push_back(&damageIndicators);
     registry_list.push_back(&projectiles);
     registry_list.push_back(&renderLayers);
+    registry_list.push_back(&burns);
   }
 
   void clear_all_components() {

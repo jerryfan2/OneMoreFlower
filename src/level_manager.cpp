@@ -26,6 +26,7 @@ void LevelManager::init() {
     forest_map_1.id = "forest_map_1";
     forest_map_1.display_name = "Forest 1";
     forest_map_1.map_path = maps_path("forest_map_1.tmj");
+    forest_map_1.enemy_spawns.push_back({ EnemyType::DEMON_BOSS, 1, 1, "spawn_zone_1" }); // FOR TESTING; NEED TO REMOVE
     forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 2, "spawn_zone_1"});
     forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 2, 3, "spawn_zone_2"});
     forest_map_1.enemy_spawns.push_back({EnemyType::HARE, 2, 2, "spawn_zone_2"});
