@@ -100,6 +100,7 @@ enum EnemyType {
   DEMON1,
   DEMON2,
   DEMON3,
+  DEMON_BOSS,
   GHOST1,
   GHOST2,
   GHOST3,
@@ -161,7 +162,7 @@ struct Healer {
 	float heal_amount = MAMA_BOAR_HEAL_AMOUNT;
 };
 
-enum class AbilityType { NONE, STOMP, CHARGE };
+enum class AbilityType { NONE, STOMP, CHARGE, LAVA_RAIN, SHOOT_FIRE };
 
 enum class AbilityPhase { READY, WINDUP, ACTIVE, RECOVERY };
 
@@ -192,6 +193,38 @@ struct ChargeAbility {
 struct StompAbility {
 	float radius = 40.f;
 	float knockback_force = 80.f;
+};
+
+struct LavaDrop {
+    float fall_speed = 300.f;
+    vec2 target_pos = { 0.f, 0.f };
+    float blast_radius = 20.f;
+    int damage = 30;
+    float telegraph_timer_ms = 250.f;
+    Entity shadow_entity = Entity::invalid();
+};
+
+struct LavaRainAbility {
+    float next_drop_timer_ms = 0.f;
+    float drop_interval_ms = 100.f;
+    float drop_radius = 80.f;
+    float blast_radius = 20.f;
+    int damage = 30;
+};
+
+struct ShootFireAbility {
+    float fire_speed = 250.f;
+    int damage = 20;
+    float next_fire_timer_ms = 0.f;
+    float fire_interval_ms = 400.f;
+};
+
+struct Burn {
+    float total_duration_ms = 4000.f;
+    float remaining_duration_ms = 4000.f;
+    float damage_interval_ms = 800.f;
+    float next_damage_timer_ms = 0.f;
+    int damage_per_tick = 5;
 };
 
 enum class CloseRangeAttackPhase { NONE, APPROACHING, WINDUP, STRIKE, RECOVERY };
@@ -456,7 +489,9 @@ enum class TEXTURE_ASSET_ID {
   BAT_HURT = BAT_ATTACK + 1,
   BAT_DEATH = BAT_HURT + 1,
   SNOWBALL = BAT_DEATH + 1,
-  TEXTURE_COUNT = SNOWBALL + 1
+  LAVA_RAIN = SNOWBALL + 1,
+  SHOOT_FIRE = LAVA_RAIN + 1,
+  TEXTURE_COUNT = SHOOT_FIRE + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -499,6 +534,7 @@ struct Projectile {
   bool align_to_velocity = false;
   float spin_speed_deg_per_s = 360.f;
   Entity shadow_entity = Entity::invalid();
+  bool is_fireball = false;
 };
 
 struct Animation {

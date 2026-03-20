@@ -2,6 +2,7 @@
 #include "common.hpp"
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
+#include "tilemap_system.hpp"
 #include <iostream>
 
 struct EnemySpriteConfig {
@@ -41,8 +42,9 @@ EnemyStateSpec get_custom_enemy_state_spec(EnemyType etype,
   switch (etype) {
   case EnemyType::DEMON1:
   case EnemyType::DEMON2:
-  case EnemyType::DEMON3: {
-    const int variant = (int)etype - (int)EnemyType::DEMON1 + 1;
+  case EnemyType::DEMON3:
+  case EnemyType::DEMON_BOSS: {
+    const int variant = (etype == DEMON_BOSS) ? 3 : (int)etype - (int)EnemyType::DEMON1 + 1;
     switch (state) {
     case EnemyAnimationState::IDLE:
       return {texture_offset(TEXTURE_ASSET_ID::DEMON1_IDLE, (variant - 1) * 6), 4, 4, 4, 110.f, true, 0,
@@ -462,6 +464,10 @@ Enemy get_mob_default_stats(EnemyType etype) {
     return make_enemy(etype, 436, 42, 65.f, {0.2f, 0.2f}, 24.f, 1000.f,
                       BOAR_AGGRO_RADIUS, 400.f, 9, 50, false, 180.f, 420.f,
                       true, true, true, false, 0.35f);
+  case EnemyType::DEMON_BOSS:
+      return make_enemy(etype, 1000, 60, 35.f, { 0.2f, 0.2f }, 35.f, 1500.f,
+                        MAMA_BOAR_AGGRO_RADIUS, 400.f, 12, 75, true, 250.f, 450.f,
+                        true, true, true, false, 0.4f);
   case EnemyType::GHOST1:
   case EnemyType::GHOST2:
   case EnemyType::GHOST3:
@@ -549,6 +555,33 @@ static Entity createColoredRect(vec2 position, vec2 scale, vec3 color) {
   registry.colors.emplace(entity, color);
 
   return entity;
+}
+
+Entity createFireProjectile(vec2 position, vec2 velocity, int damage) {
+    Entity entity = Entity();
+
+    registry.renderRequests.insert(
+        entity,
+        { TEXTURE_ASSET_ID::SHOOT_FIRE, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE });
+    registry.renderLayers.emplace(entity, RenderLayer::TOPMOST);
+
+    Motion& motion = registry.motions.emplace(entity);
+    motion.position = position;
+    motion.velocity = velocity;
+    motion.scale = { 12.f, 12.f };
+    motion.hitbox_scale = { 0.7f, 0.7f };
+    motion.angle = std::atan2(velocity.y, velocity.x) * 180.f / (float)M_PI;
+
+    Projectile& projectile = registry.projectiles.emplace(entity);
+    projectile.damage = damage;
+    projectile.from_player = false;
+    projectile.align_to_velocity = true;
+    projectile.spin_speed_deg_per_s = 0.f;
+    projectile.is_fireball = true;
+
+    registry.deathTimers.emplace(entity, DeathTimer{ 3000.f });
+
+    return entity;
 }
 
 Entity createDebugRect(vec2 position, vec2 size, vec3 color) {
@@ -648,6 +681,21 @@ Entity createMamaBoar(vec2 position, vec2 size, vec3 color,
 	registry.specialAbilities.emplace(entity);
     registry.chargeAbilities.emplace(entity);
     registry.stompAbilities.emplace(entity);
+    return entity;
+}
+
+Entity createDemonBoss(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data,
+    const std::string& spawn_source_name) {
+    Entity entity = createEnemy(position, size, color, enemy_data, spawn_source_name);
+    SpecialAbility& specialAbility = registry.specialAbilities.emplace(entity);
+    specialAbility.windup_duration_ms = 200.f;
+    specialAbility.active_duration_ms = 1200.f;
+    specialAbility.recovery_duration_ms = 500.f;
+    registry.lavaRainAbilities.emplace(entity);
+    ShootFireAbility& shootFire = registry.shootFireAbilities.emplace(entity);
+    shootFire.fire_interval_ms = 400.f;
+    shootFire.next_fire_timer_ms = 0.f;
     return entity;
 }
 
@@ -807,4 +855,54 @@ Entity createArrowProjectile(vec2 position, vec2 velocity, int damage) {
   registry.deathTimers.emplace(entity, DeathTimer{BowAttack::ARROW_LIFETIME_MS});
 
   return entity;
+}
+
+Entity createLavaDrop(vec2 target_pos, float blast_radius, int damage) {
+    Entity entity = Entity();
+
+    const TileMap& map = tilemap_system.get_map();
+    float map_w = (float)(map.width * map.tile_width);
+    float map_h = (float)(map.height * map.tile_height);
+
+    vec2 scale = { 20.f, 20.f };
+    vec2 sprite_half = scale * 0.5f;
+
+    target_pos.x = std::clamp(target_pos.x, sprite_half.x, map_w - sprite_half.x);
+    target_pos.y = std::clamp(target_pos.y, sprite_half.y, map_h - sprite_half.y);
+
+    registry.renderRequests.insert(
+        entity,
+        {TEXTURE_ASSET_ID::LAVA_RAIN, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+    registry.renderLayers.emplace(entity, RenderLayer::TOPMOST);
+
+    LavaDrop& drop = registry.lavaDrops.emplace(entity);
+    drop.target_pos = target_pos;
+    drop.blast_radius = blast_radius;
+    drop.damage = damage;
+    drop.fall_speed = 400.f;
+    drop.telegraph_timer_ms = 250.f;
+
+    registry.colors.emplace(entity, vec3{ 1.f, 1.f, 1.f });
+
+    Motion& motion = registry.motions.emplace(entity);
+    motion.position = { target_pos.x, -100.f };
+    motion.velocity = { 0.f, 0.f };
+    motion.scale = scale;
+
+    Entity shadow = Entity();
+    registry.renderRequests.insert(
+        shadow,
+        { TEXTURE_ASSET_ID::PLAYER_SHADOW, EFFECT_ASSET_ID::TEXTURED,
+         GEOMETRY_BUFFER_ID::SPRITE });
+    registry.renderLayers.emplace(shadow, RenderLayer::SHADOW);
+    registry.colors.emplace(shadow, vec3{ 1.f, 1.f, 1.f });
+    drop.shadow_entity = shadow;
+
+    Motion& shadow_motion = registry.motions.emplace(shadow);
+    shadow_motion.position = target_pos;
+    shadow_motion.velocity = { 0.f, 0.f };
+    shadow_motion.scale = { 15.f, 4.5f };
+
+
+    return entity;
 }

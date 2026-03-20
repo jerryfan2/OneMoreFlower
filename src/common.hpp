@@ -108,6 +108,8 @@ const float ICE_ACCEL_FACTOR = 0.05f;
 
 const float PLAYER_HIT_INVINCIBILITY_TIME = 500.f;
 
+const vec3 PLAYER_DAMAGE_COLOR = { 1.f, 0.55f, 0.55f };
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846f
 #endif
