@@ -22,7 +22,6 @@ the player will be able to interact with.
 - Left Click - Swing Sword
 - Right Mouse Hold/Release - Aim/Shoot Arrow
 - Space - Roll
-- E - Pick up flower
 - Q - View challenge log
 - U - Open upgrades tab
 - F - Toggle FPS counter on screen
