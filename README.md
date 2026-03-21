@@ -114,8 +114,8 @@ Known remaining issues:
 - `AudioSystem::current_music` becomes a dangling pointer after cleanup() is called. Safe because nothing reads it after shutdown.
 
 ### Milestone Creative Features
-- [16]: Swarm behaviour (advanced) - Allan Tan:
-- [19]: Reloadability (basic) - Allan Tan:
+- [16]: Swarm behaviour (advanced) - Allan Tan: Bat enemies coordinate as a swarm, alternating between circling, diving at the player, and retreating to avoid clumping.
+- [19]: Reloadability (basic) - Allan Tan: Save data persists player progression and resume state so runs can be continued after restarting the game.
 - [23]: Audio feedback (basic) - Ryan Wang: Sounds for player damage, boar damage and death, rolling, sword and bow attack, leveling up added; sounds both found online as well as recorded manually
 
 ### Milestone Screenshots

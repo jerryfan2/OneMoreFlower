@@ -1,5 +1,5 @@
 {
-  "active_player_id": "helloworld2",
+  "active_player_id": "help",
   "players": {
     "dingle1": {
       "challenge_board": {
@@ -335,7 +335,7 @@
       "player": {
         "defense_points": 3,
         "exp": 130,
-        "hp": 150,
+        "hp": 101,
         "level": 10,
         "max_hp_points": 10,
         "speed_points": 7,
@@ -344,8 +344,8 @@
       },
       "resume": {
         "map_id": "cave_map_boss",
-        "x": 105.40534973144531,
-        "y": 109.5125503540039
+        "x": 318.5316162109375,
+        "y": 310.2872619628906
       }
     },
     "helloworld3": {
@@ -500,6 +500,160 @@
         "map_id": "crossroad",
         "x": 126.46952056884766,
         "y": 133.37362670898438
+      }
+    },
+    "help": {
+      "challenge_board": {
+        "cooldown_remaining_ms": 0.0,
+        "ids": [
+          "hare_hunt",
+          "sharpshooter"
+        ]
+      },
+      "challenges": [
+        {
+          "id": "boar_cleanup",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_rush",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 45000.0,
+          "timer_started": false
+        },
+        {
+          "id": "hare_hunt",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "hare_hunt_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "fox_pressure",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 30000.0,
+          "timer_started": false
+        },
+        {
+          "id": "fox_pressure_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 45000.0,
+          "timer_started": false
+        },
+        {
+          "id": "sharpshooter",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_cleanup_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_rush_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 60000.0,
+          "timer_started": false
+        },
+        {
+          "id": "bat_swarm",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "bat_swarm_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "demon_sweep",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "demon_sweep_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "beholder_break",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "beholder_break_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        }
+      ],
+      "last_crossroad_spawn_entrance": "",
+      "levels": [
+        {
+          "boss_intro_seen": false,
+          "completed": true,
+          "id": "crossroad"
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": false,
+          "id": "forest"
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": false,
+          "id": "winter"
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": false,
+          "id": "cave"
+        }
+      ],
+      "player": {
+        "defense_points": 1,
+        "exp": 89,
+        "hp": 144,
+        "level": 4,
+        "max_hp_points": 1,
+        "speed_points": 0,
+        "strength_points": 4,
+        "unspent_points": 0
+      },
+      "resume": {
+        "map_id": "forest_map_2",
+        "x": 350.9139709472656,
+        "y": 205.63229370117188
       }
     },
     "mikkielynn": {
