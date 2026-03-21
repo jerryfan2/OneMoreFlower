@@ -121,7 +121,7 @@ Known remaining issues:
 ### Milestone Screenshots
 ![Milestone 3 Screenshot 1](doc/m3screenshot1.png)
 A screenshot showing the player fighting monsters in a snowy map. Frozen and unfrozen ponds are scattered around the map; frozen ponds cause the player's and enemies' movement to be slippery, while unfrozen ponds cannot be jumped into. 
-The player is currently aiming the bow at the front boar. 
+The player is currently aiming the bow at the front boar. The small green particle beside the player indicates a period of time has passed since the player has taken damage and is now healing.
 One of the boars is charging up a close ranged attack against the player, while the boar behind it is chasing the player. A snowball sails past the screen, fired by the snow golem on the far right side of the screen.
 The player's healthbar is displayed in the topleft corner, while the player's exp bar and level are displayed on the bottom of the screen.
 
