@@ -141,9 +141,13 @@ RenderLayer entity_render_layer(Entity entity) {
     return registry.renderLayers.get(entity);
   }
   if (registry.renderRequests.has(entity)) {
-    const TEXTURE_ASSET_ID texture = registry.renderRequests.get(entity).used_texture;
-    if (texture == TEXTURE_ASSET_ID::COMPASS_ARROW ||
-        texture == TEXTURE_ASSET_ID::SNOWBALL) {
+    const auto &rr = registry.renderRequests.get(entity);
+    if (rr.used_texture == TEXTURE_ASSET_ID::COMPASS_ARROW ||
+        rr.used_texture == TEXTURE_ASSET_ID::SNOWBALL) {
+      return RenderLayer::TOPMOST;
+    }
+    if (rr.used_effect == EFFECT_ASSET_ID::EGG && 
+        rr.used_texture == TEXTURE_ASSET_ID::TEXTURE_COUNT) {
       return RenderLayer::TOPMOST;
     }
   }
@@ -848,15 +852,20 @@ void RenderSystem::draw() {
   std::vector<Entity> render_topmost;
 
   for (Entity entity : registry.renderRequests.entities) {
-    if (!registry.motions.has(entity))
-      continue;
-    if (has_player_entity && entity == *player_entity_ptr)
-      continue;
     const RenderLayer layer = entity_render_layer(entity);
     if (layer == RenderLayer::TOPMOST) {
       render_topmost.push_back(entity);
       continue;
     }
+
+    if (!registry.motions.has(entity)) {
+      render_topmost.push_back(entity);
+      continue;
+    }
+
+    if (has_player_entity && entity == *player_entity_ptr)
+      continue;
+    
     if (layer == RenderLayer::SHADOW) {
       render_shadows.push_back(entity);
       continue;
