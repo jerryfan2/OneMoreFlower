@@ -103,8 +103,8 @@ const float PLAYER_SPEED = 50.0f;
 const float GROUND_SPEED_MULTIPLIER = 1.0f;
 const float ICE_SPEED_MULTIPLIER = 0.7f;
 const float PLAYER_LINEAR_DAMPING = 11.0f;
-const float ICE_LINEAR_DAMPING = 1.5f;
-const float ICE_ACCEL_FACTOR = 0.05f;
+const float ICE_LINEAR_DAMPING = 0.75f;
+const float ICE_ACCEL_FACTOR = 0.025f;
 
 const float PLAYER_HIT_INVINCIBILITY_TIME = 500.f;
 
