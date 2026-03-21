@@ -9,21 +9,25 @@
 - Allan Tan
 
 # Game Concept
-This is a game 2D top-down fighting game, where the player needs to collects a flowers; on each level, there will be one flower placed somewhere on the map, the player
-needs to explore their surroundings to find the flower and pick it up. Picking up the flower will open a portal to unlock the next level. Along the way, the player will 
-run into different kinds of creatures that have different behaviours or attack patterns. The player starts out equiped with a short sword attack to defend themself.
+This is a game 2D top-down fighting game, where the player needs to collect a flower that has been stolen by the demon boss. To face the demon boss, the player needs to
+complete quests to gain experience and grow stronger. The player explores the map filled with many different biomes, each with its own terrain, environment, and monsters. 
 
 # Settings
-The game is set in a small forest area, surrounded by trees, bushes, and all kinds of other foliage. The forest is also home to many different kinds of creatures, hostile or friendly!
+The game is set in a large map consisting of many different biomes, including a town, small forests, snowy landscapes, and firey caves. Each has unique terrain and monsters
+the player will be able to interact with.
 
 ## Controls
 - W / A / S / D - Move player
 - Mouse - Aim
-- Left Click - Attack
+- Left Click - Swing Sword
+- Right Mouse Hold/Release - Aim/Shoot Arrow
+- Space - Roll
 - E - Pick up flower
-- R - Restart game
+- Q - View challenge log
+- U - Open upgrades tab
 - F - Toggle FPS counter on screen
-- Escape - Quit
+- P - Resume
+- Escape - Pause/Quit
 
 ## Milestone 2
 ### Milestone Engagement Criteria
@@ -66,8 +70,13 @@ of the map, causing the camera to be clamped on the map. The player is being cha
 boundaries for objects in the game, and the blue squares show the A* pathfinding path that is currently being followed.
 
 ## Milestone 3
-### Milestone Required Elements
+### Milestone Engagement Criteria
+- Combat Skill: A bow attack is also added to the player to add another dimension of combat; the player is also able to roll, incorporating dodging and manuevering into combat
+- Player Progression: The player is able to upgrade its own stats by using skill points gained from leveling up; level up xp is gained by completing quests and killing monsters
+- Monster Progression: Each biome is filled with different monsters with different attacks, many with complex decision tree AI that depend on game, player, and enemy state;
+this makes interaction with different entities and biomes unique
 
+### Milestone Required Elements
 #### Realtime Performance
 Tool used: macOS `sample` profiler and the in-game FPS counter.
 
@@ -103,6 +112,13 @@ Issues found and fixed:
 Known remaining issues:
 - `ComponentContainer<Mesh*> meshPtrs` in registry.hpp stores raw pointers without owning them. Currently unused, but if populated, removed entries would leak.
 - `AudioSystem::current_music` becomes a dangling pointer after cleanup() is called. Safe because nothing reads it after shutdown.
+
+### Milestone Creative Features
+- [16]: Swarm behaviour (advanced) - Allan Tan:
+- [19]: Reloadability (basic) - Allan Tan:
+- [23]: Audio feedback (basic) - Ryan Wang:
+
+### Milestone Screenshots
 
 # Proposal
 [Proposal](doc/proposal.pdf)
