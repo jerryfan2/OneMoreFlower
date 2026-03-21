@@ -536,8 +536,12 @@ static void spawn_demon_boss_reinforcements(Entity entity) {
     };
 
     for (const vec2& offset : offsets) {
-        createEnemy(motion.position + offset, {85.f, 85.f}, ENEMY_COLOR,
+        Entity new_demon_entity = createEnemy(motion.position + offset, {85.f, 85.f}, ENEMY_COLOR,
                     demon_data, spawn_source_name);
+        if (registry.aiStates.has(new_demon_entity)) {
+            AIState& new_demon_ai_state = registry.aiStates.get(new_demon_entity);
+            new_demon_ai_state.state = MobState::CHASE;
+        }
     }
 }
 
