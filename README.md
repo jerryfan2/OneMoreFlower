@@ -72,7 +72,7 @@ boundaries for objects in the game, and the blue squares show the A* pathfinding
 ## Milestone 3
 ### Milestone Engagement Criteria
 - Combat Skill: A bow attack is also added to the player to add another dimension of combat; the player is also able to roll, incorporating dodging and manuevering into combat
-- Player Progression: The player is able to upgrade its own stats by using skill points gained from leveling up; level up xp is gained by completing quests and killing monsters
+- Player Progression: The player is able to upgrade its own stats by using skill points gained from leveling up; level up exp is gained by completing quests and killing monsters
 - Monster Progression: Each biome is filled with different monsters with different attacks, many with complex decision tree AI that depend on game, player, and enemy state;
 this makes interaction with different entities and biomes unique
 
@@ -123,6 +123,11 @@ Known remaining issues:
 A screenshot showing the player fighting monsters in a snowy map. Frozen and unfrozen ponds are scattered around the map; frozen ponds cause the player's and enemies' movement to be slippery, while unfrozen ponds cannot be jumped into. 
 The player is currently aiming the bow at the front boar. 
 One of the boars is charging up a close ranged attack against the player, while the boar behind it is chasing the player. A snowball sails past the screen, fired by the snow golem on the far right side of the screen.
+The player's healthbar is displayed in the topleft corner, while the player's exp bar and level are displayed on the bottom of the screen.
+
+![Milestone 3 Screenshot 1](doc/m3screenshot2.png)
+A screenshot showing the player fighting the demon boss in a fiery cave. Lava balls that rain down from the sky are summoned by the demon boss, who is standing in the bottom left corner of the screenl this is one of his special abilities.
+Grey shadows on the ground show where lava balls are targeted to land, indicating to the player which spots to avoid. Red spots display where lava balls have already impacted. A smaller demon standing is front of the player, ready to attack.
 
 # Proposal
 [Proposal](doc/proposal.pdf)
