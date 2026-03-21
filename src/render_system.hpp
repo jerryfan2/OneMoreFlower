@@ -76,6 +76,7 @@ public:
 
   void startScreenShake(float duration_ms, float intensity, float frequency,
                         float vertical_scale = 0.7f);
+  void stopScreenShake();
   vec2 getShakeOffset() const;
 
   // Initialize the window

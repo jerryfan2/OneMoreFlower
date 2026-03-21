@@ -1693,6 +1693,7 @@ void WorldSystem::start_game() {
   renderer->hp_bar_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
   renderer->ui_sprite_draw_calls.clear();
+  renderer->stopScreenShake();
   game_state = GameState::PLAYING;
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};

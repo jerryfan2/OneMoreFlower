@@ -1132,6 +1132,10 @@ void RenderSystem::startScreenShake(float duration_ms, float intensity,
   shake_timer_ms = 0.f;
 }
 
+void RenderSystem::stopScreenShake() {
+  shake_duration_ms = 0.f;
+}
+
 vec2 RenderSystem::getShakeOffset() const {
   if (shake_duration_ms <= 0.f) return {0.f, 0.f};
 
