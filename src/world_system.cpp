@@ -2336,7 +2336,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       return;
     }
 
-    if (registry.knockbacks.has(player_entity)) {
+    if (registry.knockbacks.has(player_entity) && action == GLFW_PRESS) {
       return;
     }
 
