@@ -132,6 +132,7 @@ private:
   void update_hud_text() const;
   void draw_challenge_log_ui() const;
   void draw_challenge_board_ui() const;
+  void draw_controls_menu_ui() const;
   void handle_challenge_ui_click(vec2 point);
   void try_upgrade_stat(ProgressionSystem::PlayerStat stat);
   void init_sounds();
@@ -179,6 +180,7 @@ private:
   bool show_upgrade_menu = false;
   bool show_challenge_log = false;
   bool show_challenge_board = false;
+  bool show_controls_menu = false;
   float challenge_board_scroll = 0.f;
   float challenge_log_scroll = 0.f;
   float fps_display = 0.f;
