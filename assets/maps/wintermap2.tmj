@@ -1127,7 +1127,7 @@
                 {
                  "height":0,
                  "id":147,
-                 "name":"",
+                 "name":"next",
                  "polygon":[
                         {
                          "x":0,
@@ -1147,9 +1147,9 @@
                         }],
                  "properties":[
                         {
-                         "name":"isExit",
-                         "type":"bool",
-                         "value":true
+                         "name":"to",
+                         "type":"string",
+                         "value":"winter_map_boss"
                         }],
                  "rotation":0,
                  "type":"",
@@ -1377,8 +1377,54 @@
                 {
                  "height":0,
                  "id":45,
-                 "name":"player",
+                 "name":"player_spawn_entrance",
                  "point":true,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":51.5919931257653,
+                 "y":101.866100402309
+                }, 
+                {
+                 "height":0,
+                 "id":183,
+                 "name":"player_spawn_exit",
+                 "point":true,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":623.578527588248,
+                 "y":302.520484780509
+                },
+                {
+                 "height":0,
+                 "id":184,
+                 "name":"prev",
+                 "polygon":[
+                        {
+                         "x":0,
+                         "y":0
+                        }, 
+                        {
+                         "x":22.4320029909337,
+                         "y":-25.2360033648004
+                        }, 
+                        {
+                         "x":34.5826712776894,
+                         "y":-15.8893354519114
+                        }, 
+                        {
+                         "x":8.25622332305193,
+                         "y":7.78888992740758
+                        }],
+                 "properties":[
+                        {
+                         "name":"to",
+                         "type":"string",
+                         "value":"winter_map_1"
+                        }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
@@ -1509,7 +1555,7 @@
          "y":0
         }],
  "nextlayerid":17,
- "nextobjectid":182,
+ "nextobjectid":185,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",
