@@ -532,7 +532,9 @@ static void spawn_demon_boss_reinforcements(Entity entity) {
 
     const vec2 offsets[] = {
         {7.f, 0.f},
-        {0.f, 7.f}
+        {0.f, 7.f},
+        {-7.f, 0.f},
+        {0.f, -7.f}
     };
 
     for (const vec2& offset : offsets) {
