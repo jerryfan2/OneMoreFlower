@@ -116,9 +116,13 @@ Known remaining issues:
 ### Milestone Creative Features
 - [16]: Swarm behaviour (advanced) - Allan Tan:
 - [19]: Reloadability (basic) - Allan Tan:
-- [23]: Audio feedback (basic) - Ryan Wang:
+- [23]: Audio feedback (basic) - Ryan Wang: Sounds for player damage, boar damage and death, rolling, sword and bow attack, leveling up added; sounds both found online as well as recorded manually
 
 ### Milestone Screenshots
+![Milestone 3 Screenshot 1](doc/m3screenshot1.png)
+A screenshot showing the player fighting monsters in a snowy map. Frozen and unfrozen ponds are scattered around the map; frozen ponds cause the player's and enemies' movement to be slippery, while unfrozen ponds cannot be jumped into. 
+The player is currently aiming the bow at the front boar. 
+One of the boars is charging up a close ranged attack against the player, while the boar behind it is chasing the player. A snowball sails past the screen, fired by the snow golem on the far right side of the screen.
 
 # Proposal
 [Proposal](doc/proposal.pdf)
