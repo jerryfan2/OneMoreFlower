@@ -36,6 +36,7 @@ std::string enemy_type_name(EnemyType type) {
   case EnemyType::GOLEM1:
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
+  case EnemyType::SNOW_GOLEM:
     return "Golems";
   case EnemyType::BEHOLDER1:
   case EnemyType::BEHOLDER2:
@@ -213,6 +214,46 @@ void ChallengeSystem::load_default_definitions() {
                          "beholder_break",
                          ChallengeRequirementType::KILL_ENEMY_COUNT,
                          {EnemyType::BEHOLDER1, 20, 0.f},
+                         {}});
+
+  definitions.push_back({"slime_cull",
+                         "Slime Cull",
+                         "Slay 12 slimes.",
+                         {140},
+                         enemy_type_min_level(EnemyType::SLIME3),
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::SLIME3, 12, 0.f},
+                         {}});
+
+  definitions.push_back({"slime_rush",
+                         "Slime Rush",
+                         "Slay 10 slimes within 45 seconds.",
+                         {210},
+                         enemy_type_min_level(EnemyType::SLIME3),
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::SLIME3, 10, 45000.f},
+                         {}});
+
+  definitions.push_back({"snow_golem_hunt",
+                         "Snow Golem Hunt",
+                         "Defeat 2 snow golems.",
+                         {300},
+                         enemy_type_min_level(EnemyType::SNOW_GOLEM),
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::SNOW_GOLEM, 2, 0.f},
+                         {}});
+
+  definitions.push_back({"winter_fox_hunter",
+                         "Winter Fox Hunter",
+                         "Kill 6 foxes in the winter map.",
+                         {200},
+                         enemy_type_min_level(EnemyType::FOX),
+                         "",
+                         ChallengeRequirementType::KILL_ENEMY_COUNT,
+                         {EnemyType::FOX, 6, 0.f},
                          {}});
 
   for (const ChallengeDefinition& definition : definitions) {
