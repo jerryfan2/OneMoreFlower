@@ -1125,6 +1125,8 @@ void RenderSystem::triggerVignette() {
 
 void RenderSystem::startScreenShake(float duration_ms, float intensity,
                                     float frequency, float vertical_scale) {
+  // continue screenshake for lava rain
+  if (shake_duration_ms > duration_ms) return;
   shake_duration_ms = duration_ms;
   shake_intensity = intensity;
   shake_frequency = frequency;
