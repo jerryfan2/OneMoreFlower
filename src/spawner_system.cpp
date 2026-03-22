@@ -151,20 +151,11 @@ void SpawnerSystem::initialize_for_map(const std::vector<EnemySpawnConfig>& spaw
                                        vec2 map_center,
                                        const std::string& map_display_name) {
   clear();
+  (void)is_tutorial;
+  (void)map_center;
 
   int spawn_counter = 0;
   for (const auto& spawn_cfg : spawn_configs) {
-    if (is_tutorial) {
-      Enemy enemy_data = get_mob_default_stats(spawn_cfg.type);
-      enemy_data.tag = map_display_name;
-      vec2 size = enemy_spawn_size(spawn_cfg.type);
-      const int spawn_count = random_spawn_count(spawn_cfg.min_count, spawn_cfg.max_count);
-      for (int i = 0; i < spawn_count; ++i) {
-        createEnemy(map_center, size, ENEMY_COLOR, enemy_data);
-      }
-      continue;
-    }
-
     std::vector<const SpawnZone*> eligible_zones;
     if (!registry.spawnZones.entities.empty()) {
       for (size_t zone_i = 0; zone_i < registry.spawnZones.entities.size(); ++zone_i) {

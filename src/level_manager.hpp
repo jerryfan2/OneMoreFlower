@@ -54,6 +54,8 @@ public:
     void mark_biome_completed(int index);
     void set_biome_completed(int index, bool completed);
     bool is_biome_unlocked(int index) const;
+    int biome_index_by_id(const std::string& biome_id) const;
+    int tutorial_biome_index() const;
     int crossroad_biome_index() const;
     int biome_index_for_entrance(const std::string& entrance_name) const;
     const BiomeLevelConfig* current_biome_level() const;

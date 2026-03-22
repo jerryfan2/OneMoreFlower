@@ -5,6 +5,16 @@ void LevelManager::init() {
     active_biome_index = 0;
     active_level_index = -1;
 
+    BiomeConfig tutorial;
+    tutorial.id = "tutorial";
+    tutorial.level_number = 0;
+    tutorial.display_name = "Tutorial";
+    tutorial.map_path = maps_path("tutorial.tmj");
+    tutorial.is_tutorial = true;
+    tutorial.completed = false;
+    tutorial.enemy_spawns.push_back({EnemyType::BOAR, 1, 1, "boar_spawn"});
+    biomes.push_back(tutorial);
+
     BiomeConfig crossroad;
     crossroad.id = "crossroad";
     crossroad.level_number = -1;
@@ -158,8 +168,21 @@ bool LevelManager::is_biome_unlocked(int index) const {
     return index >= 0 && index < (int)biomes.size();
 }
 
+int LevelManager::biome_index_by_id(const std::string& biome_id) const {
+    for (int i = 0; i < (int)biomes.size(); ++i) {
+        if (biomes[i].id == biome_id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int LevelManager::tutorial_biome_index() const {
+    return biome_index_by_id("tutorial");
+}
+
 int LevelManager::crossroad_biome_index() const {
-    return 0;
+    return biome_index_by_id("crossroad");
 }
 
 int LevelManager::biome_index_for_entrance(const std::string& entrance_name) const {

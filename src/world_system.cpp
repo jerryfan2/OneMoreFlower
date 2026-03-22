@@ -357,6 +357,7 @@ void WorldSystem::update_exit_compass() {
 
   const bool should_show = !exit_transition_active &&
                            registry.motions.has(player_entity) &&
+                           !level_manager.current_biome().is_tutorial &&
                            !tilemap_system.get_map().exits.empty();
   if (!should_show) {
     if (registry.renderRequests.has(compass_arrow_entity)) {
@@ -436,8 +437,9 @@ void WorldSystem::reset_player_progression() {
   saved_resume_position = {0.f, 0.f};
   area_runtime_state.clear();
   last_crossroad_spawn_entrance_name.clear();
+  const int crossroad_index = level_manager.crossroad_biome_index();
   for (int i = 0; i < level_manager.total_biomes(); ++i) {
-    level_manager.set_biome_completed(i, i == level_manager.crossroad_biome_index());
+    level_manager.set_biome_completed(i, i == crossroad_index);
   }
 }
 
@@ -577,6 +579,7 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
     has_saved_progression = true;
   }
 
+  bool found_tutorial_entry = false;
   if (profile.contains("levels") && profile["levels"].is_array()) {
     for (const auto& level_entry : profile["levels"]) {
       const std::string id = level_entry.value("id", "");
@@ -584,6 +587,7 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
       area_runtime_state[id].completed = completed;
       area_runtime_state[id].boss_intro_seen =
           level_entry.value("boss_intro_seen", false);
+      found_tutorial_entry = found_tutorial_entry || id == "tutorial";
 
       const auto& biomes = level_manager.all_biomes();
       for (int i = 0; i < (int)biomes.size(); ++i) {
@@ -594,6 +598,12 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         }
       }
     }
+  }
+
+  const int tutorial_index = level_manager.tutorial_biome_index();
+  if (tutorial_index >= 0 && !found_tutorial_entry) {
+    area_runtime_state["tutorial"].completed = true;
+    level_manager.set_biome_completed(tutorial_index, true);
   }
 
   last_crossroad_spawn_entrance_name =
@@ -732,9 +742,74 @@ int WorldSystem::get_enemy_exp_reward(const Enemy& enemy, int player_level) cons
   return ProgressionSystem::get_enemy_exp_reward(enemy, player_level);
 }
 
-void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
-                                  float kill_distance_px) {
+void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool is_boss,
+                                  bool from_bow, float kill_distance_px) {
   challenge_system.on_enemy_killed(enemy_type, from_bow, kill_distance_px);
+
+  if (level_manager.current_biome().is_tutorial && enemy_type == EnemyType::BOAR) {
+    tutorial_boar_killed = true;
+    try_complete_tutorial();
+  }
+
+  if (!is_boss) {
+    return;
+  }
+
+  const BiomeConfig& biome = level_manager.current_biome();
+  if (biome.is_tutorial || biome.is_crossroad) {
+    return;
+  }
+
+  area_runtime_state[biome.id].completed = true;
+  level_manager.set_biome_completed(level_manager.current_biome_index(), true);
+  save_player_progression();
+  persist_game_progress();
+
+  if (all_required_bosses_defeated()) {
+    pending_end_screen_mode = EndScreenMode::WIN;
+    begin_level_transition(-1);
+  } else {
+    update_hud_text();
+  }
+}
+
+bool WorldSystem::tutorial_basics_complete() const {
+  return tutorial_has_moved && tutorial_has_used_sword &&
+         tutorial_has_used_bow && tutorial_has_rolled;
+}
+
+bool WorldSystem::tutorial_is_complete() const {
+  return tutorial_basics_complete() && tutorial_boar_killed;
+}
+
+void WorldSystem::try_complete_tutorial() {
+  if (!level_manager.current_biome().is_tutorial || !tutorial_is_complete() ||
+      exit_transition_active) {
+    return;
+  }
+
+  const int tutorial_index = level_manager.tutorial_biome_index();
+  if (tutorial_index >= 0) {
+    level_manager.set_biome_completed(tutorial_index, true);
+  }
+  area_runtime_state["tutorial"].completed = true;
+  last_crossroad_spawn_entrance_name.clear();
+  save_player_progression();
+  persist_game_progress();
+  pending_end_screen_mode = EndScreenMode::LOSS;
+  begin_level_transition(level_manager.crossroad_biome_index());
+}
+
+bool WorldSystem::all_required_bosses_defeated() const {
+  for (const BiomeConfig& biome : level_manager.all_biomes()) {
+    if (biome.is_crossroad || biome.is_tutorial) {
+      continue;
+    }
+    if (!biome.completed) {
+      return false;
+    }
+  }
+  return true;
 }
 
 void WorldSystem::begin_level_transition(int target_level_index,
@@ -941,7 +1016,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   glfwSetWindowTitle(window,
-                     "Playing: WASD move, mouse aims, LMB sword, RMB bow, Q challenges, C controls, U upgrades");
+                     "Playing: WASD move, mouse aims, LMB sword, RMB bow, Q quests, C controls, U upgrades");
   if (!level_manager.current_biome().is_crossroad) {
     show_challenge_board = false;
     challenge_board_scroll = 0.f;
@@ -969,7 +1044,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
         }
         start_game();
       } else {
-        show_end_screen();
+        show_end_screen(pending_end_screen_mode);
       }
     }
     return true;
@@ -998,16 +1073,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     if (tutorial_welcome_ms < 0.f) tutorial_welcome_ms = 0.f;
   }
 
-  if (level_manager.current_biome().is_tutorial && tutorial_welcome_ms <= 0.f) {
-    int natural_step;
-    if (!tutorial_has_moved) natural_step = 0;
-    else if (!tutorial_has_attacked) natural_step = 1;
-    else if (!tutorial_has_leveled_up) natural_step = 2;
-    else if (!tutorial_has_opened_skill_ui) natural_step = 3;
-    else natural_step = 4;
-    tutorial_display_step = natural_step;
-  }
-
   if (elapsed_ms_since_last_update > 0.f) {
     fps_accum_ms += elapsed_ms_since_last_update;
     fps_frame_count++;
@@ -1021,20 +1086,6 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   update_player_state(elapsed_ms_since_last_update);
   progression_system.step(player_entity, elapsed_ms_since_last_update);
   update_boss_intro(elapsed_ms_since_last_update);
-
-  if (registry.players.has(player_entity)) {
-    const int current_level = registry.players.get(player_entity).level;
-    if (current_level > tutorial_last_player_level) {
-      audioSystem.playSound("levelup");
-      tutorial_last_player_level = current_level;
-      tutorial_has_leveled_up = true;
-      level_up_banner_ms = 1800.f;
-      level_up_particles_ms = 1500.f;
-      level_up_particle_emit_cooldown_ms = 0.f;
-    } else if (current_level < tutorial_last_player_level) {
-      tutorial_last_player_level = current_level;
-    }
-  }
 
   if (level_up_banner_ms > 0.f) {
     level_up_banner_ms =
@@ -1088,7 +1139,13 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         save_player_progression();
         persist_game_progress();
         last_crossroad_spawn_entrance_name.clear();
-        begin_level_transition(level_manager.crossroad_biome_index());
+        if (level_manager.current_biome().is_tutorial) {
+          begin_level_transition(level_manager.tutorial_biome_index(),
+                                 std::string(),
+                                 "player_spawn_entrance");
+        } else {
+          begin_level_transition(level_manager.crossroad_biome_index());
+        }
       }
     }
     return;
@@ -1611,7 +1668,14 @@ void WorldSystem::try_login_with_player_id() {
     login_status_message = "Loaded " + current_player_id;
   }
 
-  level_manager.set_biome(level_manager.crossroad_biome_index());
+  const int tutorial_index = level_manager.tutorial_biome_index();
+  const bool tutorial_incomplete =
+      tutorial_index >= 0 && !level_manager.all_biomes()[tutorial_index].completed;
+  if (tutorial_incomplete && !should_resume_saved_run) {
+    level_manager.set_biome(tutorial_index);
+  } else {
+    level_manager.set_biome(level_manager.crossroad_biome_index());
+  }
   start_game();
 }
 
@@ -1649,11 +1713,11 @@ void WorldSystem::show_controls_page() {
   row("WASD",        "Move");
   row("Left click",  "Swing sword toward cursor");
   row("Right click", "Hold to aim bow, release to fire");
+  row("SPACE",       "Roll while moving");
   row("U",           "Toggle upgrades panel");
   row("1..4",        "Upgrade STR/DEF/SPD/HP");
-  row("SPACE",       "Open player login");
   row("F",           "Toggle FPS display");
-  row("Q",           "Challenge log in gameplay");
+  row("Q",           "Quest log in gameplay");
   row("C",           "Controls menu in gameplay");
   row("ESC",         "Quit");
 
@@ -1663,7 +1727,7 @@ void WorldSystem::show_controls_page() {
   renderer->text_draw_calls.push_back({"Press C to close", close_x, y + 18.f, close_scale, {0.55f, 0.55f, 0.55f}});
 }
 
-void WorldSystem::show_end_screen() {
+void WorldSystem::show_end_screen(WorldSystem::EndScreenMode mode) {
   clear_world_entities();
   renderer->hp_bar_draw_calls.clear();
   renderer->text_draw_calls.clear();
@@ -1682,11 +1746,12 @@ void WorldSystem::show_end_screen() {
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, END_BG_COLOR);
-  renderer->text_draw_calls.push_back({"Game Over",
-                                       VIRTUAL_W * 0.5f,
-                                       VIRTUAL_H * 0.5f,
-                                       0.7f,
-                                       {0.7f, 0.7f, 0.7f}});
+  const std::string title = mode == EndScreenMode::WIN ? "You Win" : "Game Over";
+  const float scale = 0.7f;
+  const float title_w = renderer->getTextWidth(title, scale);
+  renderer->text_draw_calls.push_back(
+      {title, (VIRTUAL_W - title_w) * 0.5f, VIRTUAL_H * 0.45f, scale,
+       {0.7f, 0.7f, 0.7f}});
 }
 
 void WorldSystem::start_game() {
@@ -1702,12 +1767,11 @@ void WorldSystem::start_game() {
   movement_keys = {false, false, false, false};
 
   tutorial_has_moved = false;
-  tutorial_has_attacked = false;
-  tutorial_has_leveled_up = false;
-  tutorial_has_opened_skill_ui = false;
-  tutorial_welcome_ms = 4000.f;
-  tutorial_display_step = 0;
-  tutorial_step_shown_ms = 0.f;
+  tutorial_has_used_sword = false;
+  tutorial_has_used_bow = false;
+  tutorial_has_rolled = false;
+  tutorial_boar_killed = false;
+  tutorial_welcome_ms = 2500.f;
   level_up_banner_ms = 0.f;
   level_up_particles_ms = 0.f;
   level_up_particle_emit_cooldown_ms = 0.f;
@@ -1715,6 +1779,7 @@ void WorldSystem::start_game() {
   exit_transition_ms = 0.f;
   exit_transition_target_level = -1;
   exit_transition_target_map_id.clear();
+  pending_end_screen_mode = EndScreenMode::LOSS;
   show_challenge_log = false;
   show_challenge_board = false;
   challenge_board_scroll = 0.f;
@@ -1745,6 +1810,9 @@ void WorldSystem::start_game() {
     spawn_pos = tilemap_system.get_spawn_position(next_player_spawn_name);
     next_player_spawn_name.clear();
   }
+  if (spawn_pos.x == 0 && spawn_pos.y == 0 && cfg.is_tutorial) {
+    spawn_pos = tilemap_system.get_spawn_position("player_spawn_entrance");
+  }
   if (spawn_pos.x == 0 && spawn_pos.y == 0 &&
       cfg.is_crossroad && !last_crossroad_spawn_entrance_name.empty()) {
     spawn_pos = get_entrance_spawn_by_name(active_map, last_crossroad_spawn_entrance_name);
@@ -1772,11 +1840,6 @@ void WorldSystem::start_game() {
   }
 
   apply_saved_progress_to_player();
-  if (registry.players.has(player_entity)) {
-    tutorial_last_player_level = registry.players.get(player_entity).level;
-  } else {
-    tutorial_last_player_level = 1;
-  }
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
@@ -1932,7 +1995,9 @@ void WorldSystem::handle_collisions(float elapsed_ms) {
         abs(player_motion.scale * player_motion.hitbox_scale) * 0.5f;
 
     const BiomeConfig& cfg = level_manager.current_biome();
-    if (cfg.is_crossroad) {
+    if (cfg.is_tutorial) {
+      // Tutorial completion drives the transition instead of map exits.
+    } else if (cfg.is_crossroad) {
       const CollisionShape* entrance =
           tilemap_system.get_overlapping_entrance(player_motion.position, player_half);
       if (entrance) {
@@ -2171,9 +2236,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         show_challenge_board = false;
         show_controls_menu = false;
       }
-      if (level_manager.current_biome().is_tutorial && show_upgrade_menu) {
-        tutorial_has_opened_skill_ui = true;
-      }
       return;
     }
 
@@ -2245,6 +2307,10 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
             }
 
             audioSystem.playSound("roll");
+            if (level_manager.current_biome().is_tutorial) {
+              tutorial_has_rolled = true;
+              try_complete_tutorial();
+            }
           }
         }
       }
@@ -2265,6 +2331,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       (key == GLFW_KEY_W || key == GLFW_KEY_A ||
        key == GLFW_KEY_S || key == GLFW_KEY_D)) {
     tutorial_has_moved = true;
+    try_complete_tutorial();
   }
 
     update_player_movement();
@@ -2409,7 +2476,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
         player.is_attacking = true;
         combat_system.fire_bow(player_entity, bow.aim_dir);
         if (level_manager.current_biome().is_tutorial) {
-          tutorial_has_attacked = true;
+          tutorial_has_used_bow = true;
+          try_complete_tutorial();
         }
         return;
       }
@@ -2428,8 +2496,10 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     }
     if (!player.is_attacking) {
       player.is_attacking = true;
-      if (level_manager.current_biome().is_tutorial)
-        tutorial_has_attacked = true;
+      if (level_manager.current_biome().is_tutorial) {
+        tutorial_has_used_sword = true;
+        try_complete_tutorial();
+      }
       ss.total_rows = 4;
       ss.total_cols = 4;
       ss.frame_count = 3;
@@ -2469,7 +2539,7 @@ void WorldSystem::handle_challenge_ui_click(vec2 point) {
               ? registry.players.get(player_entity).level
               : 1;
       if (challenge_system.roll_board(player_level, error)) {
-        upgrade_feedback = "Challenge board rerolled";
+        upgrade_feedback = "Quest board rerolled";
         upgrade_feedback_ms = 1400.f;
         challenge_ui_buttons.clear();
         update_hud_text();
@@ -2482,7 +2552,7 @@ void WorldSystem::handle_challenge_ui_click(vec2 point) {
 
     if (button.action == ChallengeButtonHitbox::Action::ACCEPT) {
       if (challenge_system.accept_challenge(button.challenge_id, error)) {
-        upgrade_feedback = "Challenge accepted";
+        upgrade_feedback = "Quest accepted";
         upgrade_feedback_ms = 1400.f;
         challenge_ui_buttons.clear();
         update_hud_text();
@@ -2495,7 +2565,7 @@ void WorldSystem::handle_challenge_ui_click(vec2 point) {
 
     if (button.action == ChallengeButtonHitbox::Action::CANCEL) {
       if (challenge_system.cancel_challenge(button.challenge_id, error)) {
-        upgrade_feedback = "Challenge canceled";
+        upgrade_feedback = "Quest canceled";
         upgrade_feedback_ms = 1400.f;
         challenge_ui_buttons.clear();
         update_hud_text();
@@ -2509,8 +2579,7 @@ void WorldSystem::handle_challenge_ui_click(vec2 point) {
     int exp_reward = 0;
     if (challenge_system.complete_challenge(button.challenge_id, exp_reward, error)) {
       ProgressionSystem::grant_exp(player_entity, exp_reward);
-      upgrade_feedback =
-          "Challenge complete: +" + std::to_string(exp_reward) + " EXP";
+      upgrade_feedback = "Quest complete: +" + std::to_string(exp_reward) + " EXP";
       upgrade_feedback_ms = 1800.f;
       challenge_ui_buttons.clear();
       update_hud_text();
@@ -2551,10 +2620,10 @@ void WorldSystem::draw_challenge_board_ui() const {
   renderer->ui_rect_draw_calls.push_back(
       {panel_x, panel_y, panel_w, panel_h, {0.97f, 0.95f, 0.82f}});
   renderer->text_draw_calls.push_back(
-      {"AVAILABLE CHALLENGES", panel_x + pad, panel_y + 18.f, 0.5f,
+      {"AVAILABLE QUESTS", panel_x + pad, panel_y + 18.f, 0.5f,
        {0.18f, 0.14f, 0.06f}});
   renderer->text_draw_calls.push_back(
-      {"Click a challenge to accept it. Max 3 active.", panel_x + pad,
+      {"Click a quest to accept it. Max 3 active.", panel_x + pad,
        panel_y + 46.f, 0.34f, {0.35f, 0.28f, 0.12f}});
   const bool can_roll = challenge_system.can_roll_board();
   const vec2 roll_button_pos = {panel_x + panel_w - pad - 86.f, panel_y + 16.f};
@@ -2583,14 +2652,14 @@ void WorldSystem::draw_challenge_board_ui() const {
 
   if (!challenge_system.can_accept_more()) {
     renderer->text_draw_calls.push_back(
-        {"Challenge limit reached. Finish one from the C menu first.",
+        {"Quest limit reached. Finish one from the Q menu first.",
          panel_x + pad, panel_y + 74.f, 0.34f, {0.6f, 0.18f, 0.12f}});
   }
 
   float card_y = viewport_y;
   if (available.empty()) {
     renderer->text_draw_calls.push_back(
-        {"No new challenges are available here right now.", panel_x + pad, viewport_y + 12.f,
+        {"No new quests are available here right now.", panel_x + pad, viewport_y + 12.f,
          0.4f, {0.25f, 0.22f, 0.18f}});
   }
 
@@ -2647,7 +2716,7 @@ void WorldSystem::draw_challenge_log_ui() const {
   renderer->ui_rect_draw_calls.push_back(
       {panel_x, panel_y, panel_w, panel_h, {0.84f, 0.9f, 0.95f}});
   renderer->text_draw_calls.push_back(
-      {"CHALLENGE LOG", panel_x + pad, panel_y + 18.f, 0.5f,
+      {"QUEST LOG", panel_x + pad, panel_y + 18.f, 0.5f,
        {0.09f, 0.14f, 0.18f}});
   renderer->text_draw_calls.push_back(
       {"Press Q or ESC to close. Completed entries stay here until you turn them in.",
@@ -2661,7 +2730,7 @@ void WorldSystem::draw_challenge_log_ui() const {
   float card_y = viewport_y;
   if (active.empty()) {
     renderer->text_draw_calls.push_back(
-        {"No accepted challenges yet. Visit the crossroad lightbulb to pick some up.",
+        {"No accepted quests yet. Visit the crossroad lightbulb to pick some up.",
          panel_x + pad, viewport_y + 12.f, 0.36f, {0.2f, 0.24f, 0.28f}});
   }
 
@@ -2778,11 +2847,24 @@ void WorldSystem::update_hud_text() const {
   }
 
   if (level_manager.current_biome().is_crossroad) {
-    const std::string hint = "Use WASD to head to any road";
-    const float scale = 0.5f;
+    const std::string hint = "Pick up quests here to get stronger.";
+    const float scale = 0.46f;
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(
-        {hint, VIRTUAL_W * 0.5f - width * 0.5f, VIRTUAL_H - 76.f, scale, {1.f, 0.95f, 0.3f}});
+        {hint, VIRTUAL_W * 0.5f - width * 0.5f, VIRTUAL_H - 92.f, scale,
+         {1.f, 0.95f, 0.3f}});
+    const std::string sub = "Each area has a boss. Beat every boss to win.";
+    const float sub_scale = 0.42f;
+    const float sub_width = renderer->getTextWidth(sub, sub_scale);
+    renderer->text_draw_calls.push_back(
+        {sub, VIRTUAL_W * 0.5f - sub_width * 0.5f, VIRTUAL_H - 66.f, sub_scale,
+         {0.92f, 0.92f, 0.92f}});
+    const std::string routes = "Top: Forest (recommended first)   Left: Winter   Right: Cave";
+    const float routes_scale = 0.34f;
+    const float routes_width = renderer->getTextWidth(routes, routes_scale);
+    renderer->text_draw_calls.push_back(
+        {routes, VIRTUAL_W * 0.5f - routes_width * 0.5f, VIRTUAL_H - 44.f,
+         routes_scale, {0.8f, 0.9f, 0.95f}});
 
     const vec2 icon_pos = challenge_icon_top_left();
     renderer->ui_sprite_draw_calls.push_back({icon_pos.x, icon_pos.y,
@@ -2791,7 +2873,7 @@ void WorldSystem::update_hud_text() const {
                                               TEXTURE_ASSET_ID::LIGHTBULB,
                                               {1.f, 1.f, 1.f}});
     renderer->text_draw_calls.push_back(
-        {"Challenges", icon_pos.x - 2.f, icon_pos.y + CHALLENGE_ICON_SIZE.y + 4.f, 0.28f,
+        {"Quests", icon_pos.x + 4.f, icon_pos.y + CHALLENGE_ICON_SIZE.y + 4.f, 0.28f,
          {1.f, 0.95f, 0.5f}});
   } else if (level_manager.current_biome().is_tutorial) {
     const float tx = VIRTUAL_W * 0.5f;
@@ -2801,54 +2883,56 @@ void WorldSystem::update_hud_text() const {
     const vec3 t_color_dim = {0.85f, 0.85f, 0.85f};
 
     std::string hint;
+    std::string sub;
     vec3 hint_col = t_color_hi;
-
     if (tutorial_welcome_ms > 0.f) {
-      hint = "Welcome! Find the exit and keep moving!";
-      float w = renderer->getTextWidth(hint, t_scale);
-      renderer->text_draw_calls.push_back({hint, tx - w * 0.5f, ty_base - 20.f, t_scale, hint_col});
-      std::string sub = "hints will appear here - keep playing!";
-      float sw = renderer->getTextWidth(sub, 0.42f);
-      renderer->text_draw_calls.push_back({sub, tx - sw * 0.5f, ty_base + 10.f, 0.42f, t_color_dim});
+      hint = "Welcome to the tutorial!";
+      sub = "Learn the basics, then defeat the boar.";
+    } else if (!tutorial_has_moved) {
+      hint = "Step 1 of 5 - Move with WASD";
+      sub = "Walk around a little to continue.";
+    } else if (!tutorial_has_used_sword) {
+      hint = "Step 2 of 5 - Left click to swing your sword";
+      sub = "Your sword swings toward the cursor.";
+    } else if (!tutorial_has_used_bow) {
+      hint = "Step 3 of 5 - Hold right click to aim, release to fire";
+      sub = "Aim with the mouse, then let the arrow fly.";
+    } else if (!tutorial_has_rolled) {
+      hint = "Step 4 of 5 - Press SPACE while moving to roll";
+      sub = "Rolling helps you dodge danger.";
+    } else if (!tutorial_boar_killed) {
+      hint = "Step 5 of 5 - Defeat the boar to finish the tutorial";
+      sub = "Quests at the crossroads help you get stronger.";
     } else {
-      if (tutorial_display_step == 0) {
-        hint = "Step 1 of 5 - Move: use WASD to walk";
-      } else if (tutorial_display_step == 1) {
-        hint = "Step 2 of 5 - Attack: left-click to swing your sword";
-        float hw2 = renderer->getTextWidth(hint, t_scale);
-        renderer->text_draw_calls.push_back({hint, tx - hw2 * 0.5f, ty_base - 18.f, t_scale, hint_col});
-        std::string sub2 = "the sword swings toward wherever you click!";
-        float sw2 = renderer->getTextWidth(sub2, 0.42f);
-        renderer->text_draw_calls.push_back({sub2, tx - sw2 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
-        hint = "";
-      } else if (tutorial_display_step == 2) {
-        hint = "Step 3 of 5 - Defeat the boar to level up!";
-        float hw3 = renderer->getTextWidth(hint, t_scale);
-        renderer->text_draw_calls.push_back({hint, tx - hw3 * 0.5f, ty_base - 18.f, t_scale, hint_col});
-        std::string sub3 = "Enemies give EXP; each new level grants stat points.";
-        float sw3 = renderer->getTextWidth(sub3, 0.42f);
-        renderer->text_draw_calls.push_back({sub3, tx - sw3 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
-        hint = "";
-      } else if (tutorial_display_step == 3) {
-        hint = "Step 4 of 5 - Press U to open the skill menu";
-        float hw4 = renderer->getTextWidth(hint, t_scale);
-        renderer->text_draw_calls.push_back({hint, tx - hw4 * 0.5f, ty_base - 18.f, t_scale, hint_col});
-        std::string sub4 = "Spend your new stat points with keys 1-4.";
-        float sw4 = renderer->getTextWidth(sub4, 0.42f);
-        renderer->text_draw_calls.push_back({sub4, tx - sw4 * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
-        hint = "";
-      } else if (tutorial_display_step == 4) {
-        hint = "Step 5 of 5 - Follow the arrow to the exit";
-        hint_col = {0.4f, 1.f, 0.4f};
-      } else {
-        hint = "Follow the arrow to find the exit!";
-        hint_col = {0.4f, 0.8f, 1.f};
-      }
+      hint = "Tutorial complete - heading to the crossroads...";
+      sub = "Get stronger with quests, then defeat every area boss.";
+      hint_col = {0.4f, 1.f, 0.4f};
+    }
 
-      if (!hint.empty()) {
-        float hw = renderer->getTextWidth(hint, t_scale);
-        renderer->text_draw_calls.push_back({hint, tx - hw * 0.5f, ty_base, t_scale, hint_col});
+    const float hint_w = renderer->getTextWidth(hint, t_scale);
+    renderer->text_draw_calls.push_back(
+        {hint, tx - hint_w * 0.5f, ty_base - 18.f, t_scale, hint_col});
+    const float sub_w = renderer->getTextWidth(sub, 0.42f);
+    renderer->text_draw_calls.push_back(
+        {sub, tx - sub_w * 0.5f, ty_base + 8.f, 0.42f, t_color_dim});
+  }
+
+  if (!level_manager.current_biome().is_tutorial) {
+    float tracker_y = std::max(status_y, HUD_TEXT_Y + 52.f);
+    renderer->text_draw_calls.push_back(
+        {"Bosses:", HUD_TEXT_X, tracker_y, 0.34f, {0.95f, 0.9f, 0.75f}});
+    tracker_y += 18.f;
+    for (const BiomeConfig& biome : level_manager.all_biomes()) {
+      if (biome.is_crossroad || biome.is_tutorial) {
+        continue;
       }
+      const std::string line =
+          std::string(biome.completed ? "[x] " : "[ ] ") + biome.display_name;
+      renderer->text_draw_calls.push_back(
+          {line, HUD_TEXT_X, tracker_y, 0.3f,
+           biome.completed ? vec3(0.72f, 1.f, 0.72f)
+                           : vec3(0.86f, 0.86f, 0.86f)});
+      tracker_y += 16.f;
     }
   }
 
@@ -2858,13 +2942,6 @@ void WorldSystem::update_hud_text() const {
     const float text_w = renderer->getTextWidth(level_up_text, scale);
     renderer->text_draw_calls.push_back(
         {level_up_text, (VIRTUAL_W - text_w) * 0.5f, 64.f, scale, {0.2f, 1.f, 0.2f}});
-  }
-
-  if (level_manager.current_biome().is_tutorial) {
-    float hint_scale = 0.38f;
-    float hint_w = renderer->getTextWidth("Press Q for challenges", hint_scale);
-    float hint_x = (VIRTUAL_W - hint_w) / 2.f;
-    renderer->text_draw_calls.push_back({"Press Q for challenges", hint_x, VIRTUAL_H - 48.f, hint_scale, {0.5f, 0.5f, 0.5f}});
   }
 
   if (show_fps) {
@@ -2907,7 +2984,7 @@ void WorldSystem::update_hud_text() const {
       const float header_scale = 0.31f;
       const float line_scale = 0.27f;
       const float panel_y = show_fps ? (HUD_TEXT_Y + 56.f) : (HUD_TEXT_Y + 32.f);
-      const std::string header = "Challenges:";
+      const std::string header = "Quests:";
       float block_left = VIRTUAL_W - right_margin -
                          renderer->getTextWidth(header, header_scale);
 
@@ -3145,7 +3222,7 @@ void WorldSystem::draw_controls_menu_ui() const {
   row("SPACE", "Roll / Dodge");
   row("U", "Upgrade Menu");
   row("1-4", "Quick Upgrade");
-  row("Q", "Challenge Log");
+  row("Q", "Quest Log");
   row("C", "Toggle Controls");
   row("F", "Toggle FPS");
   row("P / ESC", "Pause / Back");

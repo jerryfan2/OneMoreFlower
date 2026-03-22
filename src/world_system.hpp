@@ -32,6 +32,8 @@ class RenderSystem;
 // Individual rendering / updates are deferred to the update() methods.
 class WorldSystem {
 public:
+  enum class EndScreenMode { LOSS, WIN };
+
   WorldSystem();
 
   // creates main window
@@ -51,8 +53,8 @@ public:
 
   // handle collisions (simplified - for future use)
   void handle_collisions(float elapsed_ms);
-  void on_enemy_killed(EnemyType enemy_type, bool from_bow = false,
-                       float kill_distance_px = 0.f);
+  void on_enemy_killed(EnemyType enemy_type, bool is_boss = false,
+                       bool from_bow = false, float kill_distance_px = 0.f);
 
   // should the game be over ?
   bool is_over() const;
@@ -124,7 +126,7 @@ private:
   void start_game();
   void show_start_screen();
   void show_login_screen();
-  void show_end_screen();
+  void show_end_screen(EndScreenMode mode = EndScreenMode::LOSS);
   void show_controls_page();
   void clear_world_entities();
   void update_player_movement(float elapsed_ms = 16.67f);
@@ -152,6 +154,10 @@ private:
   void try_start_boss_intro();
   void update_boss_intro(float elapsed_ms);
   Entity find_boss_intro_target() const;
+  bool tutorial_basics_complete() const;
+  bool tutorial_is_complete() const;
+  void try_complete_tutorial();
+  bool all_required_bosses_defeated() const;
   void begin_level_transition(int target_level_index,
                               const std::string& target_map_id = std::string(),
                               const std::string& spawn_name = std::string());
@@ -191,6 +197,7 @@ private:
   int exit_transition_target_level = -1;
   std::string exit_transition_target_map_id;
   std::string next_player_spawn_name;
+  EndScreenMode pending_end_screen_mode = EndScreenMode::LOSS;
   vec2 start_button_center = {VIRTUAL_W * 0.5f, VIRTUAL_H * 0.6f};
   vec2 start_button_size = {260.f, 90.f};
   vec2 login_button_center = {VIRTUAL_W * 0.5f, VIRTUAL_H * 0.72f};
@@ -205,13 +212,11 @@ private:
   float hitstop_timer_ms = 0.f;
 
   bool tutorial_has_moved = false;
-  bool tutorial_has_attacked = false;
-  bool tutorial_has_leveled_up = false;
-  bool tutorial_has_opened_skill_ui = false;
-  float tutorial_welcome_ms = 4000.f;
-  int tutorial_display_step = 0;
-  float tutorial_step_shown_ms = 0.f;
-  int tutorial_last_player_level = 1;
+  bool tutorial_has_used_sword = false;
+  bool tutorial_has_used_bow = false;
+  bool tutorial_has_rolled = false;
+  bool tutorial_boar_killed = false;
+  float tutorial_welcome_ms = 2500.f;
   float level_up_banner_ms = 0.f;
   float level_up_particles_ms = 0.f;
   float level_up_particle_emit_cooldown_ms = 0.f;
