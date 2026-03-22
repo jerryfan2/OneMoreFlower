@@ -8,8 +8,8 @@ void LevelManager::init() {
     BiomeConfig crossroad;
     crossroad.id = "crossroad";
     crossroad.level_number = -1;
-    crossroad.display_name = "Crossroad";
-    crossroad.map_path = maps_path("cross_road.tmj");
+    crossroad.display_name = "Town";
+    crossroad.map_path = maps_path("town.tmj");
     crossroad.is_crossroad = true;
     crossroad.completed = true;
     biomes.push_back(crossroad);

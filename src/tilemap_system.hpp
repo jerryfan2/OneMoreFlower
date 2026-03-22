@@ -6,6 +6,16 @@
 #include <unordered_map>
 
 struct TilesetInfo {
+    struct AnimationFrame {
+        int tile_id = 0;
+        int duration_ms = 0;
+    };
+
+    struct TileAnimation {
+        std::vector<AnimationFrame> frames;
+        int total_duration_ms = 0;
+    };
+
     std::string name;
     std::string image_path;
     int firstgid = 0;
@@ -16,6 +26,7 @@ struct TilesetInfo {
     int image_width = 0;
     int image_height = 0;
     GLuint texture_id = 0;
+    std::unordered_map<int, TileAnimation> animations;
 };
 
 struct TileLayer {
