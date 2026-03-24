@@ -429,16 +429,23 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
   constexpr float BUBBLE_MARGIN = 8.f;
   constexpr float TAIL_INSET = 18.f;
   constexpr float TAIL_HALF_WIDTH = 10.f;
+  constexpr float SKIP_HINT_SCALE = 0.2f;
+  constexpr float SKIP_HINT_GAP_Y = 8.f;
+  const std::string skip_hint = "Press ENTER to skip";
 
   float content_w = 0.f;
   for (const std::string& line : layout_lines) {
     content_w = std::max(content_w, renderer->getTextWidth(line, text_scale));
   }
+  const float skip_hint_w = renderer->getTextWidth(skip_hint, SKIP_HINT_SCALE);
+  content_w = std::max(content_w, skip_hint_w);
 
   const float bubble_w =
       std::clamp(content_w + padding_x * 2.f, min_width, max_width);
+  const float text_area_h = line_height * layout_lines.size();
+  const float skip_hint_h = line_height * 0.7f;
   const float bubble_h =
-      std::max(44.f, padding_y * 2.f + line_height * layout_lines.size());
+      std::max(44.f, padding_y * 2.f + text_area_h + SKIP_HINT_GAP_Y + skip_hint_h);
   const float bubble_x = std::clamp(anchor_screen.x - bubble_w * 0.5f,
                                     BUBBLE_MARGIN,
                                     VIRTUAL_W - bubble_w - BUBBLE_MARGIN);
@@ -469,12 +476,19 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
        bubble_fill});
 
   const float text_block_h = line_height * visible_lines.size();
-  float line_y = std::round(bubble_y + (bubble_h - text_block_h) * 0.5f);
+  const float text_region_h = bubble_h - padding_y * 2.f - SKIP_HINT_GAP_Y - skip_hint_h;
+  float line_y = std::round(bubble_y + padding_y +
+                            std::max(0.f, (text_region_h - text_block_h) * 0.5f));
   for (const std::string& line : visible_lines) {
     append_shadowed_text(renderer, line, bubble_x + padding_x, line_y,
                          text_scale, text_color, shadow_color);
     line_y += line_height;
   }
+
+  append_shadowed_text(
+      renderer, skip_hint, bubble_x + bubble_w - padding_x - skip_hint_w,
+      bubble_y + bubble_h - padding_y - skip_hint_h, SKIP_HINT_SCALE,
+      {0.75f, 0.75f, 0.75f}, shadow_color, {1.f, 1.f});
 }
 
 bool is_valid_player_id_char(char c) {
@@ -3975,11 +3989,11 @@ void WorldSystem::update_hud_text() const {
   const float hp_text_scale = 0.28f;
   const float hp_text_w = renderer->getTextWidth(hp_text, hp_text_scale);
   renderer->text_draw_calls.push_back(
-      {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + 1.5f,
+      {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y - 1.f,
        hp_text_scale, {1.f, 1.f, 0.95f}});
   renderer->text_draw_calls.push_back(
       {"Stat Points: " + std::to_string(player.unspent_points),
-       hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
+       hp_bar_x + hp_bar_w + 16.f, hp_bar_y - 2.f, 0.34f, {0.85f, 1.f, 0.85f}});
 
   float status_y = HUD_TEXT_Y + 24.f;
 
@@ -4242,11 +4256,11 @@ void WorldSystem::update_hud_text() const {
                                    std::to_string(exp_required);
   float exp_text_w = renderer->getTextWidth(exp_text, 0.36f);
   renderer->text_draw_calls.push_back(
-      {exp_text, exp_bar_x + (exp_bar_w - exp_text_w) * 0.5f, exp_bar_y + 1.f, 0.36f,
+      {exp_text, exp_bar_x + (exp_bar_w - exp_text_w) * 0.5f, exp_bar_y - 2.f, 0.36f,
        {0.95f, 1.f, 0.95f}});
   const std::string level_text = "Lv " + std::to_string(player.level);
   renderer->text_draw_calls.push_back(
-      {level_text, exp_bar_x + exp_bar_w + 10.f, exp_bar_y + 1.f, 0.36f,
+      {level_text, exp_bar_x + exp_bar_w + 10.f, exp_bar_y - 2.f, 0.36f,
        {0.95f, 1.f, 0.95f}});
 
   if (show_challenge_board) {

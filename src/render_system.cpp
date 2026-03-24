@@ -16,7 +16,6 @@ namespace {
 constexpr vec2 PLAYER_BOW_SCALE = {6.f, 13.f};
 constexpr vec2 PLAYER_ARROW_SCALE = {13.f, 5.f};
 constexpr float BOW_ANGLE_OFFSET_DEG = 0.f;
-
 bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
                    vec2 box_half) {
   int n = (int)poly.size();

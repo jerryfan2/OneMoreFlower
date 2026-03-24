@@ -68,7 +68,7 @@ bool RenderSystem::init(GLFWwindow *window_arg, WorldSystem* world) {
   initializeGlTextures();
   initializeGlEffects();
   initializeGlGeometryBuffers();
-  initFreeType(font_path("textbox.ttf"), 72);
+  initFreeType(font_path("textbox.ttf"), 40);
 
   glGenVertexArrays(1, &tile_vao);
   glGenBuffers(1, &tile_vbo);
