@@ -800,6 +800,7 @@ void RenderSystem::draw() {
       world_zoom = CAMERA_ZOOM;
       if (world && world->has_camera_override()) {
         camera_position = world->camera_override_target();
+        world_zoom = world->camera_override_zoom();
         camera_initialized = true;
       } else {
         vec2 player_pos = registry.motions.get(player_entity).position;
@@ -1013,23 +1014,29 @@ void RenderSystem::draw() {
   glDisable(GL_DEPTH_TEST);
   gl_has_errors();
 
-  if (!hp_bar_draw_calls.empty() || !ui_rect_draw_calls.empty()) {
+  if (!hp_bar_draw_calls.empty() || !ui_rect_draw_calls.empty() ||
+      !ui_triangle_draw_calls.empty()) {
     mat3 screen_proj = createProjectionMatrix(
         vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
     for (const auto &rect : ui_rect_draw_calls) {
-      drawFilledRect(rect.x, rect.y, rect.w, rect.h, rect.color, screen_proj);
+      drawFilledRect(rect.x, rect.y, rect.w, rect.h, rect.color, rect.opacity,
+                     screen_proj);
+    }
+    for (const auto& triangle : ui_triangle_draw_calls) {
+      drawFilledTriangle(triangle.p0, triangle.p1, triangle.p2, triangle.color,
+                         triangle.opacity, screen_proj);
     }
     for (const auto &bar : hp_bar_draw_calls) {
       const float b = 2.f;
       drawFilledRect(bar.x - b, bar.y - b, bar.w + b * 2.f, bar.h + b * 2.f,
-                     {1.f, 1.f, 0.85f}, screen_proj);
-      drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f},
+                     {1.f, 1.f, 0.85f}, 1.f, screen_proj);
+      drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f}, 1.f,
                      screen_proj);
       float fill = (bar.max_hp > 0) ? (float)bar.hp / (float)bar.max_hp : 0.f;
       fill = std::max(0.f, std::min(1.f, fill));
       if (fill > 0.f) {
         drawFilledRect(bar.x, bar.y, bar.w * fill, bar.h,
-                       {0.15f, 0.8f, 0.2f}, screen_proj);
+                       {0.15f, 0.8f, 0.2f}, 1.f, screen_proj);
       }
     }
   }
@@ -1101,6 +1108,28 @@ mat3 RenderSystem::createProjectionMatrix(vec2 camera_center, float zoom, bool c
 	};
 }
 
+vec2 RenderSystem::worldToScreen(vec2 world_pos) {
+  if (registry.players.entities.empty()) {
+    return world_to_screen(
+        createProjectionMatrix(vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f,
+                               false),
+        world_pos);
+  }
+
+  vec2 camera_center = camera_position;
+  float zoom = CAMERA_ZOOM;
+  if (world && world->has_camera_override()) {
+    camera_center = world->camera_override_target();
+    zoom = world->camera_override_zoom();
+  } else if (!camera_initialized &&
+             registry.motions.has(registry.players.entities.front())) {
+    camera_center = registry.motions.get(registry.players.entities.front()).position;
+  }
+
+  return world_to_screen(createProjectionMatrix(camera_center, zoom, true),
+                         world_pos);
+}
+
 void RenderSystem::updateCamera(vec2 target, float zoom) {
   double current_time = glfwGetTime();
   float dt = last_frame_time > 0.0 ? (float)(current_time - last_frame_time) : 0.016f;
@@ -1148,7 +1177,8 @@ vec2 RenderSystem::getShakeOffset() const {
   return {shake_x, shake_y};
 }
 
-void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color, const mat3 &proj) {
+void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color,
+                                  float opacity, const mat3 &proj) {
   const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
   glUseProgram(program);
 
@@ -1168,7 +1198,7 @@ void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color
 
   GLint opacity_uloc = glGetUniformLocation(program, "opacity");
   if (opacity_uloc >= 0) {
-    glUniform1f(opacity_uloc, 1.0f);
+    glUniform1f(opacity_uloc, opacity);
   }
 
   Transform transform;
@@ -1179,6 +1209,48 @@ void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color
   glUniformMatrix3fv(glGetUniformLocation(program, "projection"), 1, GL_FALSE, (float *)&proj);
 
   glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+  gl_has_errors();
+}
+
+void RenderSystem::drawFilledTriangle(vec2 p0, vec2 p1, vec2 p2, vec3 color,
+                                      float opacity, const mat3& proj) {
+  const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
+  glUseProgram(program);
+
+  const ColoredVertex vertices[3] = {
+      {{p0.x, p0.y, 0.5f}, color},
+      {{p1.x, p1.y, 0.5f}, color},
+      {{p2.x, p2.y, 0.5f}, color},
+  };
+  const uint16_t indices[3] = {0, 1, 2};
+
+  glBindBuffer(GL_ARRAY_BUFFER, ui_triangle_vbo);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ui_triangle_ibo);
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_DYNAMIC_DRAW);
+
+  GLint in_position_loc = glGetAttribLocation(program, "in_position");
+  GLint in_color_loc = glGetAttribLocation(program, "in_color");
+  glEnableVertexAttribArray(in_position_loc);
+  glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
+                        sizeof(ColoredVertex), (void*)0);
+  glEnableVertexAttribArray(in_color_loc);
+  glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE,
+                        sizeof(ColoredVertex), (void*)sizeof(vec3));
+
+  glUniform3fv(glGetUniformLocation(program, "fcolor"), 1, (float*)&color);
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+    glUniform1f(opacity_uloc, opacity);
+  }
+
+  const mat3 identity(1.f);
+  glUniformMatrix3fv(glGetUniformLocation(program, "transform"), 1, GL_FALSE,
+                     (float*)&identity);
+  glUniformMatrix3fv(glGetUniformLocation(program, "projection"), 1, GL_FALSE,
+                     (float*)&proj);
+
+  glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, nullptr);
   gl_has_errors();
 }
 
@@ -1287,10 +1359,10 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
     }
 
     drawFilledRect(x - 0.6f, y - 0.6f, width + 1.2f, height + 1.2f, {0.f, 0.f, 0.f},
-                   projection);
-    drawFilledRect(x, y, width, height, {0.25f, 0.2f, 0.2f}, projection);
+                   1.f, projection);
+    drawFilledRect(x, y, width, height, {0.25f, 0.2f, 0.2f}, 1.f, projection);
     if (ratio > 0.f) {
-      drawFilledRect(x, y, width * ratio, height, fill_color, projection);
+      drawFilledRect(x, y, width * ratio, height, fill_color, 1.f, projection);
     }
 
     const std::string level_text = "Lv " + std::to_string(enemy.level);
@@ -1324,13 +1396,26 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
   verts.reserve(text.size() * 24);
 
   float cursor = x;
+  const float baseline = y + font_ascent_px * scale;
+  unsigned char prev = 0;
+  bool has_prev = false;
   for (char c : text) {
     auto it = Characters.find(c);
     if (it == Characters.end()) continue;
     const Character &ch = it->second;
 
+    if (has_prev) {
+      const uint32_t key =
+          (static_cast<uint32_t>(prev) << 8) |
+          static_cast<uint32_t>(static_cast<unsigned char>(c));
+      auto kern_it = text_kerning.find(key);
+      if (kern_it != text_kerning.end()) {
+        cursor += (kern_it->second >> 6) * scale;
+      }
+    }
+
     float xpos = cursor + ch.bearing.x * scale;
-    float ypos = y - (ch.size.y - ch.bearing.y) * scale;
+    float ypos = baseline - ch.bearing.y * scale;
     float w = ch.size.x * scale;
     float h = ch.size.y * scale;
 
@@ -1345,6 +1430,8 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
     verts.insert(verts.end(), v, v + 24);
 
     cursor += (ch.advance >> 6) * scale;
+    prev = static_cast<unsigned char>(c);
+    has_prev = true;
   }
 
   if (!verts.empty()) {
@@ -1365,10 +1452,24 @@ float RenderSystem::getTextWidth(const std::string &text, float scale) {
   if (cached != text_width_cache.end()) return cached->second;
 
   float width = 0.f;
+  unsigned char prev = 0;
+  bool has_prev = false;
   for (char c : text) {
     auto it = Characters.find(c);
-    if (it != Characters.end())
+    if (it != Characters.end()) {
+      if (has_prev) {
+        const uint32_t key =
+            (static_cast<uint32_t>(prev) << 8) |
+            static_cast<uint32_t>(static_cast<unsigned char>(c));
+        auto kern_it = text_kerning.find(key);
+        if (kern_it != text_kerning.end()) {
+          width += (kern_it->second >> 6) * scale;
+        }
+      }
       width += (it->second.advance >> 6) * scale;
+      prev = static_cast<unsigned char>(c);
+      has_prev = true;
+    }
   }
   if (text_width_cache.size() >= 1024) text_width_cache.clear();
   text_width_cache[h] = width;

@@ -222,17 +222,62 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                 current_map.layers.push_back(std::move(tile_layer));
             }
             else if (type == "objectgroup") {
+                if (layer.contains("objects")) {
+                    for (const auto& obj : layer["objects"]) {
+                        if (!obj.value("point", false)) {
+                            continue;
+                        }
+
+                        const std::string object_name = obj.value("name", "");
+                        if (object_name.empty()) {
+                            continue;
+                        }
+
+                        const bool already_registered =
+                            std::any_of(current_map.spawns.begin(),
+                                        current_map.spawns.end(),
+                                        [&](const SpawnPoint& spawn) {
+                                            return spawn.name == object_name &&
+                                                   spawn.position.x == obj.value("x", 0.f) &&
+                                                   spawn.position.y == obj.value("y", 0.f);
+                                        });
+                        if (already_registered) {
+                            continue;
+                        }
+
+                        SpawnPoint spawn;
+                        spawn.name = object_name;
+                        spawn.position = {
+                            obj.value("x", 0.f),
+                            obj.value("y", 0.f)
+                        };
+                        if (obj.contains("properties")) {
+                            for (const auto& prop : obj["properties"]) {
+                                const std::string prop_name =
+                                    prop.value("name", "");
+                                const std::string prop_type =
+                                    prop.value("type", "");
+                                if (prop_name.empty()) {
+                                    continue;
+                                }
+                                if (prop_type == "string") {
+                                    spawn.string_properties[prop_name] =
+                                        prop.value("value", std::string());
+                                } else if (prop_type == "int" ||
+                                           prop_type == "float") {
+                                    spawn.number_properties[prop_name] =
+                                        prop.value("value", 0.f);
+                                }
+                            }
+                        }
+                        current_map.spawns.push_back(spawn);
+                    }
+                }
+
                 if (name == "collisions") {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
                             if (obj.value("point", false)) {
-                                SpawnPoint spawn;
-                                spawn.name = obj.value("name", "");
-                                spawn.position = {
-                                    obj.value("x", 0.f),
-                                    obj.value("y", 0.f)
-                                };
-                                current_map.spawns.push_back(spawn);
                                 continue;
                             }
 
@@ -279,7 +324,7 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                         }
                     }
                 }
-                else if (name == "spawns") {
+                else if (name == "spawns" || name == "spawn") {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
                             const bool is_point = obj.value("point", false);
@@ -304,6 +349,25 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                                     obj.value("x", 0.f),
                                     obj.value("y", 0.f)
                                 };
+                                if (obj.contains("properties")) {
+                                    for (const auto& prop : obj["properties"]) {
+                                        const std::string prop_name =
+                                            prop.value("name", "");
+                                        const std::string prop_type =
+                                            prop.value("type", "");
+                                        if (prop_name.empty()) {
+                                            continue;
+                                        }
+                                        if (prop_type == "string") {
+                                            spawn.string_properties[prop_name] =
+                                                prop.value("value", std::string());
+                                        } else if (prop_type == "int" ||
+                                                   prop_type == "float") {
+                                            spawn.number_properties[prop_name] =
+                                                prop.value("value", 0.f);
+                                        }
+                                    }
+                                }
                                 current_map.spawns.push_back(spawn);
                             }
                         }

@@ -62,6 +62,20 @@ const SpawnZone* find_spawn_zone_by_name(const std::string& source_name) {
   }
   return nullptr;
 }
+
+void create_enemy_for_type(EnemyType type, vec2 position, vec2 size,
+                           const Enemy& enemy_data,
+                           const std::string& source_name = std::string()) {
+  if (type == EnemyType::MAMA_BOAR) {
+    createMamaBoar(position, size, BOSS_COLOR, enemy_data, source_name);
+  }
+  else if (type == EnemyType::DEMON_BOSS) {
+    createDemonBoss(position, size, BOSS_COLOR, enemy_data, source_name);
+  }
+  else {
+    createEnemy(position, size, ENEMY_COLOR, enemy_data, source_name);
+  }
+}
 } // namespace
 
 SpawnerSystem spawner_system;
@@ -115,15 +129,8 @@ void SpawnerSystem::spawn_region_enemy(const std::string& source_name,
   if (const SpawnZone* zone = find_spawn_zone_by_name(source_name)) {
     for (int i = 0; i < spawn_count; ++i) {
       vec2 enemy_pos = spawn_in_zone(*zone, size, rng, uniform_dist);
-      if (enemy_cfg.type == EnemyType::MAMA_BOAR) {
-        createMamaBoar(enemy_pos, size, BOSS_COLOR, enemy_data, source_name);
-      }
-      else if (enemy_cfg.type == EnemyType::DEMON_BOSS) {
-        createDemonBoss(enemy_pos, size, BOSS_COLOR, enemy_data, source_name);
-      }
-      else {
-        createEnemy(enemy_pos, size, ENEMY_COLOR, enemy_data, source_name);
-      }
+      create_enemy_for_type(enemy_cfg.type, enemy_pos, size, enemy_data,
+                            source_name);
     }
     return;
   }
@@ -134,15 +141,8 @@ void SpawnerSystem::spawn_region_enemy(const std::string& source_name,
   }
 
   for (int i = 0; i < spawn_count; ++i) {
-    if (enemy_cfg.type == EnemyType::MAMA_BOAR) {
-      createMamaBoar(spawn_pos, size, BOSS_COLOR, enemy_data, source_name);
-    }
-    else if (enemy_cfg.type == EnemyType::DEMON_BOSS) {
-      createDemonBoss(spawn_pos, size, ENEMY_COLOR, enemy_data, source_name);
-    }
-    else {
-      createEnemy(spawn_pos, size, ENEMY_COLOR, enemy_data, source_name);
-    }
+    create_enemy_for_type(enemy_cfg.type, spawn_pos, size, enemy_data,
+                          source_name);
   }
 }
 
@@ -159,8 +159,22 @@ void SpawnerSystem::initialize_for_map(const std::vector<EnemySpawnConfig>& spaw
       enemy_data.tag = map_display_name;
       vec2 size = enemy_spawn_size(spawn_cfg.type);
       const int spawn_count = random_spawn_count(spawn_cfg.min_count, spawn_cfg.max_count);
+      const std::vector<SpawnPoint> matching_spawns =
+          spawn_cfg.spawn_zone_tag.empty()
+              ? std::vector<SpawnPoint>()
+              : tilemap_system.get_spawns_by_name(spawn_cfg.spawn_zone_tag);
+      if (!matching_spawns.empty()) {
+        for (const SpawnPoint& spawn : matching_spawns) {
+          for (int i = 0; i < spawn_count; ++i) {
+            create_enemy_for_type(spawn_cfg.type, spawn.position, size,
+                                  enemy_data, spawn_cfg.spawn_zone_tag);
+          }
+        }
+        continue;
+      }
+
       for (int i = 0; i < spawn_count; ++i) {
-        createEnemy(map_center, size, ENEMY_COLOR, enemy_data);
+        create_enemy_for_type(spawn_cfg.type, map_center, size, enemy_data);
       }
       continue;
     }
@@ -204,11 +218,7 @@ void SpawnerSystem::initialize_for_map(const std::vector<EnemySpawnConfig>& spaw
     const int spawn_count = random_spawn_count(spawn_cfg.min_count, spawn_cfg.max_count);
     for (int i = 0; i < spawn_count; ++i) {
       vec2 fallback_pos = {140.f + spawn_counter * 30.f, 140.f};
-      if (spawn_cfg.type == EnemyType::MAMA_BOAR) {
-        createMamaBoar(fallback_pos, size, BOSS_COLOR, enemy_data);
-      } else {
-        createEnemy(fallback_pos, size, ENEMY_COLOR, enemy_data);
-      }
+      create_enemy_for_type(spawn_cfg.type, fallback_pos, size, enemy_data);
       ++spawn_counter;
     }
   }

@@ -2,6 +2,7 @@
 
 // internal
 #include "common.hpp"
+#include "dialogue_system.hpp"
 
 // stlib
 #include <array>
@@ -62,6 +63,7 @@ public:
   bool should_run_enemy_ai() const;
   bool has_camera_override() const;
   vec2 camera_override_target() const;
+  float camera_override_zoom() const;
   bool can_player_damage_enemy(Entity enemy_entity) const;
   bool should_render_enemy_hp_bar(Entity enemy_entity) const;
   BiomePostProcessStyle current_biome_postprocess_style() const {
@@ -75,11 +77,66 @@ public:
   void triggerHitstop(float duration_ms);
   bool isHitstopActive() const { return hitstop_timer_ms > 0.f; }
   int get_enemy_exp_reward(const Enemy& enemy, int player_level) const;
+  void on_player_hit_by_enemy(EnemyType enemy_type);
 
 private:
   struct AreaRuntimeState {
     bool completed = false;
     bool boss_intro_seen = false;
+    bool tutorial_intro_seen = false;
+  };
+
+  enum class CutsceneTargetType {
+    NONE,
+    POSITION,
+    PLAYER,
+    BLACKSMITH,
+    PLAYER_BLACKSMITH_MIDPOINT,
+  };
+
+  struct CutsceneTarget {
+    CutsceneTargetType type = CutsceneTargetType::NONE;
+    vec2 position = {0.f, 0.f};
+    vec2 offset = {0.f, 0.f};
+  };
+
+  enum class CutsceneStepType {
+    WAIT,
+    MOVE_ACTOR,
+    FACE_ACTOR,
+    DIALOGUE_SCENE,
+    END,
+  };
+
+  struct CutsceneStep {
+    CutsceneStepType type = CutsceneStepType::WAIT;
+    DialogueActor actor = DialogueActor::NONE;
+    CutsceneTarget target;
+    float duration_ms = 0.f;
+    float move_speed = 0.f;
+    float stop_distance = 4.f;
+    std::string dialogue_scene_id;
+  };
+
+  struct CutsceneState {
+    bool active = false;
+    std::string id;
+    std::vector<CutsceneStep> steps;
+    size_t step_index = 0;
+    bool step_initialized = false;
+    float step_elapsed_ms = 0.f;
+    bool advance_requested = false;
+
+    std::string dialogue_text;
+    size_t dialogue_visible_chars = 0;
+    float dialogue_char_progress = 0.f;
+    float dialogue_auto_advance_elapsed_ms = 0.f;
+    float dialogue_blip_cooldown_ms = 0.f;
+    std::string active_dialogue_scene_id;
+    std::string active_dialogue_node_id;
+    DialogueActor bubble_anchor_actor = DialogueActor::NONE;
+    int selected_choice_index = 0;
+    int choice_hover_index = -1;
   };
 
   struct BossIntroState {
@@ -109,6 +166,55 @@ private:
     std::string challenge_id;
     vec2 top_left = {0.f, 0.f};
     vec2 size = {0.f, 0.f};
+  };
+
+  struct DialogueChoiceHitbox {
+    int choice_index = -1;
+    vec2 top_left = {0.f, 0.f};
+    vec2 size = {0.f, 0.f};
+  };
+
+  struct TutorialPreludeMove {
+    vec2 target = {0.f, 0.f};
+    std::string dir;
+  };
+
+  struct TutorialIntroPreludeState {
+    bool active = false;
+    float alert_remaining_ms = 0.f;
+    std::vector<TutorialPreludeMove> moves;
+    size_t move_index = 0;
+    std::string cutscene_prefix;
+    std::string active_dir;
+  };
+
+  enum class TutorialLessonStage {
+    INACTIVE,
+    WAIT_SWING,
+    SWING_PRAISE,
+    WAIT_ROLL,
+    ROLL_PRAISE,
+    COMPLETE,
+  };
+
+  struct TutorialLessonState {
+    TutorialLessonStage stage = TutorialLessonStage::INACTIVE;
+    bool exit_unlocked = false;
+    bool escort_active = false;
+    std::string hint_text;
+    std::string speech_text;
+    float stage_timer_ms = 0.f;
+  };
+
+  struct TutorialState {
+    bool has_attacked = false;
+    bool has_rolled = false;
+    bool boar_dodge_hint_shown = false;
+    float context_hint_ms = 0.f;
+    std::string context_hint_text;
+    Entity blacksmith_entity = Entity::invalid();
+    TutorialIntroPreludeState intro_prelude;
+    TutorialLessonState lesson;
   };
 
   float mouse_pos_x = 0.0f;
@@ -144,12 +250,35 @@ private:
   void persist_game_progress() const;
   void refresh_login_screen();
   void try_login_with_player_id();
+  void load_dialogue_scenes();
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
   void set_custom_cursor();
   void update_exit_compass();
   void try_start_boss_intro();
   void update_boss_intro(float elapsed_ms);
+  void try_start_tutorial_intro_cutscene();
+  void update_tutorial_intro_prelude(float elapsed_ms);
+  void start_cutscene(const std::string& id, std::vector<CutsceneStep> steps);
+  void finish_cutscene();
+  void advance_cutscene();
+  void update_cutscene(float elapsed_ms);
+  Entity resolve_cutscene_actor(DialogueActor actor) const;
+  vec2 resolve_cutscene_target(const CutsceneTarget& target) const;
+  const SpawnPoint* find_spawn_point(const std::string& name) const;
+  bool begin_tutorial_intro_prelude();
+  std::vector<CutsceneStep> build_tutorial_intro_cutscene_steps() const;
+  void begin_tutorial_blacksmith_lesson();
+  void update_tutorial_blacksmith_lesson(float elapsed_ms);
+  void update_tutorial_blacksmith_follow(float elapsed_ms);
+  const DialogueNode* current_dialogue_node() const;
+  bool begin_dialogue_scene(const std::string& scene_id);
+  bool enter_dialogue_node(const std::string& node_id);
+  bool move_dialogue_choice(int delta);
+  bool update_dialogue_choice_hover(vec2 point);
+  void face_cutscene_actor_toward(DialogueActor actor,
+                                  const CutsceneTarget& target);
+  void set_blacksmith_animation(bool walking);
   Entity find_boss_intro_target() const;
   void begin_level_transition(int target_level_index,
                               const std::string& target_map_id = std::string(),
@@ -202,13 +331,6 @@ private:
   // Hitstop (global freeze) for hit impact feel
   float hitstop_timer_ms = 0.f;
 
-  bool tutorial_has_moved = false;
-  bool tutorial_has_attacked = false;
-  bool tutorial_has_leveled_up = false;
-  bool tutorial_has_opened_skill_ui = false;
-  float tutorial_welcome_ms = 4000.f;
-  int tutorial_display_step = 0;
-  float tutorial_step_shown_ms = 0.f;
   int tutorial_last_player_level = 1;
   float level_up_banner_ms = 0.f;
   float level_up_particles_ms = 0.f;
@@ -226,8 +348,12 @@ private:
   std::string login_status_message;
   std::vector<std::string> known_player_ids;
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
+  DialogueSystem dialogue_system;
   std::string last_crossroad_spawn_entrance_name;
   BossIntroState boss_intro;
+  TutorialState tutorial;
+  CutsceneState cutscene;
+  mutable std::vector<DialogueChoiceHitbox> dialogue_choice_hitboxes;
 
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;

@@ -57,6 +57,19 @@ struct MapTransition {
 struct SpawnPoint {
     std::string name;
     vec2 position;
+    std::unordered_map<std::string, std::string> string_properties;
+    std::unordered_map<std::string, float> number_properties;
+
+    std::string string_property(const std::string& key,
+                                const std::string& fallback = "") const {
+        const auto it = string_properties.find(key);
+        return it != string_properties.end() ? it->second : fallback;
+    }
+
+    float number_property(const std::string& key, float fallback = 0.f) const {
+        const auto it = number_properties.find(key);
+        return it != number_properties.end() ? it->second : fallback;
+    }
 };
 
 struct SpawnZoneArea {

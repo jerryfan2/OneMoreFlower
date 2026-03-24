@@ -63,6 +63,7 @@ constexpr vec3 START_BG_COLOR = { 0.08f, 0.08f, 0.1f };
 constexpr vec3 END_BG_COLOR = { 0.1f, 0.05f, 0.05f };
 constexpr vec3 BUTTON_COLOR = { 0.95f, 0.95f, 0.95f };
 constexpr vec2 PLAYER_SIZE = { 48.f, 48.f };
+constexpr vec2 BLACKSMITH_SIZE = { 40.f, 40.f };
 constexpr vec2 ENEMY_SIZE = { 32.f, 32.f };
 constexpr vec2 MAMA_BOAR_SIZE = { 64.f, 64.f };
 constexpr vec2 PLAYER_HITBOX_SCALE = { 0.25f, 0.38f };

@@ -13,6 +13,7 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_SYNTHESIS_H
 #include <unordered_set>
 
 // Render initialization
@@ -67,11 +68,13 @@ bool RenderSystem::init(GLFWwindow *window_arg, WorldSystem* world) {
   initializeGlTextures();
   initializeGlEffects();
   initializeGlGeometryBuffers();
-  initFreeType(font_path("BitGameFont.ttf"), 48);
+  initFreeType(font_path("textbox.ttf"), 72);
 
   glGenVertexArrays(1, &tile_vao);
   glGenBuffers(1, &tile_vbo);
   glGenBuffers(1, &particle_vbo);
+  glGenBuffers(1, &ui_triangle_vbo);
+  glGenBuffers(1, &ui_triangle_ibo);
   
   glBindVertexArray(global_vao);
 
@@ -85,6 +88,10 @@ void RenderSystem::initializeGlTextures() {
 
 void RenderSystem::initFreeType(const std::string &font_file,
                                 unsigned int font_size) {
+  Characters.clear();
+  text_width_cache.clear();
+  text_kerning.clear();
+
   FT_Library ft;
   if (FT_Init_FreeType(&ft)) {
     fprintf(stderr, "ERROR: Could not init FreeType\n");
@@ -98,6 +105,14 @@ void RenderSystem::initFreeType(const std::string &font_file,
   }
 
   FT_Set_Pixel_Sizes(face, 0, font_size);
+  font_ascent_px = (float)(face->size->metrics.ascender >> 6);
+  font_line_height_px = (float)(face->size->metrics.height >> 6);
+  if (font_ascent_px <= 0.f) {
+    font_ascent_px = (float)font_size;
+  }
+  if (font_line_height_px <= 0.f) {
+    font_line_height_px = (float)font_size;
+  }
 
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
@@ -111,8 +126,13 @@ void RenderSystem::initFreeType(const std::string &font_file,
   int atlas_height = 0;
 
   for (unsigned char c = 0; c < 128; c++) {
-    if (FT_Load_Char(face, c, FT_LOAD_RENDER)) {
+    if (FT_Load_Char(face, c, FT_LOAD_DEFAULT)) {
       fprintf(stderr, "WARNING: Failed to load glyph '%c'\n", c);
+      continue;
+    }
+
+    if (FT_Render_Glyph(face->glyph, FT_RENDER_MODE_NORMAL)) {
+      fprintf(stderr, "WARNING: Failed to rasterize glyph '%c'\n", c);
       continue;
     }
 
@@ -142,8 +162,8 @@ void RenderSystem::initFreeType(const std::string &font_file,
                GL_RED, GL_UNSIGNED_BYTE, zeroes.data());
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
   int x_offset = 0;
   float inv_w = 1.f / (float)atlas_width;
@@ -169,6 +189,31 @@ void RenderSystem::initFreeType(const std::string &font_file,
     Characters[c] = ch;
 
     x_offset += gd.width + 1;
+  }
+
+  if (FT_HAS_KERNING(face)) {
+    for (unsigned char left = 0; left < 128; ++left) {
+      const FT_UInt left_index = FT_Get_Char_Index(face, left);
+      if (left_index == 0) {
+        continue;
+      }
+
+      for (unsigned char right = 0; right < 128; ++right) {
+        const FT_UInt right_index = FT_Get_Char_Index(face, right);
+        if (right_index == 0) {
+          continue;
+        }
+
+        FT_Vector kerning = {0, 0};
+        if (FT_Get_Kerning(face, left_index, right_index,
+                           FT_KERNING_DEFAULT, &kerning) == 0 &&
+            kerning.x != 0) {
+          const uint32_t key =
+              (static_cast<uint32_t>(left) << 8) | static_cast<uint32_t>(right);
+          text_kerning[key] = static_cast<int>(kerning.x);
+        }
+      }
+    }
   }
 
   glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
@@ -353,6 +398,10 @@ RenderSystem::~RenderSystem() {
     glDeleteVertexArrays(1, &text_VAO);
   if (text_shader)
     glDeleteProgram(text_shader);
+  if (ui_triangle_vbo)
+    glDeleteBuffers(1, &ui_triangle_vbo);
+  if (ui_triangle_ibo)
+    glDeleteBuffers(1, &ui_triangle_ibo);
 
   gl_has_errors();
 
@@ -750,6 +799,43 @@ void RenderSystem::loadItemTextures() {
   load_to_id(assets_path("textures/sprites/items/snowball.png"), TEXTURE_ASSET_ID::SNOWBALL);
   load_to_id(assets_path("textures/sprites/items/lavarain.png"), TEXTURE_ASSET_ID::LAVA_RAIN);
   load_to_id(assets_path("textures/sprites/items/shootingfire.png"), TEXTURE_ASSET_ID::SHOOT_FIRE);
+}
+
+void RenderSystem::loadNpcTextures() {
+  stbi_set_flip_vertically_on_load(false);
+
+  const auto load_to_id = [&](const std::string& path, TEXTURE_ASSET_ID id) {
+    int width, height, channels;
+    unsigned char* data = stbi_load(path.c_str(), &width, &height, &channels, 4);
+    if (!data) {
+      std::cerr << "failed to load npc texture: " << path << std::endl;
+      return;
+    }
+
+    GLuint& tex_id = texture_gl_handles[(int)id];
+    glBindTexture(GL_TEXTURE_2D, tex_id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, data);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    texture_dimensions[(int)id] = {width, height};
+
+    stbi_image_free(data);
+    gl_has_errors();
+    std::cout << "loaded npc texture: " << path << " (" << width << "x"
+              << height << ")" << std::endl;
+  };
+
+  load_to_id(
+      assets_path("textures/sources/blacksmith/Tiled_files/Smith_idle_with_shadow.png"),
+      TEXTURE_ASSET_ID::BLACKSMITH_IDLE);
+  load_to_id(
+      assets_path("textures/sources/blacksmith/Tiled_files/Smith_walk_with_shadow.png"),
+      TEXTURE_ASSET_ID::BLACKSMITH_WALK);
 }
 
 void RenderSystem::loadPlayerShadowTexture() {
