@@ -66,6 +66,7 @@ public:
   float camera_override_zoom() const;
   bool can_player_damage_enemy(Entity enemy_entity) const;
   bool should_render_enemy_hp_bar(Entity enemy_entity) const;
+  bool is_minimap_expanded() const { return show_minimap_expanded; }
   BiomePostProcessStyle current_biome_postprocess_style() const {
     if (game_state != GameState::PLAYING && game_state != GameState::PAUSED) {
       return BiomePostProcessStyle::NONE;
@@ -308,6 +309,7 @@ private:
   bool show_upgrade_menu = false;
   bool show_challenge_log = false;
   bool show_challenge_board = false;
+  bool show_minimap_expanded = false;
   float challenge_board_scroll = 0.f;
   float challenge_log_scroll = 0.f;
   float fps_display = 0.f;

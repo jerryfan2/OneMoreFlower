@@ -191,6 +191,9 @@ private:
                           float opacity, const mat3 &proj);
   void drawUISprite(float x, float y, float w, float h,
                     TEXTURE_ASSET_ID texture, vec3 tint, const mat3 &proj);
+  void drawMinimap(const mat3 &proj);
+  void drawMinimapTile(int gid, float x, float y, float w, float h,
+                       const mat3 &proj);
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
   void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint);

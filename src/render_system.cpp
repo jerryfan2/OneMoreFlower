@@ -1049,6 +1049,12 @@ void RenderSystem::draw() {
     }
   }
 
+  {
+    mat3 screen_proj = createProjectionMatrix(
+        vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
+    drawMinimap(screen_proj);
+  }
+
   for (const auto &td : text_draw_calls) {
     renderText(td.text, td.x, td.y, td.scale, td.color);
   }
@@ -1311,6 +1317,175 @@ void RenderSystem::drawUISprite(float x, float y, float w, float h,
   GLsizei num_indices = size / (GLsizei)sizeof(uint16_t);
   glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_SHORT, nullptr);
   gl_has_errors();
+}
+
+void RenderSystem::drawMinimapTile(int gid, float x, float y, float w, float h,
+                                   const mat3 &proj) {
+  const TilesetInfo *ts = tilemap_system.get_tileset_for_gid(gid);
+  if (!ts || ts->texture_id == 0)
+    return;
+
+  const vec4 uv = tilemap_system.get_tile_uv(gid);
+  const GLuint program = effects[(GLuint)EFFECT_ASSET_ID::TEXTURED];
+  glUseProgram(program);
+  gl_has_errors();
+
+  GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
+  GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
+  if (uv_offset_loc >= 0)
+    glUniform2f(uv_offset_loc, 0.f, 0.f);
+  if (uv_scale_loc >= 0)
+    glUniform2f(uv_scale_loc, 1.f, 1.f);
+
+  glBindVertexArray(tile_vao);
+  glBindBuffer(GL_ARRAY_BUFFER, tile_vbo);
+
+  float vertices[] = {
+      -0.5f, 0.5f,  0.f, uv.x, uv.w, 0.5f,  0.5f,  0.f, uv.z, uv.w,
+      0.5f,  -0.5f, 0.f, uv.z, uv.y, -0.5f, 0.5f,  0.f, uv.x, uv.w,
+      0.5f,  -0.5f, 0.f, uv.z, uv.y, -0.5f, -0.5f, 0.f, uv.x, uv.y,
+  };
+
+  glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
+
+  GLint pos_loc = glGetAttribLocation(program, "in_position");
+  GLint tex_loc = glGetAttribLocation(program, "in_texcoord");
+  glEnableVertexAttribArray(pos_loc);
+  glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
+                        (void *)0);
+  glEnableVertexAttribArray(tex_loc);
+  glVertexAttribPointer(tex_loc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
+                        (void *)(3 * sizeof(float)));
+
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D, ts->texture_id);
+
+  const vec3 tint = {1.f, 1.f, 1.f};
+  GLint color_loc = glGetUniformLocation(program, "fcolor");
+  glUniform3fv(color_loc, 1, (float *)&tint);
+
+  GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
+  if (whiteout_uloc >= 0) {
+    glUniform1f(whiteout_uloc, 0.f);
+  }
+
+  Transform transform;
+  transform.translate({x, y});
+  transform.scale({w, h});
+
+  GLuint transform_loc = glGetUniformLocation(program, "transform");
+  glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
+
+  GLuint projection_loc = glGetUniformLocation(program, "projection");
+  glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&proj);
+
+  glDrawArrays(GL_TRIANGLES, 0, 6);
+
+  glBindVertexArray(global_vao);
+  gl_has_errors();
+}
+
+void RenderSystem::drawMinimap(const mat3 &proj) {
+  if (world == nullptr || registry.players.entities.empty())
+    return;
+
+  Entity player = registry.players.entities.front();
+  if (!registry.motions.has(player))
+    return;
+
+  const TileMap &map = tilemap_system.get_map();
+  if (map.width <= 0 || map.height <= 0 || map.tile_width <= 0 ||
+      map.tile_height <= 0) {
+    return;
+  }
+
+  const bool expanded = world->is_minimap_expanded();
+  const float margin = 12.f;
+  const float panel_w = expanded ? 520.f : 156.f;
+  const float panel_h = expanded ? 320.f : 88.f;
+  const float panel_x = expanded ? (VIRTUAL_W - panel_w) * 0.5f
+                                 : (VIRTUAL_W - margin - panel_w);
+  const float panel_y = expanded ? (VIRTUAL_H - panel_h) * 0.5f : 10.f;
+  const float padding = expanded ? 15.f : 10.f;
+  const float inner_x = panel_x + padding;
+  const float inner_y = panel_y + padding;
+  const float inner_w = panel_w - padding * 2.f;
+  const float inner_h = panel_h - padding * 2.f;
+
+  drawFilledRect(panel_x, panel_y, panel_w, panel_h, {0.08f, 0.1f, 0.13f},
+                 0.88f, proj);
+  drawFilledRect(panel_x + 2.f, panel_y + 2.f, panel_w - 4.f, panel_h - 4.f,
+                 {0.17f, 0.2f, 0.24f}, 0.95f, proj);
+
+  const float map_px_w = (float)(map.width * map.tile_width);
+  const float map_px_h = (float)(map.height * map.tile_height);
+  const float scale = std::min(inner_w / map_px_w, inner_h / map_px_h);
+  const float scaled_w = map_px_w * scale;
+  const float scaled_h = map_px_h * scale;
+  const float map_x = inner_x + (inner_w - scaled_w) * 0.5f;
+  const float map_y = inner_y + (inner_h - scaled_h) * 0.5f;
+  const float tile_w = map.tile_width * scale;
+  const float tile_h = map.tile_height * scale;
+
+  auto is_obstacle_layer = [](const TileLayer &layer) {
+    std::string lower_name = layer.name;
+    std::transform(lower_name.begin(), lower_name.end(), lower_name.begin(),
+                   [](unsigned char c) { return (char)std::tolower(c); });
+    return lower_name.find("object") != std::string::npos;
+  };
+
+  drawFilledRect(map_x, map_y, scaled_w, scaled_h, {0.1f, 0.14f, 0.1f}, 1.f,
+                 proj);
+
+  for (const auto &layer : map.layers) {
+    if (!layer.visible || is_obstacle_layer(layer))
+      continue;
+
+    for (int row = 0; row < layer.height; ++row) {
+      for (int col = 0; col < layer.width; ++col) {
+        const int idx = row * layer.width + col;
+        if (idx < 0 || idx >= (int)layer.data.size())
+          continue;
+
+        const int gid = layer.data[idx];
+        if (gid == 0)
+          continue;
+
+        const float x = map_x + col * tile_w + tile_w * 0.5f;
+        const float y = map_y + row * tile_h + tile_h * 0.5f;
+        drawMinimapTile(gid, x, y, tile_w, tile_h, proj);
+      }
+    }
+  }
+
+  const vec2 player_pos = registry.motions.get(player).position;
+  const float marker_x = map_x + player_pos.x * scale;
+  const float marker_y = map_y + player_pos.y * scale;
+  const float marker_size = expanded ? 6.f : 4.f;
+  drawFilledRect(marker_x - marker_size * 0.5f, marker_y - marker_size * 0.5f,
+                 marker_size, marker_size, {1.f, 0.2f, 0.2f}, 1.f, proj);
+
+  CameraView camera_view =
+      getCameraView(camera_position, world->has_camera_override()
+                                         ? world->camera_override_zoom()
+                                         : CAMERA_ZOOM,
+                    true);
+  const float view_x = map_x + camera_view.left * scale;
+  const float view_y = map_y + camera_view.top * scale;
+  const float view_w = (camera_view.right - camera_view.left) * scale;
+  const float view_h = (camera_view.bottom - camera_view.top) * scale;
+  drawFilledRect(view_x, view_y, view_w, 1.f, {1.f, 1.f, 1.f}, 0.85f, proj);
+  drawFilledRect(view_x, view_y + view_h - 1.f, view_w, 1.f, {1.f, 1.f, 1.f},
+                 0.85f, proj);
+  drawFilledRect(view_x, view_y, 1.f, view_h, {1.f, 1.f, 1.f}, 0.85f, proj);
+  drawFilledRect(view_x + view_w - 1.f, view_y, 1.f, view_h, {1.f, 1.f, 1.f},
+                 0.85f, proj);
+
+  const std::string hint =
+      expanded ? "Press M or ESC to close" : "Press M to expand";
+  const float hint_scale = expanded ? 0.32f : 0.2f;
+  renderText(hint, panel_x + 10.f, panel_y + panel_h - (expanded ? 18.f : 12.f),
+             hint_scale, {0.95f, 0.95f, 0.9f});
 }
 
 void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
