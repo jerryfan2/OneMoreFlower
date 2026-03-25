@@ -118,11 +118,14 @@ struct BowAttack {
   float max_knockback_force = 80.f;
   float min_arrow_speed = 110.f;
   float max_arrow_speed = 220.f;
+  float min_recoil_speed = 30.f;
+  float max_recoil_speed = 60.f;
+  float min_recoil_duration_ms = 75.f;
+  float max_recoil_duration_ms = 150.f;
   static constexpr float MOVE_SPEED_MULTIPLIER = 0.5f;
 
   static constexpr float ARROW_LIFETIME_MS = 1500.f;
   static constexpr float RECOVERY_DURATION_MS = 400.f;
-  static constexpr float RECOIL_SPEED = 60.f;
   static constexpr float BOW_FORWARD_OFFSET = 8.f;
   static constexpr float NOCKED_ARROW_FORWARD_OFFSET = 11.f;
   static constexpr float PROJECTILE_SPAWN_OFFSET = 11.f;
