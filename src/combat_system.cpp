@@ -361,6 +361,9 @@ void apply_enemy_contact_damage(Entity player_entity, const Motion& player_motio
         create_damage_indicator(player_motion.position + vec2{0.f, -18.f}, damage_taken,
                                 PLAYER_DAMAGE_COLOR);
         audioSystem.playSound("playerdamage");
+        if (world_system) {
+            world_system->on_player_hit_by_enemy(enemy.etype);
+        }
 
         if (render_system) {
             render_system->startScreenShake(100.f, 2.f, 33.f);
@@ -513,6 +516,9 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
                                             PLAYER_DAMAGE_COLOR);
                     audioSystem.playSound("playerdamage");
+                    if (world_system) {
+                        world_system->on_player_hit_by_enemy(edata.etype);
+                    }
                     
                     if (render_system) {
                         render_system->startScreenShake(150.f, 3.f, 40.f);
@@ -550,6 +556,9 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
                                             PLAYER_DAMAGE_COLOR);
                     audioSystem.playSound("playerdamage");
+                    if (world_system) {
+                        world_system->on_player_hit_by_enemy(edata.etype);
+                    }
                     
                     if (render_system) {
                         render_system->startScreenShake(200.f, 4.f, 50.f);

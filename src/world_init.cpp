@@ -635,6 +635,35 @@ Entity createPlayer(vec2 position, vec2 size) {
   return entity;
 }
 
+Entity createBlacksmith(vec2 position, vec2 size) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::BLACKSMITH_IDLE,
+                                          EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
+
+  Motion& motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0.f, 0.f};
+  motion.position = position;
+  motion.scale = size;
+  motion.hitbox_scale = {0.f, 0.f};
+
+  registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
+
+  SpriteSheet& ss = registry.spriteSheets.emplace(entity);
+  ss.total_rows = 4;
+  ss.total_cols = 6;
+  ss.row = 0;
+  ss.col = 0;
+  ss.frame_count = 6;
+  ss.frame_time_ms = 180.f;
+  ss.loop = true;
+  ss.flip_x = false;
+
+  return entity;
+}
+
 Entity createEnemy(vec2 position, vec2 size, vec3 color,
                    const Enemy &enemy_data,
                    const std::string& spawn_source_name) {

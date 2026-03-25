@@ -1,0 +1,14 @@
+{ "columns":12,
+ "image":"Road.png",
+ "imageheight":272,
+ "imagewidth":192,
+ "margin":0,
+ "name":"Road",
+ "spacing":0,
+ "tilecount":204,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

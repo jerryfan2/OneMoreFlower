@@ -16,7 +16,6 @@ namespace {
 constexpr vec2 PLAYER_BOW_SCALE = {6.f, 13.f};
 constexpr vec2 PLAYER_ARROW_SCALE = {13.f, 5.f};
 constexpr float BOW_ANGLE_OFFSET_DEG = 0.f;
-
 bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
                    vec2 box_half) {
   int n = (int)poly.size();
@@ -800,6 +799,7 @@ void RenderSystem::draw() {
       world_zoom = CAMERA_ZOOM;
       if (world && world->has_camera_override()) {
         camera_position = world->camera_override_target();
+        world_zoom = world->camera_override_zoom();
         camera_initialized = true;
       } else {
         vec2 player_pos = registry.motions.get(player_entity).position;
@@ -1013,23 +1013,29 @@ void RenderSystem::draw() {
   glDisable(GL_DEPTH_TEST);
   gl_has_errors();
 
-  if (!hp_bar_draw_calls.empty() || !ui_rect_draw_calls.empty()) {
+  if (!hp_bar_draw_calls.empty() || !ui_rect_draw_calls.empty() ||
+      !ui_triangle_draw_calls.empty()) {
     mat3 screen_proj = createProjectionMatrix(
         vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
     for (const auto &rect : ui_rect_draw_calls) {
-      drawFilledRect(rect.x, rect.y, rect.w, rect.h, rect.color, screen_proj);
+      drawFilledRect(rect.x, rect.y, rect.w, rect.h, rect.color, rect.opacity,
+                     screen_proj);
+    }
+    for (const auto& triangle : ui_triangle_draw_calls) {
+      drawFilledTriangle(triangle.p0, triangle.p1, triangle.p2, triangle.color,
+                         triangle.opacity, screen_proj);
     }
     for (const auto &bar : hp_bar_draw_calls) {
       const float b = 2.f;
       drawFilledRect(bar.x - b, bar.y - b, bar.w + b * 2.f, bar.h + b * 2.f,
-                     {1.f, 1.f, 0.85f}, screen_proj);
-      drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f},
+                     {1.f, 1.f, 0.85f}, 1.f, screen_proj);
+      drawFilledRect(bar.x, bar.y, bar.w, bar.h, {0.9f, 0.2f, 0.1f}, 1.f,
                      screen_proj);
       float fill = (bar.max_hp > 0) ? (float)bar.hp / (float)bar.max_hp : 0.f;
       fill = std::max(0.f, std::min(1.f, fill));
       if (fill > 0.f) {
         drawFilledRect(bar.x, bar.y, bar.w * fill, bar.h,
-                       {0.15f, 0.8f, 0.2f}, screen_proj);
+                       {0.15f, 0.8f, 0.2f}, 1.f, screen_proj);
       }
     }
   }
@@ -1041,6 +1047,12 @@ void RenderSystem::draw() {
       drawUISprite(sprite.x, sprite.y, sprite.w, sprite.h, sprite.texture,
                    sprite.tint, screen_proj);
     }
+  }
+
+  {
+    mat3 screen_proj = createProjectionMatrix(
+        vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
+    drawMinimap(screen_proj);
   }
 
   for (const auto &td : text_draw_calls) {
@@ -1101,6 +1113,28 @@ mat3 RenderSystem::createProjectionMatrix(vec2 camera_center, float zoom, bool c
 	};
 }
 
+vec2 RenderSystem::worldToScreen(vec2 world_pos) {
+  if (registry.players.entities.empty()) {
+    return world_to_screen(
+        createProjectionMatrix(vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f,
+                               false),
+        world_pos);
+  }
+
+  vec2 camera_center = camera_position;
+  float zoom = CAMERA_ZOOM;
+  if (world && world->has_camera_override()) {
+    camera_center = world->camera_override_target();
+    zoom = world->camera_override_zoom();
+  } else if (!camera_initialized &&
+             registry.motions.has(registry.players.entities.front())) {
+    camera_center = registry.motions.get(registry.players.entities.front()).position;
+  }
+
+  return world_to_screen(createProjectionMatrix(camera_center, zoom, true),
+                         world_pos);
+}
+
 void RenderSystem::updateCamera(vec2 target, float zoom) {
   double current_time = glfwGetTime();
   float dt = last_frame_time > 0.0 ? (float)(current_time - last_frame_time) : 0.016f;
@@ -1150,7 +1184,8 @@ vec2 RenderSystem::getShakeOffset() const {
   return {shake_x, shake_y};
 }
 
-void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color, const mat3 &proj) {
+void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color,
+                                  float opacity, const mat3 &proj) {
   const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
   glUseProgram(program);
 
@@ -1170,7 +1205,7 @@ void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color
 
   GLint opacity_uloc = glGetUniformLocation(program, "opacity");
   if (opacity_uloc >= 0) {
-    glUniform1f(opacity_uloc, 1.0f);
+    glUniform1f(opacity_uloc, opacity);
   }
 
   Transform transform;
@@ -1181,6 +1216,48 @@ void RenderSystem::drawFilledRect(float x, float y, float w, float h, vec3 color
   glUniformMatrix3fv(glGetUniformLocation(program, "projection"), 1, GL_FALSE, (float *)&proj);
 
   glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+  gl_has_errors();
+}
+
+void RenderSystem::drawFilledTriangle(vec2 p0, vec2 p1, vec2 p2, vec3 color,
+                                      float opacity, const mat3& proj) {
+  const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::EGG];
+  glUseProgram(program);
+
+  const ColoredVertex vertices[3] = {
+      {{p0.x, p0.y, 0.5f}, color},
+      {{p1.x, p1.y, 0.5f}, color},
+      {{p2.x, p2.y, 0.5f}, color},
+  };
+  const uint16_t indices[3] = {0, 1, 2};
+
+  glBindBuffer(GL_ARRAY_BUFFER, ui_triangle_vbo);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ui_triangle_ibo);
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_DYNAMIC_DRAW);
+
+  GLint in_position_loc = glGetAttribLocation(program, "in_position");
+  GLint in_color_loc = glGetAttribLocation(program, "in_color");
+  glEnableVertexAttribArray(in_position_loc);
+  glVertexAttribPointer(in_position_loc, 3, GL_FLOAT, GL_FALSE,
+                        sizeof(ColoredVertex), (void*)0);
+  glEnableVertexAttribArray(in_color_loc);
+  glVertexAttribPointer(in_color_loc, 3, GL_FLOAT, GL_FALSE,
+                        sizeof(ColoredVertex), (void*)sizeof(vec3));
+
+  glUniform3fv(glGetUniformLocation(program, "fcolor"), 1, (float*)&color);
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+    glUniform1f(opacity_uloc, opacity);
+  }
+
+  const mat3 identity(1.f);
+  glUniformMatrix3fv(glGetUniformLocation(program, "transform"), 1, GL_FALSE,
+                     (float*)&identity);
+  glUniformMatrix3fv(glGetUniformLocation(program, "projection"), 1, GL_FALSE,
+                     (float*)&proj);
+
+  glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, nullptr);
   gl_has_errors();
 }
 
@@ -1244,6 +1321,175 @@ void RenderSystem::drawUISprite(float x, float y, float w, float h,
   gl_has_errors();
 }
 
+void RenderSystem::drawMinimapTile(int gid, float x, float y, float w, float h,
+                                   const mat3 &proj) {
+  const TilesetInfo *ts = tilemap_system.get_tileset_for_gid(gid);
+  if (!ts || ts->texture_id == 0)
+    return;
+
+  const vec4 uv = tilemap_system.get_tile_uv(gid);
+  const GLuint program = effects[(GLuint)EFFECT_ASSET_ID::TEXTURED];
+  glUseProgram(program);
+  gl_has_errors();
+
+  GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
+  GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
+  if (uv_offset_loc >= 0)
+    glUniform2f(uv_offset_loc, 0.f, 0.f);
+  if (uv_scale_loc >= 0)
+    glUniform2f(uv_scale_loc, 1.f, 1.f);
+
+  glBindVertexArray(tile_vao);
+  glBindBuffer(GL_ARRAY_BUFFER, tile_vbo);
+
+  float vertices[] = {
+      -0.5f, 0.5f,  0.f, uv.x, uv.w, 0.5f,  0.5f,  0.f, uv.z, uv.w,
+      0.5f,  -0.5f, 0.f, uv.z, uv.y, -0.5f, 0.5f,  0.f, uv.x, uv.w,
+      0.5f,  -0.5f, 0.f, uv.z, uv.y, -0.5f, -0.5f, 0.f, uv.x, uv.y,
+  };
+
+  glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
+
+  GLint pos_loc = glGetAttribLocation(program, "in_position");
+  GLint tex_loc = glGetAttribLocation(program, "in_texcoord");
+  glEnableVertexAttribArray(pos_loc);
+  glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
+                        (void *)0);
+  glEnableVertexAttribArray(tex_loc);
+  glVertexAttribPointer(tex_loc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
+                        (void *)(3 * sizeof(float)));
+
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D, ts->texture_id);
+
+  const vec3 tint = {1.f, 1.f, 1.f};
+  GLint color_loc = glGetUniformLocation(program, "fcolor");
+  glUniform3fv(color_loc, 1, (float *)&tint);
+
+  GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
+  if (whiteout_uloc >= 0) {
+    glUniform1f(whiteout_uloc, 0.f);
+  }
+
+  Transform transform;
+  transform.translate({x, y});
+  transform.scale({w, h});
+
+  GLuint transform_loc = glGetUniformLocation(program, "transform");
+  glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
+
+  GLuint projection_loc = glGetUniformLocation(program, "projection");
+  glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&proj);
+
+  glDrawArrays(GL_TRIANGLES, 0, 6);
+
+  glBindVertexArray(global_vao);
+  gl_has_errors();
+}
+
+void RenderSystem::drawMinimap(const mat3 &proj) {
+  if (world == nullptr || registry.players.entities.empty())
+    return;
+
+  Entity player = registry.players.entities.front();
+  if (!registry.motions.has(player))
+    return;
+
+  const TileMap &map = tilemap_system.get_map();
+  if (map.width <= 0 || map.height <= 0 || map.tile_width <= 0 ||
+      map.tile_height <= 0) {
+    return;
+  }
+
+  const bool expanded = world->is_minimap_expanded();
+  const float margin = 12.f;
+  const float panel_w = expanded ? 520.f : 156.f;
+  const float panel_h = expanded ? 320.f : 88.f;
+  const float panel_x = expanded ? (VIRTUAL_W - panel_w) * 0.5f
+                                 : (VIRTUAL_W - margin - panel_w);
+  const float panel_y = expanded ? (VIRTUAL_H - panel_h) * 0.5f : 10.f;
+  const float padding = expanded ? 15.f : 10.f;
+  const float inner_x = panel_x + padding;
+  const float inner_y = panel_y + padding;
+  const float inner_w = panel_w - padding * 2.f;
+  const float inner_h = panel_h - padding * 2.f;
+
+  drawFilledRect(panel_x, panel_y, panel_w, panel_h, {0.08f, 0.1f, 0.13f},
+                 0.88f, proj);
+  drawFilledRect(panel_x + 2.f, panel_y + 2.f, panel_w - 4.f, panel_h - 4.f,
+                 {0.17f, 0.2f, 0.24f}, 0.95f, proj);
+
+  const float map_px_w = (float)(map.width * map.tile_width);
+  const float map_px_h = (float)(map.height * map.tile_height);
+  const float scale = std::min(inner_w / map_px_w, inner_h / map_px_h);
+  const float scaled_w = map_px_w * scale;
+  const float scaled_h = map_px_h * scale;
+  const float map_x = inner_x + (inner_w - scaled_w) * 0.5f;
+  const float map_y = inner_y + (inner_h - scaled_h) * 0.5f;
+  const float tile_w = map.tile_width * scale;
+  const float tile_h = map.tile_height * scale;
+
+  auto is_obstacle_layer = [](const TileLayer &layer) {
+    std::string lower_name = layer.name;
+    std::transform(lower_name.begin(), lower_name.end(), lower_name.begin(),
+                   [](unsigned char c) { return (char)std::tolower(c); });
+    return lower_name.find("object") != std::string::npos;
+  };
+
+  drawFilledRect(map_x, map_y, scaled_w, scaled_h, {0.1f, 0.14f, 0.1f}, 1.f,
+                 proj);
+
+  for (const auto &layer : map.layers) {
+    if (!layer.visible || is_obstacle_layer(layer))
+      continue;
+
+    for (int row = 0; row < layer.height; ++row) {
+      for (int col = 0; col < layer.width; ++col) {
+        const int idx = row * layer.width + col;
+        if (idx < 0 || idx >= (int)layer.data.size())
+          continue;
+
+        const int gid = layer.data[idx];
+        if (gid == 0)
+          continue;
+
+        const float x = map_x + col * tile_w + tile_w * 0.5f;
+        const float y = map_y + row * tile_h + tile_h * 0.5f;
+        drawMinimapTile(gid, x, y, tile_w, tile_h, proj);
+      }
+    }
+  }
+
+  const vec2 player_pos = registry.motions.get(player).position;
+  const float marker_x = map_x + player_pos.x * scale;
+  const float marker_y = map_y + player_pos.y * scale;
+  const float marker_size = expanded ? 6.f : 4.f;
+  drawFilledRect(marker_x - marker_size * 0.5f, marker_y - marker_size * 0.5f,
+                 marker_size, marker_size, {1.f, 0.2f, 0.2f}, 1.f, proj);
+
+  CameraView camera_view =
+      getCameraView(camera_position, world->has_camera_override()
+                                         ? world->camera_override_zoom()
+                                         : CAMERA_ZOOM,
+                    true);
+  const float view_x = map_x + camera_view.left * scale;
+  const float view_y = map_y + camera_view.top * scale;
+  const float view_w = (camera_view.right - camera_view.left) * scale;
+  const float view_h = (camera_view.bottom - camera_view.top) * scale;
+  drawFilledRect(view_x, view_y, view_w, 1.f, {1.f, 1.f, 1.f}, 0.85f, proj);
+  drawFilledRect(view_x, view_y + view_h - 1.f, view_w, 1.f, {1.f, 1.f, 1.f},
+                 0.85f, proj);
+  drawFilledRect(view_x, view_y, 1.f, view_h, {1.f, 1.f, 1.f}, 0.85f, proj);
+  drawFilledRect(view_x + view_w - 1.f, view_y, 1.f, view_h, {1.f, 1.f, 1.f},
+                 0.85f, proj);
+
+  const std::string hint =
+      expanded ? "Press M or ESC to close" : "Press M to expand";
+  const float hint_scale = expanded ? 0.32f : 0.2f;
+  renderText(hint, panel_x + 10.f, panel_y + panel_h - (expanded ? 18.f : 12.f),
+             hint_scale, {0.95f, 0.95f, 0.9f});
+}
+
 void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
   const bool has_player = !registry.players.entities.empty() &&
                           registry.motions.has(registry.players.entities.front());
@@ -1289,10 +1535,10 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
     }
 
     drawFilledRect(x - 0.6f, y - 0.6f, width + 1.2f, height + 1.2f, {0.f, 0.f, 0.f},
-                   projection);
-    drawFilledRect(x, y, width, height, {0.25f, 0.2f, 0.2f}, projection);
+                   1.f, projection);
+    drawFilledRect(x, y, width, height, {0.25f, 0.2f, 0.2f}, 1.f, projection);
     if (ratio > 0.f) {
-      drawFilledRect(x, y, width * ratio, height, fill_color, projection);
+      drawFilledRect(x, y, width * ratio, height, fill_color, 1.f, projection);
     }
 
     const std::string level_text = "Lv " + std::to_string(enemy.level);
@@ -1326,13 +1572,26 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
   verts.reserve(text.size() * 24);
 
   float cursor = x;
+  const float baseline = y + font_ascent_px * scale;
+  unsigned char prev = 0;
+  bool has_prev = false;
   for (char c : text) {
     auto it = Characters.find(c);
     if (it == Characters.end()) continue;
     const Character &ch = it->second;
 
+    if (has_prev) {
+      const uint32_t key =
+          (static_cast<uint32_t>(prev) << 8) |
+          static_cast<uint32_t>(static_cast<unsigned char>(c));
+      auto kern_it = text_kerning.find(key);
+      if (kern_it != text_kerning.end()) {
+        cursor += (kern_it->second >> 6) * scale;
+      }
+    }
+
     float xpos = cursor + ch.bearing.x * scale;
-    float ypos = y - (ch.size.y - ch.bearing.y) * scale;
+    float ypos = baseline - ch.bearing.y * scale;
     float w = ch.size.x * scale;
     float h = ch.size.y * scale;
 
@@ -1347,6 +1606,8 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
     verts.insert(verts.end(), v, v + 24);
 
     cursor += (ch.advance >> 6) * scale;
+    prev = static_cast<unsigned char>(c);
+    has_prev = true;
   }
 
   if (!verts.empty()) {
@@ -1367,10 +1628,24 @@ float RenderSystem::getTextWidth(const std::string &text, float scale) {
   if (cached != text_width_cache.end()) return cached->second;
 
   float width = 0.f;
+  unsigned char prev = 0;
+  bool has_prev = false;
   for (char c : text) {
     auto it = Characters.find(c);
-    if (it != Characters.end())
+    if (it != Characters.end()) {
+      if (has_prev) {
+        const uint32_t key =
+            (static_cast<uint32_t>(prev) << 8) |
+            static_cast<uint32_t>(static_cast<unsigned char>(c));
+        auto kern_it = text_kerning.find(key);
+        if (kern_it != text_kerning.end()) {
+          width += (kern_it->second >> 6) * scale;
+        }
+      }
       width += (it->second.advance >> 6) * scale;
+      prev = static_cast<unsigned char>(c);
+      has_prev = true;
+    }
   }
   if (text_width_cache.size() >= 1024) text_width_cache.clear();
   text_width_cache[h] = width;

@@ -10,6 +10,8 @@ using json = nlohmann::json;
 TileMapSystem tilemap_system;
 
 namespace {
+constexpr int TILED_FLIP_MASK = 0x1FFFFFFF;
+
 bool has_true_bool_property(const json& obj, const std::string& property_name) {
     if (!obj.contains("properties")) {
         return false;
@@ -87,6 +89,57 @@ bool overlaps_shape(vec2 center, vec2 half_extents, const CollisionShape& shape)
     return max_a.x >= min_b.x && max_b.x >= min_a.x &&
            max_a.y >= min_b.y && max_b.y >= min_a.y;
 }
+
+int normalize_gid(int gid) {
+    return gid & TILED_FLIP_MASK;
+}
+
+bool load_tileset_info_from_json(const json& ts_json, int firstgid,
+                                 const std::filesystem::path& base_dir,
+                                 TileMap& map) {
+    TilesetInfo info;
+    info.name = ts_json.value("name", "");
+    info.firstgid = firstgid;
+    info.tile_width = ts_json.value("tilewidth", 16);
+    info.tile_height = ts_json.value("tileheight", 16);
+    info.columns = ts_json.value("columns", 1);
+    info.tile_count = ts_json.value("tilecount", 0);
+    info.image_width = ts_json.value("imagewidth", 0);
+    info.image_height = ts_json.value("imageheight", 0);
+
+    const std::string image_rel = ts_json.value("image", "");
+    if (image_rel.empty()) {
+        return false;
+    }
+
+    const std::filesystem::path image_path =
+        std::filesystem::weakly_canonical(base_dir / image_rel);
+    info.image_path = image_path.string();
+
+    if (ts_json.contains("tiles")) {
+        for (const auto& tile : ts_json["tiles"]) {
+            if (!tile.contains("animation")) {
+                continue;
+            }
+
+            TilesetInfo::TileAnimation animation;
+            for (const auto& frame : tile["animation"]) {
+                TilesetInfo::AnimationFrame anim_frame;
+                anim_frame.tile_id = frame.value("tileid", 0);
+                anim_frame.duration_ms = frame.value("duration", 0);
+                animation.total_duration_ms += anim_frame.duration_ms;
+                animation.frames.push_back(anim_frame);
+            }
+
+            if (!animation.frames.empty() && animation.total_duration_ms > 0) {
+                info.animations.emplace(tile.value("id", 0), std::move(animation));
+            }
+        }
+    }
+
+    map.tilesets.push_back(std::move(info));
+    return true;
+}
 }
 
 void TileMapSystem::clear() {
@@ -129,13 +182,21 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
     if (map_json.contains("tilesets")) {
         for (const auto& ts : map_json["tilesets"]) {
             int firstgid = ts.value("firstgid", 1);
-            std::string source = ts.value("source", "");
-            
-            std::string tsj_path = base_path + source;
-            std::filesystem::path normalized = std::filesystem::weakly_canonical(tsj_path);
-            
-            if (!load_tileset(normalized.string(), firstgid)) {
-                std::cerr << "failed to load tileset: " << source << std::endl;
+            const std::string source = ts.value("source", "");
+
+            if (!source.empty()) {
+                const std::string tsj_path = base_path + source;
+                const std::filesystem::path normalized =
+                    std::filesystem::weakly_canonical(tsj_path);
+
+                if (!load_tileset(normalized.string(), firstgid)) {
+                    std::cerr << "failed to load tileset: " << source << std::endl;
+                }
+            } else if (!load_tileset_info_from_json(ts, firstgid,
+                                                    std::filesystem::path(base_path),
+                                                    current_map)) {
+                std::cerr << "failed to load inline tileset with firstgid "
+                          << firstgid << std::endl;
             }
         }
     }
@@ -161,17 +222,62 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                 current_map.layers.push_back(std::move(tile_layer));
             }
             else if (type == "objectgroup") {
+                if (layer.contains("objects")) {
+                    for (const auto& obj : layer["objects"]) {
+                        if (!obj.value("point", false)) {
+                            continue;
+                        }
+
+                        const std::string object_name = obj.value("name", "");
+                        if (object_name.empty()) {
+                            continue;
+                        }
+
+                        const bool already_registered =
+                            std::any_of(current_map.spawns.begin(),
+                                        current_map.spawns.end(),
+                                        [&](const SpawnPoint& spawn) {
+                                            return spawn.name == object_name &&
+                                                   spawn.position.x == obj.value("x", 0.f) &&
+                                                   spawn.position.y == obj.value("y", 0.f);
+                                        });
+                        if (already_registered) {
+                            continue;
+                        }
+
+                        SpawnPoint spawn;
+                        spawn.name = object_name;
+                        spawn.position = {
+                            obj.value("x", 0.f),
+                            obj.value("y", 0.f)
+                        };
+                        if (obj.contains("properties")) {
+                            for (const auto& prop : obj["properties"]) {
+                                const std::string prop_name =
+                                    prop.value("name", "");
+                                const std::string prop_type =
+                                    prop.value("type", "");
+                                if (prop_name.empty()) {
+                                    continue;
+                                }
+                                if (prop_type == "string") {
+                                    spawn.string_properties[prop_name] =
+                                        prop.value("value", std::string());
+                                } else if (prop_type == "int" ||
+                                           prop_type == "float") {
+                                    spawn.number_properties[prop_name] =
+                                        prop.value("value", 0.f);
+                                }
+                            }
+                        }
+                        current_map.spawns.push_back(spawn);
+                    }
+                }
+
                 if (name == "collisions") {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
                             if (obj.value("point", false)) {
-                                SpawnPoint spawn;
-                                spawn.name = obj.value("name", "");
-                                spawn.position = {
-                                    obj.value("x", 0.f),
-                                    obj.value("y", 0.f)
-                                };
-                                current_map.spawns.push_back(spawn);
                                 continue;
                             }
 
@@ -218,7 +324,7 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                         }
                     }
                 }
-                else if (name == "spawns") {
+                else if (name == "spawns" || name == "spawn") {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
                             const bool is_point = obj.value("point", false);
@@ -243,6 +349,25 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                                     obj.value("x", 0.f),
                                     obj.value("y", 0.f)
                                 };
+                                if (obj.contains("properties")) {
+                                    for (const auto& prop : obj["properties"]) {
+                                        const std::string prop_name =
+                                            prop.value("name", "");
+                                        const std::string prop_type =
+                                            prop.value("type", "");
+                                        if (prop_name.empty()) {
+                                            continue;
+                                        }
+                                        if (prop_type == "string") {
+                                            spawn.string_properties[prop_name] =
+                                                prop.value("value", std::string());
+                                        } else if (prop_type == "int" ||
+                                                   prop_type == "float") {
+                                            spawn.number_properties[prop_name] =
+                                                prop.value("value", 0.f);
+                                        }
+                                    }
+                                }
                                 current_map.spawns.push_back(spawn);
                             }
                         }
@@ -279,23 +404,9 @@ bool TileMapSystem::load_tileset(const std::string& tsj_path, int firstgid) {
         return false;
     }
     
-    TilesetInfo info;
-    info.name = ts_json.value("name", "");
-    info.firstgid = firstgid;
-    info.tile_width = ts_json.value("tilewidth", 16);
-    info.tile_height = ts_json.value("tileheight", 16);
-    info.columns = ts_json.value("columns", 1);
-    info.tile_count = ts_json.value("tilecount", 0);
-    info.image_width = ts_json.value("imagewidth", 0);
-    info.image_height = ts_json.value("imageheight", 0);
-    
-    std::string image_rel = ts_json.value("image", "");
-    std::filesystem::path tsj_dir = std::filesystem::path(tsj_path).parent_path();
-    std::filesystem::path image_path = std::filesystem::weakly_canonical(tsj_dir / image_rel);
-    info.image_path = image_path.string();
-    
-    current_map.tilesets.push_back(info);
-    return true;
+    return load_tileset_info_from_json(ts_json, firstgid,
+                                       std::filesystem::path(tsj_path).parent_path(),
+                                       current_map);
 }
 
 vec2 TileMapSystem::get_spawn_position(const std::string& name) const {
@@ -318,6 +429,7 @@ std::vector<SpawnPoint> TileMapSystem::get_spawns_by_name(const std::string& nam
 }
 
 const TilesetInfo* TileMapSystem::get_tileset_for_gid(int gid) const {
+    gid = normalize_gid(gid);
     if (gid == 0) return nullptr;
     
     const TilesetInfo* result = nullptr;
@@ -332,12 +444,27 @@ const TilesetInfo* TileMapSystem::get_tileset_for_gid(int gid) const {
 }
 
 vec4 TileMapSystem::get_tile_uv(int gid) const {
+    gid = normalize_gid(gid);
     const TilesetInfo* ts = get_tileset_for_gid(gid);
     if (!ts || ts->columns == 0) {
         return {0, 0, 1, 1};
     }
-    
+
     int local_id = gid - ts->firstgid;
+    auto animation_it = ts->animations.find(local_id);
+    if (animation_it != ts->animations.end()) {
+        const TilesetInfo::TileAnimation& animation = animation_it->second;
+        const int elapsed_ms = (int)(glfwGetTime() * 1000.0);
+        int frame_time_ms = elapsed_ms % animation.total_duration_ms;
+        for (const TilesetInfo::AnimationFrame& frame : animation.frames) {
+            if (frame_time_ms < frame.duration_ms) {
+                local_id = frame.tile_id;
+                break;
+            }
+            frame_time_ms -= frame.duration_ms;
+        }
+    }
+
     int col = local_id % ts->columns;
     int row = local_id / ts->columns;
     

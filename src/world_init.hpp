@@ -60,3 +60,5 @@ Entity createLavaDrop(vec2 target_pos, float blast_radius, int damage);
 Entity createFireProjectile(vec2 position, vec2 velocity, int damage);
 
 Entity createDebugRect(vec2 position, vec2 size, vec3 color);
+
+Entity createBlacksmith(vec2 position, vec2 size);

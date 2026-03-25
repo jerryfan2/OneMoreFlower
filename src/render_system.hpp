@@ -60,6 +60,9 @@ class RenderSystem {
   GLuint text_VBO = 0;
   GLuint text_shader = 0;
   std::unordered_map<size_t, float> text_width_cache;
+  std::unordered_map<uint32_t, int> text_kerning;
+  float font_ascent_px = 0.f;
+  float font_line_height_px = 0.f;
 
 public:
   float vignette_trigger_time = -1.0f;
@@ -117,6 +120,7 @@ public:
   mat3 createProjectionMatrix();
   mat3 createProjectionMatrix(vec2 camera_center);
   mat3 createProjectionMatrix(vec2 camera_center, float zoom, bool clamp_to_map);
+  vec2 worldToScreen(vec2 world_pos);
 
   Entity get_screen_state_entity() { return screen_state_entity; }
 
@@ -135,8 +139,15 @@ public:
   struct UIRectDrawCall {
     float x, y, w, h;
     vec3 color;
+    float opacity = 1.f;
   };
   std::vector<UIRectDrawCall> ui_rect_draw_calls;
+  struct UITriangleDrawCall {
+    vec2 p0, p1, p2;
+    vec3 color;
+    float opacity = 1.f;
+  };
+  std::vector<UITriangleDrawCall> ui_triangle_draw_calls;
   struct UISpriteDrawCall {
     float x, y, w, h;
     TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
@@ -157,6 +168,7 @@ public:
   void loadItemTextures();
   void loadPlayerShadowTexture();
   void loadSwordTextures();
+  void loadNpcTextures();
   GLuint loadTextureFromFile(const std::string &path);
 
 private:
@@ -173,9 +185,15 @@ private:
   void drawMapCollisionOverlay(const mat3 &projection);
   void drawDebugLine(vec2 from, vec2 to, vec3 color, const mat3 &projection);
   void drawEnemyHealthBars(const mat3 &projection);
-  void drawFilledRect(float x, float y, float w, float h, vec3 color, const mat3 &proj);
+  void drawFilledRect(float x, float y, float w, float h, vec3 color,
+                      float opacity, const mat3 &proj);
+  void drawFilledTriangle(vec2 p0, vec2 p1, vec2 p2, vec3 color,
+                          float opacity, const mat3 &proj);
   void drawUISprite(float x, float y, float w, float h,
                     TEXTURE_ASSET_ID texture, vec3 tint, const mat3 &proj);
+  void drawMinimap(const mat3 &proj);
+  void drawMinimapTile(int gid, float x, float y, float w, float h,
+                       const mat3 &proj);
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
   void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint);
@@ -205,6 +223,8 @@ private:
   GLuint tile_vao = 0;
   GLuint tile_vbo = 0;
   GLuint particle_vbo = 0;
+  GLuint ui_triangle_vbo = 0;
+  GLuint ui_triangle_ibo = 0;
 };
 
 bool loadEffectFromFile(const std::string &vs_path, const std::string &fs_path,

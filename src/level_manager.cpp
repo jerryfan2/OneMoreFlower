@@ -8,11 +8,60 @@ void LevelManager::init() {
     BiomeConfig crossroad;
     crossroad.id = "crossroad";
     crossroad.level_number = -1;
-    crossroad.display_name = "Crossroad";
-    crossroad.map_path = maps_path("cross_road.tmj");
+    crossroad.display_name = "Town";
     crossroad.is_crossroad = true;
     crossroad.completed = true;
+
+    BiomeLevelConfig crossroad_town;
+    crossroad_town.id = "town";
+    crossroad_town.display_name = "Town";
+    crossroad_town.map_path = maps_path("town.tmj");
+    crossroad.levels.push_back(crossroad_town);
+
+    BiomeLevelConfig crossroad_square;
+    crossroad_square.id = "cross_road";
+    crossroad_square.display_name = "Cross Road";
+    crossroad_square.map_path = maps_path("cross_road.tmj");
+    crossroad.levels.push_back(crossroad_square);
+
     biomes.push_back(crossroad);
+
+    BiomeConfig tutorial;
+    tutorial.id = "tutorial";
+    tutorial.level_number = 0;
+    tutorial.display_name = "Tutorial";
+    tutorial.is_tutorial = true;
+    tutorial.completed = false;
+
+    BiomeLevelConfig tutorial_map_0;
+    tutorial_map_0.id = "tutorialmap0";
+    tutorial_map_0.display_name = "Tutorial 0";
+    tutorial_map_0.map_path = maps_path("tutorialmap0.tmj");
+    tutorial.levels.push_back(tutorial_map_0);
+
+    BiomeLevelConfig tutorial_map_1;
+    tutorial_map_1.id = "tutorialmap1";
+    tutorial_map_1.display_name = "Tutorial 1";
+    tutorial_map_1.map_path = maps_path("tutorialmap1.tmj");
+    tutorial_map_1.enemy_spawns.push_back({EnemyType::BOAR, 1, 1, "spawn_boar"});
+    tutorial.levels.push_back(tutorial_map_1);
+
+    BiomeLevelConfig tutorial_map_2;
+    tutorial_map_2.id = "tutorialmap2";
+    tutorial_map_2.display_name = "Tutorial 2";
+    tutorial_map_2.map_path = maps_path("tutorialmap2.tmj");
+    tutorial_map_2.enemy_spawns.push_back({EnemyType::BOAR, 1, 1, "spawn_boar"});
+    tutorial.levels.push_back(tutorial_map_2);
+
+    BiomeLevelConfig tutorial_map_3;
+    tutorial_map_3.id = "tutorialmap3";
+    tutorial_map_3.display_name = "Tutorial 3";
+    tutorial_map_3.map_path = maps_path("tutorialmap3.tmj");
+    tutorial_map_3.enemy_spawns.push_back({EnemyType::BOAR, 1, 1, "spawn_boar"});
+    tutorial_map_3.enemy_spawns.push_back({EnemyType::FOX, 1, 1, "spawn_fox"});
+    tutorial.levels.push_back(tutorial_map_3);
+
+    biomes.push_back(tutorial);
 
     BiomeConfig forest;
     forest.id = "forest";
@@ -162,6 +211,15 @@ int LevelManager::crossroad_biome_index() const {
     return 0;
 }
 
+int LevelManager::tutorial_biome_index() const {
+    for (int i = 0; i < (int)biomes.size(); ++i) {
+        if (biomes[i].is_tutorial) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 int LevelManager::biome_index_for_entrance(const std::string& entrance_name) const {
     for (int i = 0; i < (int)biomes.size(); ++i) {
         if (biomes[i].crossroad_entrance_name == entrance_name) {
@@ -245,6 +303,18 @@ bool LevelManager::set_current_biome_level(const std::string& biome_level_id) {
 }
 
 bool LevelManager::set_current_map_id(const std::string& map_id) {
+    if (const BiomeConfig* biome = biome_for_map_id(map_id)) {
+        if (biome->id == map_id) {
+            for (int biome_i = 0; biome_i < (int)biomes.size(); ++biome_i) {
+                if (biomes[biome_i].id == map_id) {
+                    active_biome_index = biome_i;
+                    active_level_index = -1;
+                    return true;
+                }
+            }
+        }
+    }
+
     for (int biome_i = 0; biome_i < (int)biomes.size(); ++biome_i) {
         if (biomes[biome_i].id == map_id) {
             active_biome_index = biome_i;
@@ -262,4 +332,20 @@ bool LevelManager::set_current_map_id(const std::string& map_id) {
     }
 
     return false;
+}
+
+const BiomeConfig* LevelManager::biome_for_map_id(const std::string& map_id) const {
+    for (const BiomeConfig& biome : biomes) {
+        if (biome.id == map_id) {
+            return &biome;
+        }
+
+        for (const BiomeLevelConfig& level : biome.levels) {
+            if (level.id == map_id) {
+                return &biome;
+            }
+        }
+    }
+
+    return nullptr;
 }

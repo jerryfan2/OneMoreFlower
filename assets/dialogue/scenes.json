@@ -1,0 +1,136 @@
+{
+  "scenes": [
+    {
+      "scene_id": "tutorial_blacksmith_intro_dialogue",
+      "map_id": "tutorialmap0",
+      "entry_node_id": "blacksmith_intro",
+      "nodes": [
+        {
+          "id": "blacksmith_intro",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Hey kid. What are you looking so down for?",
+          "next_node_id": "blacksmith_injured",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "blacksmith_injured",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Anyways, I was out here gathering some iron when I tripped and broke my arm.",
+          "next_node_id": "blacksmith_prompt",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "blacksmith_prompt",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Think you could offer this old man a hand?",
+          "chars_per_second": 34.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "help",
+              "text": "Sure, how so?",
+              "reply_nodes": [
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "This area is kind of known for wildlife."
+                },
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "Just escort me back to town and make sure I don't get mauled by boars or something.",
+                  "next_node_id": "blacksmith_sendoff"
+                }
+              ]
+            },
+            {
+              "id": "geezer",
+              "text": "Piss off, old geezer.",
+              "reply_nodes": [
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "What did you say to me?"
+                },
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "Ah, I take that back."
+                },
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "I guess I'm not in the best position to argue with ya."
+                },
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "Hear me out and I'll offer you 20 gold coins."
+                },
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "Get me down this mountain and I'll throw in a steel sword too.",
+                  "next_node_id": "blacksmith_sendoff"
+                }
+              ]
+            },
+            {
+              "id": "busy",
+              "text": "I am kind of busy, man.",
+              "reply_nodes": [
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "Busy doing what?"
+                },
+                {
+                  "speaker_actor": "player",
+                  "text": "Heading back to town."
+                },
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "Then we're already walking the same road."
+                },
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "You keep the boars off me, I keep out of your way, and when we get back I'll make it worth your time."
+                },
+                {
+                  "speaker_actor": "player",
+                  "text": "...Fine. We go together.",
+                  "next_node_id": "blacksmith_sendoff"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "blacksmith_sendoff",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Here. Take this wood sword. Grip it tight, keep the point away from me, and get me down this mountain. Do that, and the steel blade back in town is yours.",
+          "chars_per_second": 34.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "dont_know",
+              "text": "I do not even know how to handle this."
+            },
+            {
+              "id": "what_now",
+              "text": "What am I even supposed to do with this thing?"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
