@@ -112,8 +112,21 @@ void LevelManager::init() {
     winter_map_1.id = "winter_map_1";
     winter_map_1.display_name = "Winter 1";
     winter_map_1.map_path = maps_path("wintermap1.tmj");
-    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME3, 8, 8, "spawn_zone"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME1, 1, 2, "spawn_zone_1"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME2, 1, 1, "spawn_zone_1"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME3, 1, 2, "spawn_zone_2"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_3"});
     winter.levels.push_back(winter_map_1);
+
+    BiomeLevelConfig winter_map_2;
+    winter_map_2.id = "winter_map_2";
+    winter_map_2.display_name = "Winter 2";
+    winter_map_2.map_path = maps_path("wintermap2.tmj");
+    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_1"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME1, 2, 3, "spawn_zone_2"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME3, 2, 3, "spawn_zone_2"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM2, 1, 2, "spawn_zone_3"});
+    winter.levels.push_back(winter_map_2);
 
     BiomeLevelConfig winter_map_boss;
     winter_map_boss.id = "winter_map_boss";

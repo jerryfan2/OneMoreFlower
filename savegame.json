@@ -1,5 +1,5 @@
 {
-  "active_player_id": "mikkielynn",
+  "active_player_id": "help21342",
   "players": {
     "122": {
       "challenge_board": {
@@ -114,6 +114,34 @@
           "status": 0,
           "timer_remaining_ms": 0.0,
           "timer_started": false
+        },
+        {
+          "id": "slime_cull",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "slime_rush",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 45000.0,
+          "timer_started": false
+        },
+        {
+          "id": "snow_golem_hunt",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "winter_fox_hunter",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
         }
       ],
       "last_crossroad_spawn_entrance": "",
@@ -160,9 +188,9 @@
         "unspent_points": 0
       },
       "resume": {
-        "map_id": "tutorialmap0",
-        "x": 108.79608917236328,
-        "y": 134.5856170654297
+        "map_id": "winter_map_boss",
+        "x": 320.66387939453125,
+        "y": 238.70504760742188
       }
     },
     "1222": {
@@ -5731,17 +5759,17 @@
         "unspent_points": 7
       },
       "resume": {
-        "map_id": "cross_road",
-        "x": 120.81838989257813,
-        "y": 61.751731872558594
+        "map_id": "town",
+        "x": 320.66387939453125,
+        "y": 238.70504760742188
       }
     },
     "mikkielynn": {
       "challenge_board": {
         "cooldown_remaining_ms": 0.0,
         "ids": [
-          "sharpshooter",
-          "hare_hunt"
+          "hare_hunt",
+          "sharpshooter"
         ]
       },
       "challenges": [
@@ -5894,8 +5922,8 @@
           "tutorial_intro_seen": true
         },
         {
-          "boss_intro_seen": true,
-          "completed": true,
+          "boss_intro_seen": false,
+          "completed": false,
           "id": "forest",
           "tutorial_intro_seen": false
         },
@@ -5914,8 +5942,8 @@
       ],
       "player": {
         "defense_points": 0,
-        "exp": 12,
-        "hp": 58,
+        "exp": 0,
+        "hp": 124,
         "level": 3,
         "max_hp_points": 0,
         "speed_points": 0,
@@ -5924,8 +5952,8 @@
       },
       "resume": {
         "map_id": "town",
-        "x": 443.45709228515625,
-        "y": 212.70542907714844
+        "x": 320.66387939453125,
+        "y": 238.70504760742188
       }
     }
   }

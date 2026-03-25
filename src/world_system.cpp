@@ -53,9 +53,9 @@ constexpr float PLAYER_FULL_SPEED_FRAME_TIME_MS = 140.f;
 constexpr float PLAYER_MIN_FRAME_TIME_MS = 90.f;
 constexpr float PLAYER_MAX_FRAME_TIME_MS = 260.f;
 constexpr float PLAYER_MIN_ANIM_SPEED = 4.f;
-constexpr vec2 CHALLENGE_ICON_SIZE = {54.f, 54.f};
-constexpr float CHALLENGE_ICON_MARGIN_RIGHT = 24.f;
-constexpr float CHALLENGE_ICON_Y = 108.f;
+// constexpr vec2 CHALLENGE_ICON_SIZE = {54.f, 54.f};
+// constexpr float CHALLENGE_ICON_MARGIN_RIGHT = 24.f;
+// constexpr float CHALLENGE_ICON_Y = 108.f;
 constexpr float CHALLENGE_PANEL_WIDTH = 620.f;
 constexpr float CHALLENGE_PANEL_HEIGHT = 500.f;
 constexpr float CHALLENGE_LOG_PANEL_HEIGHT = 320.f;
@@ -297,10 +297,10 @@ vec2 eased_lerp(vec2 from, vec2 to, float t) {
 constexpr const char* BOSS_CLEAR_RETURN_CUTSCENE_ID = "boss_clear_return_town";
 constexpr float BOSS_CLEAR_RETURN_CUTSCENE_MS = 900.f;
 
-vec2 challenge_icon_top_left() {
-  return {VIRTUAL_W - CHALLENGE_ICON_MARGIN_RIGHT - CHALLENGE_ICON_SIZE.x,
-          CHALLENGE_ICON_Y};
-}
+// vec2 challenge_icon_top_left() {
+//   return {VIRTUAL_W - CHALLENGE_ICON_MARGIN_RIGHT - CHALLENGE_ICON_SIZE.x,
+//           CHALLENGE_ICON_Y};
+// }
 
 std::vector<std::string> wrap_text_lines(RenderSystem* renderer,
                                          const std::string& text,
@@ -2837,7 +2837,7 @@ void WorldSystem::start_game() {
   if (spawn_pos.x == 0 && spawn_pos.y == 0 &&
       cfg.is_crossroad && !last_crossroad_spawn_entrance_name.empty()) {
     spawn_pos = get_entrance_spawn_by_name(active_map, last_crossroad_spawn_entrance_name);
-  } 
+  }
   if (spawn_pos.x == 0 && spawn_pos.y == 0) {
     spawn_pos = tilemap_system.get_spawn_position("player");
   }
@@ -2992,7 +2992,7 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
     }
 
     const float target_speed = full_run_speed * surface_speed_scale * speed_scale;
-    
+
     if (is_on_ice) {
       vec2 target_velocity = dir_vec * target_speed;
       motion.velocity = motion.velocity * (1.f - ICE_ACCEL_FACTOR) + target_velocity * ICE_ACCEL_FACTOR;
@@ -4267,6 +4267,37 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {"Stat Points: " + std::to_string(player.unspent_points),
        hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
+
+  if (registry.bowAttacks.has(player_entity)) {
+    const BowAttack& bow = registry.bowAttacks.get(player_entity);
+    if (bow.phase == BowAttackPhase::AIMING &&
+        registry.motions.has(player_entity)) {
+      const Motion& player_motion = registry.motions.get(player_entity);
+      float top_local_y = -0.5f;
+      if (registry.collisionMeshes.has(player_entity)) {
+        const CollisionMesh& mesh = registry.collisionMeshes.get(player_entity);
+        for (const vec2& vertex : mesh.vertices) {
+          top_local_y = std::min(top_local_y, vertex.y);
+        }
+      }
+      const vec2 bar_anchor = renderer->worldToScreen(
+          player_motion.position +
+          vec2{0.f, top_local_y - 10.f});
+      const float bar_w = 26.f;
+      const float bar_h = 3.f;
+      const float fill = std::max(0.f, std::min(1.f, bow.charge_level));
+      const float bar_x = std::round(bar_anchor.x - bar_w * 0.5f);
+      const float bar_y = std::round(bar_anchor.y - bar_h * 0.5f);
+
+      renderer->ui_rect_draw_calls.push_back(
+          {bar_x - 1.f, bar_y - 1.f, bar_w + 2.f, bar_h + 2.f,
+           {0.02f, 0.02f, 0.02f}, 0.5f});
+      if (fill > 0.f) {
+        renderer->ui_rect_draw_calls.push_back(
+            {bar_x, bar_y, bar_w * fill, bar_h, {0.96f, 0.78f, 0.2f}, 0.9f});
+      }
+    }
+  }
 
   float status_y = HUD_TEXT_Y + 24.f;
 
