@@ -166,11 +166,6 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         registry.motions.get(player_entity).velocity = kb.velocity;
     }
 
-    if (registry.hitInvincibilities.has(enemy_entity)) {
-        registry.hitInvincibilities.remove(enemy_entity);
-    }
-    registry.hitInvincibilities.emplace(enemy_entity).duration_ms = 500.f;
-
     if (!edata.is_passive && registry.aiStates.has(enemy_entity)) {
         AIState& ai = registry.aiStates.get(enemy_entity);
         if (ai.state != MobState::CHASE) {

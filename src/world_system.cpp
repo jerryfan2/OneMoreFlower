@@ -1918,7 +1918,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   glfwSetWindowTitle(window,
-                     "Playing: WASD move, mouse aims, LMB sword, RMB bow, C challenges, U upgrades");
+                     "Playing: WASD move, mouse aims, LMB sword, RMB bow, Q challenges, C controls, U upgrades");
   if (!level_manager.current_biome().is_crossroad) {
     show_challenge_board = false;
     challenge_board_scroll = 0.f;
@@ -2454,6 +2454,7 @@ void WorldSystem::show_start_screen() {
   show_upgrade_menu = false;
   show_challenge_log = false;
   show_challenge_board = false;
+  show_controls_menu = false;
   challenge_board_scroll = 0.f;
   challenge_log_scroll = 0.f;
   upgrade_feedback.clear();
@@ -2546,6 +2547,7 @@ void WorldSystem::show_login_screen() {
   show_upgrade_menu = false;
   show_challenge_log = false;
   show_challenge_board = false;
+  show_controls_menu = false;
   challenge_board_scroll = 0.f;
   challenge_log_scroll = 0.f;
   upgrade_feedback.clear();
@@ -2640,6 +2642,7 @@ void WorldSystem::show_controls_page() {
   row("SPACE",       "Open player login");
   row("F",           "Toggle FPS display");
   row("Q",           "Challenge log in gameplay");
+  row("C",           "Controls menu in gameplay");
   row("ESC",         "Quit");
 
   float close_scale = 0.42f;
@@ -3018,11 +3021,12 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         return;
       }
       const bool had_overlay =
-          show_upgrade_menu || show_challenge_log || show_challenge_board;
+          show_upgrade_menu || show_challenge_log || show_challenge_board || show_controls_menu;
       if (had_overlay) {
         show_upgrade_menu = false;
         show_challenge_log = false;
         show_challenge_board = false;
+        show_controls_menu = false;
         challenge_ui_buttons.clear();
         challenge_board_scroll = 0.f;
         challenge_log_scroll = 0.f;
@@ -3091,6 +3095,38 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
           }
       }
       return;
+  }
+
+  if (key == GLFW_KEY_C && action == GLFW_PRESS) {
+    if (game_state == GameState::PLAYING) {
+      show_controls_menu = !show_controls_menu;
+      if (show_controls_menu) {
+        show_challenge_board = false;
+        show_challenge_log = false;
+        show_upgrade_menu = false;
+      }
+      update_hud_text();
+    }
+    else if (game_state == GameState::CONTROLS) {
+        if (pre_controls_state == GameState::PLAYING) {
+            game_state = GameState::PLAYING;
+            update_hud_text();
+        }
+        else if (pre_controls_state == GameState::LOGIN_SCREEN) {
+            show_login_screen();
+        }
+        else if (pre_controls_state == GameState::START_SCREEN) {
+            show_start_screen();
+        }
+        else {
+            show_end_screen();
+        }
+    }
+    else {
+        pre_controls_state = game_state;
+        show_controls_page();
+    }
+    return;
   }
 
   if (key == GLFW_KEY_F && action == GLFW_PRESS) {
@@ -3209,6 +3245,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       if (show_upgrade_menu) {
         show_challenge_log = false;
         show_challenge_board = false;
+        show_controls_menu = false;
       }
       update_hud_text();
       return;
@@ -4307,5 +4344,52 @@ void WorldSystem::update_hud_text() const {
     draw_challenge_board_ui();
   } else if (show_challenge_log) {
     draw_challenge_log_ui();
+  } else if (show_controls_menu) {
+    draw_controls_menu_ui();
   }
+}
+
+void WorldSystem::draw_controls_menu_ui() const {
+  const float panel_w = 500.f;
+  const float panel_h = 440.f;
+  const float panel_x = (VIRTUAL_W - panel_w) * 0.5f;
+  const float panel_y = (VIRTUAL_H - panel_h) * 0.5f;
+  const float pad = 24.f;
+
+  renderer->ui_rect_draw_calls.push_back(
+      {panel_x - 3.f, panel_y - 3.f, panel_w + 6.f, panel_h + 6.f,
+       {0.06f, 0.08f, 0.1f}});
+  renderer->ui_rect_draw_calls.push_back(
+      {panel_x, panel_y, panel_w, panel_h, {0.84f, 0.9f, 0.95f}});
+  renderer->text_draw_calls.push_back(
+      {"CONTROLS", panel_x + pad, panel_y + 24.f, 0.6f, {0.09f, 0.14f, 0.18f}});
+
+  const float key_x = panel_x + pad;
+  const float val_x = panel_x + panel_w * 0.45f;
+  const float row_h = 32.f;
+  float y = panel_y + 70.f;
+  const float s = 0.42f;
+  const vec3 key_col = {0.15f, 0.35f, 0.55f};
+  const vec3 val_col = {0.1f, 0.15f, 0.2f};
+
+  auto row = [&](const std::string &k, const std::string &v) {
+    renderer->text_draw_calls.push_back({k, key_x, y, s, key_col});
+    renderer->text_draw_calls.push_back({v, val_x, y, s, val_col});
+    y += row_h;
+  };
+
+  row("WASD", "Move");
+  row("L-Click", "Sword Attack");
+  row("R-Click", "Bow (Hold to Aim)");
+  row("SPACE", "Roll / Dodge");
+  row("U", "Upgrade Menu");
+  row("1-4", "Quick Upgrade");
+  row("Q", "Challenge Log");
+  row("C", "Toggle Controls");
+  row("F", "Toggle FPS");
+  row("P / ESC", "Pause / Back");
+
+  renderer->text_draw_calls.push_back(
+      {"Press C or ESC to close", panel_x + pad, panel_y + panel_h - 34.f, 0.35f,
+       {0.4f, 0.45f, 0.5f}});
 }
