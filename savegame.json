@@ -1,5 +1,5 @@
 {
-  "active_player_id": "help21342",
+  "active_player_id": "jerryfan",
   "players": {
     "122": {
       "challenge_board": {
@@ -5757,6 +5757,198 @@
         "speed_points": 0,
         "strength_points": 0,
         "unspent_points": 7
+      },
+      "resume": {
+        "map_id": "town",
+        "x": 308.3203125,
+        "y": 229.67767333984375
+      }
+    },
+    "jerryfan": {
+      "challenge_board": {
+        "cooldown_remaining_ms": 0.0,
+        "ids": [
+          "hare_hunt",
+          "sharpshooter"
+        ]
+      },
+      "challenges": [
+        {
+          "id": "boar_cleanup",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_rush",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 45000.0,
+          "timer_started": false
+        },
+        {
+          "id": "hare_hunt",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "hare_hunt_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "fox_pressure",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 30000.0,
+          "timer_started": false
+        },
+        {
+          "id": "fox_pressure_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 45000.0,
+          "timer_started": false
+        },
+        {
+          "id": "sharpshooter",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_cleanup_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "boar_rush_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 60000.0,
+          "timer_started": false
+        },
+        {
+          "id": "bat_swarm",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "bat_swarm_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "demon_sweep",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "demon_sweep_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "beholder_break",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "beholder_break_2",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "slime_cull",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "slime_rush",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 45000.0,
+          "timer_started": false
+        },
+        {
+          "id": "snow_golem_hunt",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        },
+        {
+          "id": "winter_fox_hunter",
+          "progress": 0,
+          "status": 0,
+          "timer_remaining_ms": 0.0,
+          "timer_started": false
+        }
+      ],
+      "last_crossroad_spawn_entrance": "",
+      "levels": [
+        {
+          "boss_intro_seen": false,
+          "completed": true,
+          "id": "crossroad",
+          "tutorial_intro_seen": false
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": true,
+          "id": "tutorial",
+          "tutorial_intro_seen": true
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": false,
+          "id": "forest",
+          "tutorial_intro_seen": false
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": false,
+          "id": "winter",
+          "tutorial_intro_seen": false
+        },
+        {
+          "boss_intro_seen": false,
+          "completed": false,
+          "id": "cave",
+          "tutorial_intro_seen": false
+        }
+      ],
+      "player": {
+        "defense_points": 0,
+        "exp": 0,
+        "hp": 100,
+        "level": 1,
+        "max_hp_points": 0,
+        "speed_points": 0,
+        "strength_points": 0,
+        "unspent_points": 0
       },
       "resume": {
         "map_id": "town",

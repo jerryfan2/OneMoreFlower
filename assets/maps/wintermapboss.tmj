@@ -1,12 +1,4 @@
 { "compressionlevel":-1,
- "editorsettings":
-    {
-     "export":
-        {
-         "format":"json",
-         "target":"wintermapboss.tmj"
-        }
-    },
  "height":30,
  "infinite":false,
  "layers":[
@@ -871,9 +863,9 @@
          "name":"spawns",
          "objects":[
                 {
-                 "height":35.5473572846008,
+                 "height":104.51287452598,
                  "id":63,
-                 "name":"spawn_zone_2",
+                 "name":"spawn_zone_4",
                  "properties":[
                         {
                          "name":"isSpawnZone",
@@ -883,9 +875,9 @@
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":114.773987412005,
-                 "x":227.852869610831,
-                 "y":150.522602147283
+                 "width":275.951825459274,
+                 "x":109.294171431831,
+                 "y":311.417189954797
                 }, 
                 {
                  "height":0,
@@ -900,7 +892,7 @@
                  "y":264
                 }, 
                 {
-                 "height":35.5474,
+                 "height":72.7757299983616,
                  "id":241,
                  "name":"spawn_zone_1",
                  "properties":[
@@ -912,13 +904,47 @@
                  "rotation":0,
                  "type":"",
                  "visible":true,
-                 "width":114.774,
-                 "x":721.172054315704,
-                 "y":50.5030757056965
+                 "width":93.1811194573477,
+                 "x":818.787802063134,
+                 "y":81.5779572410529
                 }, 
                 {
                  "height":35.5474,
                  "id":242,
+                 "name":"spawn_zone_5",
+                 "properties":[
+                        {
+                         "name":"isSpawnZone",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":114.774,
+                 "x":258.523565912257,
+                 "y":43.1924816510981
+                }, 
+                {
+                 "height":35.5474,
+                 "id":250,
+                 "name":"spawn_zone_2",
+                 "properties":[
+                        {
+                         "name":"isSpawnZone",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":114.774,
+                 "x":229.340239074431,
+                 "y":187.793833389058
+                }, 
+                {
+                 "height":35.5474,
+                 "id":251,
                  "name":"spawn_zone_3",
                  "properties":[
                         {
@@ -930,8 +956,42 @@
                  "type":"",
                  "visible":true,
                  "width":114.774,
-                 "x":56.747311627433,
-                 "y":52.5411884133293
+                 "x":82.0645425366158,
+                 "y":43.7719528513556
+                }, 
+                {
+                 "height":58.75245621689,
+                 "id":252,
+                 "name":"spawn_zone_6",
+                 "properties":[
+                        {
+                         "name":"isSpawnZone",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":171.086962106575,
+                 "x":591.84822976005,
+                 "y":82.0291941414771
+                }, 
+                {
+                 "height":102.379798223746,
+                 "id":253,
+                 "name":"spawn_zone_7",
+                 "properties":[
+                        {
+                         "name":"isSpawnZone",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":151.610527578685,
+                 "x":777.653757712683,
+                 "y":219.14353809598
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -940,7 +1000,7 @@
          "y":0
         }],
  "nextlayerid":17,
- "nextobjectid":250,
+ "nextobjectid":254,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",
