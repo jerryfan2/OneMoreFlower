@@ -294,6 +294,9 @@ vec2 eased_lerp(vec2 from, vec2 to, float t) {
   return from + (to - from) * ease_in_out_cubic(t);
 }
 
+constexpr const char* BOSS_CLEAR_RETURN_CUTSCENE_ID = "boss_clear_return_town";
+constexpr float BOSS_CLEAR_RETURN_CUTSCENE_MS = 900.f;
+
 vec2 challenge_icon_top_left() {
   return {VIRTUAL_W - CHALLENGE_ICON_MARGIN_RIGHT - CHALLENGE_ICON_SIZE.x,
           CHALLENGE_ICON_Y};
@@ -422,6 +425,7 @@ void append_shadowed_text(RenderSystem* renderer, const std::string& text,
 void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
                         const std::vector<std::string>& layout_lines,
                         const std::vector<std::string>& visible_lines,
+                        bool show_skip_hint,
                         float text_scale, float min_width, float max_width,
                         float padding_x, float padding_y, float line_height,
                         float min_top_y, float corner, vec3 bubble_border,
@@ -442,15 +446,17 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
   for (const std::string& line : layout_lines) {
     content_w = std::max(content_w, renderer->getTextWidth(line, text_scale));
   }
-  const float skip_hint_w = renderer->getTextWidth(skip_hint, SKIP_HINT_SCALE);
+  const float skip_hint_w =
+      show_skip_hint ? renderer->getTextWidth(skip_hint, SKIP_HINT_SCALE) : 0.f;
   content_w = std::max(content_w, skip_hint_w);
 
   const float bubble_w =
       std::clamp(content_w + padding_x * 2.f, min_width, max_width);
   const float text_area_h = line_height * layout_lines.size();
-  const float skip_hint_h = line_height * 0.7f;
+  const float skip_hint_h = show_skip_hint ? line_height * 0.7f : 0.f;
   const float bubble_h =
-      std::max(44.f, padding_y * 2.f + text_area_h + SKIP_HINT_GAP_Y + skip_hint_h);
+      std::max(44.f, padding_y * 2.f + text_area_h +
+                         (show_skip_hint ? SKIP_HINT_GAP_Y : 0.f) + skip_hint_h);
   const float bubble_x = std::clamp(anchor_screen.x - bubble_w * 0.5f,
                                     BUBBLE_MARGIN,
                                     VIRTUAL_W - bubble_w - BUBBLE_MARGIN);
@@ -481,7 +487,9 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
        bubble_fill});
 
   const float text_block_h = line_height * visible_lines.size();
-  const float text_region_h = bubble_h - padding_y * 2.f - SKIP_HINT_GAP_Y - skip_hint_h;
+  const float text_region_h =
+      bubble_h - padding_y * 2.f -
+      (show_skip_hint ? SKIP_HINT_GAP_Y : 0.f) - skip_hint_h;
   float line_y = std::round(bubble_y + padding_y +
                             std::max(0.f, (text_region_h - text_block_h) * 0.5f));
   for (const std::string& line : visible_lines) {
@@ -490,10 +498,12 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
     line_y += line_height;
   }
 
-  append_shadowed_text(
-      renderer, skip_hint, bubble_x + bubble_w - padding_x - skip_hint_w,
-      bubble_y + bubble_h - padding_y - skip_hint_h, SKIP_HINT_SCALE,
-      {0.75f, 0.75f, 0.75f}, shadow_color, {1.f, 1.f});
+  if (show_skip_hint) {
+    append_shadowed_text(
+        renderer, skip_hint, bubble_x + bubble_w - padding_x - skip_hint_w,
+        bubble_y + bubble_h - padding_y - skip_hint_h, SKIP_HINT_SCALE,
+        {0.75f, 0.75f, 0.75f}, shadow_color, {1.f, 1.f});
+  }
 }
 
 bool is_valid_player_id_char(char c) {
@@ -1133,8 +1143,27 @@ int WorldSystem::get_enemy_exp_reward(const Enemy& enemy, int player_level) cons
 }
 
 void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
-                                  float kill_distance_px) {
+                                  float kill_distance_px, bool was_boss) {
   challenge_system.on_enemy_killed(enemy_type, from_bow, kill_distance_px);
+
+  if (!was_boss || !is_boss_map_id(level_manager.current_map_id())) {
+    return;
+  }
+
+  const int biome_index = level_manager.current_biome_index();
+  const BiomeConfig& biome = level_manager.current_biome();
+  const bool biome_already_completed =
+      biome_index < 0 || biome.completed ||
+      area_runtime_state[biome.id].completed;
+  if (biome_already_completed) {
+    return;
+  }
+
+  level_manager.set_biome_completed(biome_index, true);
+  area_runtime_state[biome.id].completed = true;
+  save_player_progression();
+  persist_game_progress();
+  play_cutscene(BOSS_CLEAR_RETURN_CUTSCENE_ID);
 }
 
 void WorldSystem::begin_level_transition(int target_level_index,
@@ -1156,6 +1185,11 @@ bool WorldSystem::should_process_player_input() const {
 bool WorldSystem::should_run_enemy_ai() const {
   return game_state == GameState::PLAYING && !boss_intro.active &&
          !cutscene.active && !tutorial.intro_prelude.active;
+}
+
+bool WorldSystem::should_render_minimap() const {
+  return game_state == GameState::PLAYING &&
+         !level_manager.current_biome().is_tutorial;
 }
 
 bool WorldSystem::has_camera_override() const {
@@ -1673,6 +1707,18 @@ void WorldSystem::start_cutscene(const std::string& id,
   }
 }
 
+void WorldSystem::play_cutscene(const std::string& id) {
+  if (id == BOSS_CLEAR_RETURN_CUTSCENE_ID) {
+    CutsceneStep wait_step;
+    wait_step.type = CutsceneStepType::WAIT;
+    wait_step.duration_ms = BOSS_CLEAR_RETURN_CUTSCENE_MS;
+    start_cutscene(id, {wait_step});
+    return;
+  }
+
+  start_cutscene(id, {});
+}
+
 void WorldSystem::finish_cutscene() {
   if (!cutscene.active) {
     return;
@@ -1687,6 +1733,17 @@ void WorldSystem::finish_cutscene() {
   set_blacksmith_animation(false);
   dialogue_choice_hitboxes.clear();
   cutscene = CutsceneState{};
+  Entity screen_state = renderer->get_screen_state_entity();
+  if (registry.screenStates.has(screen_state)) {
+    registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
+  }
+  if (finished_cutscene_id == BOSS_CLEAR_RETURN_CUTSCENE_ID) {
+    level_manager.set_biome(level_manager.crossroad_biome_index());
+    level_manager.set_current_map_id("town");
+    next_player_spawn_name = "player_spawn_entrance";
+    start_game();
+    return;
+  }
   if (finished_cutscene_id == "tutorial" &&
       level_manager.current_map_id() == "tutorialmap0") {
     begin_tutorial_blacksmith_lesson();
@@ -1704,6 +1761,15 @@ void WorldSystem::advance_cutscene() {
 void WorldSystem::update_cutscene(float elapsed_ms) {
   if (!cutscene.active) {
     return;
+  }
+
+  if (cutscene.id == BOSS_CLEAR_RETURN_CUTSCENE_ID) {
+    Entity screen_state = renderer->get_screen_state_entity();
+    if (registry.screenStates.has(screen_state) && !cutscene.steps.empty()) {
+      const float duration_ms = std::max(1.f, cutscene.steps[0].duration_ms);
+      registry.screenStates.get(screen_state).darken_screen_factor =
+          std::min(1.f, cutscene.step_elapsed_ms / duration_ms);
+    }
   }
 
   if (cutscene.dialogue_blip_cooldown_ms > 0.f) {
@@ -1923,7 +1989,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   glfwSetWindowTitle(window,
-                     "Playing: WASD move, mouse aims, LMB sword, MMB boomerang, RMB bow, Q challenges, C controls, U upgrades");
+                     "Playing: WASD move, mouse aims, LMB sword, MMB boomerang, RMB bow, C controls, U upgrades");
   if (!level_manager.current_biome().is_crossroad) {
     show_challenge_board = false;
     challenge_board_scroll = 0.f;
@@ -2665,7 +2731,6 @@ void WorldSystem::show_controls_page() {
   row("1..4",        "Upgrade STR/DEF/SPD/HP");
   row("SPACE",       "Open player login");
   row("F",           "Toggle FPS display");
-  row("Q",           "Challenge log in gameplay");
   row("C",           "Controls menu in gameplay");
   row("ESC",         "Quit");
 
@@ -3124,7 +3189,13 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       return;
   }
 
+  const bool tutorial_locks_meta_controls =
+      game_state == GameState::PLAYING && level_manager.current_biome().is_tutorial;
+
   if (key == GLFW_KEY_C && action == GLFW_PRESS) {
+    if (tutorial_locks_meta_controls) {
+      return;
+    }
     if (game_state == GameState::PLAYING) {
       show_controls_menu = !show_controls_menu;
       if (show_controls_menu) {
@@ -3157,11 +3228,17 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
   if (key == GLFW_KEY_F && action == GLFW_PRESS) {
+    if (tutorial_locks_meta_controls) {
+      return;
+    }
     show_fps = !show_fps;
     return;
   }
 
   if (key == GLFW_KEY_M && action == GLFW_PRESS && game_state == GameState::PLAYING) {
+    if (tutorial_locks_meta_controls) {
+      return;
+    }
     const bool will_expand = !show_minimap_expanded;
     show_upgrade_menu = false;
     show_challenge_log = false;
@@ -3197,25 +3274,29 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
-  if (key == GLFW_KEY_Q && action == GLFW_PRESS) {
-    if (game_state == GameState::PLAYING) {
-      show_upgrade_menu = false;
-      show_challenge_board = false;
-      show_minimap_expanded = false;
-      challenge_ui_buttons.clear();
-      challenge_board_scroll = 0.f;
-      show_challenge_log = !show_challenge_log;
-      if (show_challenge_log) {
-        show_challenge_board = false;
-        show_upgrade_menu = false;
-        challenge_log_scroll = 0.f;
-      }
-      update_hud_text();
-    }
-    return;
-  }
+  // Challenge log toggle disabled while the challenge system is being removed.
+  // if (key == GLFW_KEY_Q && action == GLFW_PRESS) {
+  //   if (game_state == GameState::PLAYING) {
+  //     show_upgrade_menu = false;
+  //     show_challenge_board = false;
+  //     show_minimap_expanded = false;
+  //     challenge_ui_buttons.clear();
+  //     challenge_board_scroll = 0.f;
+  //     show_challenge_log = !show_challenge_log;
+  //     if (show_challenge_log) {
+  //       show_challenge_board = false;
+  //       show_upgrade_menu = false;
+  //       challenge_log_scroll = 0.f;
+  //     }
+  //     update_hud_text();
+  //   }
+  //   return;
+  // }
 
   if (key == GLFW_KEY_C && action == GLFW_PRESS) {
+    if (tutorial_locks_meta_controls) {
+      return;
+    }
     if (game_state == GameState::CONTROLS) {
       if (pre_controls_state == GameState::PLAYING) {
         game_state = GameState::PLAYING;
@@ -3261,6 +3342,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
     if (key == GLFW_KEY_U && action == GLFW_PRESS) {
+      if (tutorial_locks_meta_controls) {
+        return;
+      }
       const bool will_open = !show_upgrade_menu;
       show_challenge_log = false;
       show_challenge_board = false;
@@ -3599,20 +3683,21 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       return;
     }
 
-    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
-        level_manager.current_biome().is_crossroad &&
-        point_in_rect(screen_point, challenge_icon_top_left(),
-                      CHALLENGE_ICON_SIZE)) {
-      show_challenge_board = true;
-      show_challenge_log = false;
-      show_upgrade_menu = false;
-      show_minimap_expanded = false;
-      challenge_board_scroll = 0.f;
-      challenge_log_scroll = 0.f;
-      challenge_ui_buttons.clear();
-      update_hud_text();
-      return;
-    }
+    // Challenge board toggle disabled while the challenge system is being removed.
+    // if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
+    //     level_manager.current_biome().is_crossroad &&
+    //     point_in_rect(screen_point, challenge_icon_top_left(),
+    //                   CHALLENGE_ICON_SIZE)) {
+    //   show_challenge_board = true;
+    //   show_challenge_log = false;
+    //   show_upgrade_menu = false;
+    //   show_minimap_expanded = false;
+    //   challenge_board_scroll = 0.f;
+    //   challenge_log_scroll = 0.f;
+    //   challenge_ui_buttons.clear();
+    //   update_hud_text();
+    //   return;
+    // }
 
     Player &player = registry.players.get(player_entity);
     if (player.is_dying) return;
@@ -3991,6 +4076,7 @@ void WorldSystem::update_hud_text() const {
                                 std::min(cutscene.dialogue_visible_chars,
                                          cutscene.dialogue_text.size()));
     draw_speech_bubble(renderer, anchor_screen, full_bubble_lines, bubble_lines,
+                       true,
                        bubble_text_scale, 160.f, bubble_max_width,
                        bubble_padding_x, bubble_padding_y, bubble_line_height,
                        8.f, 5.f, bubble_border, bubble_fill, text_color,
@@ -4109,6 +4195,7 @@ void WorldSystem::update_hud_text() const {
         renderer, tutorial.lesson.speech_text, text_scale,
         max_width - padding_x * 2.f);
     draw_speech_bubble(renderer, anchor_screen, bubble_lines, bubble_lines,
+                       tutorial.lesson.skippable,
                        text_scale, 180.f, max_width, padding_x, padding_y,
                        line_height, 8.f, 5.f, bubble_border, bubble_fill,
                        text_color, shadow_color);
@@ -4196,16 +4283,6 @@ void WorldSystem::update_hud_text() const {
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(
         {hint, VIRTUAL_W * 0.5f - width * 0.5f, VIRTUAL_H - 76.f, scale, {1.f, 0.95f, 0.3f}});
-
-    const vec2 icon_pos = challenge_icon_top_left();
-    renderer->ui_sprite_draw_calls.push_back({icon_pos.x, icon_pos.y,
-                                              CHALLENGE_ICON_SIZE.x,
-                                              CHALLENGE_ICON_SIZE.y,
-                                              TEXTURE_ASSET_ID::LIGHTBULB,
-                                              {1.f, 1.f, 1.f}});
-    renderer->text_draw_calls.push_back(
-        {"Challenges", icon_pos.x - 2.f, icon_pos.y + CHALLENGE_ICON_SIZE.y + 4.f, 0.28f,
-         {1.f, 0.95f, 0.5f}});
   }
 
   if (level_up_banner_ms > 0.f && registry.players.has(player_entity)) {
@@ -4247,59 +4324,7 @@ void WorldSystem::update_hud_text() const {
          exit_scale, {0.1f, 0.1f, 0.1f}});
   }
 
-  {
-    const auto active = challenge_system.active_challenges();
-    if (!active.empty() && !level_manager.current_biome().is_crossroad &&
-        !show_challenge_board && !show_challenge_log) {
-      const float row_h = 18.f;
-      const float right_margin = 35.f;
-      const float header_scale = 0.31f;
-      const float line_scale = 0.27f;
-      const float panel_y = show_fps ? (HUD_TEXT_Y + 56.f) : (HUD_TEXT_Y + 32.f);
-      const std::string header = "Challenges:";
-      float block_left = VIRTUAL_W - right_margin -
-                         renderer->getTextWidth(header, header_scale);
-
-      for (const ChallengeRuntimeState* state : active) {
-        const ChallengeDefinition* definition =
-            challenge_system.find_definition(state->challenge_id);
-        if (!definition) {
-          continue;
-        }
-
-        std::string line = challenge_system.progress_text(*state);
-        if (line.size() > 30) {
-          line = line.substr(0, 29) + ".";
-        }
-        block_left = std::min(
-            block_left,
-            VIRTUAL_W - right_margin - renderer->getTextWidth(line, line_scale));
-      }
-      renderer->text_draw_calls.push_back(
-          {header, block_left, panel_y, header_scale, {0.92f, 0.92f, 0.92f}});
-
-      float row_y = panel_y + 18.f;
-      for (const ChallengeRuntimeState* state : active) {
-        const ChallengeDefinition* definition =
-            challenge_system.find_definition(state->challenge_id);
-        if (!definition) {
-          continue;
-        }
-
-        std::string line = challenge_system.progress_text(*state);
-        if (line.size() > 30) {
-          line = line.substr(0, 29) + ".";
-        }
-        renderer->text_draw_calls.push_back(
-            {line, block_left, row_y, line_scale,
-             state->status != ChallengeRuntimeStatus::ACTIVE
-                 ? vec3(0.72f, 1.f, 0.72f)
-                 : vec3(0.76f, 0.76f, 0.76f)});
-
-        row_y += row_h;
-      }
-    }
-  }
+  // Challenge HUD summary intentionally hidden while challenge UI is disabled.
 
   {
     CameraView view =

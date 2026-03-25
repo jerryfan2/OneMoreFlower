@@ -53,7 +53,7 @@ public:
   // handle collisions (simplified - for future use)
   void handle_collisions(float elapsed_ms);
   void on_enemy_killed(EnemyType enemy_type, bool from_bow = false,
-                       float kill_distance_px = 0.f);
+                       float kill_distance_px = 0.f, bool was_boss = false);
 
   // should the game be over ?
   bool is_over() const;
@@ -66,6 +66,7 @@ public:
   float camera_override_zoom() const;
   bool can_player_damage_enemy(Entity enemy_entity) const;
   bool should_render_enemy_hp_bar(Entity enemy_entity) const;
+  bool should_render_minimap() const;
   bool is_minimap_expanded() const { return show_minimap_expanded; }
   BiomePostProcessStyle current_biome_postprocess_style() const {
     if (game_state != GameState::PLAYING && game_state != GameState::PAUSED) {
@@ -202,6 +203,7 @@ private:
     TutorialLessonStage stage = TutorialLessonStage::INACTIVE;
     bool exit_unlocked = false;
     bool escort_active = false;
+    bool skippable = false;
     std::string hint_text;
     std::string speech_text;
     float stage_timer_ms = 0.f;
@@ -227,6 +229,7 @@ private:
   void on_key(int key, int, int action, int mod);
   void on_mouse_move(vec2 pos);
   void on_mouse_button_pressed(int button, int action, int mods);
+  void play_cutscene(const std::string& id);
 
   void start_game();
   void show_start_screen();
