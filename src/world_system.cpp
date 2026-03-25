@@ -991,9 +991,6 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
           level_entry.value("boss_intro_seen", false);
       area_runtime_state[id].tutorial_intro_seen =
           level_entry.value("tutorial_intro_seen", false);
-      if (area_runtime_state[id].tutorial_intro_seen) {
-          tutorial.lesson.escort_active = true;
-      }
 
       const auto& biomes = level_manager.all_biomes();
       for (int i = 0; i < (int)biomes.size(); ++i) {
@@ -2799,6 +2796,10 @@ void WorldSystem::start_game() {
   challenge_board_scroll = 0.f;
   challenge_log_scroll = 0.f;
   challenge_ui_buttons.clear();
+  tutorial = TutorialState{};
+  if (area_runtime_state["tutorial"].tutorial_intro_seen) {
+      tutorial.lesson.escort_active = true;
+  }
   if (preserve_tutorial_escort) {
     tutorial.lesson.stage = TutorialLessonStage::COMPLETE;
     tutorial.lesson.exit_unlocked = true;
