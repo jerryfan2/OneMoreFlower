@@ -145,17 +145,15 @@ static bool uses_close_range_attack(EnemyType etype) {
            is_golem_enemy_type(etype) || is_beholder_enemy_type(etype);
 }
 
-static int movement_row_for_enemy(Entity entity, vec2 vel) {
+static int movement_row_for_enemy(Entity entity, vec2 vel, EnemyAnimationState enemyAnimationState = EnemyAnimationState::IDLE) {
     if (registry.enemies.has(entity) &&
         is_bat_enemy_type(registry.enemies.get(entity).etype)) {
         return 0;
     }
-
-    int row = direction_row(vel);
-    if (is_fox_enemy(entity) && std::abs(vel.x) >= std::abs(vel.y)) {
+    if (is_fox_enemy(entity) && enemyAnimationState == EnemyAnimationState::RUN && std::abs(vel.x) >= std::abs(vel.y)) {
         return vel.x > 0.f ? 2 : 3;
     }
-    return row;
+    return direction_row(vel);
 }
 
 // bats only have single direction sprite
@@ -173,14 +171,28 @@ static void update_enemy_sprite_flip(Entity entity, vec2 dir) {
     ss.flip_x = false;
 }
 
-static void update_enemy_facing(Entity entity, vec2 dir) {
+static void set_enemy_facing_row(Entity entity, int row, EnemyAnimationState enemyAnimationState) {
+    if (registry.enemies.has(entity)) {
+        // fox uses row idx 2 for left, 3 for right, except running
+        if (is_fox_enemy(entity) && 
+            enemyAnimationState == EnemyAnimationState::RUN && 
+            (row == 2 || row == 3)) {
+            registry.enemies.get(entity).facing_row = row == 2 ? 3 : 2;
+        }
+        else {
+            registry.enemies.get(entity).facing_row = row;
+        }
+    }
+}
+
+static void update_enemy_facing(Entity entity, vec2 dir, EnemyAnimationState enemyAnimationState) {
     if (!registry.enemies.has(entity) || !registry.spriteSheets.has(entity)) {
         return;
     }
 
-    int row = movement_row_for_enemy(entity, dir);
+    int row = movement_row_for_enemy(entity, dir, enemyAnimationState);
     registry.spriteSheets.get(entity).row = row;
-    registry.enemies.get(entity).facing_row = row;
+    set_enemy_facing_row(entity, row, enemyAnimationState);
     update_enemy_sprite_flip(entity, dir);
 }
 
@@ -225,11 +237,9 @@ static void set_enemy_run_anim(Entity entity, vec2 vel) {
     ss.frame_count = cfg.frame_count;
     ss.frame_time_ms = cfg.frame_time_ms;
     ss.loop = cfg.loop;
-    int row = movement_row_for_enemy(entity, vel);
+    int row = movement_row_for_enemy(entity, vel, EnemyAnimationState::RUN);
     ss.row = row;
-    if (registry.enemies.has(entity)) {
-        registry.enemies.get(entity).facing_row = row;
-    }
+    set_enemy_facing_row(entity, row, EnemyAnimationState::RUN);
 }
 
 static void set_phased_attack_anim(Entity entity, vec2 direction) {
@@ -254,11 +264,9 @@ static void set_phased_attack_anim(Entity entity, vec2 direction) {
     ss.elapsed_time_ms = 0.f;
 
     // Set row based on direction
-    int row = movement_row_for_enemy(entity, direction);
+    int row = movement_row_for_enemy(entity, direction, EnemyAnimationState::ATTACK);
     ss.row = row;
-    if (registry.enemies.has(entity)) {
-        registry.enemies.get(entity).facing_row = row;
-    }
+    set_enemy_facing_row(entity, row, EnemyAnimationState::ATTACK);
 }
 
 static void set_phased_strike_anim(Entity entity, vec2 direction) {
@@ -282,11 +290,9 @@ static void set_phased_strike_anim(Entity entity, vec2 direction) {
     ss.is_finished = false;
     ss.elapsed_time_ms = 0.f;
 
-    int row = movement_row_for_enemy(entity, direction);
+    int row = movement_row_for_enemy(entity, direction, EnemyAnimationState::ATTACK);
     ss.row = row;
-    if (registry.enemies.has(entity)) {
-        registry.enemies.get(entity).facing_row = row;
-    }
+    set_enemy_facing_row(entity, row, EnemyAnimationState::ATTACK);
 }
 
 static void configure_phased_attack(Entity entity, CloseRangeAttack& attack) {
@@ -352,7 +358,7 @@ static void set_enemy_attack_anim(Entity entity, vec2 dir) {
     if (!registry.spriteSheets.has(entity) || !registry.enemies.has(entity)) return;
     Enemy& enemy = registry.enemies.get(entity);
     if (!enemy.has_attack_animation) return;
-    update_enemy_facing(entity, dir);
+    update_enemy_facing(entity, dir, EnemyAnimationState::ATTACK);
 
     SpriteSheet& ss = registry.spriteSheets.get(entity);
     TEXTURE_ASSET_ID previous_texture = registry.renderRequests.get(entity).used_texture;
@@ -391,11 +397,9 @@ static void set_enemy_walk_anim(Entity entity, vec2 vel) {
     ss.frame_count = cfg.frame_count;
     ss.frame_time_ms = cfg.frame_time_ms;
     ss.loop = cfg.loop;
-    int row = movement_row_for_enemy(entity, vel);
+    int row = movement_row_for_enemy(entity, vel, EnemyAnimationState::WALK);
     ss.row = row;
-    if (registry.enemies.has(entity)) {
-        registry.enemies.get(entity).facing_row = row;
-    }
+    set_enemy_facing_row(entity, row, EnemyAnimationState::WALK);
 }
 
 static void trigger_enemy_self_destruct(Entity entity) {
@@ -447,9 +451,7 @@ static void set_hare_run(Entity entity, vec2 vel) {
     ss.frame_time_ms = 60.f;
     int row = direction_row(vel);
     ss.row = row;
-    if (registry.enemies.has(entity)) {
-        registry.enemies.get(entity).facing_row = row;
-    }
+    set_enemy_facing_row(entity, row, EnemyAnimationState::RUN);
 }
 
 static void set_beeline(Entity entity, vec2 target_pos) {
@@ -1861,7 +1863,7 @@ namespace {
                         float dist = glm::length(to_player);
                         if (dist > 0.001f) {
                             vec2 dir = to_player / dist;
-                            update_enemy_facing(entity, dir);
+                            update_enemy_facing(entity, dir, EnemyAnimationState::ATTACK);
 
                             float angles[] = {0.f, 30.f * (float)M_PI / 180.f,
                                               -30.f * (float)M_PI / 180.f};
