@@ -535,6 +535,8 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     const float interpolated_damage = glm::mix((float)bow_attack.min_damage, (float)bow_attack.max_damage, bow_attack.charge_level);
     const float interpolated_arrow_speed = glm::mix(bow_attack.min_arrow_speed, bow_attack.max_arrow_speed, bow_attack.charge_level);
     const float interpolated_knockback_force = glm::mix(bow_attack.min_knockback_force, bow_attack.max_knockback_force, bow_attack.charge_level);
+    const float interpolated_player_recoil_speed = glm::mix(bow_attack.min_recoil_speed, bow_attack.max_recoil_speed, bow_attack.charge_level);
+    const float interpolated_player_recoil_duration = glm::mix(bow_attack.min_recoil_duration_ms, bow_attack.max_recoil_duration_ms, bow_attack.charge_level);
 
     const int damage = std::max(
         1, (int)std::round(interpolated_damage *
@@ -556,8 +558,8 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     }
 
     Knockback& kb = registry.knockbacks.emplace(player_entity);
-    kb.duration_ms = 150.f;
-    kb.velocity = -normalized_aim * BowAttack::RECOIL_SPEED;
+    kb.duration_ms = interpolated_player_recoil_speed;
+    kb.velocity = -normalized_aim * interpolated_player_recoil_speed;
     registry.motions.get(player_entity).velocity = kb.velocity;
 }
 
