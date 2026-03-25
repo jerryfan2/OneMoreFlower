@@ -290,7 +290,8 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         }
 
         if (world_system) {
-            world_system->on_enemy_killed(edata.etype, from_bow, kill_distance_px);
+            world_system->on_enemy_killed(edata.etype, from_bow, kill_distance_px,
+                                          edata.is_boss);
         }
 
         const int player_level = registry.players.has(player_entity)

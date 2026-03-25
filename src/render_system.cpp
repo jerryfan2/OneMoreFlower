@@ -1390,6 +1390,8 @@ void RenderSystem::drawMinimapTile(int gid, float x, float y, float w, float h,
 void RenderSystem::drawMinimap(const mat3 &proj) {
   if (world == nullptr || registry.players.entities.empty())
     return;
+  if (!world->should_render_minimap())
+    return;
 
   Entity player = registry.players.entities.front();
   if (!registry.motions.has(player))
