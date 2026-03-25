@@ -1621,8 +1621,10 @@ void WorldSystem::set_blacksmith_animation(bool walking) {
                             : TEXTURE_ASSET_ID::BLACKSMITH_IDLE;
   ss.total_rows = 4;
   ss.total_cols = 6;
-  ss.frame_count = 6;
+  // Row 3 (UP) of idle has only 2 frames
+  ss.frame_count = (!walking && ss.row == 3) ? 2 : 6;
   ss.frame_time_ms = walking ? 120.f : 180.f;
+  ss.col %= ss.frame_count;
   ss.loop = true;
   ss.is_finished = false;
 }
