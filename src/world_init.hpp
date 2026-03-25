@@ -54,6 +54,8 @@ Entity createWeaponHitbox(vec2 position, vec2 size, Entity owner);
 
 Entity createSnowball(vec2 position, vec2 velocity, bool from_player);
 Entity createArrowProjectile(vec2 position, vec2 velocity, int damage, float knockback_force);
+Entity createBoomerangProjectile(vec2 position, vec2 direction, Entity owner_entity,
+                                 const BoomerangWeaponStats& stats);
 
 Entity createLavaDrop(vec2 target_pos, float blast_radius, int damage);
 

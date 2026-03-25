@@ -768,7 +768,15 @@ void PhysicsSystem::step(float elapsed_ms) {
     if (!registry.projectiles.has(projectile_entity)) {
       continue;
     }
-    const Entity shadow_entity = registry.projectiles.get(projectile_entity).shadow_entity;
+    Projectile &projectile = registry.projectiles.get(projectile_entity);
+    if (projectile.is_boomerang) {
+      projectile.is_returning = true;
+      if (registry.motions.has(projectile_entity)) {
+        registry.motions.get(projectile_entity).velocity = {0.f, 0.f};
+      }
+      continue;
+    }
+    const Entity shadow_entity = projectile.shadow_entity;
     registry.remove_all_components_of(projectile_entity);
     if (shadow_entity.is_valid()) {
       registry.remove_all_components_of(shadow_entity);

@@ -4,6 +4,58 @@
 #include <unordered_map>
 #include <vector>
 
+enum class MeleeWeaponType {
+  SWORD,
+};
+
+enum class ProjectileWeaponType {
+  NONE,
+  BOW,
+  BOOMERANG,
+};
+
+struct MeleeWeaponStats {
+  int damage = 20;
+  float reach = 17.f;
+  float knockback_force = 80.f;
+};
+
+struct BowWeaponStats {
+  int min_damage = 9;
+  int max_damage = 20;
+  float min_knockback_force = 20.f;
+  float max_knockback_force = 80.f;
+  float min_arrow_speed = 110.f;
+  float max_arrow_speed = 220.f;
+};
+
+struct BoomerangWeaponStats {
+  int damage = 14;
+  float knockback_force = 90.f;
+  float max_distance = 120.f;
+  float travel_speed = 180.f;
+  float return_speed = 220.f;
+  float cooldown_ms = 650.f;
+  float spawn_offset = 10.f;
+};
+
+inline MeleeWeaponStats get_melee_weapon_stats(MeleeWeaponType type) {
+  switch (type) {
+  case MeleeWeaponType::SWORD:
+    return {20, 17.f, 80.f};
+  }
+
+  return {};
+}
+
+inline BowWeaponStats get_bow_weapon_stats() {
+  return {};
+}
+
+inline BoomerangWeaponStats get_boomerang_weapon_stats() {
+  return {};
+}
+
 struct Player {
   int hp = 100;
   int level = 1;
@@ -28,6 +80,10 @@ struct Player {
   int max_hp_points = 0;
   float time_since_damage_ms = 0.f;
   float passive_regen_tick_ms = 0.f;
+  MeleeWeaponType melee = MeleeWeaponType::SWORD;
+  ProjectileWeaponType projectile = ProjectileWeaponType::BOW;
+  float boomerang_cooldown_ms = 0.f;
+  Entity active_boomerang = Entity::invalid();
 };
 
 enum class AttackPhase { WINDUP, HIT, HOLD, DONE };
@@ -56,12 +112,12 @@ struct BowAttack {
   
   float charge_level = 0.f;
   static constexpr float CHARGE_TIME_MS = 1500.f;
-  static constexpr int MIN_DAMAGE = 9;
-  static constexpr int MAX_DAMAGE = 20;
-  static constexpr float MIN_KNOCKBACK_FORCE = 20.f;
-  static constexpr float MAX_KNOCKBACK_FORCE = 80.f;
-  static constexpr float MIN_ARROW_SPEED = 110.f;
-  static constexpr float MAX_ARROW_SPEED = 220.f;
+  int min_damage = 9;
+  int max_damage = 20;
+  float min_knockback_force = 20.f;
+  float max_knockback_force = 80.f;
+  float min_arrow_speed = 110.f;
+  float max_arrow_speed = 220.f;
   static constexpr float MOVE_SPEED_MULTIPLIER = 0.5f;
 
   static constexpr float ARROW_LIFETIME_MS = 1500.f;
@@ -415,7 +471,8 @@ enum class TEXTURE_ASSET_ID {
   BOW2 = BOW1 + 1,
   ARROW = BOW2 + 1,
   ARROW_SHADOW = ARROW + 1,
-  DEMON1_IDLE = ARROW_SHADOW + 1,
+  BOOMERANG = ARROW_SHADOW + 1,
+  DEMON1_IDLE = BOOMERANG + 1,
   DEMON1_WALK = DEMON1_IDLE + 1,
   DEMON1_RUN = DEMON1_WALK + 1,
   DEMON1_HURT = DEMON1_RUN + 1,
@@ -559,6 +616,15 @@ struct Projectile {
   float spin_speed_deg_per_s = 360.f;
   Entity shadow_entity = Entity::invalid();
   bool is_fireball = false;
+  bool is_boomerang = false;
+  bool is_returning = false;
+  vec2 launch_position = {0.f, 0.f};
+  Entity owner_entity = Entity::invalid();
+  float max_distance = 120.f;
+  float travel_speed = 180.f;
+  float return_speed = 220.f;
+  std::vector<unsigned int> enemies_hit_outbound;
+  std::vector<unsigned int> enemies_hit_return;
 };
 
 struct Animation {

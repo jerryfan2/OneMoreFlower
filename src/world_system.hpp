@@ -236,6 +236,12 @@ private:
   void clear_world_entities();
   void update_player_movement(float elapsed_ms = 16.67f);
   void update_player_state(float elapsed_ms);
+  bool try_start_melee_attack(Player& player, Motion& player_motion,
+                              SpriteSheet& ss, vec2 aim);
+  bool handle_projectile_weapon_press(Player& player, Motion& player_motion,
+                                      SpriteSheet& ss, vec2 aim);
+  bool handle_projectile_weapon_release(Player& player, Motion& player_motion,
+                                        SpriteSheet& ss, vec2 aim);
   void update_hud_text() const;
   void draw_challenge_log_ui() const;
   void draw_challenge_board_ui() const;

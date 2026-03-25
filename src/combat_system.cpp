@@ -14,6 +14,7 @@
 
 namespace {
 constexpr vec2 PROJECTILE_SHADOW_OFFSET = {0.f, 4.f};
+constexpr float BOOMERANG_CATCH_RADIUS = 14.f;
 
 bool uses_phased_melee_attack(EnemyType etype) {
     return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR ||
@@ -31,6 +32,21 @@ bool uses_phased_melee_attack(EnemyType etype) {
 
 bool uses_pig_death_sound(EnemyType etype) {
     return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR;
+}
+
+bool projectile_already_hit_enemy(const Projectile& projectile, Entity enemy_entity) {
+    const std::vector<unsigned int>& hit_list =
+        projectile.is_returning ? projectile.enemies_hit_return
+                                : projectile.enemies_hit_outbound;
+    const unsigned int enemy_id = enemy_entity.id();
+    return std::find(hit_list.begin(), hit_list.end(), enemy_id) != hit_list.end();
+}
+
+void mark_projectile_hit_enemy(Projectile& projectile, Entity enemy_entity) {
+    std::vector<unsigned int>& hit_list =
+        projectile.is_returning ? projectile.enemies_hit_return
+                                : projectile.enemies_hit_outbound;
+    hit_list.push_back(enemy_entity.id());
 }
 
 void apply_enemy_animation(Entity entity, EnemyAnimationState state, int row) {
@@ -99,12 +115,82 @@ vec2 normalized_or(vec2 value, vec2 fallback) {
 void remove_projectile_with_shadow(Entity projectile_entity) {
     Entity shadow_entity = Entity::invalid();
     if (registry.projectiles.has(projectile_entity)) {
-        shadow_entity = registry.projectiles.get(projectile_entity).shadow_entity;
+        Projectile& projectile = registry.projectiles.get(projectile_entity);
+        shadow_entity = projectile.shadow_entity;
+        if (projectile.is_boomerang &&
+            projectile.owner_entity.is_valid() &&
+            registry.players.has(projectile.owner_entity)) {
+            Player& player = registry.players.get(projectile.owner_entity);
+            if (player.active_boomerang == projectile_entity) {
+                player.active_boomerang = Entity::invalid();
+            }
+        }
     }
     registry.remove_all_components_of(projectile_entity);
     if (shadow_entity.is_valid()) {
         registry.remove_all_components_of(shadow_entity);
     }
+}
+
+void update_boomerang_projectile(Entity projectile_entity) {
+    if (!registry.projectiles.has(projectile_entity) ||
+        !registry.motions.has(projectile_entity)) {
+        return;
+    }
+
+    Projectile& projectile = registry.projectiles.get(projectile_entity);
+    if (!projectile.is_boomerang) {
+        return;
+    }
+
+    Motion& motion = registry.motions.get(projectile_entity);
+    if (!projectile.owner_entity.is_valid() ||
+        !registry.motions.has(projectile.owner_entity)) {
+        if (!registry.deathTimers.has(projectile_entity)) {
+            registry.deathTimers.emplace(projectile_entity, DeathTimer{0.f});
+        } else {
+            registry.deathTimers.get(projectile_entity).counter_ms = 0.f;
+        }
+        return;
+    }
+
+    Motion& owner_motion = registry.motions.get(projectile.owner_entity);
+    Player* owner_player = registry.players.has(projectile.owner_entity)
+                               ? &registry.players.get(projectile.owner_entity)
+                               : nullptr;
+
+    const float distance_from_launch =
+        glm::length(motion.position - projectile.launch_position);
+    if (!projectile.is_returning &&
+        distance_from_launch >= projectile.max_distance) {
+        projectile.is_returning = true;
+    }
+
+    if (projectile.is_returning) {
+        const vec2 to_owner = owner_motion.position - motion.position;
+        const float distance_to_owner = glm::length(to_owner);
+        if (distance_to_owner <= BOOMERANG_CATCH_RADIUS) {
+            if (owner_player != nullptr &&
+                owner_player->active_boomerang == projectile_entity) {
+                owner_player->active_boomerang = Entity::invalid();
+            }
+            if (!registry.deathTimers.has(projectile_entity)) {
+                registry.deathTimers.emplace(projectile_entity, DeathTimer{0.f});
+            } else {
+                registry.deathTimers.get(projectile_entity).counter_ms = 0.f;
+            }
+            return;
+        }
+
+        motion.velocity =
+            normalized_or(to_owner, projectile.launch_position - motion.position) *
+            projectile.return_speed;
+    } else {
+        motion.velocity =
+            normalized_or(motion.velocity, owner_motion.position - motion.position) *
+            projectile.travel_speed;
+    }
+}
 }
 
 void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int damage,
@@ -386,15 +472,20 @@ void apply_enemy_contact_damage(Entity player_entity, const Motion& player_motio
     }
 }
 
-}
-
 void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
     if (!registry.motions.has(player_entity) || !registry.weapons.has(player_entity))
         return;
 
     ProgressionSystem progression_system;
     const Motion& pm = registry.motions.get(player_entity);
-    const Weapon& wep = registry.weapons.get(player_entity);
+    Weapon& wep = registry.weapons.get(player_entity);
+    if (registry.players.has(player_entity)) {
+        const MeleeWeaponStats melee_stats =
+            get_melee_weapon_stats(registry.players.get(player_entity).melee);
+        wep.damage = melee_stats.damage;
+        wep.reach = melee_stats.reach;
+        wep.knockback_force = melee_stats.knockback_force;
+    }
     const int damage = std::max(
         1, (int)std::round(wep.damage * progression_system.get_damage_multiplier(player_entity)));
     const float cos_half = std::cos(ATTACK_CONE_HALF_ANGLE_RAD);
@@ -441,9 +532,9 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     const BowAttack& bow_attack = registry.bowAttacks.get(player_entity);
     const vec2 normalized_aim = normalized_or(aim_dir, {1.f, 0.f});
 
-    const float interpolated_damage = glm::mix(bow_attack.MIN_DAMAGE, bow_attack.MAX_DAMAGE, bow_attack.charge_level);
-    const float interpolated_arrow_speed = glm::mix(bow_attack.MIN_ARROW_SPEED, bow_attack.MAX_ARROW_SPEED, bow_attack.charge_level);
-    const float interpolated_knockback_force = glm::mix(bow_attack.MIN_KNOCKBACK_FORCE, bow_attack.MAX_KNOCKBACK_FORCE, bow_attack.charge_level);
+    const float interpolated_damage = glm::mix((float)bow_attack.min_damage, (float)bow_attack.max_damage, bow_attack.charge_level);
+    const float interpolated_arrow_speed = glm::mix(bow_attack.min_arrow_speed, bow_attack.max_arrow_speed, bow_attack.charge_level);
+    const float interpolated_knockback_force = glm::mix(bow_attack.min_knockback_force, bow_attack.max_knockback_force, bow_attack.charge_level);
 
     const int damage = std::max(
         1, (int)std::round(interpolated_damage *
@@ -684,6 +775,13 @@ void CombatSystem::step(float elapsed_ms) {
         }
 
         Projectile& projectile = registry.projectiles.get(projectile_entity);
+        if (projectile.is_boomerang) {
+            update_boomerang_projectile(projectile_entity);
+            if (!registry.projectiles.has(projectile_entity) ||
+                !registry.motions.has(projectile_entity)) {
+                continue;
+            }
+        }
         Motion& projectile_motion = registry.motions.get(projectile_entity);
 
         if (projectile.shadow_entity.is_valid() &&
@@ -861,6 +959,12 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
         Motion& projectile_motion = registry.motions.get(projectile_entity);
 
         if (projectile.from_player) {
+            if (projectile.is_boomerang && projectile.is_returning &&
+                entities_collided_this_frame(player_entity, projectile_entity)) {
+                to_remove.push_back(projectile_entity);
+                continue;
+            }
+
             const vec2 hit_dir = normalized_or(projectile_motion.velocity,
                                                player.attack_aim_dir);
             for (uint i = 0; i < registry.enemies.components.size(); ++i) {
@@ -873,13 +977,23 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                     continue;
                 }
 
+                if (projectile.is_boomerang &&
+                    projectile_already_hit_enemy(projectile, enemy)) {
+                    continue;
+                }
+
                 apply_player_hit_to_enemy(player_entity, enemy, projectile.damage,
                                           hit_dir, projectile.knockback_force,
                                           false, 0.f, true,
                                           glm::length(registry.motions.get(enemy).position -
                                                       pm.position),
                                           render_system, world_system);
-                to_remove.push_back(projectile_entity);
+                if (projectile.is_boomerang) {
+                    mark_projectile_hit_enemy(projectile, enemy);
+                }
+                if (!projectile.is_boomerang) {
+                    to_remove.push_back(projectile_entity);
+                }
                 break;
             }
         } else {

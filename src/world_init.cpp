@@ -611,9 +611,15 @@ Entity createPlayer(vec2 position, vec2 size) {
 
   registry.colors.emplace(entity, PLAYER_COLOR);
 
-  registry.players.emplace(entity);
+  Player& player = registry.players.emplace(entity);
+  player.melee = MeleeWeaponType::SWORD;
+  player.projectile = ProjectileWeaponType::BOW;
 
-  registry.weapons.emplace(entity);
+  Weapon& weapon = registry.weapons.emplace(entity);
+  const MeleeWeaponStats melee_stats = get_melee_weapon_stats(player.melee);
+  weapon.damage = melee_stats.damage;
+  weapon.reach = melee_stats.reach;
+  weapon.knockback_force = melee_stats.knockback_force;
 
   CollisionMesh &cmesh = registry.collisionMeshes.emplace(entity);
   cmesh.vertices = {
@@ -889,6 +895,44 @@ Entity createArrowProjectile(vec2 position, vec2 velocity, int damage, float kno
   projectile.spin_speed_deg_per_s = 0.f;
   projectile.shadow_entity = shadow;
   registry.deathTimers.emplace(entity, DeathTimer{BowAttack::ARROW_LIFETIME_MS});
+
+  return entity;
+}
+
+Entity createBoomerangProjectile(vec2 position, vec2 direction, Entity owner_entity,
+                                 const BoomerangWeaponStats& stats) {
+  Entity entity = Entity();
+
+  const float direction_length = glm::length(direction);
+  const vec2 aim =
+      direction_length > 0.01f ? direction / direction_length : vec2{1.f, 0.f};
+  const vec2 velocity = aim * stats.travel_speed;
+
+  registry.renderRequests.insert(
+      entity,
+      {TEXTURE_ASSET_ID::BOOMERANG, EFFECT_ASSET_ID::TEXTURED,
+       GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(entity, RenderLayer::FRONT_OF_PLAYER);
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.position = position;
+  motion.velocity = velocity;
+  motion.scale = {14.f, 14.f};
+  motion.hitbox_scale = {0.8f, 0.8f};
+  motion.angle = std::atan2(velocity.y, velocity.x) * 180.f / (float)M_PI;
+
+  Projectile &projectile = registry.projectiles.emplace(entity);
+  projectile.damage = stats.damage;
+  projectile.knockback_force = stats.knockback_force;
+  projectile.from_player = true;
+  projectile.align_to_velocity = false;
+  projectile.spin_speed_deg_per_s = 720.f;
+  projectile.is_boomerang = true;
+  projectile.launch_position = position;
+  projectile.owner_entity = owner_entity;
+  projectile.max_distance = stats.max_distance;
+  projectile.travel_speed = stats.travel_speed;
+  projectile.return_speed = stats.return_speed;
 
   return entity;
 }

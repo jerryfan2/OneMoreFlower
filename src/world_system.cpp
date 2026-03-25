@@ -1923,7 +1923,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   glfwSetWindowTitle(window,
-                     "Playing: WASD move, mouse aims, LMB sword, RMB bow, Q challenges, C controls, U upgrades");
+                     "Playing: WASD move, mouse aims, LMB sword, MMB boomerang, RMB bow, Q challenges, C controls, U upgrades");
   if (!level_manager.current_biome().is_crossroad) {
     show_challenge_board = false;
     challenge_board_scroll = 0.f;
@@ -2057,9 +2057,20 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   Player &player = registry.players.get(player_entity);
   const int max_hp = progression_system.get_max_hp(player_entity);
 
+  player.boomerang_cooldown_ms =
+      std::max(0.f, player.boomerang_cooldown_ms - elapsed_ms);
+  if (player.active_boomerang.is_valid() &&
+      !registry.projectiles.has(player.active_boomerang)) {
+    player.active_boomerang = Entity::invalid();
+  }
+
   if (player.is_dying) {
     if (registry.bowAttacks.has(player_entity)) {
       registry.bowAttacks.remove(player_entity);
+    }
+    if (player.active_boomerang.is_valid()) {
+      registry.remove_all_components_of(player.active_boomerang);
+      player.active_boomerang = Entity::invalid();
     }
     if (registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
@@ -2647,8 +2658,9 @@ void WorldSystem::show_controls_page() {
   };
 
   row("WASD",        "Move");
-  row("Left click",  "Swing sword toward cursor");
-  row("Right click", "Hold to aim bow, release to fire");
+  row("Left click",   "Swing sword toward cursor");
+  row("Middle click", "Throw boomerang at cursor");
+  row("Right click",  "Hold to aim bow, release to fire");
   row("U",           "Toggle upgrades panel");
   row("1..4",        "Upgrade STR/DEF/SPD/HP");
   row("SPACE",       "Open player login");
@@ -3385,6 +3397,146 @@ vec2 WorldSystem::mouse_to_world() {
     };
 }
 
+bool WorldSystem::try_start_melee_attack(Player& player, Motion& player_motion,
+                                         SpriteSheet& ss, vec2 aim) {
+  if (registry.dodgeRolls.has(player_entity) ||
+      registry.bowAttacks.has(player_entity)) {
+    return false;
+  }
+
+  switch (player.melee) {
+  case MeleeWeaponType::SWORD:
+    if (player.is_attacking) {
+      return false;
+    }
+
+    if (registry.weapons.has(player_entity)) {
+      Weapon& weapon = registry.weapons.get(player_entity);
+      const MeleeWeaponStats stats = get_melee_weapon_stats(player.melee);
+      weapon.damage = stats.damage;
+      weapon.reach = stats.reach;
+      weapon.knockback_force = stats.knockback_force;
+    }
+
+    player.is_attacking = true;
+    if (level_manager.current_biome().is_tutorial) {
+      tutorial.has_attacked = true;
+    }
+    ss.total_rows = 4;
+    ss.total_cols = 4;
+    ss.frame_count = 3;
+    ss.col = 0;
+    ss.loop = false;
+    ss.is_finished = false;
+    ss.frame_time_ms = 60.f;
+    apply_player_aim_pose(player, ss, aim);
+
+    SwordAttack& attack = registry.swordAttacks.emplace(player_entity);
+    attack.phase = AttackPhase::WINDUP;
+    attack.phase_timer_ms = 0.f;
+    attack.aim_dir = aim;
+    attack.hit_triggered = false;
+
+    audioSystem.playSound("whoosh");
+    return true;
+  }
+
+  return false;
+}
+
+bool WorldSystem::handle_projectile_weapon_press(Player& player,
+                                                 Motion& player_motion,
+                                                 SpriteSheet& ss, vec2 aim) {
+  if (registry.dodgeRolls.has(player_entity) || player.is_attacking ||
+      registry.swordAttacks.has(player_entity) ||
+      registry.bowAttacks.has(player_entity)) {
+    return false;
+  }
+
+  switch (player.projectile) {
+  case ProjectileWeaponType::NONE:
+    return false;
+  case ProjectileWeaponType::BOW: {
+    const BowWeaponStats bow_stats = get_bow_weapon_stats();
+    BowAttack& bow = registry.bowAttacks.emplace(player_entity);
+    bow.phase = BowAttackPhase::AIMING;
+    bow.timer_ms = 0.f;
+    bow.aim_dir = aim;
+    bow.min_damage = bow_stats.min_damage;
+    bow.max_damage = bow_stats.max_damage;
+    bow.min_knockback_force = bow_stats.min_knockback_force;
+    bow.max_knockback_force = bow_stats.max_knockback_force;
+    bow.min_arrow_speed = bow_stats.min_arrow_speed;
+    bow.max_arrow_speed = bow_stats.max_arrow_speed;
+
+    ss.total_rows = 4;
+    ss.total_cols = 4;
+    ss.loop = true;
+    ss.is_finished = false;
+    ss.col = 0;
+    ss.frame_time_ms = 140.f;
+    ss.frame_count = 1;
+    apply_player_aim_pose(player, ss, aim);
+    player.is_attacking = false;
+    update_player_movement();
+    return true;
+  }
+  case ProjectileWeaponType::BOOMERANG:
+    {
+    const BoomerangWeaponStats boomerang_stats = get_boomerang_weapon_stats();
+    if (player.boomerang_cooldown_ms > 0.f || player.active_boomerang.is_valid()) {
+      return false;
+    }
+
+    apply_player_aim_pose(player, ss, aim);
+    player.active_boomerang = createBoomerangProjectile(
+        player_motion.position + aim * boomerang_stats.spawn_offset, aim,
+        player_entity, boomerang_stats);
+    player.boomerang_cooldown_ms = boomerang_stats.cooldown_ms;
+    audioSystem.playSound("whoosh");
+    return true;
+    }
+  }
+
+  return false;
+}
+
+bool WorldSystem::handle_projectile_weapon_release(Player& player,
+                                                   Motion& player_motion,
+                                                   SpriteSheet& ss, vec2 aim) {
+  (void)player_motion;
+
+  switch (player.projectile) {
+  case ProjectileWeaponType::NONE:
+  case ProjectileWeaponType::BOOMERANG:
+    return false;
+  case ProjectileWeaponType::BOW:
+    if (!registry.bowAttacks.has(player_entity)) {
+      return false;
+    }
+
+    BowAttack& bow = registry.bowAttacks.get(player_entity);
+    if (bow.phase != BowAttackPhase::AIMING) {
+      return false;
+    }
+
+    bow.aim_dir = aim;
+    bow.phase = BowAttackPhase::RECOVERY;
+    bow.timer_ms = 0.f;
+    apply_player_aim_pose(player, ss, aim);
+    ss.col = 1;
+    ss.elapsed_time_ms = 0.f;
+    player.is_attacking = true;
+    combat_system.fire_bow(player_entity, bow.aim_dir);
+    if (level_manager.current_biome().is_tutorial) {
+      tutorial.has_attacked = true;
+    }
+    return true;
+  }
+
+  return false;
+}
+
 void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   (void)mods;
   const vec2 screen_point = {mouse_pos_x, mouse_pos_y};
@@ -3476,90 +3628,33 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
                              player.attack_aim_dir);
 
     if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-      if (action == GLFW_PRESS) {
-        if (registry.dodgeRolls.has(player_entity) || player.is_attacking ||
-            registry.swordAttacks.has(player_entity) ||
-            registry.bowAttacks.has(player_entity)) {
-          return;
-        }
-
-        BowAttack& bow = registry.bowAttacks.emplace(player_entity);
-        bow.phase = BowAttackPhase::AIMING;
-        bow.timer_ms = 0.f;
-        bow.aim_dir = aim;
-
-        ss.total_rows = 4;
-        ss.total_cols = 4;
-        ss.loop = true;
-        ss.is_finished = false;
-        ss.col = 0;
-        ss.frame_time_ms = 140.f;
-        ss.frame_count = 1;
-        apply_player_aim_pose(player, ss, aim);
-        player.is_attacking = false;
-        update_player_movement();
+      if (action == GLFW_PRESS &&
+          handle_projectile_weapon_press(player, player_motion, ss, aim)) {
         return;
       }
-
-      if (action == GLFW_RELEASE && registry.bowAttacks.has(player_entity)) {
-        BowAttack& bow = registry.bowAttacks.get(player_entity);
-        if (bow.phase != BowAttackPhase::AIMING) {
-          return;
-        }
-
-        bow.aim_dir = aim;
-        bow.phase = BowAttackPhase::RECOVERY;
-        bow.timer_ms = 0.f;
-        apply_player_aim_pose(player, ss, aim);
-        ss.col = 1;
-        ss.elapsed_time_ms = 0.f;
-        player.is_attacking = true;
-        combat_system.fire_bow(player_entity, bow.aim_dir);
-        if (level_manager.current_biome().is_tutorial) {
-          tutorial.has_attacked = true;
-        }
+      if (action == GLFW_RELEASE &&
+          handle_projectile_weapon_release(player, player_motion, ss, aim)) {
         return;
       }
-
       return;
+    }
+
+    if (button == GLFW_MOUSE_BUTTON_MIDDLE && action == GLFW_PRESS) {
+      const ProjectileWeaponType previous_projectile = player.projectile;
+      player.projectile = ProjectileWeaponType::BOOMERANG;
+      const bool handled =
+          handle_projectile_weapon_press(player, player_motion, ss, aim);
+      player.projectile = previous_projectile;
+      if (handled) {
+        return;
+      }
     }
 
     if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) {
       return;
     }
 
-    // Can't attack while rolling or bow aiming/recovering
-    if (registry.dodgeRolls.has(player_entity) ||
-        registry.bowAttacks.has(player_entity)) {
-      return;
-    }
-    if (!player.is_attacking) {
-      player.is_attacking = true;
-      if (level_manager.current_biome().is_tutorial)
-        tutorial.has_attacked = true;
-      ss.total_rows = 4;
-      ss.total_cols = 4;
-      ss.frame_count = 3;
-      ss.col = 0;
-      ss.loop = false;
-      ss.is_finished = false;
-      ss.frame_time_ms = 60.f;
-      // Stay on walk sheet - no texture swap
-
-      // Determine facing direction based on attack quadrant
-      // Row 0 = down-facing, Row 1 = up-facing
-      // flip_x = true when attacking left
-      apply_player_aim_pose(player, ss, aim);
-
-      // Create sword attack component for animation phases
-      SwordAttack& attack = registry.swordAttacks.emplace(player_entity);
-      attack.phase = AttackPhase::WINDUP;
-      attack.phase_timer_ms = 0.f;
-      attack.aim_dir = aim;
-      attack.hit_triggered = false;
-
-      audioSystem.playSound("whoosh");
-    }
+    try_start_melee_attack(player, player_motion, ss, aim);
   }
 }
 
