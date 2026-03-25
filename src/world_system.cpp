@@ -2094,6 +2094,9 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   if (registry.bowAttacks.has(player_entity)) {
     BowAttack &bow = registry.bowAttacks.get(player_entity);
     bow.timer_ms += elapsed_ms;
+    if (bow.charge_level < 1.0f) {
+        bow.charge_level = std::min(1.0f, bow.timer_ms / bow.CHARGE_TIME_MS);
+    }
 
     if (bow.phase == BowAttackPhase::AIMING &&
         registry.motions.has(player_entity)) {
@@ -2875,7 +2878,7 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
   const float surface_speed_scale =
       is_on_ice ? ICE_SPEED_MULTIPLIER : GROUND_SPEED_MULTIPLIER;
   const float speed_scale =
-      bow_aiming ? BowAttack::MOVE_SPEED_MULTIPLIER : 1.f;
+      bow_aiming ? glm::mix(1.0f, BowAttack::MOVE_SPEED_MULTIPLIER, registry.bowAttacks.get(player_entity).charge_level) : 1.f;
 
   if (glm::length(dir_vec) > 0.f) {
     dir_vec = glm::normalize(dir_vec);

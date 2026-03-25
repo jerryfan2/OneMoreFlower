@@ -574,6 +574,7 @@ Entity createFireProjectile(vec2 position, vec2 velocity, int damage) {
 
     Projectile& projectile = registry.projectiles.emplace(entity);
     projectile.damage = damage;
+    projectile.knockback_force = 110.f;
     projectile.from_player = false;
     projectile.align_to_velocity = true;
     projectile.spin_speed_deg_per_s = 0.f;
@@ -836,6 +837,7 @@ Entity createSnowball(vec2 position, vec2 velocity, bool from_player) {
 
   Projectile &projectile = registry.projectiles.emplace(entity);
   projectile.damage = 10;
+  projectile.knockback_force = 100.f;
   projectile.from_player = from_player;
   projectile.align_to_velocity = false;
   projectile.spin_speed_deg_per_s = 360.f;
@@ -844,7 +846,7 @@ Entity createSnowball(vec2 position, vec2 velocity, bool from_player) {
   return entity;
 }
 
-Entity createArrowProjectile(vec2 position, vec2 velocity, int damage) {
+Entity createArrowProjectile(vec2 position, vec2 velocity, int damage, float knockback_force) {
   Entity entity = Entity();
 
   registry.renderRequests.insert(
@@ -881,6 +883,7 @@ Entity createArrowProjectile(vec2 position, vec2 velocity, int damage) {
 
   Projectile &projectile = registry.projectiles.emplace(entity);
   projectile.damage = damage;
+  projectile.knockback_force = knockback_force;
   projectile.from_player = true;
   projectile.align_to_velocity = true;
   projectile.spin_speed_deg_per_s = 0.f;

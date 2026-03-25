@@ -53,12 +53,20 @@ struct BowAttack {
   BowAttackPhase phase = BowAttackPhase::AIMING;
   float timer_ms = 0.f;
   vec2 aim_dir = {1.f, 0.f};
+  
+  float charge_level = 0.f;
+  static constexpr float CHARGE_TIME_MS = 1500.f;
+  static constexpr int MIN_DAMAGE = 9;
+  static constexpr int MAX_DAMAGE = 20;
+  static constexpr float MIN_KNOCKBACK_FORCE = 20.f;
+  static constexpr float MAX_KNOCKBACK_FORCE = 80.f;
+  static constexpr float MIN_ARROW_SPEED = 110.f;
+  static constexpr float MAX_ARROW_SPEED = 220.f;
+  static constexpr float MOVE_SPEED_MULTIPLIER = 0.5f;
 
-  static constexpr float ARROW_SPEED = 220.f;
   static constexpr float ARROW_LIFETIME_MS = 1500.f;
   static constexpr float RECOVERY_DURATION_MS = 400.f;
   static constexpr float RECOIL_SPEED = 60.f;
-  static constexpr float MOVE_SPEED_MULTIPLIER = 0.6f;
   static constexpr float BOW_FORWARD_OFFSET = 8.f;
   static constexpr float NOCKED_ARROW_FORWARD_OFFSET = 11.f;
   static constexpr float PROJECTILE_SPAWN_OFFSET = 11.f;
@@ -545,6 +553,7 @@ struct RenderRequest {
 
 struct Projectile {
   int damage = 10;
+  float knockback_force = 80.f;
   bool from_player = false;
   bool align_to_velocity = false;
   float spin_speed_deg_per_s = 360.f;

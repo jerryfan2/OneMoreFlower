@@ -188,7 +188,10 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         enemy_knockback = &registry.knockbacks.emplace(enemy_entity);
     }
 
-    enemy_knockback->duration_ms = boss_is_healing ? 0.f : 300.f;
+    float min_knockback_duration = 100.f;
+    float max_knockback_duration = 300.f;
+    // knockback duration subject to balancing
+    enemy_knockback->duration_ms = boss_is_healing ? 0.f : min(max_knockback_duration, glm::mix(min_knockback_duration, max_knockback_duration, knockback_force / 80.f));
     enemy_knockback->velocity = boss_is_healing
         ? vec2{0.f, 0.f}
         : kb_dir * (knockback_force * edata.knockback_multiplier);
@@ -430,15 +433,20 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
 }
 
 void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
-    if (!registry.motions.has(player_entity) || !registry.weapons.has(player_entity)) {
+    if (!registry.motions.has(player_entity) || !registry.bowAttacks.has(player_entity)) {
         return;
     }
 
     ProgressionSystem progression_system;
-    const Weapon& weapon = registry.weapons.get(player_entity);
+    const BowAttack& bow_attack = registry.bowAttacks.get(player_entity);
     const vec2 normalized_aim = normalized_or(aim_dir, {1.f, 0.f});
+
+    const float interpolated_damage = glm::mix(bow_attack.MIN_DAMAGE, bow_attack.MAX_DAMAGE, bow_attack.charge_level);
+    const float interpolated_arrow_speed = glm::mix(bow_attack.MIN_ARROW_SPEED, bow_attack.MAX_ARROW_SPEED, bow_attack.charge_level);
+    const float interpolated_knockback_force = glm::mix(bow_attack.MIN_KNOCKBACK_FORCE, bow_attack.MAX_KNOCKBACK_FORCE, bow_attack.charge_level);
+
     const int damage = std::max(
-        1, (int)std::round(weapon.damage *
+        1, (int)std::round(interpolated_damage *
                            progression_system.get_damage_multiplier(player_entity)));
 
     if (registry.players.has(player_entity)) {
@@ -448,8 +456,8 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     const vec2 player_position = registry.motions.get(player_entity).position;
     const vec2 spawn_position =
         player_position + normalized_aim * BowAttack::PROJECTILE_SPAWN_OFFSET;
-    createArrowProjectile(spawn_position, normalized_aim * BowAttack::ARROW_SPEED,
-                          damage);
+    createArrowProjectile(spawn_position, normalized_aim * interpolated_arrow_speed,
+                          damage, interpolated_knockback_force);
     audioSystem.playSound("arrow");
 
     if (registry.knockbacks.has(player_entity)) {
@@ -846,9 +854,6 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
     Player& player = registry.players.get(player_entity);
     Motion& pm = registry.motions.get(player_entity);
     ProgressionSystem progression_system;
-    const float player_knockback_force = registry.weapons.has(player_entity)
-        ? registry.weapons.get(player_entity).knockback_force
-        : 120.f;
 
     std::vector<Entity> to_remove;
     for (Entity projectile_entity : registry.projectiles.entities) {
@@ -869,7 +874,7 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                 }
 
                 apply_player_hit_to_enemy(player_entity, enemy, projectile.damage,
-                                          hit_dir, player_knockback_force,
+                                          hit_dir, projectile.knockback_force,
                                           false, 0.f, true,
                                           glm::length(registry.motions.get(enemy).position -
                                                       pm.position),
@@ -906,7 +911,7 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                 vec2 kb_dir = normalized_or(pm.position - projectile_motion.position,
                                             {1.f, 0.f});
                 
-                apply_player_damage_reaction(player_entity, player, kb_dir, 100.f);
+                apply_player_damage_reaction(player_entity, player, kb_dir, projectile.knockback_force);
 
                 to_remove.push_back(projectile_entity);
             }
