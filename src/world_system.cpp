@@ -48,6 +48,7 @@ namespace {
 constexpr float PASSIVE_REGEN_DELAY_MS = 5000.f;
 constexpr float PASSIVE_REGEN_TICK_MS = 1000.f;
 constexpr int PASSIVE_REGEN_AMOUNT = 5;
+constexpr float MENU_SCREEN_FONT_SCALE = 40.f / 72.f;
 constexpr float PLAYER_FULL_SPEED_FRAME_TIME_MS = 140.f;
 constexpr float PLAYER_MIN_FRAME_TIME_MS = 90.f;
 constexpr float PLAYER_MAX_FRAME_TIME_MS = 260.f;
@@ -65,6 +66,10 @@ constexpr float CHALLENGE_BOARD_CARD_HEIGHT = 58.f;
 constexpr float CHALLENGE_LOG_CARD_HEIGHT = 64.f;
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
+}
+
+float menu_screen_scale(float scale) {
+  return scale * MENU_SCREEN_FONT_SCALE;
 }
 
 bool point_in_rect(vec2 point, vec2 top_left, vec2 size) {
@@ -2479,20 +2484,20 @@ void WorldSystem::show_start_screen() {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
   }
 
-  float title_scale = 1.2f;
+  float title_scale = menu_screen_scale(1.2f);
   float title_w = renderer->getTextWidth("One More Flower", title_scale);
   float title_x = (VIRTUAL_W - title_w) / 2.f;
   renderer->text_draw_calls.push_back(
       {"One More Flower", title_x, 180.f, title_scale, {1.f, 1.f, 1.f}});
 
-  float btn_scale = 0.7f;
+  float btn_scale = menu_screen_scale(0.7f);
   float btn_w = renderer->getTextWidth("Continue", btn_scale);
   float btn_x = start_button_center.x - btn_w / 2.f;
   float btn_y = start_button_center.y - 10.f;
   renderer->text_draw_calls.push_back(
       {"Continue", btn_x, btn_y, btn_scale, {0.1f, 0.1f, 0.1f}});
 
-  float hint_scale = 0.45f;
+  float hint_scale = menu_screen_scale(0.45f);
   float hint_w = renderer->getTextWidth("Press ENTER to choose player", hint_scale);
   float hint_x = start_button_center.x - hint_w / 2.f;
   float hint_y = start_button_center.y + start_button_size.y / 2.f + 30.f;
@@ -2508,7 +2513,7 @@ void WorldSystem::refresh_login_screen() {
   renderer->ui_sprite_draw_calls.clear();
   challenge_ui_buttons.clear();
 
-  float title_scale = 0.95f;
+  float title_scale = menu_screen_scale(0.95f);
   float title_w = renderer->getTextWidth("Player Login", title_scale);
   renderer->text_draw_calls.push_back(
       {"Player Login", (VIRTUAL_W - title_w) * 0.5f, 120.f, title_scale,
@@ -2516,30 +2521,34 @@ void WorldSystem::refresh_login_screen() {
 
   const std::string prompt = "Enter player ID";
   renderer->text_draw_calls.push_back(
-      {prompt, VIRTUAL_W * 0.5f - 180.f, 220.f, 0.48f, {0.85f, 0.85f, 0.85f}});
+      {prompt, VIRTUAL_W * 0.5f - 180.f, 220.f, menu_screen_scale(0.48f),
+       {0.85f, 0.85f, 0.85f}});
 
   const std::string displayed_id =
       pending_player_id.empty() ? "_" : pending_player_id + "_";
   renderer->text_draw_calls.push_back(
-      {displayed_id, VIRTUAL_W * 0.5f - 180.f, 270.f, 0.72f,
+      {displayed_id, VIRTUAL_W * 0.5f - 180.f, 270.f, menu_screen_scale(0.72f),
        {1.f, 0.95f, 0.55f}});
 
   const std::string submit_label = "Enter: Resume or Create";
-  float submit_w = renderer->getTextWidth(submit_label, 0.52f);
+  float submit_scale = menu_screen_scale(0.52f);
+  float submit_w = renderer->getTextWidth(submit_label, submit_scale);
   renderer->text_draw_calls.push_back(
       {submit_label, login_button_center.x - submit_w * 0.5f,
-       login_button_center.y - 10.f, 0.52f, {0.12f, 0.12f, 0.12f}});
+       login_button_center.y - 10.f, submit_scale, {0.12f, 0.12f, 0.12f}});
 
   if (!login_status_message.empty()) {
-    float status_w = renderer->getTextWidth(login_status_message, 0.4f);
+    float status_scale = menu_screen_scale(0.4f);
+    float status_w = renderer->getTextWidth(login_status_message, status_scale);
     renderer->text_draw_calls.push_back(
-        {login_status_message, (VIRTUAL_W - status_w) * 0.5f, 350.f, 0.4f,
+        {login_status_message, (VIRTUAL_W - status_w) * 0.5f, 350.f, status_scale,
          {0.95f, 0.7f, 0.55f}});
   }
 
   renderer->text_draw_calls.push_back(
       {"ESC: back to title", login_button_center.x - 90.f,
-       login_button_center.y + login_button_size.y * 0.5f + 28.f, 0.34f,
+       login_button_center.y + login_button_size.y * 0.5f + 28.f,
+       menu_screen_scale(0.34f),
        {0.1f, 0.1f, 0.1f}});
 }
 
@@ -2618,7 +2627,7 @@ void WorldSystem::show_controls_page() {
   challenge_board_scroll = 0.f;
   challenge_log_scroll = 0.f;
 
-  float title_scale = 0.9f;
+  float title_scale = menu_screen_scale(0.9f);
   float title_w = renderer->getTextWidth("Controls", title_scale);
   float title_x = (VIRTUAL_W - title_w) / 2.f;
   renderer->text_draw_calls.push_back({"Controls", title_x, 80.f, title_scale, {1.f, 1.f, 1.f}});
@@ -2627,7 +2636,7 @@ void WorldSystem::show_controls_page() {
   const float val_x = VIRTUAL_W * 0.5f + 20.f;
   const float row_h = 38.f;
   float y = 160.f;
-  const float s = 0.48f;
+  const float s = menu_screen_scale(0.48f);
   const vec3 key_col = {1.f, 0.95f, 0.3f};
   const vec3 val_col = {0.88f, 0.88f, 0.88f};
 
@@ -2648,7 +2657,7 @@ void WorldSystem::show_controls_page() {
   row("C",           "Controls menu in gameplay");
   row("ESC",         "Quit");
 
-  float close_scale = 0.42f;
+  float close_scale = menu_screen_scale(0.42f);
   float close_w = renderer->getTextWidth("Press C to close", close_scale);
   float close_x = (VIRTUAL_W - close_w) / 2.f;
   renderer->text_draw_calls.push_back({"Press C to close", close_x, y + 18.f, close_scale, {0.55f, 0.55f, 0.55f}});
@@ -2677,7 +2686,7 @@ void WorldSystem::show_end_screen() {
   renderer->text_draw_calls.push_back({"Game Over",
                                        VIRTUAL_W * 0.5f,
                                        VIRTUAL_H * 0.5f,
-                                       0.7f,
+                                       menu_screen_scale(0.7f),
                                        {0.7f, 0.7f, 0.7f}});
 }
 
@@ -4069,11 +4078,11 @@ void WorldSystem::update_hud_text() const {
   const float hp_text_scale = 0.28f;
   const float hp_text_w = renderer->getTextWidth(hp_text, hp_text_scale);
   renderer->text_draw_calls.push_back(
-      {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y - 1.f,
+      {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + 1.5f,
        hp_text_scale, {1.f, 1.f, 0.95f}});
   renderer->text_draw_calls.push_back(
       {"Stat Points: " + std::to_string(player.unspent_points),
-       hp_bar_x + hp_bar_w + 16.f, hp_bar_y - 2.f, 0.34f, {0.85f, 1.f, 0.85f}});
+       hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
 
   float status_y = HUD_TEXT_Y + 24.f;
 
@@ -4119,21 +4128,21 @@ void WorldSystem::update_hud_text() const {
 
   if (game_state == GameState::PAUSED) {
     const std::string paused_text = "Paused";
-    const float paused_scale = 0.9f;
+    const float paused_scale = menu_screen_scale(0.9f);
     const float paused_w = renderer->getTextWidth(paused_text, paused_scale);
     renderer->text_draw_calls.push_back(
         {paused_text, (VIRTUAL_W - paused_w) * 0.5f, VIRTUAL_H * 0.38f,
          paused_scale, {0.1f, 0.1f, 0.1f}});
 
     const std::string resume_text = "Press P to resume";
-    const float resume_scale = 0.45f;
+    const float resume_scale = menu_screen_scale(0.45f);
     const float resume_w = renderer->getTextWidth(resume_text, resume_scale);
     renderer->text_draw_calls.push_back(
         {resume_text, (VIRTUAL_W - resume_w) * 0.5f, VIRTUAL_H * 0.48f,
          resume_scale, {0.1f, 0.1f, 0.1f}});
 
     const std::string exit_text = "Press ESC to exit the game";
-    const float exit_scale = 0.45f;
+    const float exit_scale = menu_screen_scale(0.45f);
     const float exit_w = renderer->getTextWidth(exit_text, exit_scale);
     renderer->text_draw_calls.push_back(
         {exit_text, (VIRTUAL_W - exit_w) * 0.5f, VIRTUAL_H * 0.54f,
@@ -4336,11 +4345,11 @@ void WorldSystem::update_hud_text() const {
                                    std::to_string(exp_required);
   float exp_text_w = renderer->getTextWidth(exp_text, 0.36f);
   renderer->text_draw_calls.push_back(
-      {exp_text, exp_bar_x + (exp_bar_w - exp_text_w) * 0.5f, exp_bar_y - 2.f, 0.36f,
+      {exp_text, exp_bar_x + (exp_bar_w - exp_text_w) * 0.5f, exp_bar_y + 1.f, 0.36f,
        {0.95f, 1.f, 0.95f}});
   const std::string level_text = "Lv " + std::to_string(player.level);
   renderer->text_draw_calls.push_back(
-      {level_text, exp_bar_x + exp_bar_w + 10.f, exp_bar_y - 2.f, 0.36f,
+      {level_text, exp_bar_x + exp_bar_w + 10.f, exp_bar_y + 1.f, 0.36f,
        {0.95f, 1.f, 0.95f}});
 
   if (show_challenge_board) {
