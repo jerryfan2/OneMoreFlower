@@ -196,7 +196,8 @@ private:
                        const mat3 &proj);
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
-  void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint);
+  void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint,
+                bool animate = true);
   void drawParticles(const mat3 &projection);
 
   struct ParticleInstance {

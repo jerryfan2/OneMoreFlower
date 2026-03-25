@@ -291,6 +291,7 @@ struct Motion {
   vec2 velocity = {0, 0};
   vec2 scale = {10, 10};
   vec2 hitbox_scale = {1.f, 1.f};
+  float render_sort_offset_y = 0.f;
   float linear_damping = 0.f;       // velocity decay rate (0 = no damping)
   bool is_receiving_input = false;  // true when actively receiving movement input
 };
@@ -514,7 +515,9 @@ enum class TEXTURE_ASSET_ID {
   SHOOT_FIRE = LAVA_RAIN + 1,
   BLACKSMITH_IDLE = SHOOT_FIRE + 1,
   BLACKSMITH_WALK = BLACKSMITH_IDLE + 1,
-  TEXTURE_COUNT = BLACKSMITH_WALK + 1
+  CITIZEN1_IDLE = BLACKSMITH_WALK + 1,
+  CITIZEN1_WALK = CITIZEN1_IDLE + 1,
+  TEXTURE_COUNT = CITIZEN1_WALK + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -542,7 +545,8 @@ enum class RenderLayer {
   DEFAULT = 0,
   SHADOW = 1,
   FRONT_OF_PLAYER = 2,
-  TOPMOST = 3
+  ABOVE_OBSTACLES_SORTED = 3,
+  TOPMOST = 4
 };
 
 struct RenderRequest {

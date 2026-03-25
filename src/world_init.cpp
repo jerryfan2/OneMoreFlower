@@ -649,6 +649,7 @@ Entity createBlacksmith(vec2 position, vec2 size) {
   motion.position = position;
   motion.scale = size;
   motion.hitbox_scale = {0.f, 0.f};
+  motion.render_sort_offset_y = 10.f;
 
   registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
 
@@ -658,6 +659,36 @@ Entity createBlacksmith(vec2 position, vec2 size) {
   ss.row = 0;
   ss.col = 0;
   ss.frame_count = 6;
+  ss.frame_time_ms = 180.f;
+  ss.loop = true;
+  ss.flip_x = false;
+
+  return entity;
+}
+
+Entity createHouseGirl(vec2 position, vec2 size) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::CITIZEN1_IDLE,
+                                          EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(entity, RenderLayer::ABOVE_OBSTACLES_SORTED);
+
+  Motion& motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0.f, 0.f};
+  motion.position = position;
+  motion.scale = size;
+  motion.hitbox_scale = {0.f, 0.f};
+
+  registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
+
+  SpriteSheet& ss = registry.spriteSheets.emplace(entity);
+  ss.total_rows = 4;
+  ss.total_cols = 12;
+  ss.row = 0;
+  ss.col = 0;
+  ss.frame_count = 12;
   ss.frame_time_ms = 180.f;
   ss.loop = true;
   ss.flip_x = false;
