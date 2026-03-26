@@ -4550,7 +4550,6 @@ void WorldSystem::draw_controls_menu_ui() const {
   row("SPACE", "Roll / Dodge");
   row("U", "Upgrade Menu");
   row("1-4", "Quick Upgrade");
-  row("Q", "Challenge Log");
   row("C", "Toggle Controls");
   row("F", "Toggle FPS");
   row("P / ESC", "Pause / Back");
