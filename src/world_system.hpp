@@ -2,6 +2,7 @@
 
 // internal
 #include "common.hpp"
+#include "dialogue_runner.hpp"
 #include "dialogue_system.hpp"
 
 // stlib
@@ -142,27 +143,6 @@ private:
     bool step_initialized = false;
     float step_elapsed_ms = 0.f;
     bool advance_requested = false;
-
-    std::string dialogue_text;
-    size_t dialogue_visible_chars = 0;
-    float dialogue_char_progress = 0.f;
-    float dialogue_auto_advance_elapsed_ms = 0.f;
-    float dialogue_blip_cooldown_ms = 0.f;
-    float dialogue_start_delay_remaining_ms = 0.f;
-    float dialogue_reveal_pause_remaining_ms = 0.f;
-    float dialogue_bubble_open_duration_ms = 0.f;
-    float dialogue_bubble_open_elapsed_ms = 0.f;
-    int dialogue_pending_emphasis_index = -1;
-    std::string active_dialogue_scene_id;
-    std::string active_dialogue_node_id;
-    DialogueActor bubble_anchor_actor = DialogueActor::NONE;
-    int selected_choice_index = 0;
-    int choice_hover_index = -1;
-    float choice_appear_delay_remaining_ms = 0.f;
-    std::string pending_choice_next_node_id;
-    float choice_post_confirm_pause_remaining_ms = 0.f;
-    int choice_confirm_index = -1;
-    float choice_confirm_elapsed_ms = 0.f;
   };
 
   struct BossIntroState {
@@ -190,12 +170,6 @@ private:
 
     Action action = Action::ACCEPT;
     std::string challenge_id;
-    vec2 top_left = {0.f, 0.f};
-    vec2 size = {0.f, 0.f};
-  };
-
-  struct DialogueChoiceHitbox {
-    int choice_index = -1;
     vec2 top_left = {0.f, 0.f};
     vec2 size = {0.f, 0.f};
   };
@@ -389,6 +363,7 @@ private:
   std::vector<std::string> known_player_ids;
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
   DialogueSystem dialogue_system;
+  DialogueRunner dialogue_runner;
   std::string last_crossroad_spawn_entrance_name;
   BossIntroState boss_intro;
   TutorialState tutorial;
