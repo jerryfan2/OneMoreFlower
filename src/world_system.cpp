@@ -4019,7 +4019,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
             }
 
             audioSystem.playSound("roll");
-            if (level_manager.current_biome().is_tutorial) {
+            if (level_manager.current_biome().is_tutorial && tutorial.has_swung_sword) {
               tutorial.has_rolled = true;
             }
           }
