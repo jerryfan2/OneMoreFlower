@@ -806,23 +806,21 @@ void PhysicsSystem::step(float elapsed_ms) {
           float overlap_y = (half_i.y + half_j.y) - std::abs(delta.y);
           float overlap = std::min(overlap_x, overlap_y);
 
-          auto is_charging_mama_boar = [](Entity e) {
-            if (!registry.enemies.has(e) || !registry.specialAbilities.has(e)) return false;
+          auto is_boss = [](Entity e) {
+            if (!registry.enemies.has(e)) return false;
             const Enemy& enemy = registry.enemies.get(e);
-            const SpecialAbility& ability = registry.specialAbilities.get(e);
-            return enemy.etype == EnemyType::MAMA_BOAR && 
-                   ability.current_type == AbilityType::CHARGE && 
-                   ability.current_phase == AbilityPhase::ACTIVE;
+            return enemy.etype == EnemyType::MAMA_BOAR || 
+                   enemy.etype == EnemyType::DEMON_BOSS;
           };
 
-          bool i_is_charging = is_charging_mama_boar(entity_i);
-          bool j_is_charging = is_charging_mama_boar(entity_j);
+          bool i_is_boss = is_boss(entity_i);
+          bool j_is_boss = is_boss(entity_j);
 
           float sep_i, sep_j;
-          if (i_is_charging && !j_is_charging) {
+          if (i_is_boss && !j_is_boss) {
             sep_i = 0.f;
             sep_j = overlap;
-          } else if (!i_is_charging && j_is_charging) {
+          } else if (!i_is_boss && j_is_boss) {
             sep_i = overlap;
             sep_j = 0.f;
           } else {
