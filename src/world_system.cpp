@@ -47,7 +47,7 @@ WorldSystem::~WorldSystem() {
 namespace {
 constexpr float PASSIVE_REGEN_DELAY_MS = 5000.f;
 constexpr float PASSIVE_REGEN_TICK_MS = 1000.f;
-constexpr int PASSIVE_REGEN_AMOUNT = 5;
+constexpr float PASSIVE_REGEN_AMOUNT_PERCENTAGE = 0.05f;
 constexpr float MENU_SCREEN_FONT_SCALE = 40.f / 72.f;
 constexpr float PLAYER_FULL_SPEED_FRAME_TIME_MS = 140.f;
 constexpr float PLAYER_MIN_FRAME_TIME_MS = 90.f;
@@ -2161,7 +2161,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       while (player.passive_regen_tick_ms >= PASSIVE_REGEN_TICK_MS &&
              player.hp < max_hp) {
         player.passive_regen_tick_ms -= PASSIVE_REGEN_TICK_MS;
-        player.hp = std::min(max_hp, player.hp + PASSIVE_REGEN_AMOUNT);
+        player.hp = std::min(max_hp, player.hp + int(float(max_hp) * PASSIVE_REGEN_AMOUNT_PERCENTAGE));
         if (registry.motions.has(player_entity)) {
           particle_system.createRegenParticle(
               registry.motions.get(player_entity).position);
@@ -3245,6 +3245,30 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (show_upgrade_menu && key == GLFW_KEY_1 && action == GLFW_PRESS) {
+      try_upgrade_stat(ProgressionSystem::PlayerStat::STRENGTH);
+      update_hud_text();
+      return;
+  }
+
+  if (show_upgrade_menu && key == GLFW_KEY_2 && action == GLFW_PRESS) {
+      try_upgrade_stat(ProgressionSystem::PlayerStat::DEFENSE);
+      update_hud_text();
+      return;
+  }
+
+  if (show_upgrade_menu && key == GLFW_KEY_3 && action == GLFW_PRESS) {
+      try_upgrade_stat(ProgressionSystem::PlayerStat::SPEED);
+      update_hud_text();
+      return;
+  }
+
+  if (show_upgrade_menu && key == GLFW_KEY_4 && action == GLFW_PRESS) {
+      try_upgrade_stat(ProgressionSystem::PlayerStat::MAX_HP);
+      update_hud_text();
+      return;
+  }
+
   if (key == GLFW_KEY_U && action == GLFW_PRESS) {
       if (tutorial_locks_meta_controls) {
           return;
@@ -3381,26 +3405,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     else if (key == GLFW_KEY_D)
       movement_keys[3] = pressed;
     return;
-    }
-
-    if (show_upgrade_menu && key == GLFW_KEY_1 && action == GLFW_PRESS) {
-      try_upgrade_stat(ProgressionSystem::PlayerStat::STRENGTH);
-      return;
-    }
-
-    if (show_upgrade_menu && key == GLFW_KEY_2 && action == GLFW_PRESS) {
-      try_upgrade_stat(ProgressionSystem::PlayerStat::DEFENSE);
-      return;
-    }
-
-    if (show_upgrade_menu && key == GLFW_KEY_3 && action == GLFW_PRESS) {
-      try_upgrade_stat(ProgressionSystem::PlayerStat::SPEED);
-      return;
-    }
-
-    if (show_upgrade_menu && key == GLFW_KEY_4 && action == GLFW_PRESS) {
-      try_upgrade_stat(ProgressionSystem::PlayerStat::MAX_HP);
-      return;
     }
 
     // SPACE to trigger dodge roll
@@ -4030,7 +4034,7 @@ void WorldSystem::draw_challenge_log_ui() const {
 }
 
 void WorldSystem::try_upgrade_stat(ProgressionSystem::PlayerStat stat) {
-  if (game_state != GameState::PLAYING) {
+  if (game_state != GameState::PLAYING && game_state != GameState::PAUSED) {
     return;
   }
 
