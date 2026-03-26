@@ -196,6 +196,56 @@ static void update_enemy_facing(Entity entity, vec2 dir, EnemyAnimationState ene
     update_enemy_sprite_flip(entity, dir);
 }
 
+static void set_mama_boar_charge_windup(Entity entity, vec2 dir) {
+    if (!registry.spriteSheets.has(entity)) return;
+    SpriteSheet& ss = registry.spriteSheets.get(entity);
+    // Don't override if non-looping animation is still playing
+    if (!ss.loop && !ss.is_finished) return;
+    // Reset if previous animation was non-looping and finished
+    if (!ss.loop && ss.is_finished) {
+        ss.is_finished = false;
+        ss.col = 0;
+    }
+    EnemyAnimationConfig cfg =
+        get_enemy_animation_config(registry.enemies.get(entity).etype,
+            EnemyAnimationState::ATTACK);
+    if (!cfg.available) return;
+    registry.renderRequests.get(entity).used_texture = cfg.texture;
+    ss.total_rows = cfg.total_rows;
+    ss.total_cols = cfg.total_cols;
+
+    ss.col = 0;
+    ss.frame_count = 2; // don't pass this position
+    ss.loop = false;
+    ss.row = movement_row_for_enemy(entity, dir, EnemyAnimationState::ATTACK);
+    set_enemy_facing_row(entity, ss.row, EnemyAnimationState::ATTACK);
+}
+
+static void set_mama_boar_charge_active(Entity entity, vec2 dir) {
+    if (!registry.spriteSheets.has(entity)) return;
+    SpriteSheet& ss = registry.spriteSheets.get(entity);
+    // Don't override if non-looping animation is still playing
+    if (!ss.loop && !ss.is_finished) return;
+    // Reset if previous animation was non-looping and finished
+    if (!ss.loop && ss.is_finished) {
+        ss.is_finished = false;
+        ss.col = 0;
+    }
+    EnemyAnimationConfig cfg =
+        get_enemy_animation_config(registry.enemies.get(entity).etype,
+            EnemyAnimationState::ATTACK);
+    if (!cfg.available) return;
+    registry.renderRequests.get(entity).used_texture = cfg.texture;
+    ss.total_rows = cfg.total_rows;
+    ss.total_cols = cfg.total_cols;
+
+    ss.col = 2;
+    ss.frame_count = 3; // don't pass this position
+    ss.loop = false;
+    ss.row = movement_row_for_enemy(entity, dir, EnemyAnimationState::ATTACK);
+    set_enemy_facing_row(entity, ss.row, EnemyAnimationState::ATTACK);
+}
+
 static void set_enemy_idle_anim(Entity entity) {
     if (!registry.spriteSheets.has(entity)) return;
     SpriteSheet& ss = registry.spriteSheets.get(entity);
@@ -1146,6 +1196,7 @@ namespace {
                         ChargeAbility& charge = registry.chargeAbilities.get(entity);
                         charge.direction = glm::normalize(to_player);
                         charge.has_hit_player = false;
+                        set_mama_boar_charge_active(entity, charge.direction);
                     }
 
                 }
@@ -1168,8 +1219,9 @@ namespace {
                 if (registry.aiStates.has(entity)) {
                     registry.aiStates.get(entity).target_velocity = { 0.f, 0.f };
                 }
-                set_enemy_idle_anim(entity);
-				// TODO: add windup telegraph, maybe separate animation for both stomp and charge
+                if (ability.current_type == AbilityType::CHARGE) {
+                    particle_system.createMamaBoarChargeParticle(motion.position, false);
+                }
 			}
             else if (ability.current_phase == AbilityPhase::ACTIVE) {
                 if (ability.current_type == AbilityType::STOMP) {
@@ -1181,7 +1233,7 @@ namespace {
                     if (registry.aiStates.has(entity)) {
                         registry.aiStates.get(entity).target_velocity = charge_vel;
                     }
-                    set_enemy_run_anim(entity, motion.velocity);
+                    particle_system.createMamaBoarChargeParticle(motion.position, true);
                 }
 			}
             else if (ability.current_phase == AbilityPhase::RECOVERY) {
@@ -1207,6 +1259,12 @@ namespace {
 			ability.current_type = AbilityType::CHARGE;
 			ability.current_phase = AbilityPhase::WINDUP;
 			ability.curr_phase_timer_ms = ability.windup_duration_ms;
+            
+            Entity player = registry.players.entities[0];
+            const Motion& player_motion = registry.motions.get(player);
+            Motion& motion = registry.motions.get(entity);
+            vec2 to_player = player_motion.position - motion.position;
+            set_mama_boar_charge_windup(entity, to_player);
             });
 
         auto pathfinding_logic = get_shared_pathfinding_logic();
