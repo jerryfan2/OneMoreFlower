@@ -16,6 +16,13 @@ namespace {
 constexpr vec2 PLAYER_BOW_SCALE = {6.f, 13.f};
 constexpr vec2 PLAYER_ARROW_SCALE = {13.f, 5.f};
 constexpr float BOW_ANGLE_OFFSET_DEG = 0.f;
+
+float ease_out_cubic(float t) {
+  t = std::clamp(t, 0.f, 1.f);
+  const float inv = 1.f - t;
+  return 1.f - inv * inv * inv;
+}
+
 bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
                    vec2 box_half) {
   int n = (int)poly.size();
@@ -231,6 +238,16 @@ void RenderSystem::drawPlayerShadow(Entity player_entity, const mat3 &projection
 void RenderSystem::drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
                                    TEXTURE_ASSET_ID texture,
                                    const mat3 &projection, vec3 tint) {
+  drawWorldSpriteRegion(position, scale, angle_deg, texture, projection,
+                        {0.f, 0.f}, {1.f, 1.f}, tint);
+}
+
+void RenderSystem::drawWorldSpriteRegion(vec2 position, vec2 scale,
+                                         float angle_deg,
+                                         TEXTURE_ASSET_ID texture,
+                                         const mat3 &projection,
+                                         vec2 uv_offset, vec2 uv_scale,
+                                         vec3 tint) {
   Transform transform;
   transform.translate(position);
   transform.rotate(radians(angle_deg));
@@ -259,8 +276,6 @@ void RenderSystem::drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
   glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)texture]);
   gl_has_errors();
 
-  const vec2 uv_offset = {0.f, 0.f};
-  const vec2 uv_scale = {1.f, 1.f};
   GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
   GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
   if (uv_offset_loc >= 0)
@@ -306,27 +321,52 @@ void RenderSystem::drawPlayerBowVisuals(Entity player_entity,
 
   const Motion &player_motion = registry.motions.get(player_entity);
   const BowAttack &bow = registry.bowAttacks.get(player_entity);
-  const bool should_draw_front = bow.aim_dir.y >= 0.f;
-  if (should_draw_front != front_pass) {
-    return;
-  }
-
   const float aim_angle_deg =
       std::atan2(bow.aim_dir.y, bow.aim_dir.x) * 180.f / (float)M_PI;
-  const vec2 bow_pos =
-      player_motion.position + bow.aim_dir * BowAttack::BOW_FORWARD_OFFSET;
-  const TEXTURE_ASSET_ID bow_texture =
-      bow.phase == BowAttackPhase::RECOVERY ? TEXTURE_ASSET_ID::BOW2
-                                            : TEXTURE_ASSET_ID::BOW1;
-  drawWorldSprite(bow_pos, PLAYER_BOW_SCALE, aim_angle_deg + BOW_ANGLE_OFFSET_DEG,
-                  bow_texture, projection);
+  const bool should_draw_front = bow.aim_dir.y >= 0.f;
+  const bool bow_front_pass = should_draw_front;
+  if (bow_front_pass == front_pass) {
+    const vec2 bow_pos =
+        player_motion.position + bow.aim_dir * BowAttack::BOW_FORWARD_OFFSET;
+    const TEXTURE_ASSET_ID bow_texture =
+        bow.phase == BowAttackPhase::RECOVERY ? TEXTURE_ASSET_ID::BOW2
+                                              : TEXTURE_ASSET_ID::BOW1;
+    drawWorldSprite(bow_pos, PLAYER_BOW_SCALE,
+                    aim_angle_deg + BOW_ANGLE_OFFSET_DEG, bow_texture,
+                    projection);
+  }
 
   if (bow.phase != BowAttackPhase::AIMING) {
     return;
   }
 
-  const vec2 arrow_pos = player_motion.position +
-                         bow.aim_dir * BowAttack::NOCKED_ARROW_FORWARD_OFFSET;
+  if (front_pass) {
+    if (should_draw_front) {
+      const float draw_progress = ease_out_cubic(bow.charge_level);
+      const float arrow_forward_offset =
+          BowAttack::NOCKED_ARROW_FORWARD_OFFSET -
+          BowAttack::MAX_ARROW_DRAWBACK_DISTANCE * draw_progress;
+      const vec2 arrow_pos =
+          player_motion.position + bow.aim_dir * arrow_forward_offset;
+      constexpr float ARROW_TIP_UV_WIDTH = 0.3f;
+      const float tip_scale_x = PLAYER_ARROW_SCALE.x * ARROW_TIP_UV_WIDTH;
+      const float tip_shift =
+          0.5f * (PLAYER_ARROW_SCALE.x - tip_scale_x);
+      const vec2 tip_pos = arrow_pos + bow.aim_dir * tip_shift;
+      drawWorldSpriteRegion(tip_pos, {tip_scale_x, PLAYER_ARROW_SCALE.y},
+                            aim_angle_deg, TEXTURE_ASSET_ID::ARROW, projection,
+                            {1.f - ARROW_TIP_UV_WIDTH, 0.f},
+                            {ARROW_TIP_UV_WIDTH, 1.f});
+    }
+    return;
+  }
+
+  const float draw_progress = ease_out_cubic(bow.charge_level);
+  const float arrow_forward_offset =
+      BowAttack::NOCKED_ARROW_FORWARD_OFFSET -
+      BowAttack::MAX_ARROW_DRAWBACK_DISTANCE * draw_progress;
+  const vec2 arrow_pos =
+      player_motion.position + bow.aim_dir * arrow_forward_offset;
   drawWorldSprite(arrow_pos, PLAYER_ARROW_SCALE, aim_angle_deg,
                   TEXTURE_ASSET_ID::ARROW, projection);
 }

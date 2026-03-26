@@ -231,6 +231,7 @@ private:
   void on_key(int key, int, int action, int mod);
   void on_mouse_move(vec2 pos);
   void on_mouse_button_pressed(int button, int action, int mods);
+  void toggle_fullscreen();
   void play_cutscene(const std::string& id);
 
   bool has_overlay() const;
@@ -315,6 +316,11 @@ private:
   // OpenGL window handle
   GLFWwindow *window = nullptr;
   GLFWcursor *custom_cursor = nullptr;
+  bool fullscreen_enabled = true;
+  int windowed_x = 100;
+  int windowed_y = 100;
+  int windowed_width = 1280;
+  int windowed_height = 720;
 
   // Game state
   RenderSystem *renderer = nullptr;

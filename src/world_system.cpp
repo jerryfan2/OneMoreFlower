@@ -336,6 +336,11 @@ float ease_in_out_smoother(float t) {
   return t * t * t * (t * (t * 6.f - 15.f) + 10.f);
 }
 
+float ease_in_cubic(float t) {
+  t = std::clamp(t, 0.f, 1.f);
+  return t * t * t;
+}
+
 size_t adjust_visible_chars_for_emphasis_token(const std::string& text,
                                                size_t visible_chars) {
   size_t search_pos = 0;
@@ -673,6 +678,18 @@ GLFWwindow *WorldSystem::create_window() {
 
   GLFWmonitor *monitor = glfwGetPrimaryMonitor();
   const GLFWvidmode *mode = glfwGetVideoMode(monitor);
+  int work_x = 0;
+  int work_y = 0;
+  int work_w = mode != nullptr ? mode->width : windowed_width;
+  int work_h = mode != nullptr ? mode->height : windowed_height;
+  if (monitor != nullptr) {
+    glfwGetMonitorWorkarea(monitor, &work_x, &work_y, &work_w, &work_h);
+  }
+  windowed_width = std::min(windowed_width, work_w);
+  windowed_height = std::min(windowed_height, work_h);
+  windowed_x = work_x + std::max(0, (work_w - windowed_width) / 2);
+  windowed_y = work_y + std::max(0, (work_h - windowed_height) / 2);
+  fullscreen_enabled = true;
   window = glfwCreateWindow(mode->width, mode->height,
                             "One More Flower", monitor, nullptr);
   if (window == nullptr) {
@@ -699,6 +716,44 @@ GLFWwindow *WorldSystem::create_window() {
   set_custom_cursor();
 
   return window;
+}
+
+void WorldSystem::toggle_fullscreen() {
+  if (window == nullptr) {
+    return;
+  }
+
+  GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+  const GLFWvidmode* mode =
+      monitor != nullptr ? glfwGetVideoMode(monitor) : nullptr;
+  if (monitor == nullptr || mode == nullptr) {
+    return;
+  }
+
+  if (glfwGetWindowMonitor(window) != nullptr) {
+    int work_x = 0;
+    int work_y = 0;
+    int work_w = mode->width;
+    int work_h = mode->height;
+    glfwGetMonitorWorkarea(monitor, &work_x, &work_y, &work_w, &work_h);
+
+    const int width = std::clamp(windowed_width, 640, work_w);
+    const int height = std::clamp(windowed_height, 480, work_h);
+    const int x = work_x + std::max(0, (work_w - width) / 2);
+    const int y = work_y + std::max(0, (work_h - height) / 2);
+    glfwSetWindowMonitor(window, nullptr, x, y, width, height, 0);
+    fullscreen_enabled = false;
+    return;
+  }
+
+  glfwGetWindowPos(window, &windowed_x, &windowed_y);
+  glfwGetWindowSize(window, &windowed_width, &windowed_height);
+  int monitor_x = 0;
+  int monitor_y = 0;
+  glfwGetMonitorPos(monitor, &monitor_x, &monitor_y);
+  glfwSetWindowMonitor(window, monitor, monitor_x, monitor_y, mode->width,
+                       mode->height, mode->refreshRate);
+  fullscreen_enabled = true;
 }
 
 void WorldSystem::set_custom_cursor() {
@@ -3653,8 +3708,15 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
   const float full_run_speed = PLAYER_SPEED * speed_mult;
   const float surface_speed_scale =
       is_on_ice ? ICE_SPEED_MULTIPLIER : GROUND_SPEED_MULTIPLIER;
+  const float bow_charge_slowdown =
+      bow_aiming
+          ? ease_in_cubic(registry.bowAttacks.get(player_entity).charge_level)
+          : 0.f;
   const float speed_scale =
-      bow_aiming ? glm::mix(1.0f, BowAttack::MOVE_SPEED_MULTIPLIER, registry.bowAttacks.get(player_entity).charge_level) : 1.f;
+      bow_aiming
+          ? glm::mix(1.0f, BowAttack::MOVE_SPEED_MULTIPLIER,
+                     bow_charge_slowdown)
+          : 1.f;
 
   if (glm::length(dir_vec) > 0.f) {
     dir_vec = glm::normalize(dir_vec);
@@ -3978,6 +4040,12 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       }
       update_hud_text();
       return;
+  }
+
+  if (key == GLFW_KEY_F && action == GLFW_PRESS &&
+      ((mod & GLFW_MOD_CONTROL) != 0 || (mod & GLFW_MOD_SUPER) != 0)) {
+    toggle_fullscreen();
+    return;
   }
 
   if (key == GLFW_KEY_F && action == GLFW_PRESS) {
@@ -5044,37 +5112,6 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {"Stat Points: " + std::to_string(player.unspent_points),
        hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
-
-  if (registry.bowAttacks.has(player_entity)) {
-    const BowAttack& bow = registry.bowAttacks.get(player_entity);
-    if (bow.phase == BowAttackPhase::AIMING &&
-        registry.motions.has(player_entity)) {
-      const Motion& player_motion = registry.motions.get(player_entity);
-      float top_local_y = -0.5f;
-      if (registry.collisionMeshes.has(player_entity)) {
-        const CollisionMesh& mesh = registry.collisionMeshes.get(player_entity);
-        for (const vec2& vertex : mesh.vertices) {
-          top_local_y = std::min(top_local_y, vertex.y);
-        }
-      }
-      const vec2 bar_anchor = renderer->worldToScreen(
-          player_motion.position +
-          vec2{0.f, top_local_y - 10.f});
-      const float bar_w = 26.f;
-      const float bar_h = 3.f;
-      const float fill = std::max(0.f, std::min(1.f, bow.charge_level));
-      const float bar_x = std::round(bar_anchor.x - bar_w * 0.5f);
-      const float bar_y = std::round(bar_anchor.y - bar_h * 0.5f);
-
-      renderer->ui_rect_draw_calls.push_back(
-          {bar_x - 1.f, bar_y - 1.f, bar_w + 2.f, bar_h + 2.f,
-           {0.02f, 0.02f, 0.02f}, 0.5f});
-      if (fill > 0.f) {
-        renderer->ui_rect_draw_calls.push_back(
-            {bar_x, bar_y, bar_w * fill, bar_h, {0.96f, 0.78f, 0.2f}, 0.9f});
-      }
-    }
-  }
 
   float status_y = HUD_TEXT_Y + 24.f;
 
