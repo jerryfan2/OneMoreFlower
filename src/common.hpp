@@ -109,6 +109,8 @@ const float PLAYER_LINEAR_DAMPING = 11.0f;
 const float ICE_LINEAR_DAMPING = 0.75f;
 const float ICE_ACCEL_FACTOR = 0.025f;
 
+const float PLAYER_SWORD_SWING_ORIGIN_OFFSET = 10.f;
+
 const float PLAYER_HIT_INVINCIBILITY_TIME = 200.f;
 
 const vec3 PLAYER_DAMAGE_COLOR = { 1.f, 0.55f, 0.55f };

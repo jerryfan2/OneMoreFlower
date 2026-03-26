@@ -993,12 +993,12 @@ void RenderSystem::draw() {
           Entity player = registry.players.entities.front();
           const Player& p = registry.players.get(player);
           if (p.is_attacking && registry.motions.has(player) && registry.weapons.has(player)) {
-              const vec2 origin = registry.motions.get(player).position;
-              const float reach = registry.weapons.get(player).reach;
+              vec2 aim = p.attack_aim_dir;
+              const vec2 origin = registry.motions.get(player).position - aim * PLAYER_SWORD_SWING_ORIGIN_OFFSET;
+              const float reach = registry.weapons.get(player).reach + PLAYER_SWORD_SWING_ORIGIN_OFFSET;
               const float half = ATTACK_CONE_HALF_ANGLE_RAD;
               const float s = std::sin(half);
               const float c = std::cos(half);
-              vec2 aim = p.attack_aim_dir;
               vec2 left = { aim.x * c - aim.y * s,  aim.x * s + aim.y * c };
               vec2 right = { aim.x * c + aim.y * s, -aim.x * s + aim.y * c };
               vec2 left_end = origin + left * reach;

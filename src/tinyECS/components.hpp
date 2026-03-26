@@ -153,7 +153,7 @@ struct DodgeRollCooldown {
 
 struct Weapon {
   int damage = 20;
-  float reach = 17.f;
+  float reach = 20.f;
   float knockback_force = 80.f;
 };
 
