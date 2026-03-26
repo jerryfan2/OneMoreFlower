@@ -831,6 +831,9 @@ void RenderSystem::draw() {
   const bool has_player_entity = player_entity_ptr != nullptr &&
                                  registry.motions.has(*player_entity_ptr) &&
                                  registry.renderRequests.has(*player_entity_ptr);
+  const RenderLayer player_render_layer =
+      has_player_entity ? entity_render_layer(*player_entity_ptr)
+                        : RenderLayer::DEFAULT;
   const bool draw_world_layers = has_player_entity;
 
   if (draw_world_layers) {
@@ -874,6 +877,10 @@ void RenderSystem::draw() {
       render_front_of_player.push_back(entity);
       continue;
     }
+    if (layer == RenderLayer::ABOVE_OBSTACLES_SORTED) {
+      render_after_obstacles.push_back(entity);
+      continue;
+    }
 
     if (registry.enemies.has(entity) &&
         player_top_three_quarters_overlaps_obstacle(registry.motions.get(entity),
@@ -886,7 +893,13 @@ void RenderSystem::draw() {
   }
 
   if (has_player_entity) {
-    if (draw_obstacles_before_player) {
+    if (player_render_layer == RenderLayer::TOPMOST) {
+      render_topmost.push_back(*player_entity_ptr);
+    } else if (player_render_layer == RenderLayer::FRONT_OF_PLAYER) {
+      render_front_of_player.push_back(*player_entity_ptr);
+    } else if (player_render_layer == RenderLayer::ABOVE_OBSTACLES_SORTED) {
+      render_after_obstacles.push_back(*player_entity_ptr);
+    } else if (draw_obstacles_before_player) {
       render_after_obstacles.push_back(*player_entity_ptr);
     } else {
       render_before_obstacles.push_back(*player_entity_ptr);
@@ -897,8 +910,10 @@ void RenderSystem::draw() {
     const Motion &ma = registry.motions.get(a);
     const Motion &mb = registry.motions.get(b);
     // Physically higher characters (smaller Y) should be drawn first (behind).
-    float y_a = ma.position.y + 0.5f * std::abs(ma.scale.y);
-    float y_b = mb.position.y + 0.5f * std::abs(mb.scale.y);
+    float y_a =
+        ma.position.y + 0.5f * std::abs(ma.scale.y) + ma.render_sort_offset_y;
+    float y_b =
+        mb.position.y + 0.5f * std::abs(mb.scale.y) + mb.render_sort_offset_y;
     return y_a < y_b;
   };
 
@@ -1056,7 +1071,7 @@ void RenderSystem::draw() {
   }
 
   for (const auto &td : text_draw_calls) {
-    renderText(td.text, td.x, td.y, td.scale, td.color);
+    renderText(td.text, td.x, td.y, td.scale, td.color, td.opacity);
   }
 
   // flicker-free display with a double buffer
@@ -1554,12 +1569,16 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
 }
 
 void RenderSystem::renderText(const std::string &text, float x, float y,
-                              float scale, vec3 color) {
+                              float scale, vec3 color, float opacity) {
   if (text.empty()) return;
 
   glUseProgram(text_shader);
   glUniform3f(glGetUniformLocation(text_shader, "textColor"), color.x, color.y,
               color.z);
+  const GLint opacity_loc = glGetUniformLocation(text_shader, "textOpacity");
+  if (opacity_loc >= 0) {
+    glUniform1f(opacity_loc, std::clamp(opacity, 0.f, 1.f));
+  }
 
   mat3 projection = createProjectionMatrix(
       vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
@@ -1690,13 +1709,18 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
         }
       }
 
-      drawTile(gid, x, y, projection, tint);
+      const auto static_gid_it = layer.static_gids.find(idx);
+      if (static_gid_it != layer.static_gids.end()) {
+        drawTile(static_gid_it->second, x, y, projection, tint, false);
+      } else {
+        drawTile(gid, x, y, projection, tint, true);
+      }
     }
   }
 }
 
 void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
-                            vec3 tint) {
+                            vec3 tint, bool animate) {
   const TilesetInfo *ts = tilemap_system.get_tileset_for_gid(gid);
   if (!ts || ts->texture_id == 0)
     return;
@@ -1705,7 +1729,7 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
   float tile_w = (float)map.tile_width;
   float tile_h = (float)map.tile_height;
 
-  vec4 uv = tilemap_system.get_tile_uv(gid);
+  vec4 uv = tilemap_system.get_tile_uv(gid, animate);
 
   Transform transform;
   transform.translate({x, y});

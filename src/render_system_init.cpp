@@ -836,6 +836,10 @@ void RenderSystem::loadNpcTextures() {
   load_to_id(
       assets_path("textures/sources/blacksmith/Tiled_files/Smith_walk_with_shadow.png"),
       TEXTURE_ASSET_ID::BLACKSMITH_WALK);
+  load_to_id(assets_path("textures/sources/town_hall/PNG/Citizen1_Idle.png"),
+             TEXTURE_ASSET_ID::CITIZEN1_IDLE);
+  load_to_id(assets_path("textures/sources/town_hall/PNG/Citizen1_Walk.png"),
+             TEXTURE_ASSET_ID::CITIZEN1_WALK);
 }
 
 void RenderSystem::loadPlayerShadowTexture() {

@@ -2,6 +2,7 @@
 
 // internal
 #include "common.hpp"
+#include "dialogue_runner.hpp"
 #include "dialogue_system.hpp"
 
 // stlib
@@ -86,6 +87,7 @@ private:
     bool completed = false;
     bool boss_intro_seen = false;
     bool tutorial_intro_seen = false;
+    bool house_intro_seen = false;
   };
 
   enum class CutsceneTargetType {
@@ -93,6 +95,7 @@ private:
     POSITION,
     PLAYER,
     BLACKSMITH,
+    GIRL,
     PLAYER_BLACKSMITH_MIDPOINT,
   };
 
@@ -106,8 +109,19 @@ private:
     WAIT,
     MOVE_ACTOR,
     FACE_ACTOR,
+    PLAY_SOUND,
+    PATCH_TILES,
+    SPAWN_ACTOR,
+    DESPAWN_ACTOR,
     DIALOGUE_SCENE,
     END,
+  };
+
+  struct MapTilePatch {
+    std::string layer_name;
+    int tile_x = 0;
+    int tile_y = 0;
+    int gid = 0;
   };
 
   struct CutsceneStep {
@@ -117,7 +131,9 @@ private:
     float duration_ms = 0.f;
     float move_speed = 0.f;
     float stop_distance = 4.f;
+    std::string sound_effect_id;
     std::string dialogue_scene_id;
+    std::vector<MapTilePatch> tile_patches;
   };
 
   struct CutsceneState {
@@ -128,17 +144,6 @@ private:
     bool step_initialized = false;
     float step_elapsed_ms = 0.f;
     bool advance_requested = false;
-
-    std::string dialogue_text;
-    size_t dialogue_visible_chars = 0;
-    float dialogue_char_progress = 0.f;
-    float dialogue_auto_advance_elapsed_ms = 0.f;
-    float dialogue_blip_cooldown_ms = 0.f;
-    std::string active_dialogue_scene_id;
-    std::string active_dialogue_node_id;
-    DialogueActor bubble_anchor_actor = DialogueActor::NONE;
-    int selected_choice_index = 0;
-    int choice_hover_index = -1;
   };
 
   struct BossIntroState {
@@ -170,12 +175,6 @@ private:
     vec2 size = {0.f, 0.f};
   };
 
-  struct DialogueChoiceHitbox {
-    int choice_index = -1;
-    vec2 top_left = {0.f, 0.f};
-    vec2 size = {0.f, 0.f};
-  };
-
   struct TutorialPreludeMove {
     vec2 target = {0.f, 0.f};
     std::string dir;
@@ -183,6 +182,7 @@ private:
 
   struct TutorialIntroPreludeState {
     bool active = false;
+    DialogueActor actor = DialogueActor::NONE;
     float alert_remaining_ms = 0.f;
     std::vector<TutorialPreludeMove> moves;
     size_t move_index = 0;
@@ -207,15 +207,17 @@ private:
     std::string hint_text;
     std::string speech_text;
     float stage_timer_ms = 0.f;
+    float input_unlock_ms = 0.f;
   };
 
   struct TutorialState {
-    bool has_attacked = false;
+    bool has_swung_sword = false;
     bool has_rolled = false;
     bool boar_dodge_hint_shown = false;
     float context_hint_ms = 0.f;
     std::string context_hint_text;
     Entity blacksmith_entity = Entity::invalid();
+    Entity house_girl_entity = Entity::invalid();
     TutorialIntroPreludeState intro_prelude;
     TutorialLessonState lesson;
   };
@@ -271,6 +273,7 @@ private:
   void set_custom_cursor();
   void update_exit_compass();
   void try_start_boss_intro();
+  void try_start_house_intro_cutscene();
   void update_boss_intro(float elapsed_ms);
   void try_start_tutorial_intro_cutscene();
   void update_tutorial_intro_prelude(float elapsed_ms);
@@ -278,9 +281,15 @@ private:
   void finish_cutscene();
   void advance_cutscene();
   void update_cutscene(float elapsed_ms);
+  bool apply_cutscene_tile_patches(
+      const std::vector<MapTilePatch>& patches) const;
+  void spawn_cutscene_actor(DialogueActor actor, const CutsceneTarget& target);
+  void despawn_cutscene_actor(DialogueActor actor);
   Entity resolve_cutscene_actor(DialogueActor actor) const;
   vec2 resolve_cutscene_target(const CutsceneTarget& target) const;
   const SpawnPoint* find_spawn_point(const std::string& name) const;
+  std::vector<CutsceneStep> build_house_intro_cutscene_steps() const;
+  bool begin_house_intro_prelude();
   bool begin_tutorial_intro_prelude();
   std::vector<CutsceneStep> build_tutorial_intro_cutscene_steps() const;
   void begin_tutorial_blacksmith_lesson();
@@ -294,6 +303,7 @@ private:
   void face_cutscene_actor_toward(DialogueActor actor,
                                   const CutsceneTarget& target);
   void set_blacksmith_animation(bool walking);
+  void set_house_girl_animation(bool walking);
   Entity find_boss_intro_target() const;
   void begin_level_transition(int target_level_index,
                               const std::string& target_map_id = std::string(),
@@ -366,6 +376,7 @@ private:
   std::vector<std::string> known_player_ids;
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
   DialogueSystem dialogue_system;
+  DialogueRunner dialogue_runner;
   std::string last_crossroad_spawn_entrance_name;
   BossIntroState boss_intro;
   TutorialState tutorial;

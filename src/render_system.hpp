@@ -128,6 +128,7 @@ public:
     std::string text;
     float x, y, scale;
     vec3 color;
+    float opacity = 1.f;
   };
   std::vector<TextDrawCall> text_draw_calls;
 
@@ -157,7 +158,7 @@ public:
 
   void initFreeType(const std::string &font_file, unsigned int font_size);
   void renderText(const std::string &text, float x, float y, float scale,
-                  vec3 color);
+                  vec3 color, float opacity = 1.f);
   float getTextWidth(const std::string &text, float scale);
 
   void loadTilesetTextures();
@@ -196,7 +197,8 @@ private:
                        const mat3 &proj);
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
-  void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint);
+  void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint,
+                bool animate = true);
   void drawParticles(const mat3 &projection);
 
   struct ParticleInstance {

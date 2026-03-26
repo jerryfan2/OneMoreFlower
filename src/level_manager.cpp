@@ -33,6 +33,12 @@ void LevelManager::init() {
     tutorial.is_tutorial = true;
     tutorial.completed = false;
 
+    BiomeLevelConfig tutorial_house;
+    tutorial_house.id = "house";
+    tutorial_house.display_name = "House";
+    tutorial_house.map_path = maps_path("house.tmj");
+    tutorial.levels.push_back(tutorial_house);
+
     BiomeLevelConfig tutorial_map_0;
     tutorial_map_0.id = "tutorialmap0";
     tutorial_map_0.display_name = "Tutorial 0";

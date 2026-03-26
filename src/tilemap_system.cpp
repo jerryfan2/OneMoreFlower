@@ -443,7 +443,7 @@ const TilesetInfo* TileMapSystem::get_tileset_for_gid(int gid) const {
     return result;
 }
 
-vec4 TileMapSystem::get_tile_uv(int gid) const {
+vec4 TileMapSystem::get_tile_uv(int gid, bool animate) const {
     gid = normalize_gid(gid);
     const TilesetInfo* ts = get_tileset_for_gid(gid);
     if (!ts || ts->columns == 0) {
@@ -452,7 +452,7 @@ vec4 TileMapSystem::get_tile_uv(int gid) const {
 
     int local_id = gid - ts->firstgid;
     auto animation_it = ts->animations.find(local_id);
-    if (animation_it != ts->animations.end()) {
+    if (animate && animation_it != ts->animations.end()) {
         const TilesetInfo::TileAnimation& animation = animation_it->second;
         const int elapsed_ms = (int)(glfwGetTime() * 1000.0);
         int frame_time_ms = elapsed_ms % animation.total_duration_ms;

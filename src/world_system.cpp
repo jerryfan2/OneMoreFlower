@@ -64,6 +64,21 @@ constexpr float CHALLENGE_BUTTON_HEIGHT = 28.f;
 constexpr float CHALLENGE_CARD_GAP = 12.f;
 constexpr float CHALLENGE_BOARD_CARD_HEIGHT = 58.f;
 constexpr float CHALLENGE_LOG_CARD_HEIGHT = 64.f;
+constexpr std::string_view DIALOGUE_EMPHASIS_TOKEN = "****";
+constexpr float DIALOGUE_EMPHASIS_PRE_PAUSE_MS = 320.f;
+constexpr float DIALOGUE_EMPHASIS_POST_PAUSE_MS = 190.f;
+constexpr size_t DIALOGUE_EMPHASIS_PRELUDE_WINDOW_CHARS = 10;
+constexpr float DIALOGUE_EMPHASIS_PRELUDE_SPEED_MULT = 0.52f;
+constexpr float DIALOGUE_BUBBLE_OPEN_DURATION_MS = 360.f;
+constexpr float DIALOGUE_BUBBLE_MIN_OPEN_HEIGHT = 4.f;
+constexpr float DIALOGUE_CHOICE_APPEAR_DELAY_MS = 640.f;
+constexpr float DIALOGUE_CHOICE_ENTRY_DURATION_MS = 260.f;
+constexpr float DIALOGUE_CHOICE_ENTRY_STAGGER_MS = 85.f;
+constexpr float DIALOGUE_CHOICE_ENTRY_OFFSET_X = 28.f;
+constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_MS = 260.f;
+constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_INTERVAL_MS = 45.f;
+constexpr float DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS = 260.f;
+constexpr float TUTORIAL_LESSON_INPUT_UNLOCK_MS = 1350.f;
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
@@ -75,6 +90,24 @@ float menu_screen_scale(float scale) {
 bool point_in_rect(vec2 point, vec2 top_left, vec2 size) {
   return point.x >= top_left.x && point.x <= top_left.x + size.x &&
          point.y >= top_left.y && point.y <= top_left.y + size.y;
+}
+
+float dialogue_pause_for_char(char ch) {
+  switch (ch) {
+  case ';':
+    return 220.f;
+  case ',':
+    return 105.f;
+  case ':':
+    return 145.f;
+  case '.':
+    return 300.f;
+  case '?':
+  case '!':
+    return 180.f;
+  default:
+    return 0.f;
+  }
 }
 
 vec2 normalized_or(vec2 value, vec2 fallback = {1.f, 0.f}) {
@@ -94,19 +127,27 @@ void apply_player_aim_pose(Player& player, SpriteSheet& ss, vec2 aim) {
 }
 
 int player_movement_frame_count_for_row(int row);
+void apply_player_movement_animation(SpriteSheet& ss, float speed,
+                                     float full_run_speed);
 
 void apply_player_cutscene_idle_pose(Player& player, SpriteSheet& ss, vec2 aim) {
   apply_player_aim_pose(player, ss, aim);
-  ss.frame_count = player_movement_frame_count_for_row(ss.row);
+  ss.col = 0;
+  ss.frame_count = 1;
   ss.frame_time_ms = 180.f;
   ss.loop = true;
   ss.is_finished = false;
-  if (ss.col >= ss.frame_count) {
-    ss.col = 0;
-  }
 }
 
-void apply_blacksmith_facing_pose(SpriteSheet& ss, vec2 dir) {
+void apply_player_cutscene_walk_pose(Player& player, SpriteSheet& ss, vec2 dir,
+                                     float speed) {
+  apply_player_aim_pose(player, ss, normalized_or(dir, player.attack_aim_dir));
+  apply_player_movement_animation(ss, speed, PLAYER_SPEED);
+  ss.loop = true;
+  ss.is_finished = false;
+}
+
+void apply_npc_facing_pose(SpriteSheet& ss, vec2 dir) {
   vec2 facing = normalized_or(dir, {1.f, 0.f});
   ss.flip_x = false;
   if (std::abs(facing.x) >= std::abs(facing.y)) {
@@ -290,6 +331,27 @@ float ease_in_out_cubic(float t) {
   return 1.f - 0.5f * inv * inv * inv;
 }
 
+float ease_in_out_smoother(float t) {
+  t = std::clamp(t, 0.f, 1.f);
+  return t * t * t * (t * (t * 6.f - 15.f) + 10.f);
+}
+
+size_t adjust_visible_chars_for_emphasis_token(const std::string& text,
+                                               size_t visible_chars) {
+  size_t search_pos = 0;
+  while (true) {
+    const size_t emphasis_pos = text.find(DIALOGUE_EMPHASIS_TOKEN, search_pos);
+    if (emphasis_pos == std::string::npos) {
+      return visible_chars;
+    }
+    if (visible_chars > emphasis_pos &&
+        visible_chars < emphasis_pos + DIALOGUE_EMPHASIS_TOKEN.size()) {
+      return emphasis_pos;
+    }
+    search_pos = emphasis_pos + DIALOGUE_EMPHASIS_TOKEN.size();
+  }
+}
+
 vec2 eased_lerp(vec2 from, vec2 to, float t) {
   return from + (to - from) * ease_in_out_cubic(t);
 }
@@ -342,7 +404,8 @@ std::vector<std::string> wrap_visible_text_lines(RenderSystem* renderer,
   std::string word;
   std::string current_line;
   std::string current_visible_line;
-  size_t remaining_visible = visible_chars;
+  size_t remaining_visible =
+      adjust_visible_chars_for_emphasis_token(text, visible_chars);
 
   while (stream >> word) {
     const std::string candidate =
@@ -352,6 +415,11 @@ std::vector<std::string> wrap_visible_text_lines(RenderSystem* renderer,
       lines.push_back(current_visible_line);
       current_line = word;
       current_visible_line.clear();
+      if (remaining_visible > 0) {
+        // Consume the inter-word space from the source text. Once the word
+        // wraps to a new line, that separator no longer renders.
+        remaining_visible--;
+      }
       const size_t take = std::min(remaining_visible, word.size());
       current_visible_line = word.substr(0, take);
       remaining_visible -= take;
@@ -416,20 +484,63 @@ void push_chamfered_rect_calls(RenderSystem* renderer, float x, float y, float w
 void append_shadowed_text(RenderSystem* renderer, const std::string& text,
                           float x, float y, float scale, vec3 text_color,
                           vec3 shadow_color,
-                          vec2 shadow_offset = {2.f, 2.f}) {
+                          vec2 shadow_offset = {2.f, 2.f},
+                          float opacity = 1.f) {
   renderer->text_draw_calls.push_back(
-      {text, x + shadow_offset.x, y + shadow_offset.y, scale, shadow_color});
-  renderer->text_draw_calls.push_back({text, x, y, scale, text_color});
+      {text, x + shadow_offset.x, y + shadow_offset.y, scale, shadow_color,
+       opacity});
+  renderer->text_draw_calls.push_back({text, x, y, scale, text_color, opacity});
+}
+
+void append_shadowed_emphasis_text(RenderSystem* renderer, const std::string& text,
+                                   float x, float y, float scale,
+                                   vec3 text_color, vec3 shadow_color,
+                                   float opacity = 1.f) {
+  renderer->text_draw_calls.push_back(
+      {text, x + 1.2f, y + 1.2f, scale, shadow_color, opacity});
+  renderer->text_draw_calls.push_back({text, x, y, scale, text_color, opacity});
+}
+
+void append_shadowed_text_with_emphasis(RenderSystem* renderer,
+                                        const std::string& text, float x,
+                                        float y, float scale, vec3 text_color,
+                                        vec3 shadow_color,
+                                        float opacity = 1.f) {
+  float cursor_x = x;
+  size_t start = 0;
+
+  while (start < text.size()) {
+    const size_t emphasis_pos = text.find(DIALOGUE_EMPHASIS_TOKEN, start);
+    const std::string normal_segment =
+        emphasis_pos == std::string::npos
+            ? text.substr(start)
+            : text.substr(start, emphasis_pos - start);
+    if (!normal_segment.empty()) {
+      append_shadowed_text(renderer, normal_segment, cursor_x, y, scale,
+                           text_color, shadow_color, {2.f, 2.f}, opacity);
+      cursor_x += renderer->getTextWidth(normal_segment, scale);
+    }
+
+    if (emphasis_pos == std::string::npos) {
+      break;
+    }
+
+    const std::string emphasis_text(DIALOGUE_EMPHASIS_TOKEN);
+    append_shadowed_emphasis_text(renderer, emphasis_text, cursor_x, y, scale,
+                                  text_color, shadow_color, opacity);
+    cursor_x += renderer->getTextWidth(emphasis_text, scale);
+    start = emphasis_pos + DIALOGUE_EMPHASIS_TOKEN.size();
+  }
 }
 
 void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
                         const std::vector<std::string>& layout_lines,
                         const std::vector<std::string>& visible_lines,
-                        bool show_skip_hint,
                         float text_scale, float min_width, float max_width,
                         float padding_x, float padding_y, float line_height,
                         float min_top_y, float corner, vec3 bubble_border,
-                        vec3 bubble_fill, vec3 text_color, vec3 shadow_color) {
+                        vec3 bubble_fill, vec3 text_color, vec3 shadow_color,
+                        float open_progress = 1.f) {
   if (layout_lines.empty()) {
     return;
   }
@@ -438,71 +549,66 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
   constexpr float BUBBLE_MARGIN = 8.f;
   constexpr float TAIL_INSET = 18.f;
   constexpr float TAIL_HALF_WIDTH = 10.f;
-  constexpr float SKIP_HINT_SCALE = 0.2f;
-  constexpr float SKIP_HINT_GAP_Y = 8.f;
-  const std::string skip_hint = "Press ENTER to skip";
 
   float content_w = 0.f;
   for (const std::string& line : layout_lines) {
     content_w = std::max(content_w, renderer->getTextWidth(line, text_scale));
   }
-  const float skip_hint_w =
-      show_skip_hint ? renderer->getTextWidth(skip_hint, SKIP_HINT_SCALE) : 0.f;
-  content_w = std::max(content_w, skip_hint_w);
 
   const float bubble_w =
       std::clamp(content_w + padding_x * 2.f, min_width, max_width);
   const float text_area_h = line_height * layout_lines.size();
-  const float skip_hint_h = show_skip_hint ? line_height * 0.7f : 0.f;
-  const float bubble_h =
-      std::max(44.f, padding_y * 2.f + text_area_h +
-                         (show_skip_hint ? SKIP_HINT_GAP_Y : 0.f) + skip_hint_h);
+  const float bubble_h = std::max(44.f, padding_y * 2.f + text_area_h);
   const float bubble_x = std::clamp(anchor_screen.x - bubble_w * 0.5f,
                                     BUBBLE_MARGIN,
                                     VIRTUAL_W - bubble_w - BUBBLE_MARGIN);
   const float bubble_y =
       std::max(min_top_y, anchor_screen.y - bubble_h - TAIL_H - 12.f);
+  const float eased_open =
+      ease_in_out_smoother(std::clamp(open_progress, 0.f, 1.f));
+  const float animated_bubble_h = std::max(
+      DIALOGUE_BUBBLE_MIN_OPEN_HEIGHT,
+      bubble_h * eased_open);
 
   push_chamfered_rect_calls(renderer, bubble_x + 1.f, bubble_y + 2.f,
-                            bubble_w + 2.f, bubble_h + 2.f, corner + 1.f,
+                            bubble_w + 2.f, animated_bubble_h + 2.f, corner + 1.f,
                             {0.f, 0.f, 0.f}, 0.22f);
   push_chamfered_rect_calls(renderer, bubble_x - 3.f, bubble_y - 3.f,
-                            bubble_w + 6.f, bubble_h + 6.f, corner + 1.f,
+                            bubble_w + 6.f, animated_bubble_h + 6.f, corner + 1.f,
                             bubble_border);
-  push_chamfered_rect_calls(renderer, bubble_x, bubble_y, bubble_w, bubble_h,
+  push_chamfered_rect_calls(renderer, bubble_x, bubble_y, bubble_w,
+                            animated_bubble_h,
                             corner, bubble_fill);
 
-  const float tail_x = std::clamp(anchor_screen.x, bubble_x + TAIL_INSET,
-                                  bubble_x + bubble_w - TAIL_INSET);
-  renderer->ui_triangle_draw_calls.push_back(
-      {{tail_x - TAIL_HALF_WIDTH, bubble_y + bubble_h + 2.f},
-       {tail_x + TAIL_HALF_WIDTH, bubble_y + bubble_h + 2.f},
-       {anchor_screen.x + 1.f, anchor_screen.y + 2.f},
-       {0.f, 0.f, 0.f},
-       0.22f});
-  renderer->ui_triangle_draw_calls.push_back(
-      {{tail_x - TAIL_HALF_WIDTH, bubble_y + bubble_h},
-       {tail_x + TAIL_HALF_WIDTH, bubble_y + bubble_h},
-       {anchor_screen.x, anchor_screen.y},
-       bubble_fill});
-
-  const float text_block_h = line_height * visible_lines.size();
-  const float text_region_h =
-      bubble_h - padding_y * 2.f -
-      (show_skip_hint ? SKIP_HINT_GAP_Y : 0.f) - skip_hint_h;
-  float line_y = std::round(bubble_y + padding_y +
-                            std::max(0.f, (text_region_h - text_block_h) * 0.5f));
-  for (const std::string& line : visible_lines) {
-    append_shadowed_text(renderer, line, bubble_x + padding_x, line_y,
-                         text_scale, text_color, shadow_color);
-    line_y += line_height;
+  if (eased_open >= 0.55f) {
+    const float tail_x = std::clamp(anchor_screen.x, bubble_x + TAIL_INSET,
+                                    bubble_x + bubble_w - TAIL_INSET);
+    const float tail_opacity = std::clamp((eased_open - 0.55f) / 0.45f, 0.f, 1.f);
+    renderer->ui_triangle_draw_calls.push_back(
+        {{tail_x - TAIL_HALF_WIDTH, bubble_y + animated_bubble_h + 2.f},
+         {tail_x + TAIL_HALF_WIDTH, bubble_y + animated_bubble_h + 2.f},
+         {anchor_screen.x + 1.f, anchor_screen.y + 2.f},
+         {0.f, 0.f, 0.f},
+         0.22f * tail_opacity});
+    renderer->ui_triangle_draw_calls.push_back(
+        {{tail_x - TAIL_HALF_WIDTH, bubble_y + animated_bubble_h},
+         {tail_x + TAIL_HALF_WIDTH, bubble_y + animated_bubble_h},
+         {anchor_screen.x, anchor_screen.y},
+         bubble_fill,
+         tail_opacity});
   }
 
-  if (show_skip_hint) {
-    append_shadowed_text(
-        renderer, skip_hint, bubble_x + bubble_w - padding_x - skip_hint_w,
-        bubble_y + bubble_h - padding_y - skip_hint_h, SKIP_HINT_SCALE,
-        {0.75f, 0.75f, 0.75f}, shadow_color, {1.f, 1.f});
+  if (eased_open >= 0.92f) {
+    const float text_block_h = line_height * visible_lines.size();
+    const float text_region_h = bubble_h - padding_y * 2.f;
+    float line_y = std::round(bubble_y + padding_y +
+                              std::max(0.f, (text_region_h - text_block_h) * 0.5f));
+    for (const std::string& line : visible_lines) {
+      append_shadowed_text_with_emphasis(renderer, line, bubble_x + padding_x,
+                                         line_y, text_scale, text_color,
+                                         shadow_color);
+      line_y += line_height;
+    }
   }
 }
 
@@ -726,7 +832,11 @@ void WorldSystem::init_sounds() {
   audioSystem.loadSound("roll", "roll.wav");
   audioSystem.loadSound("whoosh", "whoosh.wav");
   audioSystem.loadSound("pickup", "pickingup.wav");
+  audioSystem.loadSound("knock", "knock.wav");
+  audioSystem.loadSound("doorslamshut", "doorslamshut.wav");
   audioSystem.loadSound("dialogue_blip", "dialogue_blip.wav");
+  audioSystem.loadSound("dialogue_select", "prompt_select.wav");
+  audioSystem.loadSound("dialogue_emphasis", "dialogue_emphasis.wav");
 }
 
 void WorldSystem::reset_player_progression() {
@@ -839,93 +949,54 @@ void WorldSystem::load_dialogue_scenes() {
 }
 
 const DialogueNode* WorldSystem::current_dialogue_node() const {
-  if (cutscene.active_dialogue_scene_id.empty() ||
-      cutscene.active_dialogue_node_id.empty()) {
-    return nullptr;
-  }
-
-  return dialogue_system.find_node(cutscene.active_dialogue_scene_id,
-                                   cutscene.active_dialogue_node_id);
+  return dialogue_runner.current_node(dialogue_system);
 }
 
 bool WorldSystem::begin_dialogue_scene(const std::string& scene_id) {
-  const DialogueSceneDefinition* scene = dialogue_system.find_scene(scene_id);
-  if (scene == nullptr || scene->entry_node_id.empty()) {
-    return false;
-  }
-
-  cutscene.active_dialogue_scene_id = scene_id;
-  cutscene.active_dialogue_node_id.clear();
-  cutscene.selected_choice_index = 0;
-  cutscene.choice_hover_index = -1;
   dialogue_choice_hitboxes.clear();
-  return enter_dialogue_node(scene->entry_node_id);
+  return dialogue_runner.begin_scene(dialogue_system, scene_id,
+                                     DIALOGUE_BUBBLE_OPEN_DURATION_MS,
+                                     DIALOGUE_CHOICE_APPEAR_DELAY_MS);
 }
 
 bool WorldSystem::enter_dialogue_node(const std::string& node_id) {
-  const DialogueNode* node =
-      dialogue_system.find_node(cutscene.active_dialogue_scene_id, node_id);
+  if (!dialogue_runner.enter_node(dialogue_system, node_id,
+                                  DIALOGUE_BUBBLE_OPEN_DURATION_MS,
+                                  DIALOGUE_CHOICE_APPEAR_DELAY_MS)) {
+    return false;
+  }
+
+  dialogue_choice_hitboxes.clear();
+
+  const DialogueNode* node = current_dialogue_node();
   if (node == nullptr) {
     return false;
   }
 
-  cutscene.active_dialogue_node_id = node->id;
-  cutscene.dialogue_text = node->text;
-  cutscene.dialogue_visible_chars = 0;
-  cutscene.dialogue_char_progress = 0.f;
-  cutscene.dialogue_auto_advance_elapsed_ms = 0.f;
-  cutscene.dialogue_blip_cooldown_ms = 0.f;
-  cutscene.bubble_anchor_actor = node->speaker_actor;
-  cutscene.selected_choice_index = 0;
-  cutscene.choice_hover_index = -1;
-  dialogue_choice_hitboxes.clear();
+  const Entity speaker_entity = resolve_cutscene_actor(node->speaker_actor);
+  if (speaker_entity.is_valid() && registry.motions.has(speaker_entity)) {
+    registry.motions.get(speaker_entity).velocity = {0.f, 0.f};
+  }
+  if (speaker_entity.is_valid() && registry.spriteSheets.has(speaker_entity)) {
+    if (registry.players.has(speaker_entity)) {
+      Player& player = registry.players.get(speaker_entity);
+      SpriteSheet& ss = registry.spriteSheets.get(speaker_entity);
+      apply_player_cutscene_idle_pose(player, ss, player.attack_aim_dir);
+    } else if (node->speaker_actor == DialogueActor::BLACKSMITH) {
+      set_blacksmith_animation(false);
+    } else if (node->speaker_actor == DialogueActor::GIRL) {
+      set_house_girl_animation(false);
+    }
+  }
   return true;
 }
 
 bool WorldSystem::move_dialogue_choice(int delta) {
-  const DialogueNode* node = current_dialogue_node();
-  if (node == nullptr || node->choices.empty()) {
-    return false;
-  }
-
-  const int count = static_cast<int>(node->choices.size());
-  if (count <= 0) {
-    return false;
-  }
-
-  int next = cutscene.selected_choice_index + delta;
-  while (next < 0) {
-    next += count;
-  }
-  next %= count;
-
-  if (next == cutscene.selected_choice_index && cutscene.choice_hover_index == next) {
-    return false;
-  }
-
-  cutscene.selected_choice_index = next;
-  cutscene.choice_hover_index = next;
-  return true;
+  return dialogue_runner.move_choice(dialogue_system, delta);
 }
 
 bool WorldSystem::update_dialogue_choice_hover(vec2 point) {
-  int hovered_index = -1;
-  for (const DialogueChoiceHitbox& hitbox : dialogue_choice_hitboxes) {
-    if (point_in_rect(point, hitbox.top_left, hitbox.size)) {
-      hovered_index = hitbox.choice_index;
-      break;
-    }
-  }
-
-  if (hovered_index == cutscene.choice_hover_index) {
-    return false;
-  }
-
-  cutscene.choice_hover_index = hovered_index;
-  if (hovered_index >= 0) {
-    cutscene.selected_choice_index = hovered_index;
-  }
-  return true;
+  return dialogue_runner.update_choice_hover(point, dialogue_choice_hitboxes);
 }
 
 bool WorldSystem::load_player_profile(const std::string& player_id) {
@@ -991,6 +1062,8 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
           level_entry.value("boss_intro_seen", false);
       area_runtime_state[id].tutorial_intro_seen =
           level_entry.value("tutorial_intro_seen", false);
+      area_runtime_state[id].house_intro_seen =
+          level_entry.value("house_intro_seen", false);
 
       const auto& biomes = level_manager.all_biomes();
       for (int i = 0; i < (int)biomes.size(); ++i) {
@@ -1015,6 +1088,13 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
     };
     has_saved_resume_state = !saved_resume_map_id.empty();
     should_resume_saved_run = has_saved_resume_state;
+  }
+
+  // Recover saves created while the house intro flag was being set too early.
+  if (saved_resume_map_id == "house" &&
+      area_runtime_state["tutorial"].house_intro_seen &&
+      !area_runtime_state["tutorial"].tutorial_intro_seen) {
+    area_runtime_state["tutorial"].house_intro_seen = false;
   }
 
   if (profile.contains("challenges") && profile["challenges"].is_array()) {
@@ -1097,6 +1177,9 @@ void WorldSystem::persist_game_progress() const {
         {"tutorial_intro_seen",
          area_it != area_runtime_state.end() &&
              area_it->second.tutorial_intro_seen},
+        {"house_intro_seen",
+         area_it != area_runtime_state.end() &&
+             area_it->second.house_intro_seen},
     });
   }
 
@@ -1355,6 +1438,8 @@ Entity WorldSystem::resolve_cutscene_actor(DialogueActor actor) const {
     return player_entity;
   case DialogueActor::BLACKSMITH:
     return tutorial.blacksmith_entity;
+  case DialogueActor::GIRL:
+    return tutorial.house_girl_entity;
   case DialogueActor::NONE:
   default:
     return Entity::invalid();
@@ -1374,6 +1459,13 @@ vec2 WorldSystem::resolve_cutscene_target(const CutsceneTarget& target) const {
     if (tutorial.blacksmith_entity.is_valid() &&
         registry.motions.has(tutorial.blacksmith_entity)) {
       return registry.motions.get(tutorial.blacksmith_entity).position +
+             target.offset;
+    }
+    break;
+  case CutsceneTargetType::GIRL:
+    if (tutorial.house_girl_entity.is_valid() &&
+        registry.motions.has(tutorial.house_girl_entity)) {
+      return registry.motions.get(tutorial.house_girl_entity).position +
              target.offset;
     }
     break;
@@ -1408,6 +1500,138 @@ const SpawnPoint* WorldSystem::find_spawn_point(const std::string& name) const {
   return nullptr;
 }
 
+std::vector<WorldSystem::CutsceneStep>
+WorldSystem::build_house_intro_cutscene_steps() const {
+  const auto spawn_position = [&](const std::string& name, vec2 fallback) {
+    const SpawnPoint* spawn = find_spawn_point(name);
+    return spawn != nullptr ? spawn->position : fallback;
+  };
+
+  const vec2 player_door_target =
+      spawn_position("player_move_1", {127.f, 139.5f});
+  const vec2 player_step_back_target =
+      spawn_position("house_intro_player_step_back", {128.f, 168.f});
+  const vec2 girl_inside_target =
+      spawn_position("house_intro_girl_inside", {128.f, 112.f});
+  const vec2 girl_exit_target =
+      spawn_position("house_intro_girl_exit", {128.f, 136.f});
+  const vec2 girl_step_out_target =
+      girl_inside_target + (girl_exit_target - girl_inside_target) * 0.45f;
+  const vec2 girl_return_target =
+      girl_exit_target + (girl_inside_target - girl_exit_target) * 0.5f;
+
+  return {
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, player_door_target, {0.f, 0.f}}},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "house_intro_player_prelude"},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, player_door_target, {0.f, 0.f}},
+       0.f,
+       42.f,
+       4.f},
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, girl_inside_target, {0.f, 0.f}}},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 360.f},
+      {CutsceneStepType::PLAY_SOUND,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "knock"},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 1150.f},
+      {CutsceneStepType::PATCH_TILES,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "",
+       {{"object_house", 7, 6, 1504}, {"object_house", 8, 6, 1505},
+        {"object_house", 7, 7, 1521}, {"object_house", 8, 7, 1522}}},
+      {CutsceneStepType::SPAWN_ACTOR,
+       DialogueActor::GIRL,
+       {CutsceneTargetType::POSITION, girl_inside_target, {0.f, 0.f}}},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::GIRL,
+       {CutsceneTargetType::POSITION, girl_step_out_target, {0.f, 0.f}},
+       0.f,
+       38.f,
+       4.f},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, player_step_back_target, {0.f, 0.f}},
+       0.f,
+       36.f,
+       4.f},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::GIRL,
+       {CutsceneTargetType::POSITION, girl_exit_target, {0.f, 0.f}},
+       0.f,
+       38.f,
+       4.f},
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::GIRL, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::GIRL,
+       {CutsceneTargetType::PLAYER, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "house_intro_dialogue"},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::GIRL,
+       {CutsceneTargetType::POSITION, girl_return_target, {0.f, 0.f}},
+       0.f,
+       42.f,
+       4.f},
+      {CutsceneStepType::DESPAWN_ACTOR, DialogueActor::GIRL},
+      {CutsceneStepType::PATCH_TILES,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "",
+       {{"object_house", 7, 6, 1402}, {"object_house", 8, 6, 1403},
+        {"object_house", 7, 7, 1419}, {"object_house", 8, 7, 1420}}},
+      {CutsceneStepType::PLAY_SOUND,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "doorslamshut"},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 320.f},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "house_intro_after_slam"},
+      {CutsceneStepType::END},
+  };
+}
+
 bool WorldSystem::begin_tutorial_intro_prelude() {
   const SpawnPoint* current = find_spawn_point("blacksmith_spawn_entrance");
   if (current == nullptr) {
@@ -1416,6 +1640,7 @@ bool WorldSystem::begin_tutorial_intro_prelude() {
 
   TutorialIntroPreludeState prelude;
   prelude.active = true;
+  prelude.actor = DialogueActor::BLACKSMITH;
   prelude.alert_remaining_ms = 650.f;
 
   for (int depth = 0; depth < 16; ++depth) {
@@ -1450,6 +1675,42 @@ bool WorldSystem::begin_tutorial_intro_prelude() {
   return false;
 }
 
+bool WorldSystem::begin_house_intro_prelude() {
+  const SpawnPoint* current = find_spawn_point("player_spawn_entrance");
+  if (current == nullptr) {
+    return false;
+  }
+
+  TutorialIntroPreludeState prelude;
+  prelude.active = true;
+  prelude.actor = DialogueActor::PLAYER;
+  prelude.alert_remaining_ms = 0.f;
+
+  for (int depth = 0; depth < 16; ++depth) {
+    const std::string next_name = current->string_property("next");
+    if (next_name.empty()) {
+      break;
+    }
+
+    if (has_suffix(next_name, "_cutscene")) {
+      prelude.cutscene_prefix = "house_intro";
+      tutorial.intro_prelude = std::move(prelude);
+      return true;
+    }
+
+    const SpawnPoint* next_spawn = find_spawn_point(next_name);
+    if (next_spawn == nullptr) {
+      return false;
+    }
+
+    prelude.moves.push_back(
+        {next_spawn->position, current->string_property("dir")});
+    current = next_spawn;
+  }
+
+  return false;
+}
+
 std::vector<WorldSystem::CutsceneStep>
 WorldSystem::build_tutorial_intro_cutscene_steps() const {
   return {
@@ -1465,6 +1726,7 @@ WorldSystem::build_tutorial_intro_cutscene_steps() const {
        0.f,
        0.f,
        4.f,
+       "",
        "tutorial_blacksmith_intro_dialogue"},
       {CutsceneStepType::END},
   };
@@ -1475,7 +1737,8 @@ void WorldSystem::begin_tutorial_blacksmith_lesson() {
   tutorial.lesson.stage = TutorialLessonStage::WAIT_SWING;
   tutorial.lesson.hint_text = "Aim and click with the mouse to swing.";
   tutorial.lesson.speech_text = "Try giving it a swing.";
-  tutorial.has_attacked = false;
+  tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
+  tutorial.has_swung_sword = false;
   tutorial.has_rolled = false;
 }
 
@@ -1486,53 +1749,66 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
     return;
   }
 
+  if (tutorial.lesson.input_unlock_ms > 0.f) {
+    tutorial.lesson.input_unlock_ms =
+        std::max(0.f, tutorial.lesson.input_unlock_ms - elapsed_ms);
+  }
+
   switch (tutorial.lesson.stage) {
   case TutorialLessonStage::WAIT_SWING:
-    if (tutorial.has_attacked) {
+    if (tutorial.lesson.input_unlock_ms <= 0.f && tutorial.has_swung_sword) {
       tutorial.lesson.stage = TutorialLessonStage::SWING_PRAISE;
       tutorial.lesson.stage_timer_ms = 1700.f;
       tutorial.lesson.hint_text.clear();
       tutorial.lesson.speech_text =
           "Yeah, thats pretty good to me.";
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
     }
     break;
   case TutorialLessonStage::SWING_PRAISE:
     tutorial.lesson.stage_timer_ms =
         std::max(0.f, tutorial.lesson.stage_timer_ms - elapsed_ms);
-    if (tutorial.lesson.stage_timer_ms <= 0.f) {
+    if (tutorial.lesson.stage_timer_ms <= 0.f &&
+        tutorial.lesson.input_unlock_ms <= 0.f) {
       tutorial.lesson.stage = TutorialLessonStage::WAIT_ROLL;
       tutorial.lesson.hint_text =
           "Hold a direction and press Space to roll.";
       tutorial.lesson.speech_text =
           "The boars will try to charge at you. Try rolling with the sword to avoid them.";
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
+      tutorial.has_rolled = false;
     }
     break;
   case TutorialLessonStage::WAIT_ROLL:
-    if (tutorial.has_rolled) {
+    if (tutorial.lesson.input_unlock_ms <= 0.f && tutorial.has_rolled) {
       tutorial.lesson.stage = TutorialLessonStage::ROLL_PRAISE;
       tutorial.lesson.stage_timer_ms = 1800.f;
       tutorial.lesson.hint_text.clear();
       tutorial.lesson.speech_text =
           "Nice, that's actually a great roll. You're a natural kid.";
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
     }
     break;
   case TutorialLessonStage::ROLL_PRAISE:
     tutorial.lesson.stage_timer_ms =
         std::max(0.f, tutorial.lesson.stage_timer_ms - elapsed_ms);
-    if (tutorial.lesson.stage_timer_ms <= 0.f) {
+    if (tutorial.lesson.stage_timer_ms <= 0.f &&
+        tutorial.lesson.input_unlock_ms <= 0.f) {
       tutorial.lesson.stage = TutorialLessonStage::COMPLETE;
       tutorial.lesson.exit_unlocked = true;
       tutorial.lesson.escort_active = true;
       tutorial.lesson.stage_timer_ms = 2600.f;
       tutorial.lesson.speech_text =
           "That's enough. Head for the pass. I'll stay behind you, so keep the boars off me.";
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
     }
     break;
   case TutorialLessonStage::COMPLETE:
     if (tutorial.lesson.stage_timer_ms > 0.f) {
       tutorial.lesson.stage_timer_ms =
           std::max(0.f, tutorial.lesson.stage_timer_ms - elapsed_ms);
-      if (tutorial.lesson.stage_timer_ms <= 0.f) {
+      if (tutorial.lesson.stage_timer_ms <= 0.f &&
+          tutorial.lesson.input_unlock_ms <= 0.f) {
         tutorial.lesson.speech_text.clear();
       }
     }
@@ -1565,7 +1841,7 @@ void WorldSystem::update_tutorial_blacksmith_follow(float elapsed_ms) {
     if (registry.spriteSheets.has(tutorial.blacksmith_entity) &&
         glm::length(player_motion.velocity) > 8.f) {
       vec2 face_dir = normalized_or(player_motion.velocity, vec2{0.f, 0.f});
-      apply_blacksmith_facing_pose(
+      apply_npc_facing_pose(
           registry.spriteSheets.get(tutorial.blacksmith_entity), face_dir);
     }
     return;
@@ -1584,36 +1860,76 @@ void WorldSystem::update_tutorial_blacksmith_follow(float elapsed_ms) {
   blacksmith_motion.velocity = move_dir * follow_speed;
   set_blacksmith_animation(true);
   if (registry.spriteSheets.has(tutorial.blacksmith_entity)) {
-    apply_blacksmith_facing_pose(
+    apply_npc_facing_pose(
         registry.spriteSheets.get(tutorial.blacksmith_entity), move_dir);
   }
 }
 
 void WorldSystem::update_tutorial_intro_prelude(float elapsed_ms) {
-  if (!tutorial.intro_prelude.active || !tutorial.blacksmith_entity.is_valid() ||
-      !registry.motions.has(tutorial.blacksmith_entity)) {
+  if (!tutorial.intro_prelude.active) {
+    return;
+  }
+
+  const Entity actor_entity = resolve_cutscene_actor(tutorial.intro_prelude.actor);
+  if (!actor_entity.is_valid() || !registry.motions.has(actor_entity)) {
     return;
   }
 
   tutorial.intro_prelude.alert_remaining_ms =
       std::max(0.f, tutorial.intro_prelude.alert_remaining_ms - elapsed_ms);
 
-  Motion& blacksmith_motion = registry.motions.get(tutorial.blacksmith_entity);
+  Motion& actor_motion = registry.motions.get(actor_entity);
+  const auto set_actor_idle = [&](vec2 dir) {
+    if (tutorial.intro_prelude.actor == DialogueActor::BLACKSMITH) {
+      actor_motion.velocity = {0.f, 0.f};
+      set_blacksmith_animation(false);
+      if (registry.spriteSheets.has(actor_entity)) {
+        apply_npc_facing_pose(registry.spriteSheets.get(actor_entity), dir);
+      }
+      return;
+    }
+
+    if (tutorial.intro_prelude.actor == DialogueActor::PLAYER &&
+        registry.players.has(actor_entity) && registry.spriteSheets.has(actor_entity)) {
+      actor_motion.velocity = {0.f, 0.f};
+      apply_player_cutscene_idle_pose(
+          registry.players.get(actor_entity), registry.spriteSheets.get(actor_entity),
+          normalized_or(dir, vec2{0.f, 1.f}));
+    }
+  };
+  const auto set_actor_walking = [&](vec2 dir, float speed) {
+    if (tutorial.intro_prelude.actor == DialogueActor::BLACKSMITH) {
+      set_blacksmith_animation(true);
+      if (registry.spriteSheets.has(actor_entity)) {
+        apply_npc_facing_pose(registry.spriteSheets.get(actor_entity), dir);
+      }
+      return;
+    }
+
+    if (tutorial.intro_prelude.actor == DialogueActor::PLAYER &&
+        registry.players.has(actor_entity) && registry.spriteSheets.has(actor_entity)) {
+      Player& player = registry.players.get(actor_entity);
+      SpriteSheet& ss = registry.spriteSheets.get(actor_entity);
+      apply_player_aim_pose(player, ss, normalized_or(dir, vec2{0.f, 1.f}));
+      apply_player_movement_animation(ss, speed, PLAYER_SPEED);
+    }
+  };
+
   if (tutorial.intro_prelude.alert_remaining_ms > 0.f) {
-    blacksmith_motion.velocity = {0.f, 0.f};
-    set_blacksmith_animation(false);
-    if (registry.spriteSheets.has(tutorial.blacksmith_entity) &&
-        !tutorial.intro_prelude.moves.empty()) {
-      apply_blacksmith_facing_pose(
-          registry.spriteSheets.get(tutorial.blacksmith_entity),
+    if (!tutorial.intro_prelude.moves.empty()) {
+      set_actor_idle(
           direction_vector_from_name(tutorial.intro_prelude.moves.front().dir));
+    } else {
+      set_actor_idle({0.f, 1.f});
     }
     return;
   }
 
   if (tutorial.intro_prelude.move_index >= tutorial.intro_prelude.moves.size()) {
     tutorial.intro_prelude.active = false;
-    const auto steps = build_tutorial_intro_cutscene_steps();
+    const auto steps = tutorial.intro_prelude.actor == DialogueActor::BLACKSMITH
+                           ? build_tutorial_intro_cutscene_steps()
+                           : build_house_intro_cutscene_steps();
     if (!steps.empty()) {
       start_cutscene(tutorial.intro_prelude.cutscene_prefix, steps);
     }
@@ -1622,29 +1938,25 @@ void WorldSystem::update_tutorial_intro_prelude(float elapsed_ms) {
 
   const TutorialPreludeMove& move =
       tutorial.intro_prelude.moves[tutorial.intro_prelude.move_index];
-  vec2 delta = move.target - blacksmith_motion.position;
+  vec2 delta = move.target - actor_motion.position;
   const float distance = glm::length(delta);
   tutorial.intro_prelude.active_dir = move.dir;
 
-  set_blacksmith_animation(true);
-  if (registry.spriteSheets.has(tutorial.blacksmith_entity)) {
-    apply_blacksmith_facing_pose(
-        registry.spriteSheets.get(tutorial.blacksmith_entity),
-        direction_vector_from_name(move.dir));
-  }
+  set_actor_walking(direction_vector_from_name(move.dir), 42.f);
 
   if (distance <= 5.f) {
-    blacksmith_motion.position = move.target;
-    blacksmith_motion.velocity = {0.f, 0.f};
+    actor_motion.position = move.target;
+    actor_motion.velocity = {0.f, 0.f};
     tutorial.intro_prelude.move_index++;
     if (tutorial.intro_prelude.move_index >= tutorial.intro_prelude.moves.size()) {
-      set_blacksmith_animation(false);
+      set_actor_idle(direction_vector_from_name(move.dir));
     }
     return;
   }
 
   const vec2 dir = normalized_or(delta, {0.f, 1.f});
-  blacksmith_motion.velocity = dir * 42.f;
+  actor_motion.velocity = dir * 42.f;
+  set_actor_walking(dir, glm::length(actor_motion.velocity));
 }
 
 void WorldSystem::set_blacksmith_animation(bool walking) {
@@ -1662,6 +1974,26 @@ void WorldSystem::set_blacksmith_animation(bool walking) {
   ss.total_cols = 6;
   // Row 3 (UP) of idle has only 2 frames
   ss.frame_count = (!walking && ss.row == 3) ? 2 : 6;
+  ss.frame_time_ms = walking ? 120.f : 180.f;
+  ss.col %= ss.frame_count;
+  ss.loop = true;
+  ss.is_finished = false;
+}
+
+void WorldSystem::set_house_girl_animation(bool walking) {
+  if (!tutorial.house_girl_entity.is_valid() ||
+      !registry.renderRequests.has(tutorial.house_girl_entity) ||
+      !registry.spriteSheets.has(tutorial.house_girl_entity)) {
+    return;
+  }
+
+  RenderRequest& rr = registry.renderRequests.get(tutorial.house_girl_entity);
+  SpriteSheet& ss = registry.spriteSheets.get(tutorial.house_girl_entity);
+  rr.used_texture = walking ? TEXTURE_ASSET_ID::CITIZEN1_WALK
+                            : TEXTURE_ASSET_ID::CITIZEN1_IDLE;
+  ss.total_rows = 4;
+  ss.total_cols = walking ? 6 : 12;
+  ss.frame_count = walking ? 6 : 12;
   ss.frame_time_ms = walking ? 120.f : 180.f;
   ss.col %= ss.frame_count;
   ss.loop = true;
@@ -1691,15 +2023,25 @@ void WorldSystem::face_cutscene_actor_toward(DialogueActor actor,
     return;
   }
 
-  apply_blacksmith_facing_pose(ss, dir);
+  apply_npc_facing_pose(ss, dir);
 }
 
 void WorldSystem::start_cutscene(const std::string& id,
                                  std::vector<CutsceneStep> steps) {
   cutscene = CutsceneState{};
+  dialogue_runner.reset();
   cutscene.active = true;
   cutscene.id = id;
   cutscene.steps = std::move(steps);
+  if (id == "house_intro" && player_entity.is_valid()) {
+    if (!registry.renderLayers.has(player_entity)) {
+      registry.renderLayers.emplace(player_entity,
+                                    RenderLayer::ABOVE_OBSTACLES_SORTED);
+    } else {
+      registry.renderLayers.get(player_entity) =
+          RenderLayer::ABOVE_OBSTACLES_SORTED;
+    }
+  }
   movement_keys.fill(false);
   update_player_movement();
   if (registry.motions.has(player_entity)) {
@@ -1719,6 +2061,66 @@ void WorldSystem::play_cutscene(const std::string& id) {
   start_cutscene(id, {});
 }
 
+bool WorldSystem::apply_cutscene_tile_patches(
+    const std::vector<MapTilePatch>& patches) const {
+  TileMap& map = tilemap_system.mutable_map();
+  bool applied_any = false;
+
+  for (const MapTilePatch& patch : patches) {
+    for (TileLayer& layer : map.layers) {
+      if (layer.name != patch.layer_name || layer.width <= 0 ||
+          layer.height <= 0 || layer.data.empty()) {
+        continue;
+      }
+
+      if (patch.tile_x < 0 || patch.tile_x >= layer.width || patch.tile_y < 0 ||
+          patch.tile_y >= layer.height) {
+        break;
+      }
+
+      const int idx = patch.tile_y * layer.width + patch.tile_x;
+      if (idx < 0 || idx >= (int)layer.data.size()) {
+        break;
+      }
+
+      layer.data[idx] = patch.gid;
+      layer.static_gids[idx] = patch.gid;
+      applied_any = true;
+      break;
+    }
+  }
+
+  return applied_any;
+}
+
+void WorldSystem::spawn_cutscene_actor(DialogueActor actor,
+                                       const CutsceneTarget& target) {
+  if (actor != DialogueActor::GIRL) {
+    return;
+  }
+
+  if (tutorial.house_girl_entity.is_valid()) {
+    return;
+  }
+
+  const vec2 spawn_pos = resolve_cutscene_target(target);
+  Entity girl = createHouseGirl(spawn_pos, CITIZEN1_SIZE);
+  tutorial.house_girl_entity = girl;
+  if (registry.spriteSheets.has(girl)) {
+    apply_npc_facing_pose(registry.spriteSheets.get(girl), vec2{0.f, 1.f});
+  }
+  set_house_girl_animation(false);
+}
+
+void WorldSystem::despawn_cutscene_actor(DialogueActor actor) {
+  if (actor != DialogueActor::GIRL || !tutorial.house_girl_entity.is_valid()) {
+    return;
+  }
+
+  registry.remove_all_components_of(tutorial.house_girl_entity);
+  tutorial.house_girl_entity = Entity::invalid();
+}
+
 void WorldSystem::finish_cutscene() {
   if (!cutscene.active) {
     return;
@@ -1730,12 +2132,26 @@ void WorldSystem::finish_cutscene() {
       registry.motions.has(tutorial.blacksmith_entity)) {
     registry.motions.get(tutorial.blacksmith_entity).velocity = {0.f, 0.f};
   }
+  if (tutorial.house_girl_entity.is_valid() &&
+      registry.motions.has(tutorial.house_girl_entity)) {
+    registry.motions.get(tutorial.house_girl_entity).velocity = {0.f, 0.f};
+  }
   set_blacksmith_animation(false);
+  set_house_girl_animation(false);
   dialogue_choice_hitboxes.clear();
   cutscene = CutsceneState{};
+  dialogue_runner.reset();
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
+  }
+  if (finished_cutscene_id == "house_intro" &&
+      registry.renderLayers.has(player_entity)) {
+    registry.renderLayers.remove(player_entity);
+  }
+  if (finished_cutscene_id == "house_intro" &&
+      level_manager.current_biome().id == "tutorial") {
+    area_runtime_state[level_manager.current_biome().id].house_intro_seen = true;
   }
   if (finished_cutscene_id == BOSS_CLEAR_RETURN_CUTSCENE_ID) {
     level_manager.set_biome(level_manager.crossroad_biome_index());
@@ -1772,9 +2188,15 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
     }
   }
 
-  if (cutscene.dialogue_blip_cooldown_ms > 0.f) {
-    cutscene.dialogue_blip_cooldown_ms =
-        std::max(0.f, cutscene.dialogue_blip_cooldown_ms - elapsed_ms);
+  DialogueRunnerState& dialogue = dialogue_runner.state();
+
+  if (dialogue.dialogue_blip_cooldown_ms > 0.f) {
+    dialogue.dialogue_blip_cooldown_ms =
+        std::max(0.f, dialogue.dialogue_blip_cooldown_ms - elapsed_ms);
+  }
+  if (dialogue.dialogue_reveal_pause_remaining_ms > 0.f) {
+    dialogue.dialogue_reveal_pause_remaining_ms =
+        std::max(0.f, dialogue.dialogue_reveal_pause_remaining_ms - elapsed_ms);
   }
 
   if (registry.motions.has(player_entity)) {
@@ -1793,19 +2215,62 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
 
     switch (step.type) {
     case CutsceneStepType::MOVE_ACTOR: {
+      const Entity entity = resolve_cutscene_actor(step.actor);
+      const vec2 target_pos = resolve_cutscene_target(step.target);
+      const vec2 actor_pos =
+          entity.is_valid() && registry.motions.has(entity)
+              ? registry.motions.get(entity).position
+              : target_pos;
+      const vec2 dir = normalized_or(target_pos - actor_pos, {0.f, 1.f});
+
       if (step.actor == DialogueActor::BLACKSMITH) {
         set_blacksmith_animation(true);
+      } else if (step.actor == DialogueActor::GIRL) {
+        if (entity.is_valid()) {
+          if (!registry.renderLayers.has(entity)) {
+            registry.renderLayers.emplace(entity,
+                                          RenderLayer::ABOVE_OBSTACLES_SORTED);
+          } else {
+            registry.renderLayers.get(entity) =
+                RenderLayer::ABOVE_OBSTACLES_SORTED;
+          }
+        }
+        set_house_girl_animation(true);
+      } else if (step.actor == DialogueActor::PLAYER && entity.is_valid() &&
+                 registry.players.has(entity) &&
+                 registry.spriteSheets.has(entity)) {
+        apply_player_cutscene_walk_pose(registry.players.get(entity),
+                                        registry.spriteSheets.get(entity), dir,
+                                        std::max(0.f, step.move_speed));
       }
-      face_cutscene_actor_toward(step.actor, step.target);
+      if (step.actor != DialogueActor::PLAYER) {
+        face_cutscene_actor_toward(step.actor, step.target);
+      }
       break;
     }
     case CutsceneStepType::FACE_ACTOR:
       face_cutscene_actor_toward(step.actor, step.target);
       break;
+    case CutsceneStepType::PLAY_SOUND:
+      if (!step.sound_effect_id.empty()) {
+        audioSystem.playSound(step.sound_effect_id);
+        if (step.sound_effect_id == "doorslamshut" && renderer != nullptr) {
+          renderer->startScreenShake(240.f, 4.5f, 95.f, 0.55f);
+        }
+      }
+      break;
+    case CutsceneStepType::PATCH_TILES:
+      apply_cutscene_tile_patches(step.tile_patches);
+      break;
+    case CutsceneStepType::SPAWN_ACTOR:
+      spawn_cutscene_actor(step.actor, step.target);
+      break;
+    case CutsceneStepType::DESPAWN_ACTOR:
+      despawn_cutscene_actor(step.actor);
+      break;
     case CutsceneStepType::DIALOGUE_SCENE:
       if (!begin_dialogue_scene(step.dialogue_scene_id)) {
-        cutscene.active_dialogue_scene_id.clear();
-        cutscene.active_dialogue_node_id.clear();
+        dialogue_runner.reset();
       }
       break;
     case CutsceneStepType::WAIT:
@@ -1820,6 +2285,18 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
   switch (step.type) {
   case CutsceneStepType::WAIT:
     completed_step = cutscene.step_elapsed_ms >= step.duration_ms;
+    break;
+  case CutsceneStepType::PLAY_SOUND:
+    completed_step = true;
+    break;
+  case CutsceneStepType::PATCH_TILES:
+    completed_step = true;
+    break;
+  case CutsceneStepType::SPAWN_ACTOR:
+    completed_step = true;
+    break;
+  case CutsceneStepType::DESPAWN_ACTOR:
+    completed_step = true;
     break;
   case CutsceneStepType::MOVE_ACTOR: {
     const Entity entity = resolve_cutscene_actor(step.actor);
@@ -1837,6 +2314,8 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
       motion.velocity = {0.f, 0.f};
       if (step.actor == DialogueActor::BLACKSMITH) {
         set_blacksmith_animation(false);
+      } else if (step.actor == DialogueActor::GIRL) {
+        set_house_girl_animation(false);
       }
       completed_step = true;
       break;
@@ -1844,7 +2323,14 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
 
     const vec2 dir = delta / distance;
     motion.velocity = dir * std::max(0.f, step.move_speed);
-    face_cutscene_actor_toward(step.actor, step.target);
+    if (step.actor == DialogueActor::PLAYER && registry.players.has(entity) &&
+        registry.spriteSheets.has(entity)) {
+      apply_player_cutscene_walk_pose(registry.players.get(entity),
+                                      registry.spriteSheets.get(entity), dir,
+                                      glm::length(motion.velocity));
+    } else {
+      face_cutscene_actor_toward(step.actor, step.target);
+    }
     break;
   }
   case CutsceneStepType::FACE_ACTOR:
@@ -1857,51 +2343,174 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
       break;
     }
 
-    const size_t full_length = cutscene.dialogue_text.size();
-    if (cutscene.advance_requested && cutscene.dialogue_visible_chars < full_length) {
-      cutscene.dialogue_visible_chars = full_length;
+    const size_t full_length = dialogue.dialogue_text.size();
+    if (!node->reveal_skippable && cutscene.advance_requested &&
+        (dialogue.dialogue_start_delay_remaining_ms > 0.f ||
+         dialogue.dialogue_bubble_open_elapsed_ms <
+             dialogue.dialogue_bubble_open_duration_ms ||
+         dialogue.dialogue_visible_chars < full_length)) {
       cutscene.advance_requested = false;
-    } else if (cutscene.dialogue_visible_chars < full_length &&
+    }
+
+    if (dialogue.dialogue_start_delay_remaining_ms > 0.f) {
+      dialogue.dialogue_start_delay_remaining_ms =
+          std::max(0.f, dialogue.dialogue_start_delay_remaining_ms - elapsed_ms);
+      break;
+    }
+
+    if (dialogue.dialogue_bubble_open_elapsed_ms <
+        dialogue.dialogue_bubble_open_duration_ms) {
+      dialogue.dialogue_bubble_open_elapsed_ms = std::min(
+          dialogue.dialogue_bubble_open_duration_ms,
+          dialogue.dialogue_bubble_open_elapsed_ms + elapsed_ms);
+      break;
+    }
+
+    if (node->reveal_skippable && cutscene.advance_requested &&
+        dialogue.dialogue_visible_chars < full_length) {
+      dialogue.dialogue_visible_chars = full_length;
+      dialogue.dialogue_pending_emphasis_index = -1;
+      dialogue.dialogue_start_delay_remaining_ms = 0.f;
+      dialogue.dialogue_reveal_pause_remaining_ms = 0.f;
+      cutscene.advance_requested = false;
+    } else if (dialogue.dialogue_visible_chars < full_length &&
                node->chars_per_second > 0.f) {
-      cutscene.dialogue_char_progress +=
-          node->chars_per_second * (elapsed_ms / 1000.f);
-      while (cutscene.dialogue_visible_chars < full_length &&
-             cutscene.dialogue_char_progress >= 1.f) {
-        cutscene.dialogue_char_progress -= 1.f;
-        const char ch = cutscene.dialogue_text[cutscene.dialogue_visible_chars];
-        cutscene.dialogue_visible_chars++;
+      const size_t emphasis_start =
+          dialogue.dialogue_pending_emphasis_index >= 0
+              ? static_cast<size_t>(dialogue.dialogue_pending_emphasis_index)
+              : std::string::npos;
+      if (emphasis_start == dialogue.dialogue_visible_chars &&
+          dialogue.dialogue_text.compare(dialogue.dialogue_visible_chars,
+                                         DIALOGUE_EMPHASIS_TOKEN.size(),
+                                         DIALOGUE_EMPHASIS_TOKEN) == 0) {
+        if (dialogue.dialogue_reveal_pause_remaining_ms > 0.f) {
+          break;
+        }
+
+        dialogue.dialogue_visible_chars += DIALOGUE_EMPHASIS_TOKEN.size();
+        dialogue.dialogue_pending_emphasis_index = -1;
+        dialogue.dialogue_char_progress = 0.f;
+        dialogue.dialogue_reveal_pause_remaining_ms =
+            DIALOGUE_EMPHASIS_POST_PAUSE_MS;
+        audioSystem.playSound("dialogue_emphasis");
+        if (renderer != nullptr) {
+          renderer->startScreenShake(180.f, 3.2f, 90.f, 0.45f);
+        }
+        break;
+      }
+
+      if (dialogue.dialogue_reveal_pause_remaining_ms > 0.f) {
+        break;
+      }
+
+      float reveal_chars_per_second = node->chars_per_second;
+      const size_t next_emphasis_pos = dialogue.dialogue_text.find(
+          DIALOGUE_EMPHASIS_TOKEN, dialogue.dialogue_visible_chars);
+      if (next_emphasis_pos != std::string::npos &&
+          next_emphasis_pos > dialogue.dialogue_visible_chars &&
+          next_emphasis_pos - dialogue.dialogue_visible_chars <=
+              DIALOGUE_EMPHASIS_PRELUDE_WINDOW_CHARS) {
+        reveal_chars_per_second *= DIALOGUE_EMPHASIS_PRELUDE_SPEED_MULT;
+      }
+
+      dialogue.dialogue_char_progress +=
+          reveal_chars_per_second * (elapsed_ms / 1000.f);
+      while (dialogue.dialogue_visible_chars < full_length &&
+             dialogue.dialogue_char_progress >= 1.f) {
+        if (dialogue.dialogue_text.compare(dialogue.dialogue_visible_chars,
+                                           DIALOGUE_EMPHASIS_TOKEN.size(),
+                                           DIALOGUE_EMPHASIS_TOKEN) == 0) {
+          dialogue.dialogue_pending_emphasis_index =
+              static_cast<int>(dialogue.dialogue_visible_chars);
+          dialogue.dialogue_reveal_pause_remaining_ms =
+              DIALOGUE_EMPHASIS_PRE_PAUSE_MS;
+          dialogue.dialogue_char_progress = 0.f;
+          break;
+        }
+
+        dialogue.dialogue_char_progress -= 1.f;
+        const char ch = dialogue.dialogue_text[dialogue.dialogue_visible_chars];
+        dialogue.dialogue_visible_chars++;
+        const float punctuation_pause_ms = dialogue_pause_for_char(ch);
+        if (punctuation_pause_ms > 0.f) {
+          dialogue.dialogue_reveal_pause_remaining_ms =
+              punctuation_pause_ms;
+        }
         if (!std::isspace(static_cast<unsigned char>(ch)) &&
-            cutscene.dialogue_blip_cooldown_ms <= 0.f) {
+            dialogue.dialogue_blip_cooldown_ms <= 0.f) {
           audioSystem.playSound("dialogue_blip");
-          cutscene.dialogue_blip_cooldown_ms = 38.f;
+          dialogue.dialogue_blip_cooldown_ms = 38.f;
+        }
+        if (dialogue.dialogue_reveal_pause_remaining_ms > 0.f) {
+          break;
         }
       }
     } else {
-      cutscene.dialogue_visible_chars = full_length;
+      dialogue.dialogue_visible_chars = full_length;
     }
 
-    const bool fully_revealed = cutscene.dialogue_visible_chars >= full_length;
+    const bool fully_revealed = dialogue.dialogue_visible_chars >= full_length;
     if (!fully_revealed) {
       break;
     }
 
     if (!node->choices.empty()) {
+      if (dialogue.choice_post_confirm_pause_remaining_ms > 0.f) {
+        dialogue.choice_post_confirm_pause_remaining_ms = std::max(
+            0.f, dialogue.choice_post_confirm_pause_remaining_ms - elapsed_ms);
+        if (dialogue.choice_post_confirm_pause_remaining_ms > 0.f) {
+          break;
+        }
+
+        const std::string next_node_id = dialogue.pending_choice_next_node_id;
+        dialogue.pending_choice_next_node_id.clear();
+        if (next_node_id.empty() || !enter_dialogue_node(next_node_id)) {
+          completed_step = true;
+        }
+        break;
+      }
+
+      if (dialogue.choice_appear_delay_remaining_ms > 0.f) {
+        dialogue.choice_appear_delay_remaining_ms =
+            std::max(0.f, dialogue.choice_appear_delay_remaining_ms - elapsed_ms);
+        cutscene.advance_requested = false;
+        break;
+      }
+
+      dialogue.choice_reveal_elapsed_ms += elapsed_ms;
+
+      if (dialogue.choice_confirm_index >= 0) {
+        dialogue.choice_confirm_elapsed_ms += elapsed_ms;
+        if (dialogue.choice_confirm_elapsed_ms <
+            DIALOGUE_CHOICE_CONFIRM_FLICKER_MS) {
+          break;
+        }
+
+        dialogue.choice_confirm_elapsed_ms = 0.f;
+        const DialogueChoice& choice =
+            node->choices[dialogue.choice_confirm_index];
+        dialogue.choice_confirm_index = -1;
+        dialogue.pending_choice_next_node_id = choice.next_node_id;
+        dialogue.choice_post_confirm_pause_remaining_ms =
+            DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS;
+        break;
+      }
+
       if (!cutscene.advance_requested) {
         break;
       }
 
       cutscene.advance_requested = false;
       const int max_index = static_cast<int>(node->choices.size()) - 1;
-      const int hovered_index = cutscene.choice_hover_index >= 0
-                                    ? cutscene.choice_hover_index
-                                    : cutscene.selected_choice_index;
+      const int hovered_index = dialogue.choice_hover_index >= 0
+                                    ? dialogue.choice_hover_index
+                                    : dialogue.selected_choice_index;
       const int choice_index = std::clamp(hovered_index, 0, max_index);
-      cutscene.selected_choice_index = choice_index;
-      const DialogueChoice& choice = node->choices[choice_index];
-      if (choice.next_node_id.empty() ||
-          !enter_dialogue_node(choice.next_node_id)) {
-        completed_step = true;
-      }
+      dialogue.selected_choice_index = choice_index;
+      dialogue.choice_hover_index = choice_index;
+      dialogue.choice_confirm_index = choice_index;
+      dialogue.choice_confirm_elapsed_ms = 0.f;
+      audioSystem.playSound("dialogue_select");
       break;
     }
 
@@ -1914,8 +2523,8 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
         completed_step = true;
       }
     } else {
-      cutscene.dialogue_auto_advance_elapsed_ms += elapsed_ms;
-      if (cutscene.dialogue_auto_advance_elapsed_ms >= node->auto_advance_ms) {
+      dialogue.dialogue_auto_advance_elapsed_ms += elapsed_ms;
+      if (dialogue.dialogue_auto_advance_elapsed_ms >= node->auto_advance_ms) {
         if (node->next_node_id.empty() ||
             !enter_dialogue_node(node->next_node_id)) {
           completed_step = true;
@@ -1931,6 +2540,10 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
 
   if (!completed_step) {
     return;
+  }
+
+  if (step.type == CutsceneStepType::DIALOGUE_SCENE) {
+    dialogue_runner.reset();
   }
 
   cutscene.advance_requested = false;
@@ -1954,6 +2567,19 @@ void WorldSystem::try_start_tutorial_intro_cutscene() {
 
   if (begin_tutorial_intro_prelude()) {
     area_runtime_state[level_manager.current_biome().id].tutorial_intro_seen = true;
+  }
+}
+
+void WorldSystem::try_start_house_intro_cutscene() {
+  if (level_manager.current_map_id() != "house" ||
+      area_runtime_state[level_manager.current_biome().id].house_intro_seen ||
+      !registry.motions.has(player_entity)) {
+    return;
+  }
+
+  const auto steps = build_house_intro_cutscene_steps();
+  if (!steps.empty()) {
+    start_cutscene("house_intro", steps);
   }
 }
 
@@ -2809,6 +3435,7 @@ void WorldSystem::start_game() {
     tutorial.boar_dodge_hint_shown = true;
   }
   cutscene = CutsceneState{};
+  dialogue_runner.reset();
 
   vec2 resume_spawn_pos = {0.f, 0.f};
   if ((previous_state == GameState::START_SCREEN ||
@@ -2850,7 +3477,7 @@ void WorldSystem::start_game() {
     spawn_pos = {100.f, 100.f};
   }
 
-  player_entity = createPlayer(spawn_pos, PLAYER_SIZE);
+  player_entity = createPlayer(spawn_pos, PLAYER_RENDER_SIZE);
   compass_arrow_entity = Entity();
   Motion &arrow_motion = registry.motions.emplace(compass_arrow_entity);
   arrow_motion.position = spawn_pos + vec2{0.f, -24.f};
@@ -2887,6 +3514,7 @@ void WorldSystem::start_game() {
                                     map_center,
                                     level_manager.current_map_display_name());
   try_start_boss_intro();
+  try_start_house_intro_cutscene();
   try_start_tutorial_intro_cutscene();
 
   update_hud_text();
@@ -2924,6 +3552,50 @@ void WorldSystem::load_current_map() {
       tutorial.blacksmith_entity = blacksmith;
     }
   }
+
+  if (level_manager.current_map_id() == "house") {
+    TileMap& map = tilemap_system.mutable_map();
+    for (TileLayer& layer : map.layers) {
+      if (layer.name != "object_house" || layer.width <= 0 || layer.height <= 0) {
+        continue;
+      }
+
+      const std::array<std::pair<int, int>, 4> closed_door_tiles = {
+          std::pair<int, int>{6 * layer.width + 7, 1402},
+          std::pair<int, int>{6 * layer.width + 8, 1403},
+          std::pair<int, int>{7 * layer.width + 7, 1419},
+          std::pair<int, int>{7 * layer.width + 8, 1420},
+      };
+      for (const auto& [idx, gid] : closed_door_tiles) {
+        if (idx >= 0 && idx < (int)layer.data.size()) {
+          layer.data[idx] = gid;
+          layer.static_gids[idx] = gid;
+        }
+      }
+      break;
+    }
+  }
+
+  if (level_manager.current_map_id() == "house" &&
+      area_runtime_state[level_manager.current_biome().id].house_intro_seen) {
+    const AreaRuntimeState& tutorial_state =
+        area_runtime_state[level_manager.current_biome().id];
+    const SpawnPoint* girl_spawn = find_spawn_point("house_intro_girl_talk");
+    if (girl_spawn == nullptr) {
+      girl_spawn = find_spawn_point("house_intro_girl_exit");
+    }
+    if (girl_spawn != nullptr) {
+      Entity girl = createHouseGirl(girl_spawn->position, CITIZEN1_SIZE);
+      tutorial.house_girl_entity = girl;
+      if (registry.spriteSheets.has(girl)) {
+        SpriteSheet& ss = registry.spriteSheets.get(girl);
+        apply_npc_facing_pose(
+            ss, tutorial_state.house_intro_seen ? vec2{-1.f, 0.f}
+                                                : vec2{0.f, 1.f});
+      }
+      set_house_girl_animation(false);
+    }
+  }
 }
 
 void WorldSystem::update_player_movement(float elapsed_ms) {
@@ -2953,6 +3625,21 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
 
   // Don't override movement during dodge roll
   if (registry.dodgeRolls.has(player_entity)) {
+    return;
+  }
+
+  if (!should_process_player_input()) {
+    const bool player_is_scripted_prelude_actor =
+        tutorial.intro_prelude.active &&
+        tutorial.intro_prelude.actor == DialogueActor::PLAYER;
+    if (!cutscene.active && !player_is_scripted_prelude_actor) {
+      motion.velocity = {0.f, 0.f};
+      motion.is_receiving_input = false;
+      if (registry.spriteSheets.has(player_entity)) {
+        SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+        apply_player_cutscene_idle_pose(player, ss, player.attack_aim_dir);
+      }
+    }
     return;
   }
 
@@ -3320,10 +4007,13 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   if (cutscene.active && action == GLFW_PRESS &&
       (key == GLFW_KEY_W || key == GLFW_KEY_UP ||
        key == GLFW_KEY_S || key == GLFW_KEY_DOWN)) {
+    const DialogueRunnerState& dialogue = dialogue_runner.state();
     const DialogueNode* node = current_dialogue_node();
     const bool fully_revealed =
-        cutscene.dialogue_visible_chars >= cutscene.dialogue_text.size();
-    if (node != nullptr && fully_revealed && !node->choices.empty()) {
+        dialogue.dialogue_visible_chars >= dialogue.dialogue_text.size();
+    if (node != nullptr && fully_revealed && !node->choices.empty() &&
+        dialogue.choice_appear_delay_remaining_ms <= 0.f &&
+        dialogue.choice_post_confirm_pause_remaining_ms <= 0.f) {
       const int delta =
           (key == GLFW_KEY_W || key == GLFW_KEY_UP) ? -1 : 1;
       if (move_dialogue_choice(delta)) {
@@ -3455,7 +4145,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
             }
 
             audioSystem.playSound("roll");
-            if (level_manager.current_biome().is_tutorial) {
+            if (level_manager.current_biome().is_tutorial && tutorial.has_swung_sword) {
               tutorial.has_rolled = true;
             }
           }
@@ -3532,7 +4222,7 @@ bool WorldSystem::try_start_melee_attack(Player& player, Motion& player_motion,
 
     player.is_attacking = true;
     if (level_manager.current_biome().is_tutorial) {
-      tutorial.has_attacked = true;
+      tutorial.has_swung_sword = true;
     }
     ss.total_rows = 4;
     ss.total_cols = 4;
@@ -3640,9 +4330,6 @@ bool WorldSystem::handle_projectile_weapon_release(Player& player,
     ss.elapsed_time_ms = 0.f;
     player.is_attacking = true;
     combat_system.fire_bow(player_entity, bow.aim_dir);
-    if (level_manager.current_biome().is_tutorial) {
-      tutorial.has_attacked = true;
-    }
     return true;
   }
 
@@ -3681,12 +4368,15 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
     if (cutscene.active) {
       if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+        const DialogueRunnerState& dialogue = dialogue_runner.state();
         const DialogueNode* node = current_dialogue_node();
         const bool fully_revealed =
-            cutscene.dialogue_visible_chars >= cutscene.dialogue_text.size();
-        if (node != nullptr && fully_revealed && !node->choices.empty()) {
+            dialogue.dialogue_visible_chars >= dialogue.dialogue_text.size();
+        if (node != nullptr && fully_revealed && !node->choices.empty() &&
+            dialogue.choice_appear_delay_remaining_ms <= 0.f &&
+            dialogue.choice_post_confirm_pause_remaining_ms <= 0.f) {
           update_dialogue_choice_hover(screen_point);
-          if (cutscene.choice_hover_index >= 0) {
+          if (dialogue.choice_hover_index >= 0) {
             advance_cutscene();
           }
         } else {
@@ -3767,6 +4457,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
       return;
     }
 
+    try_start_melee_attack(player, player_motion, ss, aim);
     try_start_melee_attack(player, player_motion, ss, aim);
   }
 }
@@ -4064,7 +4755,8 @@ void WorldSystem::update_hud_text() const {
   dialogue_choice_hitboxes.clear();
 
   if (cutscene.active) {
-    if (cutscene.dialogue_text.empty()) {
+    const DialogueRunnerState& dialogue = dialogue_runner.state();
+    if (dialogue.dialogue_text.empty()) {
       return;
     }
 
@@ -4077,12 +4769,14 @@ void WorldSystem::update_hud_text() const {
     const vec3 response_outline = {1.f, 1.f, 1.f};
 
     vec2 anchor_screen = {VIRTUAL_W * 0.5f, 120.f};
-    const Entity speaker_entity = resolve_cutscene_actor(cutscene.bubble_anchor_actor);
+    const Entity speaker_entity = resolve_cutscene_actor(dialogue.bubble_anchor_actor);
     if (speaker_entity.is_valid() && registry.motions.has(speaker_entity)) {
       const Motion& motion = registry.motions.get(speaker_entity);
       const float actor_h = std::max(28.f, std::abs(motion.scale.y));
+      const float anchor_factor =
+          registry.players.has(speaker_entity) ? 0.34f : 0.46f;
       const vec2 world_anchor =
-          motion.position + vec2{0.f, -actor_h * 0.55f};
+          motion.position + vec2{0.f, -actor_h * anchor_factor};
       anchor_screen = renderer->worldToScreen(world_anchor);
     }
 
@@ -4092,24 +4786,39 @@ void WorldSystem::update_hud_text() const {
     const float bubble_max_width = 420.f;
     const float bubble_line_height = 24.f;
     const auto full_bubble_lines =
-        wrap_text_lines(renderer, cutscene.dialogue_text, bubble_text_scale,
+        wrap_text_lines(renderer, dialogue.dialogue_text, bubble_text_scale,
                         bubble_max_width - bubble_padding_x * 2.f);
     const auto bubble_lines =
-        wrap_visible_text_lines(renderer, cutscene.dialogue_text,
+        wrap_visible_text_lines(renderer, dialogue.dialogue_text,
                                 bubble_text_scale,
                                 bubble_max_width - bubble_padding_x * 2.f,
-                                std::min(cutscene.dialogue_visible_chars,
-                                         cutscene.dialogue_text.size()));
-    draw_speech_bubble(renderer, anchor_screen, full_bubble_lines, bubble_lines,
-                       true,
-                       bubble_text_scale, 160.f, bubble_max_width,
-                       bubble_padding_x, bubble_padding_y, bubble_line_height,
-                       8.f, 5.f, bubble_border, bubble_fill, text_color,
-                       shadow_color);
+                                adjust_visible_chars_for_emphasis_token(
+                                    dialogue.dialogue_text,
+                                    std::min(dialogue.dialogue_visible_chars,
+                                             dialogue.dialogue_text.size())));
+    const bool bubble_is_waiting_to_start =
+        dialogue.dialogue_start_delay_remaining_ms > 0.f &&
+        dialogue.dialogue_bubble_open_elapsed_ms <= 0.f;
+    const float bubble_open_progress =
+        dialogue.dialogue_bubble_open_duration_ms <= 0.f
+            ? 1.f
+            : std::clamp(dialogue.dialogue_bubble_open_elapsed_ms /
+                             dialogue.dialogue_bubble_open_duration_ms,
+                         0.f, 1.f);
+    if (!bubble_is_waiting_to_start) {
+      draw_speech_bubble(renderer, anchor_screen, full_bubble_lines, bubble_lines,
+                         bubble_text_scale, 68.f, bubble_max_width,
+                         bubble_padding_x, bubble_padding_y, bubble_line_height,
+                         8.f, 5.f, bubble_border, bubble_fill, text_color,
+                         shadow_color, bubble_open_progress);
+    }
 
     const bool fully_revealed =
-        cutscene.dialogue_visible_chars >= cutscene.dialogue_text.size();
-    if (dialogue_node != nullptr && fully_revealed && !dialogue_node->choices.empty()) {
+        dialogue.dialogue_visible_chars >= dialogue.dialogue_text.size();
+    if (dialogue_node != nullptr && fully_revealed &&
+        dialogue.choice_appear_delay_remaining_ms <= 0.f &&
+        dialogue.choice_post_confirm_pause_remaining_ms <= 0.f &&
+        !dialogue_node->choices.empty()) {
       struct ChoiceLayout {
         std::vector<std::string> lines;
         float height = 0.f;
@@ -4121,9 +4830,9 @@ void WorldSystem::update_hud_text() const {
       const float response_gap = 12.f;
       const float response_padding_y = 10.f;
       const float response_x = (VIRTUAL_W - response_outer_w) * 0.5f;
-      const int active_choice = cutscene.choice_hover_index >= 0
-                                    ? cutscene.choice_hover_index
-                                    : cutscene.selected_choice_index;
+      const int active_choice = dialogue.choice_hover_index >= 0
+                                    ? dialogue.choice_hover_index
+                                    : dialogue.selected_choice_index;
       std::vector<ChoiceLayout> choice_layouts;
       choice_layouts.reserve(dialogue_node->choices.size());
       float total_choice_h = 0.f;
@@ -4143,23 +4852,66 @@ void WorldSystem::update_hud_text() const {
       float response_y =
           std::max(24.f, VIRTUAL_H - total_choice_h - 24.f);
       for (size_t i = 0; i < dialogue_node->choices.size(); ++i) {
+        const float reveal_t =
+            std::clamp((dialogue.choice_reveal_elapsed_ms -
+                        DIALOGUE_CHOICE_ENTRY_STAGGER_MS * static_cast<float>(i)) /
+                           DIALOGUE_CHOICE_ENTRY_DURATION_MS,
+                       0.f, 1.f);
+        if (reveal_t <= 0.f) {
+          response_y += choice_layouts[i].height + response_gap;
+          continue;
+        }
+
+        const float reveal_ease = ease_in_out_smoother(reveal_t);
+        const float option_opacity = reveal_ease;
         const bool is_active = static_cast<int>(i) == active_choice;
-        const float active_scale = is_active ? 1.06f : 1.f;
-        const float outer_w = response_outer_w * active_scale;
-        const float outer_h = choice_layouts[i].height * active_scale;
-        const float outer_x = response_x - (outer_w - response_outer_w) * 0.5f;
+        const bool is_confirming =
+            static_cast<int>(i) == dialogue.choice_confirm_index;
+        const float flicker_phase =
+            is_confirming
+                ? std::fmod(dialogue.choice_confirm_elapsed_ms,
+                            DIALOGUE_CHOICE_CONFIRM_FLICKER_INTERVAL_MS) /
+                      DIALOGUE_CHOICE_CONFIRM_FLICKER_INTERVAL_MS
+                : 0.f;
+        const bool flicker_dim = is_confirming && flicker_phase >= 0.5f;
+        const float active_scale =
+            is_confirming ? (flicker_dim ? 1.015f : 1.085f)
+                          : (is_active ? 1.06f : 1.f);
+        const float animated_scale =
+            1.f + (active_scale - 1.f) * reveal_ease;
+        const float outer_w = response_outer_w * animated_scale;
+        const float outer_h = choice_layouts[i].height * animated_scale;
+        const float outer_x =
+            response_x - (outer_w - response_outer_w) * 0.5f +
+            (1.f - reveal_ease) * -DIALOGUE_CHOICE_ENTRY_OFFSET_X;
         const float inner_margin = 4.f;
         const float inner_x = outer_x + inner_margin;
         const float inner_y = response_y + inner_margin;
         const float inner_w = outer_w - inner_margin * 2.f;
         const float inner_h = outer_h - inner_margin * 2.f;
         const float corner = is_active ? 6.f : 5.f;
+        const vec3 outline_color =
+            is_confirming
+                ? (flicker_dim ? vec3{0.44f, 0.44f, 0.44f}
+                               : vec3{1.f, 0.98f, 0.8f})
+                : (is_active ? response_outline : vec3{0.09f, 0.09f, 0.09f});
+        const vec3 inner_fill_color =
+            is_confirming
+                ? (flicker_dim ? vec3{0.05f, 0.05f, 0.05f}
+                               : vec3{0.15f, 0.15f, 0.15f})
+                : bubble_fill;
+        const vec3 choice_text_color =
+            is_confirming
+                ? (flicker_dim ? vec3{0.82f, 0.82f, 0.82f}
+                               : vec3{1.f, 0.98f, 0.88f})
+                : vec3{0.95f, 0.95f, 0.95f};
 
         push_chamfered_rect_calls(
             renderer, outer_x, response_y, outer_w, outer_h, corner,
-            is_active ? response_outline : vec3{0.09f, 0.09f, 0.09f});
+            outline_color, option_opacity);
         push_chamfered_rect_calls(renderer, inner_x, inner_y, inner_w, inner_h,
-                                  std::max(0.f, corner - 2.f), bubble_fill);
+                                  std::max(0.f, corner - 2.f), inner_fill_color,
+                                  option_opacity);
         dialogue_choice_hitboxes.push_back(
             {static_cast<int>(i), {outer_x, response_y}, {outer_w, outer_h}});
 
@@ -4172,12 +4924,12 @@ void WorldSystem::update_hud_text() const {
           const float line_w = renderer->getTextWidth(line, line_scale);
           const float line_x = outer_x + (outer_w - line_w) * 0.5f;
           append_shadowed_text(renderer, line, line_x, choice_text_y, line_scale,
-                               {0.95f, 0.95f, 0.95f}, shadow_color,
-                               {1.f, 1.f});
+                               choice_text_color, shadow_color,
+                               {1.f, 1.f}, option_opacity);
           choice_text_y += response_line_h;
         }
 
-        response_y += outer_h + response_gap;
+        response_y += choice_layouts[i].height + response_gap;
       }
     }
     return;
@@ -4220,7 +4972,6 @@ void WorldSystem::update_hud_text() const {
         renderer, tutorial.lesson.speech_text, text_scale,
         max_width - padding_x * 2.f);
     draw_speech_bubble(renderer, anchor_screen, bubble_lines, bubble_lines,
-                       tutorial.lesson.skippable,
                        text_scale, 180.f, max_width, padding_x, padding_y,
                        line_height, 8.f, 5.f, bubble_border, bubble_fill,
                        text_color, shadow_color);
