@@ -209,7 +209,7 @@ private:
   };
 
   struct TutorialState {
-    bool has_attacked = false;
+    bool has_swung_sword = false;
     bool has_rolled = false;
     bool boar_dodge_hint_shown = false;
     float context_hint_ms = 0.f;

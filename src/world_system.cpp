@@ -1704,7 +1704,7 @@ void WorldSystem::begin_tutorial_blacksmith_lesson() {
   tutorial.lesson.hint_text = "Aim and click with the mouse to swing.";
   tutorial.lesson.speech_text = "Try giving it a swing.";
   tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
-  tutorial.has_attacked = false;
+  tutorial.has_swung_sword = false;
   tutorial.has_rolled = false;
 }
 
@@ -1722,7 +1722,7 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
 
   switch (tutorial.lesson.stage) {
   case TutorialLessonStage::WAIT_SWING:
-    if (tutorial.lesson.input_unlock_ms <= 0.f && tutorial.has_attacked) {
+    if (tutorial.lesson.input_unlock_ms <= 0.f && tutorial.has_swung_sword) {
       tutorial.lesson.stage = TutorialLessonStage::SWING_PRAISE;
       tutorial.lesson.stage_timer_ms = 1700.f;
       tutorial.lesson.hint_text.clear();
@@ -4206,9 +4206,6 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
         ss.elapsed_time_ms = 0.f;
         player.is_attacking = true;
         combat_system.fire_bow(player_entity, bow.aim_dir);
-        if (level_manager.current_biome().is_tutorial) {
-          tutorial.has_attacked = true;
-        }
         return;
       }
 
@@ -4227,7 +4224,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (!player.is_attacking) {
       player.is_attacking = true;
       if (level_manager.current_biome().is_tutorial)
-        tutorial.has_attacked = true;
+        tutorial.has_swung_sword = true;
       ss.total_rows = 4;
       ss.total_cols = 4;
       ss.frame_count = 3;
