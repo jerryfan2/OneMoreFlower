@@ -3096,12 +3096,27 @@ void WorldSystem::triggerHitstop(float duration_ms) {
   hitstop_timer_ms = std::max(hitstop_timer_ms, duration_ms);
 }
 
+void WorldSystem::pauseGameplay() {
+    pre_pause_state = GameState::PLAYING;
+    game_state = GameState::PAUSED;
+    movement_keys.fill(false);
+    update_player_movement();
+}
+
+void WorldSystem::resumeGameplay() {
+    game_state = pre_pause_state;
+    movement_keys.fill(false);
+    update_player_movement();
+}
+
+bool WorldSystem::has_overlay() const {
+    return show_upgrade_menu || show_challenge_log || show_challenge_board || show_controls_menu;
+}
+
 void WorldSystem::on_key(int key, int, int action, int mod) {
   if (action == GLFW_RELEASE && key == GLFW_KEY_P) {
-    if (game_state == GameState::PAUSED) {
-      game_state = pre_pause_state;
-      movement_keys.fill(false);
-      update_player_movement();
+    if (game_state == GameState::PAUSED && !has_overlay()) {
+      resumeGameplay();
       update_hud_text();
     }
   }
@@ -3112,25 +3127,24 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         show_minimap_expanded = false;
         return;
       }
-      const bool had_overlay =
-          show_upgrade_menu || show_challenge_log || show_challenge_board || show_controls_menu;
-      if (had_overlay) {
-        show_upgrade_menu = false;
-        show_challenge_log = false;
-        show_challenge_board = false;
-        show_controls_menu = false;
-        challenge_ui_buttons.clear();
-        challenge_board_scroll = 0.f;
-        challenge_log_scroll = 0.f;
-        update_hud_text();
-      } else {
-        pre_pause_state = GameState::PLAYING;
-        game_state = GameState::PAUSED;
-        movement_keys.fill(false);
-        update_player_movement();
+      const bool had_overlay = has_overlay();
+      if (!had_overlay) {
+        pauseGameplay();
         update_hud_text();
       }
-    } else if (game_state == GameState::PAUSED) {
+    }
+    else if (game_state == GameState::PAUSED && has_overlay()) {
+      show_upgrade_menu = false;
+      show_challenge_log = false;
+      show_challenge_board = false;
+      show_controls_menu = false;
+      challenge_ui_buttons.clear();
+      challenge_board_scroll = 0.f;
+      challenge_log_scroll = 0.f;
+      resumeGameplay();
+      update_hud_text();
+    }
+    else if (game_state == GameState::PAUSED && !has_overlay()) {
       save_player_progression();
       save_resume_state_from_current_run();
       persist_game_progress();
@@ -3196,12 +3210,16 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     if (tutorial_locks_meta_controls) {
       return;
     }
-    if (game_state == GameState::PLAYING) {
+    if (game_state == GameState::PLAYING || game_state == GameState::PAUSED) {
       show_controls_menu = !show_controls_menu;
       if (show_controls_menu) {
         show_challenge_board = false;
         show_challenge_log = false;
         show_upgrade_menu = false;
+        pauseGameplay();
+      }
+      else {
+        resumeGameplay();
       }
       update_hud_text();
     }
@@ -3225,6 +3243,30 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         show_controls_page();
     }
     return;
+  }
+
+  if (key == GLFW_KEY_U && action == GLFW_PRESS) {
+      if (tutorial_locks_meta_controls) {
+          return;
+      }
+      show_upgrade_menu = !show_upgrade_menu;
+      show_challenge_log = false;
+      show_challenge_board = false;
+      show_minimap_expanded = false;
+      challenge_ui_buttons.clear();
+      challenge_board_scroll = 0.f;
+      challenge_log_scroll = 0.f;
+      if (show_upgrade_menu) {
+          show_challenge_log = false;
+          show_challenge_board = false;
+          show_controls_menu = false;
+          pauseGameplay();
+      }
+      else {
+          resumeGameplay();
+      }
+      update_hud_text();
+      return;
   }
 
   if (key == GLFW_KEY_F && action == GLFW_PRESS) {
@@ -3293,27 +3335,27 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   //   return;
   // }
 
-  if (key == GLFW_KEY_C && action == GLFW_PRESS) {
-    if (tutorial_locks_meta_controls) {
-      return;
-    }
-    if (game_state == GameState::CONTROLS) {
-      if (pre_controls_state == GameState::PLAYING) {
-        game_state = GameState::PLAYING;
-        update_hud_text();
-      } else if (pre_controls_state == GameState::LOGIN_SCREEN) {
-        show_login_screen();
-      } else {
-        show_start_screen();
-      }
-    } else if (game_state == GameState::START_SCREEN ||
-               game_state == GameState::LOGIN_SCREEN ||
-               game_state == GameState::PLAYING) {
-      pre_controls_state = game_state;
-      show_controls_page();
-    }
-    return;
-  }
+  //if (key == GLFW_KEY_C && action == GLFW_PRESS) {
+  //  if (tutorial_locks_meta_controls) {
+  //    return;
+  //  }
+  //  if (game_state == GameState::CONTROLS) {
+  //    if (pre_controls_state == GameState::PLAYING) {
+  //      game_state = GameState::PLAYING;
+  //      update_hud_text();
+  //    } else if (pre_controls_state == GameState::LOGIN_SCREEN) {
+  //      show_login_screen();
+  //    } else {
+  //      show_start_screen();
+  //    }
+  //  } else if (game_state == GameState::START_SCREEN ||
+  //             game_state == GameState::LOGIN_SCREEN ||
+  //             game_state == GameState::PLAYING) {
+  //    pre_controls_state = game_state;
+  //    show_controls_page();
+  //  }
+  //  return;
+  //}
 
   if (key == GLFW_KEY_MINUS && action == GLFW_PRESS) {
     debugging.in_debug_mode = !debugging.in_debug_mode;
@@ -3339,27 +3381,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     else if (key == GLFW_KEY_D)
       movement_keys[3] = pressed;
     return;
-  }
-
-    if (key == GLFW_KEY_U && action == GLFW_PRESS) {
-      if (tutorial_locks_meta_controls) {
-        return;
-      }
-      const bool will_open = !show_upgrade_menu;
-      show_challenge_log = false;
-      show_challenge_board = false;
-      show_minimap_expanded = false;
-      challenge_ui_buttons.clear();
-      challenge_board_scroll = 0.f;
-      challenge_log_scroll = 0.f;
-      show_upgrade_menu = will_open;
-      if (show_upgrade_menu) {
-        show_challenge_log = false;
-        show_challenge_board = false;
-        show_controls_menu = false;
-      }
-      update_hud_text();
-      return;
     }
 
     if (show_upgrade_menu && key == GLFW_KEY_1 && action == GLFW_PRESS) {
@@ -4332,7 +4353,7 @@ void WorldSystem::update_hud_text() const {
         {fps_str, fps_x, HUD_TEXT_Y + 20.f, 0.45f, {1.f, 1.f, 0.f}});
   }
 
-  if (game_state == GameState::PAUSED) {
+  if (game_state == GameState::PAUSED && !has_overlay()) {
     const std::string paused_text = "Paused";
     const float paused_scale = menu_screen_scale(0.9f);
     const float paused_w = renderer->getTextWidth(paused_text, paused_scale);

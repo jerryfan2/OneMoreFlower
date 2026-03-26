@@ -231,11 +231,15 @@ private:
   void on_mouse_button_pressed(int button, int action, int mods);
   void play_cutscene(const std::string& id);
 
+  bool has_overlay() const;
+
   void start_game();
   void show_start_screen();
   void show_login_screen();
   void show_end_screen();
   void show_controls_page();
+  void pauseGameplay();
+  void resumeGameplay();
   void clear_world_entities();
   void update_player_movement(float elapsed_ms = 16.67f);
   void update_player_state(float elapsed_ms);
