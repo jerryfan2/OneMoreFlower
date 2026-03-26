@@ -29,6 +29,7 @@ struct DialogueRunnerState {
   int selected_choice_index = 0;
   int choice_hover_index = -1;
   float choice_appear_delay_remaining_ms = 0.f;
+  float choice_reveal_elapsed_ms = 0.f;
   std::string pending_choice_next_node_id;
   float choice_post_confirm_pause_remaining_ms = 0.f;
   int choice_confirm_index = -1;

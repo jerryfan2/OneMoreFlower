@@ -71,7 +71,10 @@ constexpr size_t DIALOGUE_EMPHASIS_PRELUDE_WINDOW_CHARS = 10;
 constexpr float DIALOGUE_EMPHASIS_PRELUDE_SPEED_MULT = 0.52f;
 constexpr float DIALOGUE_BUBBLE_OPEN_DURATION_MS = 360.f;
 constexpr float DIALOGUE_BUBBLE_MIN_OPEN_HEIGHT = 4.f;
-constexpr float DIALOGUE_CHOICE_APPEAR_DELAY_MS = 380.f;
+constexpr float DIALOGUE_CHOICE_APPEAR_DELAY_MS = 640.f;
+constexpr float DIALOGUE_CHOICE_ENTRY_DURATION_MS = 260.f;
+constexpr float DIALOGUE_CHOICE_ENTRY_STAGGER_MS = 85.f;
+constexpr float DIALOGUE_CHOICE_ENTRY_OFFSET_X = 28.f;
 constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_MS = 260.f;
 constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_INTERVAL_MS = 45.f;
 constexpr float DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS = 260.f;
@@ -478,24 +481,28 @@ void push_chamfered_rect_calls(RenderSystem* renderer, float x, float y, float w
 void append_shadowed_text(RenderSystem* renderer, const std::string& text,
                           float x, float y, float scale, vec3 text_color,
                           vec3 shadow_color,
-                          vec2 shadow_offset = {2.f, 2.f}) {
+                          vec2 shadow_offset = {2.f, 2.f},
+                          float opacity = 1.f) {
   renderer->text_draw_calls.push_back(
-      {text, x + shadow_offset.x, y + shadow_offset.y, scale, shadow_color});
-  renderer->text_draw_calls.push_back({text, x, y, scale, text_color});
+      {text, x + shadow_offset.x, y + shadow_offset.y, scale, shadow_color,
+       opacity});
+  renderer->text_draw_calls.push_back({text, x, y, scale, text_color, opacity});
 }
 
 void append_shadowed_emphasis_text(RenderSystem* renderer, const std::string& text,
                                    float x, float y, float scale,
-                                   vec3 text_color, vec3 shadow_color) {
+                                   vec3 text_color, vec3 shadow_color,
+                                   float opacity = 1.f) {
   renderer->text_draw_calls.push_back(
-      {text, x + 1.2f, y + 1.2f, scale, shadow_color});
-  renderer->text_draw_calls.push_back({text, x, y, scale, text_color});
+      {text, x + 1.2f, y + 1.2f, scale, shadow_color, opacity});
+  renderer->text_draw_calls.push_back({text, x, y, scale, text_color, opacity});
 }
 
 void append_shadowed_text_with_emphasis(RenderSystem* renderer,
                                         const std::string& text, float x,
                                         float y, float scale, vec3 text_color,
-                                        vec3 shadow_color) {
+                                        vec3 shadow_color,
+                                        float opacity = 1.f) {
   float cursor_x = x;
   size_t start = 0;
 
@@ -507,7 +514,7 @@ void append_shadowed_text_with_emphasis(RenderSystem* renderer,
             : text.substr(start, emphasis_pos - start);
     if (!normal_segment.empty()) {
       append_shadowed_text(renderer, normal_segment, cursor_x, y, scale,
-                           text_color, shadow_color);
+                           text_color, shadow_color, {2.f, 2.f}, opacity);
       cursor_x += renderer->getTextWidth(normal_segment, scale);
     }
 
@@ -517,7 +524,7 @@ void append_shadowed_text_with_emphasis(RenderSystem* renderer,
 
     const std::string emphasis_text(DIALOGUE_EMPHASIS_TOKEN);
     append_shadowed_emphasis_text(renderer, emphasis_text, cursor_x, y, scale,
-                                  text_color, shadow_color);
+                                  text_color, shadow_color, opacity);
     cursor_x += renderer->getTextWidth(emphasis_text, scale);
     start = emphasis_pos + DIALOGUE_EMPHASIS_TOKEN.size();
   }
@@ -2410,6 +2417,8 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
         cutscene.advance_requested = false;
         break;
       }
+
+      dialogue.choice_reveal_elapsed_ms += elapsed_ms;
 
       if (dialogue.choice_confirm_index >= 0) {
         dialogue.choice_confirm_elapsed_ms += elapsed_ms;
@@ -4641,6 +4650,18 @@ void WorldSystem::update_hud_text() const {
       float response_y =
           std::max(24.f, VIRTUAL_H - total_choice_h - 24.f);
       for (size_t i = 0; i < dialogue_node->choices.size(); ++i) {
+        const float reveal_t =
+            std::clamp((dialogue.choice_reveal_elapsed_ms -
+                        DIALOGUE_CHOICE_ENTRY_STAGGER_MS * static_cast<float>(i)) /
+                           DIALOGUE_CHOICE_ENTRY_DURATION_MS,
+                       0.f, 1.f);
+        if (reveal_t <= 0.f) {
+          response_y += choice_layouts[i].height + response_gap;
+          continue;
+        }
+
+        const float reveal_ease = ease_in_out_smoother(reveal_t);
+        const float option_opacity = reveal_ease;
         const bool is_active = static_cast<int>(i) == active_choice;
         const bool is_confirming =
             static_cast<int>(i) == dialogue.choice_confirm_index;
@@ -4654,9 +4675,13 @@ void WorldSystem::update_hud_text() const {
         const float active_scale =
             is_confirming ? (flicker_dim ? 1.015f : 1.085f)
                           : (is_active ? 1.06f : 1.f);
-        const float outer_w = response_outer_w * active_scale;
-        const float outer_h = choice_layouts[i].height * active_scale;
-        const float outer_x = response_x - (outer_w - response_outer_w) * 0.5f;
+        const float animated_scale =
+            1.f + (active_scale - 1.f) * reveal_ease;
+        const float outer_w = response_outer_w * animated_scale;
+        const float outer_h = choice_layouts[i].height * animated_scale;
+        const float outer_x =
+            response_x - (outer_w - response_outer_w) * 0.5f +
+            (1.f - reveal_ease) * -DIALOGUE_CHOICE_ENTRY_OFFSET_X;
         const float inner_margin = 4.f;
         const float inner_x = outer_x + inner_margin;
         const float inner_y = response_y + inner_margin;
@@ -4681,9 +4706,10 @@ void WorldSystem::update_hud_text() const {
 
         push_chamfered_rect_calls(
             renderer, outer_x, response_y, outer_w, outer_h, corner,
-            outline_color);
+            outline_color, option_opacity);
         push_chamfered_rect_calls(renderer, inner_x, inner_y, inner_w, inner_h,
-                                  std::max(0.f, corner - 2.f), inner_fill_color);
+                                  std::max(0.f, corner - 2.f), inner_fill_color,
+                                  option_opacity);
         dialogue_choice_hitboxes.push_back(
             {static_cast<int>(i), {outer_x, response_y}, {outer_w, outer_h}});
 
@@ -4697,11 +4723,11 @@ void WorldSystem::update_hud_text() const {
           const float line_x = outer_x + (outer_w - line_w) * 0.5f;
           append_shadowed_text(renderer, line, line_x, choice_text_y, line_scale,
                                choice_text_color, shadow_color,
-                               {1.f, 1.f});
+                               {1.f, 1.f}, option_opacity);
           choice_text_y += response_line_h;
         }
 
-        response_y += outer_h + response_gap;
+        response_y += choice_layouts[i].height + response_gap;
       }
     }
     return;

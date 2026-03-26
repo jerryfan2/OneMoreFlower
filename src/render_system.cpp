@@ -1071,7 +1071,7 @@ void RenderSystem::draw() {
   }
 
   for (const auto &td : text_draw_calls) {
-    renderText(td.text, td.x, td.y, td.scale, td.color);
+    renderText(td.text, td.x, td.y, td.scale, td.color, td.opacity);
   }
 
   // flicker-free display with a double buffer
@@ -1567,12 +1567,16 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
 }
 
 void RenderSystem::renderText(const std::string &text, float x, float y,
-                              float scale, vec3 color) {
+                              float scale, vec3 color, float opacity) {
   if (text.empty()) return;
 
   glUseProgram(text_shader);
   glUniform3f(glGetUniformLocation(text_shader, "textColor"), color.x, color.y,
               color.z);
+  const GLint opacity_loc = glGetUniformLocation(text_shader, "textOpacity");
+  if (opacity_loc >= 0) {
+    glUniform1f(opacity_loc, std::clamp(opacity, 0.f, 1.f));
+  }
 
   mat3 projection = createProjectionMatrix(
       vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);

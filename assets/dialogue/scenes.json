@@ -74,12 +74,12 @@
           "choices": [
             {
               "id": "what_are_you_talking_about",
-              "text": "What are u talking about?",
+              "text": "What are you talking about?",
               "next_node_id": "house_intro_flowers_3"
             },
             {
               "id": "huh",
-              "text": "Huh",
+              "text": "Huh?",
               "next_node_id": "house_intro_flowers_3"
             },
             {
