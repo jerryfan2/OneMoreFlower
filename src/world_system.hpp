@@ -158,6 +158,9 @@ private:
     DialogueActor bubble_anchor_actor = DialogueActor::NONE;
     int selected_choice_index = 0;
     int choice_hover_index = -1;
+    float choice_appear_delay_remaining_ms = 0.f;
+    std::string pending_choice_next_node_id;
+    float choice_post_confirm_pause_remaining_ms = 0.f;
     int choice_confirm_index = -1;
     float choice_confirm_elapsed_ms = 0.f;
   };
@@ -228,6 +231,7 @@ private:
     std::string hint_text;
     std::string speech_text;
     float stage_timer_ms = 0.f;
+    float input_unlock_ms = 0.f;
   };
 
   struct TutorialState {

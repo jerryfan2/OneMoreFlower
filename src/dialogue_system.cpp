@@ -105,6 +105,7 @@ bool DialogueSystem::load_scenes(const std::string& file_path) {
       node.start_delay_ms = node_json.value("start_delay_ms", 0.f);
       node.bubble_open_duration_ms =
           node_json.value("bubble_open_duration_ms", 0.f);
+      node.reveal_skippable = node_json.value("reveal_skippable", false);
       node.wait_for_input = node_json.value("wait_for_input", true);
       node.auto_advance_ms = node_json.value("auto_advance_ms", 0.f);
       if (node_json.contains("text_color")) {

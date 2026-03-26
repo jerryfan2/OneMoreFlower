@@ -29,6 +29,7 @@ struct DialogueNode {
   float chars_per_second = 38.f;
   float start_delay_ms = 0.f;
   float bubble_open_duration_ms = 0.f;
+  bool reveal_skippable = false;
   bool wait_for_input = true;
   float auto_advance_ms = 0.f;
   vec3 text_color = {0.93f, 0.93f, 0.93f};

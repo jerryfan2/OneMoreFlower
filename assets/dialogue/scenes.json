@@ -68,18 +68,26 @@
           "speaker_actor": "girl",
           "speaker_name": "Girl",
           "text": "Where are my flowers?",
-          "next_node_id": "house_intro_flowers_2",
           "chars_per_second": 29.0,
           "start_delay_ms": 2000.0,
-          "wait_for_input": true
-        },
-        {
-          "id": "house_intro_flowers_2",
-          "speaker_actor": "player",
-          "text": "What are you talking about?",
-          "next_node_id": "house_intro_flowers_3",
-          "chars_per_second": 29.0,
-          "wait_for_input": true
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "what_are_you_talking_about",
+              "text": "What are u talking about?",
+              "next_node_id": "house_intro_flowers_3"
+            },
+            {
+              "id": "huh",
+              "text": "Huh",
+              "next_node_id": "house_intro_flowers_3"
+            },
+            {
+              "id": "im_sorry",
+              "text": "I'm sorry?",
+              "next_node_id": "house_intro_flowers_3"
+            }
+          ]
         },
         {
           "id": "house_intro_flowers_3",
@@ -112,18 +120,20 @@
           "speaker_actor": "girl",
           "speaker_name": "Girl",
           "text": "Then let me ask you again. Where the **** are my flowers?",
-          "next_node_id": "house_intro_flowers_5",
           "chars_per_second": 29.0,
-          "wait_for_input": true
-        },
-        {
-          "id": "house_intro_flowers_5",
-          "speaker_actor": "player",
-          "text": "There are literally only 3 flowers in this area, and they belong to the three great beasts.",
-          "next_node_id": "house_intro_flowers_6",
-          "chars_per_second": 29.0,
-          "start_delay_ms": 900.0,
-          "wait_for_input": true
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "three_flowers_response",
+              "text": "There are literally only 3 flowers in this region, and they belong to the three great beasts.",
+              "next_node_id": "house_intro_flowers_6"
+            },
+            {
+              "id": "no_flowers_response",
+              "text": "Theres like no flowers in the region, and the ones that exists are guarded by beasts.",
+              "next_node_id": "house_intro_flowers_6"
+            }
+          ]
         },
         {
           "id": "house_intro_flowers_6",

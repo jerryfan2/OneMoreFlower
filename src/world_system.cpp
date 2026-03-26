@@ -71,8 +71,11 @@ constexpr size_t DIALOGUE_EMPHASIS_PRELUDE_WINDOW_CHARS = 10;
 constexpr float DIALOGUE_EMPHASIS_PRELUDE_SPEED_MULT = 0.52f;
 constexpr float DIALOGUE_BUBBLE_OPEN_DURATION_MS = 360.f;
 constexpr float DIALOGUE_BUBBLE_MIN_OPEN_HEIGHT = 4.f;
+constexpr float DIALOGUE_CHOICE_APPEAR_DELAY_MS = 380.f;
 constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_MS = 260.f;
 constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_INTERVAL_MS = 45.f;
+constexpr float DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS = 260.f;
+constexpr float TUTORIAL_LESSON_INPUT_UNLOCK_MS = 1350.f;
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
@@ -330,6 +333,22 @@ float ease_in_out_smoother(float t) {
   return t * t * t * (t * (t * 6.f - 15.f) + 10.f);
 }
 
+size_t adjust_visible_chars_for_emphasis_token(const std::string& text,
+                                               size_t visible_chars) {
+  size_t search_pos = 0;
+  while (true) {
+    const size_t emphasis_pos = text.find(DIALOGUE_EMPHASIS_TOKEN, search_pos);
+    if (emphasis_pos == std::string::npos) {
+      return visible_chars;
+    }
+    if (visible_chars > emphasis_pos &&
+        visible_chars < emphasis_pos + DIALOGUE_EMPHASIS_TOKEN.size()) {
+      return emphasis_pos;
+    }
+    search_pos = emphasis_pos + DIALOGUE_EMPHASIS_TOKEN.size();
+  }
+}
+
 vec2 eased_lerp(vec2 from, vec2 to, float t) {
   return from + (to - from) * ease_in_out_cubic(t);
 }
@@ -379,7 +398,8 @@ std::vector<std::string> wrap_visible_text_lines(RenderSystem* renderer,
   std::string word;
   std::string current_line;
   std::string current_visible_line;
-  size_t remaining_visible = visible_chars;
+  size_t remaining_visible =
+      adjust_visible_chars_for_emphasis_token(text, visible_chars);
 
   while (stream >> word) {
     const std::string candidate =
@@ -389,6 +409,11 @@ std::vector<std::string> wrap_visible_text_lines(RenderSystem* renderer,
       lines.push_back(current_visible_line);
       current_line = word;
       current_visible_line.clear();
+      if (remaining_visible > 0) {
+        // Consume the inter-word space from the source text. Once the word
+        // wraps to a new line, that separator no longer renders.
+        remaining_visible--;
+      }
       const size_t take = std::min(remaining_visible, word.size());
       current_visible_line = word.substr(0, take);
       remaining_visible -= take;
@@ -462,9 +487,9 @@ void append_shadowed_text(RenderSystem* renderer, const std::string& text,
 void append_shadowed_emphasis_text(RenderSystem* renderer, const std::string& text,
                                    float x, float y, float scale,
                                    vec3 text_color, vec3 shadow_color) {
-  append_shadowed_text(renderer, text, x, y, scale, text_color, shadow_color);
-  renderer->text_draw_calls.push_back({text, x + 0.8f, y, scale, text_color});
-  renderer->text_draw_calls.push_back({text, x + 0.35f, y, scale, text_color});
+  renderer->text_draw_calls.push_back(
+      {text, x + 1.2f, y + 1.2f, scale, shadow_color});
+  renderer->text_draw_calls.push_back({text, x, y, scale, text_color});
 }
 
 void append_shadowed_text_with_emphasis(RenderSystem* renderer,
@@ -514,23 +539,16 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
   constexpr float BUBBLE_MARGIN = 8.f;
   constexpr float TAIL_INSET = 18.f;
   constexpr float TAIL_HALF_WIDTH = 10.f;
-  constexpr float SKIP_HINT_SCALE = 0.2f;
-  constexpr float SKIP_HINT_GAP_Y = 8.f;
-  const std::string skip_hint = "Press ENTER to skip";
 
   float content_w = 0.f;
   for (const std::string& line : layout_lines) {
     content_w = std::max(content_w, renderer->getTextWidth(line, text_scale));
   }
-  const float skip_hint_w = renderer->getTextWidth(skip_hint, SKIP_HINT_SCALE);
-  content_w = std::max(content_w, skip_hint_w);
 
   const float bubble_w =
       std::clamp(content_w + padding_x * 2.f, min_width, max_width);
   const float text_area_h = line_height * layout_lines.size();
-  const float skip_hint_h = line_height * 0.7f;
-  const float bubble_h =
-      std::max(44.f, padding_y * 2.f + text_area_h + SKIP_HINT_GAP_Y + skip_hint_h);
+  const float bubble_h = std::max(44.f, padding_y * 2.f + text_area_h);
   const float bubble_x = std::clamp(anchor_screen.x - bubble_w * 0.5f,
                                     BUBBLE_MARGIN,
                                     VIRTUAL_W - bubble_w - BUBBLE_MARGIN);
@@ -572,8 +590,7 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
 
   if (eased_open >= 0.92f) {
     const float text_block_h = line_height * visible_lines.size();
-    const float text_region_h =
-        bubble_h - padding_y * 2.f - SKIP_HINT_GAP_Y - skip_hint_h;
+    const float text_region_h = bubble_h - padding_y * 2.f;
     float line_y = std::round(bubble_y + padding_y +
                               std::max(0.f, (text_region_h - text_block_h) * 0.5f));
     for (const std::string& line : visible_lines) {
@@ -582,11 +599,6 @@ void draw_speech_bubble(RenderSystem* renderer, vec2 anchor_screen,
                                          shadow_color);
       line_y += line_height;
     }
-
-    append_shadowed_text(
-        renderer, skip_hint, bubble_x + bubble_w - padding_x - skip_hint_w,
-        bubble_y + bubble_h - padding_y - skip_hint_h, SKIP_HINT_SCALE,
-        {0.75f, 0.75f, 0.75f}, shadow_color, {1.f, 1.f});
   }
 }
 
@@ -973,6 +985,12 @@ bool WorldSystem::enter_dialogue_node(const std::string& node_id) {
   cutscene.bubble_anchor_actor = node->speaker_actor;
   cutscene.selected_choice_index = 0;
   cutscene.choice_hover_index = -1;
+  cutscene.choice_appear_delay_remaining_ms =
+      (!node->choices.empty() && node->speaker_actor != DialogueActor::PLAYER)
+          ? DIALOGUE_CHOICE_APPEAR_DELAY_MS
+          : 0.f;
+  cutscene.pending_choice_next_node_id.clear();
+  cutscene.choice_post_confirm_pause_remaining_ms = 0.f;
   cutscene.choice_confirm_index = -1;
   cutscene.choice_confirm_elapsed_ms = 0.f;
   dialogue_choice_hitboxes.clear();
@@ -1538,6 +1556,8 @@ WorldSystem::build_house_intro_cutscene_steps() const {
       spawn_position("house_intro_girl_inside", {128.f, 112.f});
   const vec2 girl_exit_target =
       spawn_position("house_intro_girl_exit", {128.f, 136.f});
+  const vec2 girl_step_out_target =
+      girl_inside_target + (girl_exit_target - girl_inside_target) * 0.45f;
   const vec2 girl_return_target =
       girl_exit_target + (girl_inside_target - girl_exit_target) * 0.5f;
 
@@ -1586,7 +1606,7 @@ WorldSystem::build_house_intro_cutscene_steps() const {
        {CutsceneTargetType::POSITION, girl_inside_target, {0.f, 0.f}}},
       {CutsceneStepType::MOVE_ACTOR,
        DialogueActor::GIRL,
-       {CutsceneTargetType::POSITION, girl_exit_target, {0.f, 0.f}},
+       {CutsceneTargetType::POSITION, girl_step_out_target, {0.f, 0.f}},
        0.f,
        38.f,
        4.f},
@@ -1595,6 +1615,12 @@ WorldSystem::build_house_intro_cutscene_steps() const {
        {CutsceneTargetType::POSITION, player_step_back_target, {0.f, 0.f}},
        0.f,
        36.f,
+       4.f},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::GIRL,
+       {CutsceneTargetType::POSITION, girl_exit_target, {0.f, 0.f}},
+       0.f,
+       38.f,
        4.f},
       {CutsceneStepType::FACE_ACTOR,
        DialogueActor::PLAYER,
@@ -1741,6 +1767,7 @@ WorldSystem::build_tutorial_intro_cutscene_steps() const {
        0.f,
        0.f,
        4.f,
+       "",
        "tutorial_blacksmith_intro_dialogue"},
       {CutsceneStepType::END},
   };
@@ -1751,6 +1778,7 @@ void WorldSystem::begin_tutorial_blacksmith_lesson() {
   tutorial.lesson.stage = TutorialLessonStage::WAIT_SWING;
   tutorial.lesson.hint_text = "Aim and click with the mouse to swing.";
   tutorial.lesson.speech_text = "Try giving it a swing.";
+  tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
   tutorial.has_attacked = false;
   tutorial.has_rolled = false;
 }
@@ -1762,53 +1790,66 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
     return;
   }
 
+  if (tutorial.lesson.input_unlock_ms > 0.f) {
+    tutorial.lesson.input_unlock_ms =
+        std::max(0.f, tutorial.lesson.input_unlock_ms - elapsed_ms);
+  }
+
   switch (tutorial.lesson.stage) {
   case TutorialLessonStage::WAIT_SWING:
-    if (tutorial.has_attacked) {
+    if (tutorial.lesson.input_unlock_ms <= 0.f && tutorial.has_attacked) {
       tutorial.lesson.stage = TutorialLessonStage::SWING_PRAISE;
       tutorial.lesson.stage_timer_ms = 1700.f;
       tutorial.lesson.hint_text.clear();
       tutorial.lesson.speech_text =
           "Yeah, thats pretty good to me.";
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
     }
     break;
   case TutorialLessonStage::SWING_PRAISE:
     tutorial.lesson.stage_timer_ms =
         std::max(0.f, tutorial.lesson.stage_timer_ms - elapsed_ms);
-    if (tutorial.lesson.stage_timer_ms <= 0.f) {
+    if (tutorial.lesson.stage_timer_ms <= 0.f &&
+        tutorial.lesson.input_unlock_ms <= 0.f) {
       tutorial.lesson.stage = TutorialLessonStage::WAIT_ROLL;
       tutorial.lesson.hint_text =
           "Hold a direction and press Space to roll.";
       tutorial.lesson.speech_text =
           "The boars will try to charge at you. Try rolling with the sword to avoid them.";
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
+      tutorial.has_rolled = false;
     }
     break;
   case TutorialLessonStage::WAIT_ROLL:
-    if (tutorial.has_rolled) {
+    if (tutorial.lesson.input_unlock_ms <= 0.f && tutorial.has_rolled) {
       tutorial.lesson.stage = TutorialLessonStage::ROLL_PRAISE;
       tutorial.lesson.stage_timer_ms = 1800.f;
       tutorial.lesson.hint_text.clear();
       tutorial.lesson.speech_text =
           "Nice, that's actually a great roll. You're a natural kid.";
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
     }
     break;
   case TutorialLessonStage::ROLL_PRAISE:
     tutorial.lesson.stage_timer_ms =
         std::max(0.f, tutorial.lesson.stage_timer_ms - elapsed_ms);
-    if (tutorial.lesson.stage_timer_ms <= 0.f) {
+    if (tutorial.lesson.stage_timer_ms <= 0.f &&
+        tutorial.lesson.input_unlock_ms <= 0.f) {
       tutorial.lesson.stage = TutorialLessonStage::COMPLETE;
       tutorial.lesson.exit_unlocked = true;
       tutorial.lesson.escort_active = true;
       tutorial.lesson.stage_timer_ms = 2600.f;
       tutorial.lesson.speech_text =
           "That's enough. Head for the pass. I'll stay behind you, so keep the boars off me.";
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
     }
     break;
   case TutorialLessonStage::COMPLETE:
     if (tutorial.lesson.stage_timer_ms > 0.f) {
       tutorial.lesson.stage_timer_ms =
           std::max(0.f, tutorial.lesson.stage_timer_ms - elapsed_ms);
-      if (tutorial.lesson.stage_timer_ms <= 0.f) {
+      if (tutorial.lesson.stage_timer_ms <= 0.f &&
+          tutorial.lesson.input_unlock_ms <= 0.f) {
         tutorial.lesson.speech_text.clear();
       }
     }
@@ -2309,6 +2350,14 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
     }
 
     const size_t full_length = cutscene.dialogue_text.size();
+    if (!node->reveal_skippable && cutscene.advance_requested &&
+        (cutscene.dialogue_start_delay_remaining_ms > 0.f ||
+         cutscene.dialogue_bubble_open_elapsed_ms <
+             cutscene.dialogue_bubble_open_duration_ms ||
+         cutscene.dialogue_visible_chars < full_length)) {
+      cutscene.advance_requested = false;
+    }
+
     if (cutscene.dialogue_start_delay_remaining_ms > 0.f) {
       cutscene.dialogue_start_delay_remaining_ms =
           std::max(0.f, cutscene.dialogue_start_delay_remaining_ms - elapsed_ms);
@@ -2323,7 +2372,8 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
       break;
     }
 
-    if (cutscene.advance_requested && cutscene.dialogue_visible_chars < full_length) {
+    if (node->reveal_skippable && cutscene.advance_requested &&
+        cutscene.dialogue_visible_chars < full_length) {
       cutscene.dialogue_visible_chars = full_length;
       cutscene.dialogue_pending_emphasis_index = -1;
       cutscene.dialogue_start_delay_remaining_ms = 0.f;
@@ -2411,6 +2461,28 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
     }
 
     if (!node->choices.empty()) {
+      if (cutscene.choice_post_confirm_pause_remaining_ms > 0.f) {
+        cutscene.choice_post_confirm_pause_remaining_ms = std::max(
+            0.f, cutscene.choice_post_confirm_pause_remaining_ms - elapsed_ms);
+        if (cutscene.choice_post_confirm_pause_remaining_ms > 0.f) {
+          break;
+        }
+
+        const std::string next_node_id = cutscene.pending_choice_next_node_id;
+        cutscene.pending_choice_next_node_id.clear();
+        if (next_node_id.empty() || !enter_dialogue_node(next_node_id)) {
+          completed_step = true;
+        }
+        break;
+      }
+
+      if (cutscene.choice_appear_delay_remaining_ms > 0.f) {
+        cutscene.choice_appear_delay_remaining_ms =
+            std::max(0.f, cutscene.choice_appear_delay_remaining_ms - elapsed_ms);
+        cutscene.advance_requested = false;
+        break;
+      }
+
       if (cutscene.choice_confirm_index >= 0) {
         cutscene.choice_confirm_elapsed_ms += elapsed_ms;
         if (cutscene.choice_confirm_elapsed_ms <
@@ -2422,10 +2494,9 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
         const DialogueChoice& choice =
             node->choices[cutscene.choice_confirm_index];
         cutscene.choice_confirm_index = -1;
-        if (choice.next_node_id.empty() ||
-            !enter_dialogue_node(choice.next_node_id)) {
-          completed_step = true;
-        }
+        cutscene.pending_choice_next_node_id = choice.next_node_id;
+        cutscene.choice_post_confirm_pause_remaining_ms =
+            DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS;
         break;
       }
 
@@ -2487,6 +2558,9 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
     cutscene.dialogue_bubble_open_elapsed_ms = 0.f;
     cutscene.dialogue_pending_emphasis_index = -1;
     cutscene.bubble_anchor_actor = DialogueActor::NONE;
+    cutscene.choice_appear_delay_remaining_ms = 0.f;
+    cutscene.pending_choice_next_node_id.clear();
+    cutscene.choice_post_confirm_pause_remaining_ms = 0.f;
     cutscene.choice_confirm_index = -1;
     cutscene.choice_confirm_elapsed_ms = 0.f;
   }
@@ -3559,10 +3633,16 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
   }
 
   if (!should_process_player_input()) {
-    if (!cutscene.active &&
-        !(tutorial.intro_prelude.active &&
-          tutorial.intro_prelude.actor == DialogueActor::PLAYER)) {
+    const bool player_is_scripted_prelude_actor =
+        tutorial.intro_prelude.active &&
+        tutorial.intro_prelude.actor == DialogueActor::PLAYER;
+    if (!cutscene.active && !player_is_scripted_prelude_actor) {
       motion.velocity = {0.f, 0.f};
+      motion.is_receiving_input = false;
+      if (registry.spriteSheets.has(player_entity)) {
+        SpriteSheet &ss = registry.spriteSheets.get(player_entity);
+        apply_player_cutscene_idle_pose(player, ss, player.attack_aim_dir);
+      }
     }
     return;
   }
@@ -3856,7 +3936,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     const DialogueNode* node = current_dialogue_node();
     const bool fully_revealed =
         cutscene.dialogue_visible_chars >= cutscene.dialogue_text.size();
-    if (node != nullptr && fully_revealed && !node->choices.empty()) {
+    if (node != nullptr && fully_revealed && !node->choices.empty() &&
+        cutscene.choice_appear_delay_remaining_ms <= 0.f &&
+        cutscene.choice_post_confirm_pause_remaining_ms <= 0.f) {
       const int delta =
           (key == GLFW_KEY_W || key == GLFW_KEY_UP) ? -1 : 1;
       if (move_dialogue_choice(delta)) {
@@ -4111,7 +4193,9 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
         const DialogueNode* node = current_dialogue_node();
         const bool fully_revealed =
             cutscene.dialogue_visible_chars >= cutscene.dialogue_text.size();
-        if (node != nullptr && fully_revealed && !node->choices.empty()) {
+        if (node != nullptr && fully_revealed && !node->choices.empty() &&
+            cutscene.choice_appear_delay_remaining_ms <= 0.f &&
+            cutscene.choice_post_confirm_pause_remaining_ms <= 0.f) {
           update_dialogue_choice_hover(screen_point);
           if (cutscene.choice_hover_index >= 0) {
             advance_cutscene();
@@ -4583,8 +4667,10 @@ void WorldSystem::update_hud_text() const {
         wrap_visible_text_lines(renderer, cutscene.dialogue_text,
                                 bubble_text_scale,
                                 bubble_max_width - bubble_padding_x * 2.f,
-                                std::min(cutscene.dialogue_visible_chars,
-                                         cutscene.dialogue_text.size()));
+                                adjust_visible_chars_for_emphasis_token(
+                                    cutscene.dialogue_text,
+                                    std::min(cutscene.dialogue_visible_chars,
+                                             cutscene.dialogue_text.size())));
     const bool bubble_is_waiting_to_start =
         cutscene.dialogue_start_delay_remaining_ms > 0.f &&
         cutscene.dialogue_bubble_open_elapsed_ms <= 0.f;
@@ -4596,7 +4682,7 @@ void WorldSystem::update_hud_text() const {
                          0.f, 1.f);
     if (!bubble_is_waiting_to_start) {
       draw_speech_bubble(renderer, anchor_screen, full_bubble_lines, bubble_lines,
-                         bubble_text_scale, 160.f, bubble_max_width,
+                         bubble_text_scale, 68.f, bubble_max_width,
                          bubble_padding_x, bubble_padding_y, bubble_line_height,
                          8.f, 5.f, bubble_border, bubble_fill, text_color,
                          shadow_color, bubble_open_progress);
@@ -4604,7 +4690,10 @@ void WorldSystem::update_hud_text() const {
 
     const bool fully_revealed =
         cutscene.dialogue_visible_chars >= cutscene.dialogue_text.size();
-    if (dialogue_node != nullptr && fully_revealed && !dialogue_node->choices.empty()) {
+    if (dialogue_node != nullptr && fully_revealed &&
+        cutscene.choice_appear_delay_remaining_ms <= 0.f &&
+        cutscene.choice_post_confirm_pause_remaining_ms <= 0.f &&
+        !dialogue_node->choices.empty()) {
       struct ChoiceLayout {
         std::vector<std::string> lines;
         float height = 0.f;

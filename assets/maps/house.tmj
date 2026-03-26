@@ -362,56 +362,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":127,
-                 "y":139.5
-                }, 
-                {
-                 "height":0,
-                 "id":22,
-                 "name":"house_intro_player_step_back",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":128,
-                 "y":168
-                }, 
-                {
-                 "height":0,
-                 "id":23,
-                 "name":"house_intro_girl_inside",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":128,
-                 "y":112
-                }, 
-                {
-                 "height":0,
-                 "id":24,
-                 "name":"house_intro_girl_exit",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":128,
-                 "y":136
-                }, 
-                {
-                 "height":0,
-                 "id":25,
-                 "name":"house_intro_girl_talk",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":128,
-                 "y":136
+                 "x":127.13400873737,
+                 "y":131.459475757819
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -420,7 +372,7 @@
          "y":0
         }],
  "nextlayerid":12,
- "nextobjectid":26,
+ "nextobjectid":22,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",
