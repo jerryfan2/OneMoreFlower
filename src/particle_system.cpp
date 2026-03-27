@@ -251,3 +251,23 @@ void ParticleSystem::createRepairParticle(vec2 position) {
     // earthy brown
     createParticle(pos, {0.f, vy}, {s, s}, {0.52f, 0.27f, 0.07f}, life);
 }
+void ParticleSystem::createMamaBoarChargeParticle(vec2 position, bool charging) {
+    std::uniform_real_distribution<float> angle_dist(0.f, 2.f * M_PI);
+    std::uniform_real_distribution<float> speed_dist(25.f, 50.f);
+    std::uniform_real_distribution<float> life_dist(320.f, 620.f);
+    std::uniform_real_distribution<float> scale_dist(2.f, 3.f);
+    std::uniform_real_distribution<float> offset_dist(-16.f, 16.f);
+
+    float angle = angle_dist(rng);
+    float speed = speed_dist(rng);
+    vec2 velocity = { std::cos(angle) * speed, std::sin(angle) * speed };
+    vec2 pos = position + vec2{ offset_dist(rng), offset_dist(rng) };
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    vec3 color = charging ? vec3(0.39f, 0.26f, 0.13f) : vec3(0.41f, 0.41f, 0.41f);
+    if (charging) {
+        speed += 25.f;
+        s += 2.f;
+    }
+    createParticle(pos, velocity, { s, s }, color, life);
+}

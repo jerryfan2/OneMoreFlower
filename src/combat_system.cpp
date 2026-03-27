@@ -522,6 +522,11 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         wep.reach = melee_stats.reach;
         wep.knockback_force = melee_stats.knockback_force;
     }
+
+    const float origin_offset = PLAYER_SWORD_SWING_ORIGIN_OFFSET;
+    const vec2 shifted_origin = pm.position - aim_dir * origin_offset;
+    const float effective_reach = wep.reach + origin_offset;
+
     const int damage = std::max(
         1, (int)std::round(wep.damage * progression_system.get_damage_multiplier(player_entity)));
     const float cos_half = std::cos(ATTACK_CONE_HALF_ANGLE_RAD);
@@ -537,22 +542,22 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         if (registry.enemies.get(enemy).current_hp <= 0) continue;
 
         const Motion& em = registry.motions.get(enemy);
-        vec2 to_enemy = em.position - pm.position;
-        float dist_to_center = glm::length(to_enemy);
+        vec2 to_enemy_center = em.position - shifted_origin;
+        float dist_to_center = glm::length(to_enemy_center);
         
         vec2 half_size = em.scale * em.hitbox_scale * 0.5f;
-        float dx = std::max(0.f, std::abs(to_enemy.x) - half_size.x);
-        float dy = std::max(0.f, std::abs(to_enemy.y) - half_size.y);
+        float dx = std::max(0.f, std::abs(to_enemy_center.x) - half_size.x);
+        float dy = std::max(0.f, std::abs(to_enemy_center.y) - half_size.y);
         float dist = std::sqrt(dx * dx + dy * dy);
         const bool overlapping = dist <= 0.001f;
 
-        if (!overlapping && dist > wep.reach) continue;
+        if (!overlapping && dist > effective_reach) continue;
 
         if (!overlapping &&
             dist_to_center > 0.01f &&
-            glm::dot(aim_dir, to_enemy / dist_to_center) < cos_half) continue;
+            glm::dot(aim_dir, to_enemy_center / dist_to_center) < cos_half) continue;
 
-        vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy / dist_to_center : aim_dir;
+        vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy_center / dist_to_center : aim_dir;
         apply_player_hit_to_enemy(player_entity, enemy, damage, kb_dir,
                                   wep.knockback_force, true, 80.f,
                                   false, 0.f,

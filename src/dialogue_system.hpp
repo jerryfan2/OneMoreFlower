@@ -10,12 +10,15 @@ enum class DialogueActor {
   NONE,
   PLAYER,
   BLACKSMITH,
+  GIRL,
+  BOATMAN,
 };
 
 struct DialogueChoice {
   std::string id;
   std::string text;
   std::string next_node_id;
+  std::string travel_biome_id;
 };
 
 struct DialogueNode {
@@ -26,6 +29,9 @@ struct DialogueNode {
   std::vector<DialogueChoice> choices;
   std::string next_node_id;
   float chars_per_second = 38.f;
+  float start_delay_ms = 0.f;
+  float bubble_open_duration_ms = 0.f;
+  bool reveal_skippable = false;
   bool wait_for_input = true;
   float auto_advance_ms = 0.f;
   vec3 text_color = {0.93f, 0.93f, 0.93f};

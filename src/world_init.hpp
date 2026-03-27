@@ -81,3 +81,4 @@ Entity createFireProjectile(vec2 position, vec2 velocity, int damage);
 Entity createDebugRect(vec2 position, vec2 size, vec3 color);
 
 Entity createBlacksmith(vec2 position, vec2 size);
+Entity createHouseGirl(vec2 position, vec2 size);

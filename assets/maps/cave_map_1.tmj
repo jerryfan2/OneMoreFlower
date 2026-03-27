@@ -792,7 +792,7 @@
                         {
                          "name":"to",
                          "type":"string",
-                         "value":"cross_road"
+                         "value":"town"
                         }],
                  "rotation":0,
                  "type":"",
@@ -1147,7 +1147,7 @@
                  "visible":true,
                  "width":23.853602962119,
                  "x":548.276844203931,
-                 "y":48.7752776986613
+                 "y":49.2752776986613
                 }, 
                 {
                  "ellipse":true,

@@ -44,6 +44,12 @@ bool DialogueSystem::load_scenes(const std::string& file_path) {
     if (actor_name == "blacksmith") {
       return DialogueActor::BLACKSMITH;
     }
+    if (actor_name == "girl") {
+      return DialogueActor::GIRL;
+    }
+    if (actor_name == "boatman") {
+      return DialogueActor::BOATMAN;
+    }
     return DialogueActor::NONE;
   };
 
@@ -99,6 +105,10 @@ bool DialogueSystem::load_scenes(const std::string& file_path) {
       node.text = node_json.value("text", std::string());
       node.next_node_id = node_json.value("next_node_id", std::string());
       node.chars_per_second = node_json.value("chars_per_second", 38.f);
+      node.start_delay_ms = node_json.value("start_delay_ms", 0.f);
+      node.bubble_open_duration_ms =
+          node_json.value("bubble_open_duration_ms", 0.f);
+      node.reveal_skippable = node_json.value("reveal_skippable", false);
       node.wait_for_input = node_json.value("wait_for_input", true);
       node.auto_advance_ms = node_json.value("auto_advance_ms", 0.f);
       if (node_json.contains("text_color")) {
@@ -119,6 +129,8 @@ bool DialogueSystem::load_scenes(const std::string& file_path) {
           choice.text = choice_json.value("text", std::string());
           choice.next_node_id =
               choice_json.value("next_node_id", std::string());
+          choice.travel_biome_id =
+              choice_json.value("travel_biome_id", std::string());
 
           auto parse_reply_chain = [&](const json& reply_nodes_json) {
             if (!reply_nodes_json.is_array()) {

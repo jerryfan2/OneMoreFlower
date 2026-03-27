@@ -128,6 +128,7 @@ public:
     std::string text;
     float x, y, scale;
     vec3 color;
+    float opacity = 1.f;
   };
   std::vector<TextDrawCall> text_draw_calls;
 
@@ -157,7 +158,7 @@ public:
 
   void initFreeType(const std::string &font_file, unsigned int font_size);
   void renderText(const std::string &text, float x, float y, float scale,
-                  vec3 color);
+                  vec3 color, float opacity = 1.f);
   float getTextWidth(const std::string &text, float scale);
 
   void loadTilesetTextures();
@@ -177,6 +178,11 @@ private:
   void drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
                        TEXTURE_ASSET_ID texture, const mat3 &projection,
                        vec3 tint = {1.f, 1.f, 1.f});
+  void drawWorldSpriteRegion(vec2 position, vec2 scale, float angle_deg,
+                             TEXTURE_ASSET_ID texture,
+                             const mat3 &projection, vec2 uv_offset,
+                             vec2 uv_scale,
+                             vec3 tint = {1.f, 1.f, 1.f});
   void drawPlayerBowVisuals(Entity player_entity, const mat3 &projection,
                             bool front_pass);
   void drawPlayerShadow(Entity player_entity, const mat3 &projection);
@@ -197,7 +203,7 @@ private:
   void drawToScreen();
   void drawTileLayer(const TileLayer &layer, const mat3 &projection);
   void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint,
-                float whiteout = 0.f);
+                bool animate = true, float whiteout = 0.f);
   void drawParticles(const mat3 &projection);
 
   struct ParticleInstance {

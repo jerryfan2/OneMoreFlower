@@ -1,4 +1,12 @@
 { "compressionlevel":-1,
+ "editorsettings":
+    {
+     "export":
+        {
+         "format":"json",
+         "target":"wintermap1.tmj"
+        }
+    },
  "height":20,
  "infinite":false,
  "layers":[
@@ -1194,7 +1202,7 @@
                         {
                          "name":"to",
                          "type":"string",
-                         "value":"cross_road"
+                         "value":"town"
                         }],
                  "rotation":0,
                  "type":"",

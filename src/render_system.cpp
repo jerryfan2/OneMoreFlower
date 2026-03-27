@@ -16,6 +16,13 @@ namespace {
 constexpr vec2 PLAYER_BOW_SCALE = {6.f, 13.f};
 constexpr vec2 PLAYER_ARROW_SCALE = {13.f, 5.f};
 constexpr float BOW_ANGLE_OFFSET_DEG = 0.f;
+
+float ease_out_cubic(float t) {
+  t = std::clamp(t, 0.f, 1.f);
+  const float inv = 1.f - t;
+  return 1.f - inv * inv * inv;
+}
+
 bool sat_mesh_aabb(const std::vector<vec2> &poly, vec2 box_center,
                    vec2 box_half) {
   int n = (int)poly.size();
@@ -285,6 +292,16 @@ void RenderSystem::drawPlayerShadow(Entity player_entity, const mat3 &projection
 void RenderSystem::drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
                                    TEXTURE_ASSET_ID texture,
                                    const mat3 &projection, vec3 tint) {
+  drawWorldSpriteRegion(position, scale, angle_deg, texture, projection,
+                        {0.f, 0.f}, {1.f, 1.f}, tint);
+}
+
+void RenderSystem::drawWorldSpriteRegion(vec2 position, vec2 scale,
+                                         float angle_deg,
+                                         TEXTURE_ASSET_ID texture,
+                                         const mat3 &projection,
+                                         vec2 uv_offset, vec2 uv_scale,
+                                         vec3 tint) {
   Transform transform;
   transform.translate(position);
   transform.rotate(radians(angle_deg));
@@ -313,8 +330,6 @@ void RenderSystem::drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
   glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)texture]);
   gl_has_errors();
 
-  const vec2 uv_offset = {0.f, 0.f};
-  const vec2 uv_scale = {1.f, 1.f};
   GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
   GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
   if (uv_offset_loc >= 0)
@@ -360,27 +375,52 @@ void RenderSystem::drawPlayerBowVisuals(Entity player_entity,
 
   const Motion &player_motion = registry.motions.get(player_entity);
   const BowAttack &bow = registry.bowAttacks.get(player_entity);
-  const bool should_draw_front = bow.aim_dir.y >= 0.f;
-  if (should_draw_front != front_pass) {
-    return;
-  }
-
   const float aim_angle_deg =
       std::atan2(bow.aim_dir.y, bow.aim_dir.x) * 180.f / (float)M_PI;
-  const vec2 bow_pos =
-      player_motion.position + bow.aim_dir * BowAttack::BOW_FORWARD_OFFSET;
-  const TEXTURE_ASSET_ID bow_texture =
-      bow.phase == BowAttackPhase::RECOVERY ? TEXTURE_ASSET_ID::BOW2
-                                            : TEXTURE_ASSET_ID::BOW1;
-  drawWorldSprite(bow_pos, PLAYER_BOW_SCALE, aim_angle_deg + BOW_ANGLE_OFFSET_DEG,
-                  bow_texture, projection);
+  const bool should_draw_front = bow.aim_dir.y >= 0.f;
+  const bool bow_front_pass = should_draw_front;
+  if (bow_front_pass == front_pass) {
+    const vec2 bow_pos =
+        player_motion.position + bow.aim_dir * BowAttack::BOW_FORWARD_OFFSET;
+    const TEXTURE_ASSET_ID bow_texture =
+        bow.phase == BowAttackPhase::RECOVERY ? TEXTURE_ASSET_ID::BOW2
+                                              : TEXTURE_ASSET_ID::BOW1;
+    drawWorldSprite(bow_pos, PLAYER_BOW_SCALE,
+                    aim_angle_deg + BOW_ANGLE_OFFSET_DEG, bow_texture,
+                    projection);
+  }
 
   if (bow.phase != BowAttackPhase::AIMING) {
     return;
   }
 
-  const vec2 arrow_pos = player_motion.position +
-                         bow.aim_dir * BowAttack::NOCKED_ARROW_FORWARD_OFFSET;
+  if (front_pass) {
+    if (should_draw_front) {
+      const float draw_progress = ease_out_cubic(bow.charge_level);
+      const float arrow_forward_offset =
+          BowAttack::NOCKED_ARROW_FORWARD_OFFSET -
+          BowAttack::MAX_ARROW_DRAWBACK_DISTANCE * draw_progress;
+      const vec2 arrow_pos =
+          player_motion.position + bow.aim_dir * arrow_forward_offset;
+      constexpr float ARROW_TIP_UV_WIDTH = 0.3f;
+      const float tip_scale_x = PLAYER_ARROW_SCALE.x * ARROW_TIP_UV_WIDTH;
+      const float tip_shift =
+          0.5f * (PLAYER_ARROW_SCALE.x - tip_scale_x);
+      const vec2 tip_pos = arrow_pos + bow.aim_dir * tip_shift;
+      drawWorldSpriteRegion(tip_pos, {tip_scale_x, PLAYER_ARROW_SCALE.y},
+                            aim_angle_deg, TEXTURE_ASSET_ID::ARROW, projection,
+                            {1.f - ARROW_TIP_UV_WIDTH, 0.f},
+                            {ARROW_TIP_UV_WIDTH, 1.f});
+    }
+    return;
+  }
+
+  const float draw_progress = ease_out_cubic(bow.charge_level);
+  const float arrow_forward_offset =
+      BowAttack::NOCKED_ARROW_FORWARD_OFFSET -
+      BowAttack::MAX_ARROW_DRAWBACK_DISTANCE * draw_progress;
+  const vec2 arrow_pos =
+      player_motion.position + bow.aim_dir * arrow_forward_offset;
   drawWorldSprite(arrow_pos, PLAYER_ARROW_SCALE, aim_angle_deg,
                   TEXTURE_ASSET_ID::ARROW, projection);
 }
@@ -885,6 +925,9 @@ void RenderSystem::draw() {
   const bool has_player_entity = player_entity_ptr != nullptr &&
                                  registry.motions.has(*player_entity_ptr) &&
                                  registry.renderRequests.has(*player_entity_ptr);
+  const RenderLayer player_render_layer =
+      has_player_entity ? entity_render_layer(*player_entity_ptr)
+                        : RenderLayer::DEFAULT;
   const bool draw_world_layers = has_player_entity;
 
   if (draw_world_layers) {
@@ -928,6 +971,10 @@ void RenderSystem::draw() {
       render_front_of_player.push_back(entity);
       continue;
     }
+    if (layer == RenderLayer::ABOVE_OBSTACLES_SORTED) {
+      render_after_obstacles.push_back(entity);
+      continue;
+    }
 
     if (registry.enemies.has(entity) &&
         player_top_three_quarters_overlaps_obstacle(registry.motions.get(entity),
@@ -940,7 +987,13 @@ void RenderSystem::draw() {
   }
 
   if (has_player_entity) {
-    if (draw_obstacles_before_player) {
+    if (player_render_layer == RenderLayer::TOPMOST) {
+      render_topmost.push_back(*player_entity_ptr);
+    } else if (player_render_layer == RenderLayer::FRONT_OF_PLAYER) {
+      render_front_of_player.push_back(*player_entity_ptr);
+    } else if (player_render_layer == RenderLayer::ABOVE_OBSTACLES_SORTED) {
+      render_after_obstacles.push_back(*player_entity_ptr);
+    } else if (draw_obstacles_before_player) {
       render_after_obstacles.push_back(*player_entity_ptr);
     } else {
       render_before_obstacles.push_back(*player_entity_ptr);
@@ -951,8 +1004,10 @@ void RenderSystem::draw() {
     const Motion &ma = registry.motions.get(a);
     const Motion &mb = registry.motions.get(b);
     // Physically higher characters (smaller Y) should be drawn first (behind).
-    float y_a = ma.position.y + 0.5f * std::abs(ma.scale.y);
-    float y_b = mb.position.y + 0.5f * std::abs(mb.scale.y);
+    float y_a =
+        ma.position.y + 0.5f * std::abs(ma.scale.y) + ma.render_sort_offset_y;
+    float y_b =
+        mb.position.y + 0.5f * std::abs(mb.scale.y) + mb.render_sort_offset_y;
     return y_a < y_b;
   };
 
@@ -1032,12 +1087,12 @@ void RenderSystem::draw() {
           Entity player = registry.players.entities.front();
           const Player& p = registry.players.get(player);
           if (p.is_attacking && registry.motions.has(player) && registry.weapons.has(player)) {
-              const vec2 origin = registry.motions.get(player).position;
-              const float reach = registry.weapons.get(player).reach;
+              vec2 aim = p.attack_aim_dir;
+              const vec2 origin = registry.motions.get(player).position - aim * PLAYER_SWORD_SWING_ORIGIN_OFFSET;
+              const float reach = registry.weapons.get(player).reach + PLAYER_SWORD_SWING_ORIGIN_OFFSET;
               const float half = ATTACK_CONE_HALF_ANGLE_RAD;
               const float s = std::sin(half);
               const float c = std::cos(half);
-              vec2 aim = p.attack_aim_dir;
               vec2 left = { aim.x * c - aim.y * s,  aim.x * s + aim.y * c };
               vec2 right = { aim.x * c + aim.y * s, -aim.x * s + aim.y * c };
               vec2 left_end = origin + left * reach;
@@ -1110,7 +1165,7 @@ void RenderSystem::draw() {
   }
 
   for (const auto &td : text_draw_calls) {
-    renderText(td.text, td.x, td.y, td.scale, td.color);
+    renderText(td.text, td.x, td.y, td.scale, td.color, td.opacity);
   }
 
   // flicker-free display with a double buffer
@@ -1609,12 +1664,16 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
 }
 
 void RenderSystem::renderText(const std::string &text, float x, float y,
-                              float scale, vec3 color) {
+                              float scale, vec3 color, float opacity) {
   if (text.empty()) return;
 
   glUseProgram(text_shader);
   glUniform3f(glGetUniformLocation(text_shader, "textColor"), color.x, color.y,
               color.z);
+  const GLint opacity_loc = glGetUniformLocation(text_shader, "textOpacity");
+  if (opacity_loc >= 0) {
+    glUniform1f(opacity_loc, std::clamp(opacity, 0.f, 1.f));
+  }
 
   mat3 projection = createProjectionMatrix(
       vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
@@ -1715,16 +1774,6 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
   int tile_w = map.tile_width;
   int tile_h = map.tile_height;
 
-  vec2 player_pos = {0.f, 0.f};
-  bool has_player_pos = false;
-  if (!registry.players.entities.empty()) {
-    Entity player_entity = registry.players.entities.front();
-    if (registry.motions.has(player_entity)) {
-      player_pos = registry.motions.get(player_entity).position;
-      has_player_pos = true;
-    }
-  }
-
   vec3 beacon_layer_tint = {1.f, 1.f, 1.f};
   bool beacon_layer_visible = true;
   float beacon_layer_whiteout = 0.f;
@@ -1749,25 +1798,24 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
 
       vec3 tint = {1.f, 1.f, 1.f};
       float whiteout = 0.f;
-      if (layer.name == "flower" && has_player_pos) {
-        const vec2 flower_pos = {x, y};
-        const vec2 diff = player_pos - flower_pos;
-        const float dist = glm::length(diff);
-        if (dist <= FLOWER_PICKUP_RADIUS) {
-          tint = {1.f, 0.25f, 0.25f};
-        }
-      } else if (is_beacon_layer) {
+      if (is_beacon_layer) {
         tint = beacon_layer_tint;
         whiteout = beacon_layer_whiteout;
       }
 
-      drawTile(gid, x, y, projection, tint, whiteout);
+      const auto static_gid_it = layer.static_gids.find(idx);
+      if (static_gid_it != layer.static_gids.end()) {
+        drawTile(static_gid_it->second, x, y, projection, tint, false,
+                 whiteout);
+      } else {
+        drawTile(gid, x, y, projection, tint, true, whiteout);
+      }
     }
   }
 }
 
 void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
-                            vec3 tint, float whiteout) {
+                            vec3 tint, bool animate, float whiteout) {
   const TilesetInfo *ts = tilemap_system.get_tileset_for_gid(gid);
   if (!ts || ts->texture_id == 0)
     return;
@@ -1776,7 +1824,7 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
   float tile_w = (float)map.tile_width;
   float tile_h = (float)map.tile_height;
 
-  vec4 uv = tilemap_system.get_tile_uv(gid);
+  vec4 uv = tilemap_system.get_tile_uv(gid, animate);
 
   Transform transform;
   transform.translate({x, y});

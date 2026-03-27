@@ -8323,7 +8323,7 @@
    </animation>
   </tile>
  </tileset>
- <layer id="7" name="water" width="16" height="24" visible="0">
+ <layer id="7" name="water" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8435,7 +8435,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="15" name="water_detailsation1" width="16" height="24" visible="0">
+ <layer id="15" name="water_detailsation1" width="16" height="24">
   <data encoding="csv">
    <chunk x="16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8493,7 +8493,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="16" name="water_detailsation2" width="16" height="24" visible="0">
+ <layer id="16" name="water_detailsation2" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8587,7 +8587,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="8" name="water_detailsation3" width="16" height="24" visible="0">
+ <layer id="8" name="water_detailsation3" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8645,7 +8645,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="13" name="water_detailsation4" width="16" height="24" visible="0">
+ <layer id="13" name="water_detailsation4" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8667,7 +8667,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="14" name="water_detailsation5" width="16" height="24" visible="0">
+ <layer id="14" name="water_detailsation5" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8707,7 +8707,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="3" name="Ground" width="16" height="24" visible="0">
+ <layer id="3" name="Ground" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8801,7 +8801,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="6" name="spots" width="16" height="24" visible="0">
+ <layer id="6" name="spots" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8917,7 +8917,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="9" name="grass_details" width="16" height="24" visible="0">
+ <layer id="9" name="grass_details" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -8975,7 +8975,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="4" name="part_of_city_floor" width="16" height="24" visible="0">
+ <layer id="4" name="part_of_city_floor" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9015,7 +9015,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="12" name="piles_bottom" width="16" height="24" visible="0">
+ <layer id="12" name="piles_bottom" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9073,7 +9073,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="22" name="Big_boat1" width="16" height="24" visible="0">
+ <layer id="22" name="Big_boat1" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9149,7 +9149,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="10" name="floor" width="16" height="24" visible="0">
+ <layer id="10" name="floor" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9243,7 +9243,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="31" name="Piles_top_back" width="16" height="24" visible="0">
+ <layer id="31" name="Piles_top_back" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9301,7 +9301,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="21" name="Big_boat2" width="16" height="24" visible="0">
+ <layer id="21" name="Big_boat2" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9323,7 +9323,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="20" name="Fish" width="16" height="24" visible="0">
+ <layer id="20" name="Fish" width="16" height="24">
   <data encoding="csv">
    <chunk x="16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9399,7 +9399,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="27" name="Objects1" width="16" height="24" visible="0">
+ <layer id="27" name="Objects1" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9493,7 +9493,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="28" name="Objects2" width="16" height="24" visible="0">
+ <layer id="28" name="Objects2" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9551,7 +9551,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="29" name="Objects3" width="16" height="24" visible="0">
+ <layer id="29" name="Objects3" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="0" width="16" height="16">
 0,0,0,0,10108,10109,10110,10111,0,10190,10191,10192,10193,10194,0,0,
@@ -9591,7 +9591,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="11" name="piles_top_front" width="16" height="24" visible="0">
+ <layer id="11" name="piles_top_front" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9649,7 +9649,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="23" name="Characters" width="16" height="24" visible="0">
+ <layer id="23" name="Characters" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9725,7 +9725,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="30" name="ropes" width="16" height="24" visible="0">
+ <layer id="30" name="ropes" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10374,
@@ -9765,7 +9765,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="18" name="Small_boats" width="16" height="24" visible="0">
+ <layer id="18" name="Small_boats" width="16" height="24">
   <data encoding="csv">
    <chunk x="-16" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -9823,7 +9823,7 @@
 </chunk>
   </data>
  </layer>
- <layer id="19" name="Small_boats2" width="16" height="24" visible="0">
+ <layer id="19" name="Small_boats2" width="16" height="24">
   <data encoding="csv">
    <chunk x="0" y="0" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,

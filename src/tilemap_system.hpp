@@ -34,6 +34,7 @@ struct TileLayer {
     int width = 0;
     int height = 0;
     std::vector<int> data;
+    std::unordered_map<int, int> static_gids;
     bool visible = true;
 };
 
@@ -88,6 +89,7 @@ struct TileMap {
     std::vector<CollisionShape> collisions;
     std::vector<CollisionShape> exits;
     std::vector<CollisionShape> entrances;
+    std::vector<CollisionShape> dialogue_zones;
     std::vector<MapTransition> transitions;
     std::vector<SpawnPoint> spawns;
     std::vector<SpawnZoneArea> spawn_zones;
@@ -107,7 +109,7 @@ public:
     }
     
     const TilesetInfo* get_tileset_for_gid(int gid) const;
-    vec4 get_tile_uv(int gid) const;
+    vec4 get_tile_uv(int gid, bool animate = true) const;
     
     ivec2 world_to_tile(float world_x, float world_y) const;
     vec2 tile_to_world(int tile_x, int tile_y) const;

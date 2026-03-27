@@ -1405,7 +1405,7 @@
                         {
                          "name":"to",
                          "type":"string",
-                         "value":"cross_road"
+                         "value":"town"
                         }],
                  "rotation":0,
                  "type":"",

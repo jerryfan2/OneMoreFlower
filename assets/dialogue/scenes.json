@@ -1,6 +1,176 @@
 {
   "scenes": [
     {
+      "scene_id": "house_intro_player_prelude",
+      "map_id": "house",
+      "entry_node_id": "house_intro_player_prelude_1",
+      "nodes": [
+        {
+          "id": "house_intro_player_prelude_1",
+          "speaker_actor": "player",
+          "text": "This is it.",
+          "next_node_id": "house_intro_player_prelude_2",
+          "chars_per_second": 29.0,
+          "start_delay_ms": 700.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "house_intro_player_prelude_2",
+          "speaker_actor": "player",
+          "text": "Today is the day I finally talk to Wendy from third period.",
+          "next_node_id": "house_intro_player_prelude_3",
+          "chars_per_second": 29.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "house_intro_player_prelude_3",
+          "speaker_actor": "player",
+          "text": "Worst she can say is no, right?",
+          "chars_per_second": 29.0,
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "house_intro_dialogue",
+      "map_id": "house",
+      "entry_node_id": "house_intro_girl_1",
+      "nodes": [
+        {
+          "id": "house_intro_girl_1",
+          "speaker_actor": "girl",
+          "speaker_name": "Girl",
+          "text": "Hi.",
+          "chars_per_second": 29.0,
+          "start_delay_ms": 950.0,
+          "bubble_open_duration_ms": 560.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "ask_straight",
+              "text": "Hey, Wendy. I wanted to ask you something.",
+              "next_node_id": "house_intro_flowers_1"
+            },
+            {
+              "id": "play_it_cool",
+              "text": "I was just in the neighborhood, so I thought I'd say hi.",
+              "next_node_id": "house_intro_flowers_1"
+            },
+            {
+              "id": "retreat",
+              "text": "Sorry. This was probably a bad idea.",
+              "next_node_id": "house_intro_flowers_1"
+            }
+          ]
+        },
+        {
+          "id": "house_intro_flowers_1",
+          "speaker_actor": "girl",
+          "speaker_name": "Girl",
+          "text": "Where are my flowers?",
+          "chars_per_second": 29.0,
+          "start_delay_ms": 2000.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "what_are_you_talking_about",
+              "text": "What are you talking about?",
+              "next_node_id": "house_intro_flowers_3"
+            },
+            {
+              "id": "huh",
+              "text": "Huh?",
+              "next_node_id": "house_intro_flowers_3"
+            },
+            {
+              "id": "im_sorry",
+              "text": "I'm sorry?",
+              "next_node_id": "house_intro_flowers_3"
+            }
+          ]
+        },
+        {
+          "id": "house_intro_flowers_3",
+          "speaker_actor": "girl",
+          "speaker_name": "Girl",
+          "text": "You came here to ask me out, no?",
+          "chars_per_second": 29.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "yes",
+              "text": "Yeah.",
+              "next_node_id": "house_intro_flowers_4"
+            },
+            {
+              "id": "i_guess",
+              "text": "I guess?",
+              "next_node_id": "house_intro_flowers_4"
+            },
+            {
+              "id": "kind_of",
+              "text": "I mean... kind of.",
+              "next_node_id": "house_intro_flowers_4"
+            }
+          ],
+          "next_node_id": "house_intro_flowers_4"
+        },
+        {
+          "id": "house_intro_flowers_4",
+          "speaker_actor": "girl",
+          "speaker_name": "Girl",
+          "text": "Then let me ask you again. Where the **** are my flowers?",
+          "chars_per_second": 29.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "three_flowers_response",
+              "text": "There are literally only 3 flowers in this region, and they belong to the three great beasts.",
+              "next_node_id": "house_intro_flowers_6"
+            },
+            {
+              "id": "no_flowers_response",
+              "text": "Theres like no flowers in the region, and the ones that exists are guarded by beasts.",
+              "next_node_id": "house_intro_flowers_6"
+            }
+          ]
+        },
+        {
+          "id": "house_intro_flowers_6",
+          "speaker_actor": "girl",
+          "speaker_name": "Girl",
+          "text": "Yeah, and so go get them?",
+          "next_node_id": "house_intro_flowers_7",
+          "chars_per_second": 29.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "house_intro_flowers_7",
+          "speaker_actor": "girl",
+          "speaker_name": "Girl",
+          "text": "Men these days have no chivalry.",
+          "chars_per_second": 29.0,
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "house_intro_after_slam",
+      "map_id": "house",
+      "entry_node_id": "house_intro_after_slam_1",
+      "nodes": [
+        {
+          "id": "house_intro_after_slam_1",
+          "speaker_actor": "girl",
+          "speaker_name": "Girl",
+          "text": "Don't come back until you have some flowers.",
+          "next_node_id": "house_intro_after_slam_2",
+          "chars_per_second": 29.0,
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
       "scene_id": "tutorial_blacksmith_intro_dialogue",
       "map_id": "tutorialmap0",
       "entry_node_id": "blacksmith_intro",
@@ -129,6 +299,68 @@
               "text": "What am I even supposed to do with this thing?"
             }
           ]
+        }
+      ]
+    },
+    {
+      "scene_id": "boat_travel_dialogue",
+      "map_id": "town",
+      "entry_node_id": "boat_travel_intro",
+      "nodes": [
+        {
+          "id": "boat_travel_intro",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "Where would you like to go?",
+          "chars_per_second": 32.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "boat_to_forest",
+              "text": "The forest.",
+              "travel_biome_id": "forest",
+              "next_node_id": "boat_travel_confirm_forest"
+            },
+            {
+              "id": "boat_to_winter",
+              "text": "The mountains.",
+              "travel_biome_id": "winter",
+              "next_node_id": "boat_travel_confirm_winter"
+            },
+            {
+              "id": "boat_to_cave",
+              "text": "The volcano.",
+              "travel_biome_id": "cave",
+              "next_node_id": "boat_travel_confirm_cave"
+            }
+          ]
+        },
+        {
+          "id": "boat_travel_confirm_forest",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "You got it.",
+          "chars_per_second": 32.0,
+          "wait_for_input": false,
+          "auto_advance_ms": 700.0
+        },
+        {
+          "id": "boat_travel_confirm_winter",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "Yessir.",
+          "chars_per_second": 32.0,
+          "wait_for_input": false,
+          "auto_advance_ms": 700.0
+        },
+        {
+          "id": "boat_travel_confirm_cave",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "Right away.",
+          "chars_per_second": 32.0,
+          "wait_for_input": false,
+          "auto_advance_ms": 700.0
         }
       ]
     }

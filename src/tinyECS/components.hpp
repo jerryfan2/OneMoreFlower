@@ -32,7 +32,7 @@ struct BowWeaponStats {
 struct BoomerangWeaponStats {
   int damage = 14;
   float knockback_force = 90.f;
-  float max_distance = 120.f;
+  float max_distance = 80.f;
   float travel_speed = 180.f;
   float return_speed = 220.f;
   float cooldown_ms = 650.f;
@@ -122,12 +122,13 @@ struct BowAttack {
   float max_recoil_speed = 60.f;
   float min_recoil_duration_ms = 75.f;
   float max_recoil_duration_ms = 150.f;
-  static constexpr float MOVE_SPEED_MULTIPLIER = 0.5f;
+  static constexpr float MOVE_SPEED_MULTIPLIER = 0.12f;
 
   static constexpr float ARROW_LIFETIME_MS = 1500.f;
   static constexpr float RECOVERY_DURATION_MS = 400.f;
   static constexpr float BOW_FORWARD_OFFSET = 8.f;
   static constexpr float NOCKED_ARROW_FORWARD_OFFSET = 11.f;
+  static constexpr float MAX_ARROW_DRAWBACK_DISTANCE = 5.f;
   static constexpr float PROJECTILE_SPAWN_OFFSET = 11.f;
 };
 
@@ -153,7 +154,7 @@ struct DodgeRollCooldown {
 
 struct Weapon {
   int damage = 20;
-  float reach = 17.f;
+  float reach = 20.f;
   float knockback_force = 80.f;
 };
 
@@ -464,6 +465,7 @@ struct Motion {
   vec2 velocity = {0, 0};
   vec2 scale = {10, 10};
   vec2 hitbox_scale = {1.f, 1.f};
+  float render_sort_offset_y = 0.f;
   float linear_damping = 0.f;       // velocity decay rate (0 = no damping)
   bool is_receiving_input = false;  // true when actively receiving movement input
 };
@@ -689,7 +691,9 @@ enum class TEXTURE_ASSET_ID {
   ICE_SPIKE = SHOOT_FIRE + 1,
   BLACKSMITH_IDLE = ICE_SPIKE + 1,
   BLACKSMITH_WALK = BLACKSMITH_IDLE + 1,
-  TEXTURE_COUNT = BLACKSMITH_WALK + 1
+  CITIZEN1_IDLE = BLACKSMITH_WALK + 1,
+  CITIZEN1_WALK = CITIZEN1_IDLE + 1,
+  TEXTURE_COUNT = CITIZEN1_WALK + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -717,7 +721,8 @@ enum class RenderLayer {
   DEFAULT = 0,
   SHADOW = 1,
   FRONT_OF_PLAYER = 2,
-  TOPMOST = 3
+  ABOVE_OBSTACLES_SORTED = 3,
+  TOPMOST = 4
 };
 
 struct RenderRequest {

@@ -63,10 +63,12 @@ constexpr vec3 START_BG_COLOR = { 0.08f, 0.08f, 0.1f };
 constexpr vec3 END_BG_COLOR = { 0.1f, 0.05f, 0.05f };
 constexpr vec3 BUTTON_COLOR = { 0.95f, 0.95f, 0.95f };
 constexpr vec2 PLAYER_SIZE = { 48.f, 48.f };
+constexpr vec2 PLAYER_RENDER_SIZE = { 60.f, 60.f };
 constexpr vec2 BLACKSMITH_SIZE = { 40.f, 40.f };
+constexpr vec2 CITIZEN1_SIZE = { 24.f, 24.f };
 constexpr vec2 ENEMY_SIZE = { 32.f, 32.f };
 constexpr vec2 MAMA_BOAR_SIZE = { 64.f, 64.f };
-constexpr vec2 PLAYER_HITBOX_SCALE = { 0.25f, 0.38f };
+constexpr vec2 PLAYER_HITBOX_SCALE = { 0.20f, 0.304f };
 constexpr vec2 BOAR_HITBOX_SCALE = { 0.35f, 0.35f };
 constexpr vec2 MAMA_BOAR_HITBOX_SCALE = { 0.6f, 0.6f };
 constexpr vec2 ENEMY_HITBOX_SCALE = { 0.85f, 0.85f };
@@ -106,6 +108,8 @@ const float ICE_SPEED_MULTIPLIER = 0.7f;
 const float PLAYER_LINEAR_DAMPING = 11.0f;
 const float ICE_LINEAR_DAMPING = 0.75f;
 const float ICE_ACCEL_FACTOR = 0.025f;
+
+const float PLAYER_SWORD_SWING_ORIGIN_OFFSET = 10.f;
 
 const float PLAYER_HIT_INVINCIBILITY_TIME = 200.f;
 
