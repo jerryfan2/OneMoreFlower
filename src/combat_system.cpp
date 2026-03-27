@@ -40,6 +40,35 @@ bool uses_pig_death_sound(EnemyType etype) {
     return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR;
 }
 
+bool uses_charge_through_attack(EnemyType etype) {
+    return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR;
+}
+
+bool enemy_has_boar_attack_armor(Entity enemy_entity) {
+    if (!registry.enemies.has(enemy_entity) ||
+        !uses_charge_through_attack(registry.enemies.get(enemy_entity).etype)) {
+        return false;
+    }
+
+    if (registry.closeRangeAttacks.has(enemy_entity)) {
+        const CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy_entity);
+        if (attack.phase != CloseRangeAttackPhase::NONE) {
+            return true;
+        }
+    }
+
+    if (registry.specialAbilities.has(enemy_entity) &&
+        registry.chargeAbilities.has(enemy_entity)) {
+        const SpecialAbility& ability = registry.specialAbilities.get(enemy_entity);
+        if (ability.current_type == AbilityType::CHARGE &&
+            ability.current_phase != AbilityPhase::READY) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool projectile_already_hit_enemy(const Projectile& projectile, Entity enemy_entity) {
     const std::vector<unsigned int>& hit_list =
         projectile.is_returning ? projectile.enemies_hit_return
@@ -337,6 +366,7 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     Enemy& edata = registry.enemies.get(enemy_entity);
     Motion& enemy_motion = registry.motions.get(enemy_entity);
     const vec2 kb_dir = normalized_or(hit_dir, {1.f, 0.f});
+    const bool ignore_knockback = enemy_has_boar_attack_armor(enemy_entity);
 
     const bool boss_is_healing =
         registry.demonBossStates.has(enemy_entity) &&
@@ -351,7 +381,7 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     if (uses_phased_melee_attack(edata.etype) &&
         registry.closeRangeAttacks.has(enemy_entity)) {
         CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy_entity);
-        if (attack.phase != CloseRangeAttackPhase::NONE) {
+        if (!ignore_knockback && attack.phase != CloseRangeAttackPhase::NONE) {
             attack.phase = CloseRangeAttackPhase::NONE;
             attack.current_cooldown_ms = attack.cooldown_ms * 0.5f;
         }
@@ -394,19 +424,21 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
 
     const bool had_enemy_knockback = registry.knockbacks.has(enemy_entity);
     Knockback* enemy_knockback = nullptr;
-    if (had_enemy_knockback) {
-        enemy_knockback = &registry.knockbacks.get(enemy_entity);
-    } else {
-        enemy_knockback = &registry.knockbacks.emplace(enemy_entity);
-    }
+    if (!ignore_knockback) {
+        if (had_enemy_knockback) {
+            enemy_knockback = &registry.knockbacks.get(enemy_entity);
+        } else {
+            enemy_knockback = &registry.knockbacks.emplace(enemy_entity);
+        }
 
-    float min_knockback_duration = 100.f;
-    float max_knockback_duration = 300.f;
-    // knockback duration subject to balancing
-    enemy_knockback->duration_ms = boss_is_healing ? 0.f : min(max_knockback_duration, glm::mix(min_knockback_duration, max_knockback_duration, knockback_force / 80.f));
-    enemy_knockback->velocity = boss_is_healing
-        ? vec2{0.f, 0.f}
-        : kb_dir * (knockback_force * edata.knockback_multiplier);
+        float min_knockback_duration = 100.f;
+        float max_knockback_duration = 300.f;
+        // knockback duration subject to balancing
+        enemy_knockback->duration_ms = boss_is_healing ? 0.f : min(max_knockback_duration, glm::mix(min_knockback_duration, max_knockback_duration, knockback_force / 80.f));
+        enemy_knockback->velocity = boss_is_healing
+            ? vec2{0.f, 0.f}
+            : kb_dir * (knockback_force * edata.knockback_multiplier);
+    }
 
     audioSystem.playSound("hit");
 
@@ -467,7 +499,8 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
                                   edata.facing_row);
         }
 
-        registry.motions.get(enemy_entity).velocity = enemy_knockback->velocity;
+        registry.motions.get(enemy_entity).velocity =
+            (enemy_knockback != nullptr) ? enemy_knockback->velocity : vec2{0.f, 0.f};
         if (registry.aiStates.has(enemy_entity)) {
             registry.aiStates.remove(enemy_entity);
         }
@@ -491,10 +524,12 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         registry.hitFlashes.get(enemy_entity).duration_ms = 150.f;
     }
 
-    enemy_knockback->stun_duration_ms = boss_is_healing ? 0.f : (had_enemy_knockback ? 200.f : 150.f);
-    enemy_knockback->hurt_anim_delay_ms = boss_is_healing ? 0.f : 50.f;
-    enemy_knockback->hurt_anim_played = boss_is_healing;
-    registry.motions.get(enemy_entity).velocity = enemy_knockback->velocity;
+    if (!ignore_knockback && enemy_knockback != nullptr) {
+        enemy_knockback->stun_duration_ms = boss_is_healing ? 0.f : (had_enemy_knockback ? 200.f : 150.f);
+        enemy_knockback->hurt_anim_delay_ms = boss_is_healing ? 0.f : 50.f;
+        enemy_knockback->hurt_anim_played = boss_is_healing;
+        registry.motions.get(enemy_entity).velocity = enemy_knockback->velocity;
+    }
 }
 
 void update_enemy_facing_towards_player(Entity enemy_entity, const vec2& to_player) {
@@ -765,16 +800,42 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
             CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy);
             
             if (attack.phase == CloseRangeAttackPhase::STRIKE && !attack.has_hit_player) {
-                vec2 hitbox_center = em.position + attack.attack_direction * (attack.attack_hitbox_depth * 0.5f + 3.f);
+                bool in_attack_range = false;
+                vec2 hitbox_center = em.position;
 
-                vec2 perp_dir = vec2{-attack.attack_direction.y, attack.attack_direction.x};
+                if (uses_charge_through_attack(edata.etype)) {
+                    float strike_progress = 1.f;
+                    if (attack.strike_start_timer_ms > 0.f) {
+                        strike_progress =
+                            1.f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
+                    }
 
-                vec2 player_rel = pm.position - hitbox_center;
-                float forward_dist = glm::dot(player_rel, attack.attack_direction);
-                float side_dist = std::abs(glm::dot(player_rel, perp_dir));
+                    const vec2 player_half = get_collision_box(pm) * 0.5f;
+                    const vec2 enemy_half = get_collision_box(em) * 0.5f;
+                    const vec2 delta = glm::abs(pm.position - em.position);
+                    const bool overlapping =
+                        delta.x < (player_half.x + enemy_half.x) &&
+                        delta.y < (player_half.y + enemy_half.y);
 
-                bool in_attack_range = (std::abs(forward_dist) <= attack.attack_hitbox_depth * 0.5f + 6.f) &&
-                                       (side_dist <= attack.attack_hitbox_width * 0.5f + 6.f);
+                    in_attack_range =
+                        strike_progress >= 0.18f &&
+                        (entities_collided_this_frame(player_entity, enemy) || overlapping);
+                } else {
+                    hitbox_center = em.position +
+                                    attack.attack_direction *
+                                        (attack.attack_hitbox_depth * 0.5f + 3.f);
+
+                    vec2 perp_dir =
+                        vec2{-attack.attack_direction.y, attack.attack_direction.x};
+
+                    vec2 player_rel = pm.position - hitbox_center;
+                    float forward_dist = glm::dot(player_rel, attack.attack_direction);
+                    float side_dist = std::abs(glm::dot(player_rel, perp_dir));
+
+                    in_attack_range =
+                        (std::abs(forward_dist) <= attack.attack_hitbox_depth * 0.5f + 6.f) &&
+                        (side_dist <= attack.attack_hitbox_width * 0.5f + 6.f);
+                }
 
                 if (in_attack_range) {
                     if (shield_blocks_source(pm, player, hitbox_center,
@@ -858,6 +919,10 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     apply_player_damage_reaction(player_entity, player, kb_dir, 150.f, 250.f);
                 }
             }
+            continue;
+        }
+
+        if (uses_charge_through_attack(edata.etype)) {
             continue;
         }
 

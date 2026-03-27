@@ -107,6 +107,34 @@ static bool is_boar_enemy(EnemyType etype) {
     return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR;
 }
 
+static bool enemy_uses_charge_through_attack(Entity entity) {
+    return registry.enemies.has(entity) &&
+           is_boar_enemy(registry.enemies.get(entity).etype);
+}
+
+static float get_charge_through_speed_factor(float progress) {
+    constexpr float min_speed_factor = 0.32f;
+    progress = std::clamp(progress, 0.f, 1.f);
+    const float remaining = 1.f - progress;
+    return min_speed_factor + (1.f - min_speed_factor) * remaining * remaining;
+}
+
+static float get_charge_through_min_end_distance(Entity entity) {
+    if (!registry.enemies.has(entity)) {
+        return 18.f;
+    }
+
+    return registry.enemies.get(entity).etype == EnemyType::MAMA_BOAR ? 28.f : 20.f;
+}
+
+static float get_charge_through_min_pass_distance(Entity entity) {
+    if (!registry.enemies.has(entity)) {
+        return 40.f;
+    }
+
+    return registry.enemies.get(entity).etype == EnemyType::MAMA_BOAR ? 64.f : 42.f;
+}
+
 static bool is_fox_enemy(Entity entity) {
     return registry.enemies.has(entity) &&
            registry.enemies.get(entity).etype == EnemyType::FOX;
@@ -380,7 +408,16 @@ static void configure_phased_attack(Entity entity, CloseRangeAttack& attack) {
     EnemyType etype = registry.enemies.get(entity).etype;
     attack = CloseRangeAttack{};
 
-    if (is_slime_enemy_type(etype)) {
+    if (is_boar_enemy(etype)) {
+        attack.windup_duration_ms = 280.f;
+        attack.strike_duration_ms = 420.f;
+        attack.recovery_duration_ms = 180.f;
+        attack.attack_range = 26.f;
+        attack.charge_speed = 210.f;
+        attack.attack_hitbox_width = 14.f;
+        attack.attack_hitbox_depth = 20.f;
+        attack.cooldown_ms = 650.f;
+    } else if (is_slime_enemy_type(etype)) {
         attack.windup_duration_ms = 260.f;
         attack.strike_duration_ms = 220.f;
         attack.recovery_duration_ms = 280.f;
@@ -411,6 +448,26 @@ static void configure_phased_attack(Entity entity, CloseRangeAttack& attack) {
         attack.cooldown_ms = 1600.f;
         attack.melee_range = 18.f;
     }
+}
+
+static void prepare_charge_through_attack(Entity entity, CloseRangeAttack& attack,
+                                          float distance_to_player) {
+    if (!enemy_uses_charge_through_attack(entity)) {
+        return;
+    }
+
+    constexpr float min_speed_factor = 0.32f;
+    const float average_speed_factor = min_speed_factor + (1.f - min_speed_factor) / 3.f;
+    const float end_distance =
+        std::max(get_charge_through_min_end_distance(entity), distance_to_player * 0.85f);
+    const float travel_distance =
+        std::max(distance_to_player + end_distance,
+                 get_charge_through_min_pass_distance(entity));
+    attack.strike_duration_ms =
+        std::clamp((travel_distance /
+                    std::max(1.f, attack.charge_speed * average_speed_factor)) * 1000.f,
+                   180.f, 760.f);
+    attack.is_stationary_attack = false;
 }
 
 static float get_close_range_attack_start_range(Entity entity) {
@@ -980,9 +1037,9 @@ namespace {
             attack.phase_timer_ms = attack.windup_duration_ms;
             attack.attack_direction = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};
             attack.has_hit_player = false;
-
-            // Check if player is in melee range - do stationary attack
-            attack.is_stationary_attack = (dist <= attack.melee_range);
+            attack.is_stationary_attack =
+                enemy_uses_charge_through_attack(entity) ? false : (dist <= attack.melee_range);
+            prepare_charge_through_attack(entity, attack, dist);
 
             // Stop moving and start attack animation
             motion.velocity = {0.f, 0.f};
@@ -1026,19 +1083,30 @@ namespace {
                 }
             }
             else if (attack.phase == CloseRangeAttackPhase::STRIKE) {
-                // Stop charging if already close to the player; just swing in place
-                bool should_hold_position = attack.is_stationary_attack;
-                if (!should_hold_position && !registry.players.entities.empty()) {
-                    Entity player = registry.players.entities[0];
-                    if (registry.motions.has(player)) {
-                        const Motion& player_motion = registry.motions.get(player);
-                        float dist_to_player = glm::length(player_motion.position - motion.position);
-                        should_hold_position = (dist_to_player <= attack.melee_range);
+                if (enemy_uses_charge_through_attack(entity)) {
+                    float progress = 1.f;
+                    if (attack.strike_start_timer_ms > 0.f) {
+                        progress = 1.f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
                     }
-                }
+                    float speed_factor = get_charge_through_speed_factor(progress);
+                    vec2 charge_vel =
+                        attack.attack_direction * (attack.charge_speed * speed_factor);
+                    motion.velocity = charge_vel;
+                    if (registry.aiStates.has(entity)) {
+                        registry.aiStates.get(entity).target_velocity = charge_vel;
+                    }
+                } else {
+                    bool should_hold_position = attack.is_stationary_attack;
+                    if (!should_hold_position && !registry.players.entities.empty()) {
+                        Entity player = registry.players.entities[0];
+                        if (registry.motions.has(player)) {
+                            const Motion& player_motion = registry.motions.get(player);
+                            float dist_to_player = glm::length(player_motion.position - motion.position);
+                            should_hold_position = (dist_to_player <= attack.melee_range);
+                        }
+                    }
 
-                // If stationary attack (or now close enough), don't move - just swing
-                if (!should_hold_position) {
+                    if (!should_hold_position) {
                     // Calculate eased speed - ease out (fast start, slow end)
                     float t = 1.0f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
                     // Ease out quad: 1 - (1-t)^2
@@ -1058,6 +1126,7 @@ namespace {
                     if (registry.aiStates.has(entity)) {
                         registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
                     }
+                }
                 }
 
                 if (attack.phase_timer_ms <= 0.f) {
@@ -1088,9 +1157,9 @@ namespace {
                         return;
                     }
 
-                    // If it was a stationary attack and player is still close, halve the cooldown
                     float cooldown_mult = 1.0f;
-                    if (attack.is_stationary_attack && !registry.players.entities.empty()) {
+                    if (!enemy_uses_charge_through_attack(entity) &&
+                        attack.is_stationary_attack && !registry.players.entities.empty()) {
                         Entity player = registry.players.entities[0];
                         if (registry.motions.has(player)) {
                             Motion& player_motion = registry.motions.get(player);
@@ -1365,12 +1434,13 @@ namespace {
         auto start_mama_boar_attack = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             if (!registry.closeRangeAttacks.has(entity)) {
                 CloseRangeAttack& new_attack = registry.closeRangeAttacks.emplace(entity);
-                new_attack.cooldown_ms = 2200.f;  // Longer cooldown for mama boar
+                new_attack.cooldown_ms = 900.f;  // Faster repeat charge cadence
                 new_attack.attack_hitbox_width = 40.f;  // Much bigger hitbox
                 new_attack.attack_hitbox_depth = 35.f;
                 new_attack.melee_range = 32.f;  // Bigger melee range
                 new_attack.charge_speed = 140.f;  // Slower charge
                 new_attack.strike_duration_ms = 600.f;  // Much longer charge
+                new_attack.recovery_duration_ms = 220.f;
             }
             CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
             Motion& motion = registry.motions.get(entity);
@@ -1385,9 +1455,9 @@ namespace {
             attack.phase_timer_ms = attack.windup_duration_ms;
             attack.attack_direction = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};
             attack.has_hit_player = false;
-
-            // Check if player is in melee range - do stationary attack
-            attack.is_stationary_attack = (dist <= attack.melee_range);
+            attack.is_stationary_attack =
+                enemy_uses_charge_through_attack(entity) ? false : (dist <= attack.melee_range);
+            prepare_charge_through_attack(entity, attack, dist);
 
             // Stop moving and start attack animation
             motion.velocity = {0.f, 0.f};
@@ -1426,30 +1496,44 @@ namespace {
                 }
             }
             else if (attack.phase == CloseRangeAttackPhase::STRIKE) {
-                bool should_hold_position = attack.is_stationary_attack;
-                if (!should_hold_position && !registry.players.entities.empty()) {
-                    Entity player = registry.players.entities[0];
-                    if (registry.motions.has(player)) {
-                        const Motion& player_motion = registry.motions.get(player);
-                        float dist_to_player = glm::length(player_motion.position - motion.position);
-                        should_hold_position = (dist_to_player <= attack.melee_range);
+                if (enemy_uses_charge_through_attack(entity)) {
+                    float progress = 1.f;
+                    if (attack.strike_start_timer_ms > 0.f) {
+                        progress = 1.f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
                     }
-                }
-
-                if (!should_hold_position) {
-                    float t = 1.0f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
-                    float ease_factor = 1.0f - (1.0f - t) * (1.0f - t);
-                    float speed_factor = 1.0f - (ease_factor * 0.7f);
-
-                    vec2 charge_vel = attack.attack_direction * (attack.charge_speed * speed_factor);
+                    float speed_factor = get_charge_through_speed_factor(progress);
+                    vec2 charge_vel =
+                        attack.attack_direction * (attack.charge_speed * speed_factor);
                     motion.velocity = charge_vel;
                     if (registry.aiStates.has(entity)) {
                         registry.aiStates.get(entity).target_velocity = charge_vel;
                     }
                 } else {
-                    motion.velocity = {0.f, 0.f};
-                    if (registry.aiStates.has(entity)) {
-                        registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+                    bool should_hold_position = attack.is_stationary_attack;
+                    if (!should_hold_position && !registry.players.entities.empty()) {
+                        Entity player = registry.players.entities[0];
+                        if (registry.motions.has(player)) {
+                            const Motion& player_motion = registry.motions.get(player);
+                            float dist_to_player = glm::length(player_motion.position - motion.position);
+                            should_hold_position = (dist_to_player <= attack.melee_range);
+                        }
+                    }
+
+                    if (!should_hold_position) {
+                        float t = 1.0f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
+                        float ease_factor = 1.0f - (1.0f - t) * (1.0f - t);
+                        float speed_factor = 1.0f - (ease_factor * 0.7f);
+
+                        vec2 charge_vel = attack.attack_direction * (attack.charge_speed * speed_factor);
+                        motion.velocity = charge_vel;
+                        if (registry.aiStates.has(entity)) {
+                            registry.aiStates.get(entity).target_velocity = charge_vel;
+                        }
+                    } else {
+                        motion.velocity = {0.f, 0.f};
+                        if (registry.aiStates.has(entity)) {
+                            registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+                        }
                     }
                 }
 
@@ -1473,7 +1557,8 @@ namespace {
                     attack.phase = CloseRangeAttackPhase::NONE;
 
                     float cooldown_mult = 1.0f;
-                    if (attack.is_stationary_attack && !registry.players.entities.empty()) {
+                    if (!enemy_uses_charge_through_attack(entity) &&
+                        attack.is_stationary_attack && !registry.players.entities.empty()) {
                         Entity player = registry.players.entities[0];
                         if (registry.motions.has(player)) {
                             Motion& player_motion = registry.motions.get(player);
