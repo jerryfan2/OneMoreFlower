@@ -15,6 +15,7 @@ public:
     void playSound(const std::string& name);
     void loadMusic(const std::string& name, const std::string& filename);
     void playMusic(const std::string& name, int loops = -1);
+    void stopMusic();
     void setMusicVolume(int volume);
     void cleanup();
 private:

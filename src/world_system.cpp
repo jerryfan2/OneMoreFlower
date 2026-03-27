@@ -971,8 +971,8 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 }
 
 void WorldSystem::init_sounds() {
-  // No background music asset is currently present in data/audio.
-  // Re-enable this once a track is added to the project.
+  audioSystem.loadMusic("town_background", "town_background.mp3");
+  audioSystem.setMusicVolume(9);
 
   audioSystem.loadSound("hit", "hit.wav");
   audioSystem.loadSound("arrow", "arrow.wav");
@@ -3803,6 +3803,12 @@ void WorldSystem::load_current_map() {
     return;
   }
 
+  if (level_manager.current_map_id() == "town") {
+    audioSystem.playMusic("town_background");
+  } else {
+    audioSystem.stopMusic();
+  }
+
   renderer->loadTilesetTextures();
   renderer->loadPlayerTexture();
   renderer->loadEnemyTextures();
@@ -5475,7 +5481,7 @@ void WorldSystem::update_hud_text() const {
         level_manager.current_map_id() == "town" &&
                 is_player_in_named_zone("boat_speak_zone")
             ? "Press E to talk"
-            : "Use WASD to head to any road";
+            : "";
     const float scale = 0.5f;
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(

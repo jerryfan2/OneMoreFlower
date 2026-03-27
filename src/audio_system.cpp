@@ -135,12 +135,20 @@ void AudioSystem::loadMusic(const std::string& name, const std::string& filename
 void AudioSystem::playMusic(const std::string& name, int loops) {
     auto it = music.find(name);
     if (it != music.end()) {
+        if (current_music == it->second && Mix_PlayingMusic() != 0) {
+            return;
+        }
         if (Mix_PlayMusic(it->second, loops) == -1) {
             std::cerr << "Failed to play music " << name << ": " << Mix_GetError() << std::endl;
         } else {
             current_music = it->second;
         }
     }
+}
+
+void AudioSystem::stopMusic() {
+    Mix_HaltMusic();
+    current_music = nullptr;
 }
 
 void AudioSystem::setMusicVolume(int volume) {
