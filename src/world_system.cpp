@@ -5107,13 +5107,13 @@ void WorldSystem::update_hud_text() const {
   const float hp_text_scale = 0.28f;
   const float hp_text_w = renderer->getTextWidth(hp_text, hp_text_scale);
   renderer->text_draw_calls.push_back(
-      {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + 1.5f,
+      {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + hp_bar_h + 2.f,
        hp_text_scale, {1.f, 1.f, 0.95f}});
   renderer->text_draw_calls.push_back(
       {"Stat Points: " + std::to_string(player.unspent_points),
        hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
 
-  float status_y = HUD_TEXT_Y + 24.f;
+  float status_y = HUD_TEXT_Y + 32.f;
 
   if (upgrade_feedback_ms > 0.f && !upgrade_feedback.empty()) {
     renderer->text_draw_calls.push_back(
