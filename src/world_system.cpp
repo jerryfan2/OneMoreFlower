@@ -1188,35 +1188,6 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
     area_runtime_state["tutorial"].house_intro_seen = false;
   }
 
-  if (profile.contains("challenges") && profile["challenges"].is_array()) {
-    for (const auto& challenge_entry : profile["challenges"]) {
-      ChallengeRuntimeState state;
-      state.challenge_id = challenge_entry.value("id", std::string());
-      state.progress = challenge_entry.value("progress", 0);
-      state.timer_started = challenge_entry.value("timer_started", false);
-      state.timer_remaining_ms =
-          challenge_entry.value("timer_remaining_ms", 0.f);
-      state.status = static_cast<ChallengeRuntimeStatus>(
-          challenge_entry.value(
-              "status", (int)ChallengeRuntimeStatus::AVAILABLE));
-      challenge_system.restore_runtime_state(state);
-    }
-  }
-
-  if (profile.contains("challenge_board") &&
-      profile["challenge_board"].is_object()) {
-    std::vector<std::string> board_ids;
-    if (profile["challenge_board"].contains("ids") &&
-        profile["challenge_board"]["ids"].is_array()) {
-      for (const auto& id : profile["challenge_board"]["ids"]) {
-        board_ids.push_back(id.get<std::string>());
-      }
-    }
-    const float cooldown_remaining_ms =
-        profile["challenge_board"].value("cooldown_remaining_ms", 0.f);
-    challenge_system.restore_board_state(board_ids, cooldown_remaining_ms);
-  }
-
   current_player_id = normalized_id;
   return true;
 }
@@ -1274,23 +1245,6 @@ void WorldSystem::persist_game_progress() const {
     });
   }
 
-  profile["challenges"] = json::array();
-  for (const ChallengeRuntimeState& state :
-       challenge_system.runtime_states_snapshot()) {
-    profile["challenges"].push_back({
-        {"id", state.challenge_id},
-        {"progress", state.progress},
-        {"timer_started", state.timer_started},
-        {"timer_remaining_ms", state.timer_remaining_ms},
-        {"status", (int)state.status},
-    });
-  }
-
-  profile["challenge_board"] = {
-      {"ids", challenge_system.board_ids_snapshot()},
-      {"cooldown_remaining_ms",
-       challenge_system.board_roll_cooldown_remaining_ms()},
-  };
   profile["last_crossroad_spawn_entrance"] = last_crossroad_spawn_entrance_name;
 
   if (has_saved_resume_state) {
@@ -3757,7 +3711,7 @@ void WorldSystem::load_current_map() {
     bossling_data.tag = level_manager.current_map_display_name();
     bossling_data.color = {0.85f, 0.95f, 1.f};
     const vec2 bossling_size = {56.f, 56.f};
-    // Four guard anchors at cardinal offsets around the beacon
+    // 3 guard anchors at cardinal offsets around the beacon
     const vec2 guard_offsets[3] = {
         {-25.f, -25.f}, {25.f, -25.f}, {-25.f, 25.f}
     };
