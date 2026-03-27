@@ -274,7 +274,8 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                     }
                 }
 
-                if (name == "collisions") {
+                const bool is_dialogue_layer = name == "interact";
+                if (name == "collisions" || is_dialogue_layer) {
                     if (layer.contains("objects")) {
                         for (const auto& obj : layer["objects"]) {
                             if (obj.value("point", false)) {
@@ -302,6 +303,11 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                             }
                             else {
                                 shape.type = CollisionShape::Type::RECT;
+                            }
+
+                            if (is_dialogue_layer) {
+                                current_map.dialogue_zones.push_back(shape);
+                                continue;
                             }
 
                             if (has_true_bool_property(obj, "isExit")) {

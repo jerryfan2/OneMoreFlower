@@ -89,6 +89,7 @@ struct TileMap {
     std::vector<CollisionShape> collisions;
     std::vector<CollisionShape> exits;
     std::vector<CollisionShape> entrances;
+    std::vector<CollisionShape> dialogue_zones;
     std::vector<MapTransition> transitions;
     std::vector<SpawnPoint> spawns;
     std::vector<SpawnZoneArea> spawn_zones;

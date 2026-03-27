@@ -218,6 +218,7 @@ private:
     std::string context_hint_text;
     Entity blacksmith_entity = Entity::invalid();
     Entity house_girl_entity = Entity::invalid();
+    Entity boatman_anchor_entity = Entity::invalid();
     TutorialIntroPreludeState intro_prelude;
     TutorialLessonState lesson;
   };
@@ -292,6 +293,8 @@ private:
   std::vector<CutsceneStep> build_house_intro_cutscene_steps() const;
   bool begin_house_intro_prelude();
   bool begin_tutorial_intro_prelude();
+  bool is_player_in_named_zone(const std::string& zone_name) const;
+  bool try_start_boat_dialogue();
   std::vector<CutsceneStep> build_tutorial_intro_cutscene_steps() const;
   void begin_tutorial_blacksmith_lesson();
   void update_tutorial_blacksmith_lesson(float elapsed_ms);
@@ -383,6 +386,7 @@ private:
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
   DialogueSystem dialogue_system;
   DialogueRunner dialogue_runner;
+  std::string pending_biome_travel_id;
   std::string last_crossroad_spawn_entrance_name;
   BossIntroState boss_intro;
   TutorialState tutorial;

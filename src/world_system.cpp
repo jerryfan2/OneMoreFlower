@@ -248,6 +248,34 @@ vec2 get_shape_center(const CollisionShape& shape) {
   return (min_b + max_b) * 0.5f;
 }
 
+vec2 get_shape_half_extents(const CollisionShape& shape) {
+  vec2 min_b = {shape.x, shape.y};
+  vec2 max_b = {shape.x + shape.width, shape.y + shape.height};
+  if (shape.type == CollisionShape::Type::POLYGON &&
+      !shape.polygon_points.empty()) {
+    min_b = {shape.x + shape.polygon_points[0].x,
+             shape.y + shape.polygon_points[0].y};
+    max_b = min_b;
+    for (const vec2& pt : shape.polygon_points) {
+      vec2 wp = {shape.x + pt.x, shape.y + pt.y};
+      min_b.x = std::min(min_b.x, wp.x);
+      min_b.y = std::min(min_b.y, wp.y);
+      max_b.x = std::max(max_b.x, wp.x);
+      max_b.y = std::max(max_b.y, wp.y);
+    }
+  }
+  return (max_b - min_b) * 0.5f;
+}
+
+bool aabb_overlaps_shape_bounds(vec2 center, vec2 half_extents,
+                                const CollisionShape& shape) {
+  const vec2 shape_center = get_shape_center(shape);
+  const vec2 shape_half = get_shape_half_extents(shape);
+  const vec2 delta = glm::abs(center - shape_center);
+  return delta.x <= (half_extents.x + shape_half.x) &&
+         delta.y <= (half_extents.y + shape_half.y);
+}
+
 vec2 get_safe_spawn_from_shape(const TileMap& map, const CollisionShape& shape) {
   vec2 spawn = get_shape_center(shape);
   vec2 map_center = {
@@ -305,6 +333,14 @@ vec2 get_spawn_position_with_fallbacks(const TileMap& map,
 
   if (spawn_name == "player_spawn_entrance") {
     spawn_pos = tilemap_system.get_spawn_position("player_spawn_entrace");
+    if (spawn_pos.x != 0.f || spawn_pos.y != 0.f) {
+      return spawn_pos;
+    }
+    return get_transition_spawn_by_name(map, "prev");
+  }
+
+  if (spawn_name == "player_spawn_entrance_2") {
+    spawn_pos = tilemap_system.get_spawn_position("player_spawn_entrance");
     if (spawn_pos.x != 0.f || spawn_pos.y != 0.f) {
       return spawn_pos;
     }
@@ -1495,6 +1531,8 @@ Entity WorldSystem::resolve_cutscene_actor(DialogueActor actor) const {
     return tutorial.blacksmith_entity;
   case DialogueActor::GIRL:
     return tutorial.house_girl_entity;
+  case DialogueActor::BOATMAN:
+    return tutorial.boatman_anchor_entity;
   case DialogueActor::NONE:
   default:
     return Entity::invalid();
@@ -1553,6 +1591,50 @@ const SpawnPoint* WorldSystem::find_spawn_point(const std::string& name) const {
     }
   }
   return nullptr;
+}
+
+bool WorldSystem::is_player_in_named_zone(const std::string& zone_name) const {
+  if (!registry.motions.has(player_entity)) {
+    return false;
+  }
+
+  const Motion& player_motion = registry.motions.get(player_entity);
+  const vec2 player_half =
+      glm::abs(player_motion.scale * player_motion.hitbox_scale) * 0.5f;
+  const TileMap& map = tilemap_system.get_map();
+  const auto overlaps_any = [&](const std::vector<CollisionShape>& shapes) {
+    for (const CollisionShape& shape : shapes) {
+      if (shape.name == zone_name &&
+          aabb_overlaps_shape_bounds(player_motion.position, player_half, shape)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return overlaps_any(map.collisions) || overlaps_any(map.entrances) ||
+         overlaps_any(map.exits) || overlaps_any(map.dialogue_zones);
+}
+
+bool WorldSystem::try_start_boat_dialogue() {
+  if (game_state != GameState::PLAYING || cutscene.active ||
+      boss_intro.active || tutorial.intro_prelude.active ||
+      exit_transition_active || level_manager.current_map_id() != "town" ||
+      !is_player_in_named_zone("boat_speak_zone")) {
+    return false;
+  }
+
+  pending_biome_travel_id.clear();
+  start_cutscene("boat_travel_dialogue",
+                 {{CutsceneStepType::DIALOGUE_SCENE,
+                   DialogueActor::NONE,
+                   {},
+                   0.f,
+                   0.f,
+                   4.f,
+                   "",
+                   "boat_travel_dialogue"},
+                  {CutsceneStepType::END}});
+  return true;
 }
 
 std::vector<WorldSystem::CutsceneStep>
@@ -2219,6 +2301,24 @@ void WorldSystem::finish_cutscene() {
       level_manager.current_map_id() == "tutorialmap0") {
     begin_tutorial_blacksmith_lesson();
   }
+  if (!pending_biome_travel_id.empty()) {
+    const auto& biomes = level_manager.all_biomes();
+    for (int i = 0; i < (int)biomes.size(); ++i) {
+      if (biomes[i].id != pending_biome_travel_id) {
+        continue;
+      }
+
+      const std::string first_map_id =
+          biomes[i].uses_biome_levels() && !biomes[i].levels.empty()
+              ? biomes[i].levels.front().id
+              : biomes[i].id;
+      pending_biome_travel_id.clear();
+      begin_level_transition(i, first_map_id, "player_spawn_entrance");
+      update_hud_text();
+      return;
+    }
+    pending_biome_travel_id.clear();
+  }
   update_hud_text();
 }
 
@@ -2545,6 +2645,7 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
         const DialogueChoice& choice =
             node->choices[dialogue.choice_confirm_index];
         dialogue.choice_confirm_index = -1;
+        pending_biome_travel_id = choice.travel_biome_id;
         dialogue.pending_choice_next_node_id = choice.next_node_id;
         dialogue.choice_post_confirm_pause_remaining_ms =
             DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS;
@@ -2693,11 +2794,13 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
       exit_transition_target_level = -1;
       exit_transition_target_map_id.clear();
 
+      if (target_level >= 0) {
+        level_manager.set_biome(target_level);
+      }
       if (!target_map_id.empty()) {
         level_manager.set_current_map_id(target_map_id);
         start_game();
       } else if (target_level >= 0) {
-        level_manager.set_biome(target_level);
         start_game();
       } else {
         show_end_screen();
@@ -3491,6 +3594,7 @@ void WorldSystem::start_game() {
   }
   cutscene = CutsceneState{};
   dialogue_runner.reset();
+  pending_biome_travel_id.clear();
 
   vec2 resume_spawn_pos = {0.f, 0.f};
   if ((previous_state == GameState::START_SCREEN ||
@@ -3506,6 +3610,32 @@ void WorldSystem::start_game() {
   current_level_number = cfg.level_number;
 
   load_current_map();
+
+  if (level_manager.current_map_id() == "town") {
+    const TileMap& active_map = tilemap_system.get_map();
+    const auto create_boatman_anchor =
+        [&](const std::vector<CollisionShape>& shapes) {
+          for (const CollisionShape& shape : shapes) {
+            if (shape.name != "boat_speak_zone") {
+              continue;
+            }
+
+            tutorial.boatman_anchor_entity = Entity();
+            Motion& anchor_motion =
+                registry.motions.emplace(tutorial.boatman_anchor_entity);
+            anchor_motion.position = get_shape_center(shape);
+            anchor_motion.velocity = {0.f, 0.f};
+            anchor_motion.scale = {0.f, 0.f};
+            anchor_motion.hitbox_scale = {0.f, 0.f};
+            return true;
+          }
+          return false;
+        };
+    create_boatman_anchor(active_map.collisions) ||
+        create_boatman_anchor(active_map.dialogue_zones) ||
+        create_boatman_anchor(active_map.entrances) ||
+        create_boatman_anchor(active_map.exits);
+  }
 
   vec2 spawn_pos = {0.f, 0.f};
   const TileMap& active_map = tilemap_system.get_map();
@@ -3624,6 +3754,23 @@ void WorldSystem::load_current_map() {
       for (const auto& [idx, gid] : closed_door_tiles) {
         if (idx >= 0 && idx < (int)layer.data.size()) {
           layer.data[idx] = gid;
+          layer.static_gids[idx] = gid;
+        }
+      }
+      break;
+    }
+  }
+
+  if (level_manager.current_map_id() == "town") {
+    TileMap& map = tilemap_system.mutable_map();
+    for (TileLayer& layer : map.layers) {
+      if (layer.name != "Objects1") {
+        continue;
+      }
+
+      for (int idx = 0; idx < static_cast<int>(layer.data.size()); ++idx) {
+        const int gid = layer.data[idx];
+        if (gid >= 10523 && gid < 10667) {
           layer.static_gids[idx] = gid;
         }
       }
@@ -3807,11 +3954,22 @@ void WorldSystem::handle_collisions(float elapsed_ms) {
                                             true);
         }
         persist_game_progress();
+        int target_biome_index = level_manager.current_biome_index();
+        const auto& biomes = level_manager.all_biomes();
+        for (int i = 0; i < (int)biomes.size(); ++i) {
+          if (&biomes[i] == target_biome) {
+            target_biome_index = i;
+            break;
+          }
+        }
         const std::string spawn_name =
-            (transition->name == "prev") ? "player_spawn_exit"
-                                          : "player_spawn_entrance";
-        begin_level_transition(level_manager.current_biome_index(),
-                               transition->to_map_id, spawn_name);
+            target_biome->is_crossroad
+                ? ((transition->name == "prev") ? "player_spawn_entrance_2"
+                                                 : "player_spawn_entrance")
+                : ((transition->name == "prev") ? "player_spawn_exit"
+                                                 : "player_spawn_entrance");
+        begin_level_transition(target_biome_index, transition->to_map_id,
+                               spawn_name);
         registry.collisions.clear();
         return;
       }
@@ -3950,6 +4108,11 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
           }
       }
       return;
+  }
+
+  if (key == GLFW_KEY_E && action == GLFW_PRESS && try_start_boat_dialogue()) {
+    update_hud_text();
+    return;
   }
 
   const bool tutorial_locks_meta_controls =
@@ -5121,8 +5284,44 @@ void WorldSystem::update_hud_text() const {
     status_y += 20.f;
   }
 
+  const bool show_boat_talk_prompt =
+      level_manager.current_map_id() == "town" &&
+      is_player_in_named_zone("boat_speak_zone") &&
+      tutorial.boatman_anchor_entity.is_valid() &&
+      registry.motions.has(tutorial.boatman_anchor_entity);
+  if (show_boat_talk_prompt) {
+    const Motion& boatman_motion = registry.motions.get(tutorial.boatman_anchor_entity);
+    const vec2 prompt_anchor =
+        renderer->worldToScreen(boatman_motion.position + vec2{0.f, -20.f});
+    const vec3 key_fill_color = {1.f, 0.95f, 0.55f};
+    const vec3 key_text_color = {0.12f, 0.1f, 0.05f};
+    const float key_box_w = 18.f;
+    const float key_box_h = 18.f;
+    const float key_text_scale = 0.22f;
+    const float prompt_x = std::round(prompt_anchor.x - key_box_w * 0.5f);
+    const float prompt_y = std::round(prompt_anchor.y - key_box_h * 0.5f);
+
+    push_chamfered_rect_calls(renderer, prompt_x, prompt_y, key_box_w, key_box_h,
+                              4.f, key_fill_color, 1.f);
+
+    const float key_text_w = renderer->getTextWidth("E", key_text_scale);
+    const float key_text_x =
+        std::round(prompt_x + (key_box_w - key_text_w) * 0.5f + 1.0f);
+    const float key_text_y = std::round(prompt_y - 0.5f);
+    renderer->text_draw_calls.push_back(
+        {"E",
+         key_text_x,
+         key_text_y,
+         key_text_scale,
+         key_text_color});
+  }
+
   if (level_manager.current_biome().is_crossroad) {
-    const std::string hint = "Use WASD to head to any road";
+    const std::string hint =
+        level_manager.current_map_id() == "town" &&
+                is_player_in_named_zone("boat_speak_zone")
+            ? "Press E to talk"
+            : "Use WASD to head to any road";
     const float scale = 0.5f;
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(

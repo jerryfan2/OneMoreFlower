@@ -11,12 +11,14 @@ enum class DialogueActor {
   PLAYER,
   BLACKSMITH,
   GIRL,
+  BOATMAN,
 };
 
 struct DialogueChoice {
   std::string id;
   std::string text;
   std::string next_node_id;
+  std::string travel_biome_id;
 };
 
 struct DialogueNode {

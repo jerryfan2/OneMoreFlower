@@ -301,6 +301,68 @@
           ]
         }
       ]
+    },
+    {
+      "scene_id": "boat_travel_dialogue",
+      "map_id": "town",
+      "entry_node_id": "boat_travel_intro",
+      "nodes": [
+        {
+          "id": "boat_travel_intro",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "Where would you like to go?",
+          "chars_per_second": 32.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "boat_to_forest",
+              "text": "The forest.",
+              "travel_biome_id": "forest",
+              "next_node_id": "boat_travel_confirm_forest"
+            },
+            {
+              "id": "boat_to_winter",
+              "text": "The mountains.",
+              "travel_biome_id": "winter",
+              "next_node_id": "boat_travel_confirm_winter"
+            },
+            {
+              "id": "boat_to_cave",
+              "text": "The volcano.",
+              "travel_biome_id": "cave",
+              "next_node_id": "boat_travel_confirm_cave"
+            }
+          ]
+        },
+        {
+          "id": "boat_travel_confirm_forest",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "You got it.",
+          "chars_per_second": 32.0,
+          "wait_for_input": false,
+          "auto_advance_ms": 700.0
+        },
+        {
+          "id": "boat_travel_confirm_winter",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "Yessir.",
+          "chars_per_second": 32.0,
+          "wait_for_input": false,
+          "auto_advance_ms": 700.0
+        },
+        {
+          "id": "boat_travel_confirm_cave",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "Right away.",
+          "chars_per_second": 32.0,
+          "wait_for_input": false,
+          "auto_advance_ms": 700.0
+        }
+      ]
     }
   ]
 }

@@ -47,6 +47,9 @@ bool DialogueSystem::load_scenes(const std::string& file_path) {
     if (actor_name == "girl") {
       return DialogueActor::GIRL;
     }
+    if (actor_name == "boatman") {
+      return DialogueActor::BOATMAN;
+    }
     return DialogueActor::NONE;
   };
 
@@ -126,6 +129,8 @@ bool DialogueSystem::load_scenes(const std::string& file_path) {
           choice.text = choice_json.value("text", std::string());
           choice.next_node_id =
               choice_json.value("next_node_id", std::string());
+          choice.travel_biome_id =
+              choice_json.value("travel_biome_id", std::string());
 
           auto parse_reply_chain = [&](const json& reply_nodes_json) {
             if (!reply_nodes_json.is_array()) {
