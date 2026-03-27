@@ -849,8 +849,10 @@ void WorldSystem::toggle_fullscreen() {
 }
 
 void WorldSystem::set_custom_cursor() {
-  const std::string cursor_path = assets_path("cursors/black/1.png");
-  constexpr int CURSOR_SCALE = 3;
+  const std::string cursor_path = assets_path("cursors/pointer.png");
+  constexpr int CURSOR_SCALE = 8;
+  constexpr int CURSOR_HOTSPOT_X = CURSOR_SCALE;
+  constexpr int CURSOR_HOTSPOT_Y = CURSOR_SCALE;
   int width = 0;
   int height = 0;
   int channels = 0;
@@ -882,7 +884,8 @@ void WorldSystem::set_custom_cursor() {
   image.height = scaled_height;
   image.pixels = scaled_pixels.data();
 
-  custom_cursor = glfwCreateCursor(&image, scaled_width / 2, scaled_height / 2);
+  custom_cursor =
+      glfwCreateCursor(&image, CURSOR_HOTSPOT_X, CURSOR_HOTSPOT_Y);
   stbi_image_free(data);
 
   if (custom_cursor != nullptr) {
