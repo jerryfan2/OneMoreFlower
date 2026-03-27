@@ -1,5 +1,6 @@
 #include "tilemap_system.hpp"
 #include "../ext/nlohmann/json.hpp"
+#include "tinyECS/registry.hpp"
 #include <fstream>
 #include <iostream>
 #include <filesystem>
@@ -88,6 +89,29 @@ bool overlaps_shape(vec2 center, vec2 half_extents, const CollisionShape& shape)
     const vec2 max_b = shape_max(shape);
     return max_a.x >= min_b.x && max_b.x >= min_a.x &&
            max_a.y >= min_b.y && max_b.y >= min_a.y;
+}
+
+bool is_dead_beacon_collision(const CollisionShape& shape) {
+    if (shape.name != "beacon1" && shape.name != "beacon2" &&
+        shape.name != "beacon3" && shape.name != "beacon4") {
+        return false;
+    }
+
+    for (Entity entity : registry.enemies.entities) {
+        if (!registry.enemies.has(entity) || !registry.enemySpawnOrigins.has(entity)) {
+            continue;
+        }
+        const Enemy& enemy = registry.enemies.get(entity);
+        if (enemy.etype != EnemyType::HEALING_BEACON) {
+            continue;
+        }
+        const EnemySpawnOrigin& origin = registry.enemySpawnOrigins.get(entity);
+        if (origin.source_name == shape.name) {
+            return enemy.current_hp <= 0;
+        }
+    }
+
+    return false;
 }
 
 int normalize_gid(int gid) {
@@ -373,6 +397,24 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                         }
                     }
                 }
+                else if (name == "beacon_hitboxes") {
+                    if (layer.contains("objects")) {
+                        for (const auto& obj : layer["objects"]) {
+                            if (obj.value("point", false)) {
+                                continue;
+                            }
+
+                            CollisionShape shape;
+                            shape.name = obj.value("name", "");
+                            shape.x = obj.value("x", 0.f);
+                            shape.y = obj.value("y", 0.f);
+                            shape.width = obj.value("width", 0.f);
+                            shape.height = obj.value("height", 0.f);
+                            shape.type = CollisionShape::Type::RECT;
+                            current_map.beacon_hitboxes.push_back(shape);
+                        }
+                    }
+                }
             }
         }
     }
@@ -552,6 +594,9 @@ bool TileMapSystem::is_tile_walkable(int tile_x, int tile_y, vec2 half_extents) 
 
 bool TileMapSystem::is_collision_overlap(vec2 center, vec2 half_extents) const {
     for (const auto& shape : current_map.collisions) {
+        if (is_dead_beacon_collision(shape)) {
+            continue;
+        }
         if (overlaps_shape(center, half_extents, shape)) {
             return true;
         }

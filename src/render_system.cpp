@@ -153,6 +153,60 @@ RenderLayer entity_render_layer(Entity entity) {
   return RenderLayer::DEFAULT;
 }
 
+std::string beacon_name_from_layer(const std::string& layer_name) {
+  if (layer_name == "beacon1" || layer_name == "beacon2" ||
+      layer_name == "beacon3" || layer_name == "beacon4") {
+    return layer_name;
+  }
+
+  if (layer_name.rfind("objects_beacon", 0) == 0) {
+    return layer_name.substr(std::string("objects_").size());
+  }
+
+  return "";
+}
+
+bool is_beacon_layer_name(const std::string& layer_name) {
+  return !beacon_name_from_layer(layer_name).empty();
+}
+
+bool try_get_beacon_layer_tint(const std::string& layer_name, vec3& out_tint,
+                               bool& out_visible, float& out_whiteout) {
+  const std::string beacon_name = beacon_name_from_layer(layer_name);
+  if (beacon_name.empty()) {
+    out_visible = true;
+    out_whiteout = 0.f;
+    return false;
+  }
+
+  for (Entity entity : registry.enemies.entities) {
+    if (!registry.enemies.has(entity) || !registry.enemySpawnOrigins.has(entity)) {
+      continue;
+    }
+    const Enemy& enemy = registry.enemies.get(entity);
+    if (enemy.etype != EnemyType::HEALING_BEACON) {
+      continue;
+    }
+    const EnemySpawnOrigin& origin = registry.enemySpawnOrigins.get(entity);
+    if (origin.source_name != beacon_name) {
+      continue;
+    }
+
+    out_visible = enemy.current_hp > 0 || registry.hitFlashes.has(entity);
+    out_whiteout = registry.hitFlashes.has(entity) ? 1.f : 0.f;
+    if (registry.colors.has(entity)) {
+      out_tint = registry.colors.get(entity);
+    } else {
+      out_tint = enemy.color;
+    }
+    return true;
+  }
+
+  out_visible = true;
+  out_whiteout = 0.f;
+  return false;
+}
+
 }
 
 void RenderSystem::drawTriggerRadius(Entity entity, const mat3 &projection) {
@@ -1514,10 +1568,11 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
       continue;
 
     const Motion &motion = registry.motions.get(enemy_entity);
+    const bool always_show_hp_bar = enemy.etype == EnemyType::HEALING_BEACON;
     const bool near_player =
         has_player && glm::length(motion.position - player_pos) <= ENEMY_HP_BAR_RADIUS;
     const bool recently_hit = enemy.hp_bar_visible_ms > 0.f;
-    if (!near_player || !recently_hit) {
+    if (!always_show_hp_bar && (!near_player || !recently_hit)) {
       continue;
     }
 
@@ -1670,6 +1725,18 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
     }
   }
 
+  vec3 beacon_layer_tint = {1.f, 1.f, 1.f};
+  bool beacon_layer_visible = true;
+  float beacon_layer_whiteout = 0.f;
+  const bool is_beacon_layer = is_beacon_layer_name(layer.name);
+  if (is_beacon_layer &&
+      try_get_beacon_layer_tint(layer.name, beacon_layer_tint,
+                                beacon_layer_visible,
+                                beacon_layer_whiteout) &&
+      !beacon_layer_visible) {
+    return;
+  }
+
   for (int row = 0; row < layer.height; row++) {
     for (int col = 0; col < layer.width; col++) {
       int idx = row * layer.width + col;
@@ -1681,6 +1748,7 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
       float y = row * tile_h + tile_h * 0.5f;
 
       vec3 tint = {1.f, 1.f, 1.f};
+      float whiteout = 0.f;
       if (layer.name == "flower" && has_player_pos) {
         const vec2 flower_pos = {x, y};
         const vec2 diff = player_pos - flower_pos;
@@ -1688,15 +1756,18 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
         if (dist <= FLOWER_PICKUP_RADIUS) {
           tint = {1.f, 0.25f, 0.25f};
         }
+      } else if (is_beacon_layer) {
+        tint = beacon_layer_tint;
+        whiteout = beacon_layer_whiteout;
       }
 
-      drawTile(gid, x, y, projection, tint);
+      drawTile(gid, x, y, projection, tint, whiteout);
     }
   }
 }
 
 void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
-                            vec3 tint) {
+                            vec3 tint, float whiteout) {
   const TilesetInfo *ts = tilemap_system.get_tileset_for_gid(gid);
   if (!ts || ts->texture_id == 0)
     return;
@@ -1752,7 +1823,7 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
 
   GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
   if (whiteout_uloc >= 0) {
-    glUniform1f(whiteout_uloc, 0.f);
+    glUniform1f(whiteout_uloc, whiteout);
   }
 
   GLuint transform_loc = glGetUniformLocation(program, "transform");

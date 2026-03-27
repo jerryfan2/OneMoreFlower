@@ -25,6 +25,8 @@ static const float DEMON_BOSS_HEAL_PER_TICK_PCT = 5.f;
 static const int DEMON_BOSS_HEAL_MAX_TICKS = 15;
 static const float DEMON_BOSS_HEAL_TICK_INTERVAL_MS = 1000.f;
 static const vec3 DEMON_BOSS_ENRAGED_TINT = {0.72f, 0.12f, 0.12f};
+static const vec3 SNOW_GOLEM_ENRAGED_TINT = {0.55f, 0.18f, 0.18f};
+static const float BOSSLING_GUARD_SETTLE_RADIUS = 10.f;
 
 static int octile_dist(int ax, int ay, int bx, int by) {
     int dx = std::abs(ax - bx);
@@ -127,7 +129,8 @@ static bool is_demon_enemy_type(EnemyType etype) {
 
 static bool is_golem_enemy_type(EnemyType etype) {
     return etype == EnemyType::GOLEM1 || etype == EnemyType::GOLEM2 ||
-           etype == EnemyType::GOLEM3 || etype == EnemyType::SNOW_GOLEM;
+           etype == EnemyType::GOLEM3 || etype == EnemyType::SNOW_GOLEM ||
+           etype == EnemyType::SNOW_GOLEM_BOSSLING;
 }
 
 static bool is_beholder_enemy_type(EnemyType etype) {
@@ -174,8 +177,8 @@ static void update_enemy_sprite_flip(Entity entity, vec2 dir) {
 static void set_enemy_facing_row(Entity entity, int row, EnemyAnimationState enemyAnimationState) {
     if (registry.enemies.has(entity)) {
         // fox uses row idx 2 for left, 3 for right, except running
-        if (is_fox_enemy(entity) && 
-            enemyAnimationState == EnemyAnimationState::RUN && 
+        if (is_fox_enemy(entity) &&
+            enemyAnimationState == EnemyAnimationState::RUN &&
             (row == 2 || row == 3)) {
             registry.enemies.get(entity).facing_row = row == 2 ? 3 : 2;
         }
@@ -510,6 +513,7 @@ static void follow_tile_path(Entity entity) {
     }
 }
 
+
 static void apply_demon_boss_enraged_tint(Entity entity) {
     if (registry.enemies.has(entity)) {
         registry.enemies.get(entity).color = DEMON_BOSS_ENRAGED_TINT;
@@ -547,6 +551,38 @@ static void spawn_demon_boss_reinforcements(Entity entity) {
             new_demon_ai_state.state = MobState::CHASE;
         }
     }
+}
+
+static void apply_snow_golem_enraged_tint(Entity entity) {
+    if (registry.enemies.has(entity)) {
+        registry.enemies.get(entity).color = SNOW_GOLEM_ENRAGED_TINT;
+    }
+    if (registry.colors.has(entity)) {
+        registry.colors.get(entity) = SNOW_GOLEM_ENRAGED_TINT;
+    }
+}
+
+static void restore_snow_golem_normal_tint(Entity entity, vec3 normal_color) {
+    if (registry.enemies.has(entity)) {
+        registry.enemies.get(entity).color = normal_color;
+    }
+    if (registry.colors.has(entity)) {
+        registry.colors.get(entity) = normal_color;
+    }
+}
+
+static Entity find_active_snow_golem_boss() {
+    for (Entity entity : registry.enemies.entities) {
+        if (!registry.enemies.has(entity) || !registry.motions.has(entity) ||
+            registry.deathTimers.has(entity)) {
+            continue;
+        }
+        const Enemy& enemy = registry.enemies.get(entity);
+        if (enemy.etype == EnemyType::SNOW_GOLEM && enemy.current_hp > 0) {
+            return entity;
+        }
+    }
+    return Entity::invalid();
 }
 
 static void enemy_wander(Entity entity, float elapsed_ms) {
@@ -689,6 +725,38 @@ namespace {
     // C++ random number generator
     std::default_random_engine rng = std::default_random_engine(std::random_device()());
     std::uniform_real_distribution<float> uniform_dist; // number between 0..1
+
+    void move_toward_position(Entity entity, vec2 target_pos) {
+        if (!registry.motions.has(entity) || !registry.aiStates.has(entity) ||
+            !registry.enemies.has(entity)) {
+            return;
+        }
+
+        Motion& motion = registry.motions.get(entity);
+        AIState& ai = registry.aiStates.get(entity);
+        const vec2 half_extents = get_collision_box(motion) * 0.5f;
+        const float thickness = std::max(2.f, half_extents.x);
+
+        if (tilemap_system.has_line_of_sight(motion.position, target_pos, thickness)) {
+            ai.path_tiles.clear();
+            ai.force_pathfinding = false;
+            set_beeline(entity, target_pos);
+            return;
+        }
+
+        const ivec2 current_target_tile =
+            tilemap_system.world_to_tile(target_pos.x, target_pos.y);
+        if (ai.path_recalc_timer_ms <= 0.f || ai.force_pathfinding ||
+            current_target_tile != ai.target_tile || ai.path_tiles.empty()) {
+            const ivec2 enemy_tile =
+                tilemap_system.world_to_tile(motion.position.x, motion.position.y);
+            ai.path_tiles = astar_path(enemy_tile, current_target_tile, half_extents);
+            ai.target_tile = current_target_tile;
+            ai.path_recalc_timer_ms = 350.f + (uniform_dist(rng) * 250.f);
+        }
+
+        follow_tile_path(entity);
+    }
 
     std::shared_ptr<DT::Node> get_shared_pathfinding_logic() {
         static std::shared_ptr<DT::Node> shared_pathfinding_root = nullptr;
@@ -1972,6 +2040,647 @@ namespace {
 
         return root;
     }
+
+    std::shared_ptr<DT::Node> initialize_snow_golem_dt(std::shared_ptr<DT::Node> basic_attack_dt, AISystem* ai_system) {
+        auto set_idle = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            (void)elapsed_ms;
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+            }
+            if (registry.motions.has(entity)) {
+                registry.motions.get(entity).velocity = {0.f, 0.f};
+            }
+            set_enemy_idle_anim(entity);
+        });
+
+        auto apply_enrage = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            (void)elapsed_ms;
+            if (!registry.snowGolemBossStates.has(entity) || !registry.enemies.has(entity)) {
+                return;
+            }
+
+            SnowGolemBossState& boss_state = registry.snowGolemBossStates.get(entity);
+            Enemy& enemy = registry.enemies.get(entity);
+            if (boss_state.normal_move_speed <= 0.f) {
+                boss_state.normal_move_speed = enemy.move_speed;
+            }
+            if (!boss_state.enraged) {
+                boss_state.normal_color = enemy.color;
+            }
+
+            const bool should_be_enraged =
+                enemy.current_hp * 100 <= enemy.max_hp * 25;
+            if (should_be_enraged == boss_state.enraged) {
+                return;
+            }
+
+            boss_state.enraged = should_be_enraged;
+            if (should_be_enraged) {
+                enemy.move_speed = boss_state.normal_move_speed * 1.15f;
+                apply_snow_golem_enraged_tint(entity);
+
+                if (registry.specialAbilities.has(entity)) {
+                    registry.specialAbilities.get(entity).current_cooldown_timer =
+                        boss_state.aggressive_special_cooldown_ms;
+                }
+                if (registry.closeRangeAttacks.has(entity)) {
+                    CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
+                    if (attack.current_cooldown_ms <= 0.f ||
+                        attack.current_cooldown_ms > boss_state.aggressive_special_cooldown_ms) {
+                        attack.current_cooldown_ms = boss_state.aggressive_special_cooldown_ms;
+                    }
+                }
+                return;
+            }
+
+            enemy.move_speed = boss_state.normal_move_speed;
+            restore_snow_golem_normal_tint(entity, boss_state.normal_color);
+        });
+
+        auto transition_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.specialAbilities.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            ability.curr_phase_timer_ms -= elapsed_ms;
+
+            if (ability.curr_phase_timer_ms > 0.f) {
+                return;
+            }
+
+            if (ability.current_phase == AbilityPhase::WINDUP) {
+                ability.current_phase = AbilityPhase::ACTIVE;
+                ability.curr_phase_timer_ms = ability.active_duration_ms;
+            } else if (ability.current_phase == AbilityPhase::ACTIVE) {
+                ability.current_phase = AbilityPhase::RECOVERY;
+                ability.curr_phase_timer_ms = ability.recovery_duration_ms;
+
+                if (ability.current_type == AbilityType::BLIZZARD &&
+                    !registry.players.entities.empty()) {
+                    Entity player = registry.players.entities[0];
+                    if (registry.blizzardAbilities.has(entity) &&
+                        registry.players.has(player)) {
+                        const BlizzardAbility& blizzard =
+                            registry.blizzardAbilities.get(entity);
+                        BlizzardSlow& slow = registry.blizzardSlows.emplace_with_duplicates(player);
+                        slow.remaining_ms = std::max(
+                            slow.remaining_ms, blizzard.linger_duration_ms);
+                        slow.speed_multiplier = blizzard.player_slow_multiplier;
+                    }
+
+                    if (registry.snowGolemBossStates.has(entity) &&
+                        registry.blizzardSlows.has(player) &&
+                        registry.blizzardSlows.get(player).remaining_ms > 0.f) {
+                        SnowGolemBossState& boss_state =
+                            registry.snowGolemBossStates.get(entity);
+                        const float followup_chance = boss_state.enraged ? 0.7f : 0.4f;
+                        if (uniform_dist(rng) < followup_chance) {
+                            boss_state.queued_followup_type =
+                                uniform_dist(rng) < 0.6f
+                                    ? AbilityType::SNOWBALL_DROP
+                                    : AbilityType::ICE_SPIKES;
+                        } else {
+                            boss_state.queued_followup_type = AbilityType::NONE;
+                        }
+                    }
+                }
+            } else if (ability.current_phase == AbilityPhase::RECOVERY) {
+                ability.current_phase = AbilityPhase::READY;
+                ability.current_type = AbilityType::NONE;
+                ability.curr_phase_timer_ms = 0.f;
+
+                float cooldown_low = ability.ability_cooldown_low_ms;
+                float cooldown_high = ability.ability_cooldown_high_ms;
+                if (registry.snowGolemBossStates.has(entity)) {
+                    SnowGolemBossState& boss_state =
+                        registry.snowGolemBossStates.get(entity);
+                    if (boss_state.queued_followup_type != AbilityType::NONE) {
+                        ability.current_cooldown_timer = 180.f;
+                    } else if (boss_state.enraged) {
+                        ability.current_cooldown_timer =
+                            boss_state.aggressive_special_cooldown_ms;
+                    } else {
+                        ability.current_cooldown_timer =
+                            cooldown_low + uniform_dist(rng) * (cooldown_high - cooldown_low);
+                    }
+                } else {
+                    ability.current_cooldown_timer =
+                        cooldown_low + uniform_dist(rng) * (cooldown_high - cooldown_low);
+                }
+            }
+        });
+
+        auto execute_special_ability = std::make_shared<DT::Action>([ai_system](Entity entity, float elapsed_ms) {
+            if (!registry.specialAbilities.has(entity) || !registry.motions.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            motion.velocity = {0.f, 0.f};
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+            }
+
+            if (ability.current_phase == AbilityPhase::WINDUP) {
+                set_enemy_idle_anim(entity);
+                return;
+            }
+
+            if (ability.current_phase == AbilityPhase::ACTIVE) {
+                set_enemy_attack_anim(entity, {0.f, 1.f});
+
+                if (ability.current_type == AbilityType::SNOWBALL_DROP &&
+                    registry.snowballDropAbilities.has(entity) &&
+                    !registry.players.entities.empty()) {
+                    SnowballDropAbility& snowball = registry.snowballDropAbilities.get(entity);
+                    if (!snowball.spawned_drop) {
+                        Entity player = registry.players.entities[0];
+                        const vec2 target = registry.motions.get(player).position;
+                        createSnowballDrop(target, snowball.blast_radius, snowball.damage);
+                        if (ai_system->renderer_system != nullptr) {
+                            ai_system->renderer_system->startScreenShake(180.f, 1.5f, 20.f);
+                        }
+                        snowball.spawned_drop = true;
+                    }
+                } else if (ability.current_type == AbilityType::BLIZZARD &&
+                           registry.blizzardAbilities.has(entity) &&
+                           !registry.players.entities.empty()) {
+                    BlizzardAbility& blizzard = registry.blizzardAbilities.get(entity);
+                    Entity player = registry.players.entities[0];
+                    const vec2 player_pos = registry.motions.get(player).position;
+
+                    BlizzardSlow& slow = registry.blizzardSlows.emplace_with_duplicates(player);
+                    slow.remaining_ms = std::max(slow.remaining_ms, elapsed_ms + 100.f);
+                    slow.speed_multiplier = blizzard.player_slow_multiplier;
+
+                    blizzard.particle_timer_ms -= elapsed_ms;
+                    while (blizzard.particle_timer_ms <= 0.f) {
+                        particle_system.createBlizzardParticle(player_pos, {260.f, 180.f});
+                        particle_system.createBlizzardParticle(player_pos, {260.f, 180.f});
+                        particle_system.createBlizzardParticle(player_pos, {260.f, 180.f});
+                        particle_system.createBlizzardParticle(player_pos, {260.f, 180.f});
+                        blizzard.particle_timer_ms += blizzard.particle_interval_ms;
+                    }
+                } else if (ability.current_type == AbilityType::ICE_SPIKES &&
+                           registry.iceSpikeAbilities.has(entity) &&
+                           !registry.players.entities.empty()) {
+                    IceSpikeAbility& spike = registry.iceSpikeAbilities.get(entity);
+                    if (!spike.spawned_wave) {
+                        Entity player = registry.players.entities[0];
+                        const vec2 player_pos = registry.motions.get(player).position;
+                        vec2 to_player = player_pos - motion.position;
+                        float distance = glm::length(to_player);
+                        vec2 dir = distance > 0.001f ? to_player / distance : vec2{1.f, 0.f};
+                        vec2 perpendicular = {-dir.y, dir.x};
+                        const float extended_distance = distance + spike.spike_spacing * 2.f;
+                        const float row_offset = 10.f;
+                        int count = std::max(4, (int)std::ceil(extended_distance / spike.spike_spacing));
+
+                        for (int i = 1; i <= count; ++i) {
+                            float t = (float)i / (float)count;
+                            vec2 center = motion.position + dir * (extended_distance * t);
+                            float delay = spike.first_rise_delay_ms +
+                                          (float)(i - 1) * spike.rise_step_delay_ms;
+                            createIceSpikeHazard(center + perpendicular * row_offset, delay,
+                                                 spike.active_duration_ms,
+                                                 spike.damage_radius, spike.damage);
+                            createIceSpikeHazard(center - perpendicular * row_offset, delay,
+                                                 spike.active_duration_ms,
+                                                 spike.damage_radius, spike.damage);
+                        }
+                        spike.spawned_wave = true;
+                    }
+                } else if (ability.current_type == AbilityType::POUNCE &&
+                           registry.pounceAbilities.has(entity)) {
+                    PounceAbility& pounce = registry.pounceAbilities.get(entity);
+                    if (!pounce.spawned_waves) {
+                        static constexpr int WAVE_COUNT = 12;
+                        for (int i = 0; i < WAVE_COUNT; ++i) {
+                            const float angle =
+                                (2.f * (float)M_PI * (float)i) / (float)WAVE_COUNT;
+                            const vec2 dir = {std::cos(angle), std::sin(angle)};
+                            Entity wave = Entity();
+                            Motion& wave_motion = registry.motions.emplace(wave);
+                            wave_motion.position = motion.position;
+                            wave_motion.velocity = dir * pounce.wave_speed;
+                            wave_motion.scale = {1.f, 1.f};
+
+                            PounceWave& wave_data = registry.pounceWaves.emplace(wave);
+                            wave_data.direction = dir;
+                            wave_data.speed = pounce.wave_speed;
+                            wave_data.lifetime_ms = 1300.f;
+                            wave_data.hit_radius = pounce.wave_radius;
+                            wave_data.freeze_duration_ms = pounce.freeze_duration_ms;
+                            wave_data.freeze_speed_multiplier =
+                                pounce.freeze_speed_multiplier;
+                            wave_data.knockback_force = pounce.knockback_force;
+                            wave_data.knockback_duration_ms =
+                                pounce.knockback_duration_ms;
+                            wave_data.ripple_timer_ms = 0.f;
+                        }
+                        if (ai_system->renderer_system != nullptr) {
+                            ai_system->renderer_system->startScreenShake(180.f, 2.4f, 36.f);
+                        }
+                        pounce.spawned_waves = true;
+                    }
+                }
+                return;
+            }
+
+            set_enemy_idle_anim(entity);
+        });
+
+        auto start_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            (void)elapsed_ms;
+            if (!registry.specialAbilities.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            ability.current_phase = AbilityPhase::WINDUP;
+            AbilityType next_type = AbilityType::NONE;
+            if (registry.snowGolemBossStates.has(entity)) {
+                SnowGolemBossState& boss_state = registry.snowGolemBossStates.get(entity);
+                next_type = boss_state.queued_followup_type;
+                boss_state.queued_followup_type = AbilityType::NONE;
+            }
+
+            if (next_type == AbilityType::NONE) {
+                const float roll = uniform_dist(rng);
+                const bool enraged = registry.snowGolemBossStates.has(entity) &&
+                                     registry.snowGolemBossStates.get(entity).enraged;
+                if (enraged) {
+                    if (roll < 0.25f) {
+                        next_type = AbilityType::SNOWBALL_DROP;
+                    } else if (roll < 0.45f) {
+                        next_type = AbilityType::BLIZZARD;
+                    } else if (roll < 0.65f) {
+                        next_type = AbilityType::ICE_SPIKES;
+                    } else {
+                        next_type = AbilityType::POUNCE;
+                    }
+                } else if (roll < 0.42f) {
+                    next_type = AbilityType::SNOWBALL_DROP;
+                } else if (roll < 0.71f) {
+                    next_type = AbilityType::BLIZZARD;
+                } else {
+                    next_type = AbilityType::ICE_SPIKES;
+                }
+            }
+
+            ability.current_type = next_type;
+            if (ability.current_type == AbilityType::SNOWBALL_DROP) {
+                if (registry.snowballDropAbilities.has(entity)) {
+                    registry.snowballDropAbilities.get(entity).spawned_drop = false;
+                }
+                ability.active_duration_ms = 500.f;
+                ability.windup_duration_ms = 650.f;
+            } else if (ability.current_type == AbilityType::BLIZZARD) {
+                if (registry.blizzardAbilities.has(entity)) {
+                    registry.blizzardAbilities.get(entity).particle_timer_ms = 0.f;
+                }
+                ability.active_duration_ms = 2600.f;
+                ability.windup_duration_ms = 700.f;
+            } else if (ability.current_type == AbilityType::ICE_SPIKES) {
+                if (registry.iceSpikeAbilities.has(entity)) {
+                    registry.iceSpikeAbilities.get(entity).spawned_wave = false;
+                }
+                ability.active_duration_ms = 1200.f;
+                ability.windup_duration_ms = 650.f;
+            } else {
+                if (registry.pounceAbilities.has(entity)) {
+                    registry.pounceAbilities.get(entity).spawned_waves = false;
+                }
+                ability.active_duration_ms = 900.f;
+                ability.windup_duration_ms = 550.f;
+            }
+
+            ability.curr_phase_timer_ms = ability.windup_duration_ms;
+        });
+
+        auto special_ability_sequence = std::make_shared<DT::Sequence>();
+        special_ability_sequence->add_node(transition_special_ability);
+        special_ability_sequence->add_node(execute_special_ability);
+
+        auto special_ability_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.specialAbilities.has(entity)) return false;
+            return registry.specialAbilities.get(entity).current_phase != AbilityPhase::READY;
+        }, special_ability_sequence, start_special_ability);
+
+        auto can_use_special_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.specialAbilities.has(entity) || registry.players.entities.empty() ||
+                !registry.motions.has(entity)) {
+                return false;
+            }
+
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            if (ability.current_phase != AbilityPhase::READY) return true;
+
+            if (registry.closeRangeAttacks.has(entity) &&
+                registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE) {
+                return false;
+            }
+
+            const Motion& motion = registry.motions.get(entity);
+            const Motion& player_motion = registry.motions.get(registry.players.entities[0]);
+            const float dist = glm::length(player_motion.position - motion.position);
+            return dist <= 180.f && ability.current_cooldown_timer <= 0.f;
+        }, special_ability_decision, basic_attack_dt);
+
+        auto root_sequence = std::make_shared<DT::Sequence>();
+        root_sequence->add_node(apply_enrage);
+        root_sequence->add_node(can_use_special_decision);
+
+        auto root = std::make_shared<DT::Decision>([](Entity entity) {
+            return registry.motions.has(entity) &&
+                   registry.enemies.has(entity) &&
+                   registry.aiStates.has(entity) &&
+                   registry.specialAbilities.has(entity) &&
+                   registry.snowballDropAbilities.has(entity) &&
+                   registry.blizzardAbilities.has(entity) &&
+                   registry.iceSpikeAbilities.has(entity) &&
+                   registry.pounceAbilities.has(entity) &&
+                   registry.snowGolemBossStates.has(entity);
+        }, root_sequence, set_idle);
+
+        return root;
+    }
+
+    std::shared_ptr<DT::Node> initialize_snow_golem_bossling_dt() {
+
+        auto update_role = std::make_shared<DT::Action>([](Entity entity, float /*elapsed_ms*/) {
+            if (!registry.snowGolemBosslingStates.has(entity) || !registry.enemies.has(entity))
+                return;
+            SnowGolemBosslingState& state = registry.snowGolemBosslingStates.get(entity);
+
+            Entity beacon = state.beacon_entity;
+            bool beacon_valid = registry.enemies.has(beacon) && registry.motions.has(beacon) &&
+                                registry.enemies.get(beacon).current_hp > 0;
+
+            float beacon_hp_pct = 1.f;
+            vec2 beacon_pos = state.guard_anchor;
+            if (beacon_valid) {
+                const Enemy& be = registry.enemies.get(beacon);
+                beacon_hp_pct = (float)be.current_hp / (float)be.max_hp;
+                beacon_pos = registry.motions.get(beacon).position;
+            }
+
+            bool player_in_radius = false;
+            if (!registry.players.entities.empty()) {
+                Entity player = registry.players.entities[0];
+                if (registry.motions.has(player)) {
+                    float d = glm::length(registry.motions.get(player).position - beacon_pos);
+                    player_in_radius = d < state.protect_radius;
+                }
+            }
+
+            bool boss_nearby = false;
+            Entity boss = find_active_snow_golem_boss();
+            if (boss.is_valid() && registry.motions.has(boss) && registry.motions.has(entity)) {
+                float d = glm::length(registry.motions.get(boss).position -
+                                      registry.motions.get(entity).position);
+                boss_nearby = d < state.boss_engage_radius;
+            }
+            const bool boss_enraged =
+                boss.is_valid() &&
+                registry.snowGolemBossStates.has(boss) &&
+                registry.snowGolemBossStates.get(boss).enraged;
+            
+            const bool boss_is_dead = !boss.is_valid();
+
+            BosslingRole new_role;
+            if (boss_enraged || boss_is_dead) {
+                new_role = BosslingRole::ATTACK;
+            } else if (boss_nearby && !player_in_radius) {
+                new_role = (beacon_hp_pct < 1.f) ? BosslingRole::REPAIR : BosslingRole::GUARD;
+            } else if (player_in_radius) {
+                if (beacon_hp_pct < 0.25f) {
+                    // top pri if beacon is super low hp
+                    new_role = BosslingRole::REPAIR;
+                } else if (beacon_hp_pct < 0.60f) {
+                    // dispatch two repair golems
+                    new_role = (state.squad_slot <= 1) ? BosslingRole::REPAIR : BosslingRole::ATTACK;
+                } else if (beacon_hp_pct < .80f) {
+                    // dispatch one repair golem, others attack
+                    new_role = (state.squad_slot <= 2) ? BosslingRole::REPAIR : BosslingRole::ATTACK;
+                } else {
+                    // all can attack
+                    new_role = BosslingRole::ATTACK;
+                }
+            } else {
+                new_role = (beacon_hp_pct < 1.f) ? BosslingRole::REPAIR : BosslingRole::GUARD;
+            }
+
+            if (state.role == BosslingRole::ATTACK && new_role != BosslingRole::ATTACK) {
+                if (registry.closeRangeAttacks.has(entity)) {
+                    CloseRangeAttack& atk = registry.closeRangeAttacks.get(entity);
+                    atk.phase = CloseRangeAttackPhase::NONE;
+                    atk.current_cooldown_ms = atk.cooldown_ms;
+                }
+            }
+            state.role = new_role;
+        });
+
+        auto do_guard = std::make_shared<DT::Action>([](Entity entity, float /*elapsed_ms*/) {
+            if (!registry.snowGolemBosslingStates.has(entity) || !registry.motions.has(entity))
+                return;
+            const SnowGolemBosslingState& state = registry.snowGolemBosslingStates.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            const vec2 to_anchor = state.guard_anchor - motion.position;
+            float dist = glm::length(to_anchor);
+            if (dist > BOSSLING_GUARD_SETTLE_RADIUS) {
+                move_toward_position(entity, state.guard_anchor);
+                set_enemy_walk_anim(entity, to_anchor);
+            } else {
+                motion.velocity = {0.f, 0.f};
+                if (registry.aiStates.has(entity))
+                    registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+                set_enemy_idle_anim(entity);
+            }
+        });
+
+        auto do_repair = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.snowGolemBosslingStates.has(entity) || !registry.motions.has(entity))
+                return;
+            SnowGolemBosslingState& state = registry.snowGolemBosslingStates.get(entity);
+            Entity beacon = state.beacon_entity;
+            Motion& motion = registry.motions.get(entity);
+            // if no beacon
+            if (!registry.enemies.has(beacon) || !registry.motions.has(beacon)) {
+                move_toward_position(entity, state.guard_anchor);
+                set_enemy_walk_anim(entity, state.guard_anchor - motion.position);
+                return;
+            }
+            const vec2 beacon_pos = registry.motions.get(beacon).position;
+            float dist = glm::length(beacon_pos - motion.position);
+
+            if (dist > state.repair_radius) {
+                move_toward_position(entity, beacon_pos);
+                set_enemy_walk_anim(entity, beacon_pos - motion.position);
+            } else {
+                motion.velocity = {0.f, 0.f};
+                if (registry.aiStates.has(entity))
+                    registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+                set_enemy_idle_anim(entity);
+
+                state.repair_timer_ms -= elapsed_ms;
+                while (state.repair_timer_ms <= 0.f) {
+                    Enemy& beacon_enemy = registry.enemies.get(beacon);
+                    if (beacon_enemy.current_hp < beacon_enemy.max_hp) {
+                        const int heal = std::max(1,
+                            (int)std::ceil(beacon_enemy.max_hp * 0.03f));
+                        beacon_enemy.current_hp =
+                            std::min(beacon_enemy.max_hp, beacon_enemy.current_hp + heal);
+                        particle_system.createRepairParticle(beacon_pos);
+                        particle_system.createRepairParticle(beacon_pos + vec2{6.f, -5.f});
+                        particle_system.createRepairParticle(beacon_pos + vec2{-6.f, 4.f});
+                    }
+                    state.repair_timer_ms += state.repair_interval_ms;
+                }
+            }
+        });
+
+        auto bossling_start_attack = std::make_shared<DT::Action>([](Entity entity, float /*elapsed_ms*/) {
+            if (registry.players.entities.empty()) return;
+            if (!registry.closeRangeAttacks.has(entity)) {
+                CloseRangeAttack& new_attack = registry.closeRangeAttacks.emplace(entity);
+                configure_phased_attack(entity, new_attack);
+            }
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            Entity player = registry.players.entities[0];
+            if (!registry.motions.has(player)) return;
+            Motion& player_motion = registry.motions.get(player);
+            vec2 to_player = player_motion.position - motion.position;
+            float dist = glm::length(to_player);
+            attack.phase = CloseRangeAttackPhase::WINDUP;
+            attack.phase_timer_ms = attack.windup_duration_ms;
+            attack.attack_direction = (dist > 0.01f) ? to_player / dist : vec2{1.f, 0.f};
+            attack.has_hit_player = false;
+            attack.is_stationary_attack = (dist <= attack.melee_range);
+            motion.velocity = {0.f, 0.f};
+            if (registry.aiStates.has(entity))
+                registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+            set_phased_attack_anim(entity, attack.attack_direction);
+        });
+
+        auto bossling_execute_attack = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.closeRangeAttacks.has(entity)) return;
+            CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            attack.phase_timer_ms -= elapsed_ms;
+
+            if (attack.phase == CloseRangeAttackPhase::WINDUP) {
+                motion.velocity = {0.f, 0.f};
+                if (registry.aiStates.has(entity))
+                    registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+                if (registry.spriteSheets.has(entity)) {
+                    SpriteSheet& ss = registry.spriteSheets.get(entity);
+                    if (ss.col >= 2) { ss.col = 2; ss.elapsed_time_ms = 0.f; }
+                }
+                if (attack.phase_timer_ms <= 0.f) {
+                    attack.phase = CloseRangeAttackPhase::STRIKE;
+                    attack.phase_timer_ms = attack.strike_duration_ms;
+                    attack.strike_start_timer_ms = attack.strike_duration_ms;
+                    set_phased_strike_anim(entity, attack.attack_direction);
+                }
+            } else if (attack.phase == CloseRangeAttackPhase::STRIKE) {
+                bool hold = attack.is_stationary_attack;
+                if (!hold && !registry.players.entities.empty()) {
+                    Entity player = registry.players.entities[0];
+                    if (registry.motions.has(player)) {
+                        float d = glm::length(registry.motions.get(player).position - motion.position);
+                        hold = (d <= attack.melee_range);
+                    }
+                }
+                if (!hold) {
+                    float t = 1.f - (attack.phase_timer_ms / attack.strike_start_timer_ms);
+                    float ease = 1.f - (1.f - t) * (1.f - t);
+                    float spd = 1.f - (ease * 0.7f);
+                    vec2 vel = attack.attack_direction * (attack.charge_speed * spd);
+                    motion.velocity = vel;
+                    if (registry.aiStates.has(entity))
+                        registry.aiStates.get(entity).target_velocity = vel;
+                } else {
+                    motion.velocity = {0.f, 0.f};
+                    if (registry.aiStates.has(entity))
+                        registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+                }
+                if (attack.phase_timer_ms <= 0.f) {
+                    attack.phase = CloseRangeAttackPhase::RECOVERY;
+                    attack.phase_timer_ms = attack.recovery_duration_ms;
+                    motion.velocity = {0.f, 0.f};
+                    if (registry.aiStates.has(entity))
+                        registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+                }
+            } else if (attack.phase == CloseRangeAttackPhase::RECOVERY) {
+                motion.velocity = {0.f, 0.f};
+                if (registry.aiStates.has(entity))
+                    registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+                set_enemy_idle_anim(entity);
+                if (attack.phase_timer_ms <= 0.f) {
+                    float cooldown_mult = 1.f;
+                    if (attack.is_stationary_attack && !registry.players.entities.empty()) {
+                        Entity player = registry.players.entities[0];
+                        if (registry.motions.has(player)) {
+                            float d = glm::length(registry.motions.get(player).position - motion.position);
+                            if (d <= attack.melee_range * 1.5f) cooldown_mult = 0.5f;
+                        }
+                    }
+                    attack.phase = CloseRangeAttackPhase::NONE;
+                    attack.current_cooldown_ms = attack.cooldown_ms * cooldown_mult;
+                }
+            }
+        });
+
+        auto bossling_chase = std::make_shared<DT::Action>([](Entity entity, float /*elapsed_ms*/) {
+            if (registry.players.entities.empty()) return;
+            Entity player = registry.players.entities[0];
+            if (!registry.motions.has(player) || !registry.aiStates.has(entity)) return;
+            if (registry.aiStates.has(entity))
+                registry.aiStates.get(entity).state = MobState::CHASE;
+            move_toward_position(entity, registry.motions.get(player).position);
+            if (registry.motions.has(entity))
+                set_enemy_run_anim(entity, registry.motions.get(entity).velocity);
+        });
+
+        auto can_start_attack = std::make_shared<DT::Decision>([](Entity entity) {
+            if (registry.players.entities.empty()) return false;
+            if (registry.closeRangeAttacks.has(entity) &&
+                registry.closeRangeAttacks.get(entity).current_cooldown_ms > 0.f)
+                return false;
+            if (!registry.motions.has(entity)) return false;
+            Entity player = registry.players.entities[0];
+            if (!registry.motions.has(player)) return false;
+            float dist = glm::length(registry.motions.get(player).position -
+                                     registry.motions.get(entity).position);
+            return dist <= 28.f &&
+                   tilemap_system.has_line_of_sight(registry.motions.get(entity).position,
+                                                    registry.motions.get(player).position);
+        }, bossling_start_attack, bossling_chase);
+
+        auto is_executing_attack = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.closeRangeAttacks.has(entity)) return false;
+            return registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE;
+        }, bossling_execute_attack, can_start_attack);
+
+        auto repair_or_guard = std::make_shared<DT::Decision>([](Entity entity) {
+            return registry.snowGolemBosslingStates.has(entity) &&
+                   registry.snowGolemBosslingStates.get(entity).role == BosslingRole::REPAIR;
+        }, do_repair, do_guard);
+
+        auto role_dispatch = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.snowGolemBosslingStates.has(entity)) return false;
+            return registry.snowGolemBosslingStates.get(entity).role == BosslingRole::ATTACK &&
+                   !registry.players.entities.empty();
+        }, is_executing_attack, repair_or_guard);
+
+        auto main_sequence = std::make_shared<DT::Sequence>();
+        main_sequence->add_node(update_role);
+        main_sequence->add_node(role_dispatch);
+
+        auto root = std::make_shared<DT::Decision>([](Entity entity) {
+            return registry.motions.has(entity) && registry.enemies.has(entity) &&
+                   registry.aiStates.has(entity) &&
+                   registry.snowGolemBosslingStates.has(entity) &&
+                   !registry.players.entities.empty();
+        }, main_sequence, nullptr);
+
+        return root;
+    }
 }
 
 AISystem::AISystem() {
@@ -1980,6 +2689,8 @@ AISystem::AISystem() {
     std::shared_ptr<DT::Node> mama_boar_dt_root = initialize_mama_boar_dt();
     std::shared_ptr<DT::Node> bat_dt_root = initialize_bat_dt();
     std::shared_ptr<DT::Node> demon_boss_dt_root = initialize_demon_boss_dt(close_range_dt_root, this);
+    std::shared_ptr<DT::Node> snow_golem_dt_root = initialize_snow_golem_dt(close_range_dt_root, this);
+    std::shared_ptr<DT::Node> snow_golem_bossling_dt_root = initialize_snow_golem_bossling_dt();
 
 	decision_trees[(int)EnemyType::BOAR] = close_range_dt_root;
     decision_trees[(int)EnemyType::FOX] = close_range_dt_root;
@@ -1999,7 +2710,8 @@ AISystem::AISystem() {
     decision_trees[(int)EnemyType::GOLEM2] = close_range_dt_root;
     decision_trees[(int)EnemyType::GOLEM3] = close_range_dt_root;
 
-    decision_trees[(int)EnemyType::SNOW_GOLEM] = close_range_dt_root;
+    decision_trees[(int)EnemyType::SNOW_GOLEM] = snow_golem_dt_root;
+    decision_trees[(int)EnemyType::SNOW_GOLEM_BOSSLING] = snow_golem_bossling_dt_root;
 
     decision_trees[(int)EnemyType::BEHOLDER1] = close_range_dt_root;
     decision_trees[(int)EnemyType::BEHOLDER2] = close_range_dt_root;
@@ -2018,10 +2730,71 @@ void AISystem::step(float elapsed_ms) {
         if (!registry.enemies.has(entity)) {
             continue;
         }
-        if (registry.knockbacks.has(entity) || registry.deathTimers.has(entity)) {
+        const Enemy& enemy = registry.enemies.get(entity);
+        const bool snow_golem_can_act_through_knockback =
+            enemy.etype == EnemyType::SNOW_GOLEM &&
+            registry.specialAbilities.has(entity);
+        if (((registry.knockbacks.has(entity) &&
+              !snow_golem_can_act_through_knockback) ||
+             registry.deathTimers.has(entity))) {
             continue;
         }
-        const Enemy& enemy = registry.enemies.get(entity);
+
+        if (enemy.etype == EnemyType::HEALING_BEACON) {
+            if (!registry.healingBeaconStates.has(entity) || !registry.motions.has(entity) ||
+                enemy.current_hp <= 0) {
+                continue;
+            }
+
+            const Entity boss_entity = find_active_snow_golem_boss();
+            if (!boss_entity.is_valid() || !registry.motions.has(boss_entity) ||
+                !registry.enemies.has(boss_entity)) {
+                continue;
+            }
+
+            HealingBeaconState& beacon_state = registry.healingBeaconStates.get(entity);
+            const vec2 beacon_pos = registry.motions.get(entity).position;
+            const vec2 boss_pos = registry.motions.get(boss_entity).position;
+            vec2 to_boss = boss_pos - beacon_pos;
+            const float dist = glm::length(to_boss);
+            const vec2 dir = dist > 0.001f ? to_boss / dist : vec2{1.f, 0.f};
+
+            beacon_state.tether_particle_timer_ms -= elapsed_ms;
+            while (beacon_state.tether_particle_timer_ms <= 0.f) {
+                const int segment_count =
+                    std::max(6, (int)std::floor(dist / 12.f));
+                const float pulse_center =
+                    1.f - std::clamp(beacon_state.heal_timer_ms /
+                                         beacon_state.heal_interval_ms,
+                                     0.f, 1.f);
+                for (int i = 1; i < segment_count; ++i) {
+                    const float t = (float)i / (float)segment_count;
+                    const float pulse_strength =
+                        std::max(0.f, 1.f - std::abs(t - pulse_center) / 0.18f);
+                    particle_system.createBeaconTetherParticle(
+                        beacon_pos + dir * (dist * t), dir, pulse_strength);
+                }
+                beacon_state.tether_particle_timer_ms +=
+                    beacon_state.tether_particle_interval_ms;
+            }
+
+            beacon_state.heal_timer_ms -= elapsed_ms;
+            while (beacon_state.heal_timer_ms <= 0.f) {
+                Enemy& boss_enemy = registry.enemies.get(boss_entity);
+                if (boss_enemy.current_hp > 0) {
+                    const int heal_amount = std::max(
+                        1, (int)std::ceil(boss_enemy.max_hp *
+                                          (beacon_state.heal_percent_per_tick / 100.f)));
+                    boss_enemy.current_hp =
+                        std::min(boss_enemy.max_hp, boss_enemy.current_hp + heal_amount);
+                    particle_system.createBeaconHealParticle(boss_pos);
+                    particle_system.createBeaconHealParticle(
+                        boss_pos + vec2{8.f, -6.f});
+                }
+                beacon_state.heal_timer_ms += beacon_state.heal_interval_ms;
+            }
+            continue;
+        }
 
         if (enemy.attack_animation_timer_ms > 0.f) {
             if (registry.aiStates.has(entity)) {
@@ -2089,19 +2862,6 @@ void AISystem::step(float elapsed_ms) {
                     std::max(0.f, ai.swarm_attack_cooldown_ms - elapsed_ms);
             }
 
-            if (enemy.etype == EnemyType::SNOW_GOLEM) {
-                ai.snowball_shoot_timer_ms -= elapsed_ms;
-                if (ai.snowball_shoot_timer_ms <= 0.f) {
-                    Motion& motion = registry.motions.get(entity);
-                    float speed = 150.f;
-                    for (int i = 0; i < 8; ++i) {
-                        float angle = i * (M_PI / 4.f);
-                        vec2 velocity = { cos(angle) * speed, sin(angle) * speed };
-                        createSnowball(motion.position, velocity, false);
-                    }
-                    ai.snowball_shoot_timer_ms = 2000.f + (rand() % 2000);
-                }
-            }
         }
 
         // Accelerate towards target velocity

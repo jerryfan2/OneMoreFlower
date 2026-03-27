@@ -120,8 +120,13 @@ EnemyStateSpec get_custom_enemy_state_spec(EnemyType etype,
   case EnemyType::GOLEM1:
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
-  case EnemyType::SNOW_GOLEM: {
-    const int variant = (etype == EnemyType::SNOW_GOLEM) ? 2 : ((int)etype - (int)EnemyType::GOLEM1 + 1);
+  case EnemyType::SNOW_GOLEM:
+  case EnemyType::SNOW_GOLEM_BOSSLING: {
+    const int variant =
+        (etype == EnemyType::SNOW_GOLEM ||
+         etype == EnemyType::SNOW_GOLEM_BOSSLING)
+            ? 2
+            : ((int)etype - (int)EnemyType::GOLEM1 + 1);
     switch (state) {
     case EnemyAnimationState::IDLE:
       return {texture_offset(TEXTURE_ASSET_ID::GOLEM1_IDLE, (variant - 1) * 6), 4, 4, 4, 135.f, true, 0,
@@ -493,13 +498,17 @@ Enemy get_mob_default_stats(EnemyType etype) {
       return make_enemy(etype, 500, 30, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
                         BOAR_AGGRO_RADIUS, 350.f, 14, 90, false, 220.f, 460.f,
                         true, true, true, false, 0.2f);
-    return make_enemy(etype, 650, 36, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
-                      BOAR_AGGRO_RADIUS, 350.f, 15, 110, false, 220.f, 460.f,
+    return make_enemy(etype, 500, 30, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
+                      BOAR_AGGRO_RADIUS, 350.f, 14, 110, false, 220.f, 460.f,
                       true, true, true, false, 0.2f);
   case EnemyType::SNOW_GOLEM:
-    return make_enemy(etype, 350, 24, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
-                      BOAR_AGGRO_RADIUS, 350.f, 12, 70, false, 220.f, 460.f,
+    return make_enemy(etype, 950, 34, 22.f, {0.2f, 0.3f}, 42.f, 1800.f,
+                      BOSS_AGGRO_RADIUS, 350.f, 15, 145, true, 220.f, 460.f,
                       true, true, true, false, 0.2f);
+  case EnemyType::SNOW_GOLEM_BOSSLING:
+    return make_enemy(etype, 140, 14, 30.f, {0.25f, 0.32f}, 28.f, 1200.f,
+                      0.f, 420.f, 9, 75, false, 180.f, 340.f, true, true,
+                      true, false, 0.65f);
   case EnemyType::BEHOLDER1:
   case EnemyType::BEHOLDER2:
   case EnemyType::BEHOLDER3:
@@ -532,6 +541,10 @@ Enemy get_mob_default_stats(EnemyType etype) {
     return make_enemy(etype, 25, 12, 135.f, {0.3f, 0.3f}, 16.f, 850.f,
                       210.f, 620.f, 7, 30, false, 120.f, 260.f, true, false,
                       true, false, 1.f);
+  case EnemyType::HEALING_BEACON:
+    return make_enemy(etype, 220, 0, 0.f, {1.f, 1.f}, 0.f, 0.f,
+                      0.f, 0.f, 10, 0, false, 0.f, 0.f, false, false,
+                      false, true, 0.f);
   default:
     return make_enemy(EnemyType::BOAR, 40, 6, 45.f, BOAR_HITBOX_SCALE, 18.f,
                       900.f, BOAR_AGGRO_RADIUS, 400.f, 2, 12, false, 180.f,
@@ -733,6 +746,58 @@ Entity createDemonBoss(vec2 position, vec2 size, vec3 color,
     shootFire.fire_interval_ms = 400.f;
     shootFire.next_fire_timer_ms = 0.f;
     registry.demonBossStates.emplace(entity);
+    return entity;
+}
+
+Entity createSnowGolemBoss(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data,
+    const std::string& spawn_source_name) {
+    Entity entity = createEnemy(position, size, color, enemy_data, spawn_source_name);
+    SpecialAbility& specialAbility = registry.specialAbilities.emplace(entity);
+    specialAbility.windup_duration_ms = 700.f;
+    specialAbility.active_duration_ms = 1800.f;
+    specialAbility.recovery_duration_ms = 700.f;
+    specialAbility.ability_cooldown_low_ms = 2400.f;
+    specialAbility.ability_cooldown_high_ms = 4000.f;
+    registry.snowballDropAbilities.emplace(entity);
+    registry.blizzardAbilities.emplace(entity);
+    registry.iceSpikeAbilities.emplace(entity);
+    registry.pounceAbilities.emplace(entity);
+    registry.snowGolemBossStates.emplace(entity);
+    return entity;
+}
+
+Entity createSnowGolemBossling(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data, Entity beacon_entity,
+    const std::string& beacon_name, vec2 guard_anchor,
+    int squad_slot) {
+    Entity entity = createEnemy(position, size, color, enemy_data, beacon_name);
+    SnowGolemBosslingState& state = registry.snowGolemBosslingStates.emplace(entity);
+    state.beacon_entity = beacon_entity;
+    state.beacon_name = beacon_name;
+    state.guard_anchor = guard_anchor;
+    state.squad_slot = squad_slot;
+    return entity;
+}
+
+Entity createHealingBeacon(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data,
+    const std::string& layer_name) {
+    Entity entity = Entity();
+
+    Motion& motion = registry.motions.emplace(entity);
+    motion.angle = 0.f;
+    motion.velocity = {0.f, 0.f};
+    motion.position = position;
+    motion.scale = size;
+    motion.hitbox_scale = {1.f, 1.f};
+
+    registry.colors.emplace(entity, color);
+    registry.enemies.emplace(entity, enemy_data);
+    registry.enemySpawnOrigins.emplace(entity,
+        EnemySpawnOrigin{layer_name, enemy_data.etype});
+    registry.healingBeaconStates.emplace(entity);
+
     return entity;
 }
 
@@ -983,6 +1048,94 @@ Entity createLavaDrop(vec2 target_pos, float blast_radius, int damage) {
     shadow_motion.velocity = { 0.f, 0.f };
     shadow_motion.scale = { 15.f, 4.5f };
 
+
+    return entity;
+}
+
+Entity createSnowballDrop(vec2 target_pos, float blast_radius, int damage) {
+    Entity entity = Entity();
+
+    const TileMap& map = tilemap_system.get_map();
+    float map_w = (float)(map.width * map.tile_width);
+    float map_h = (float)(map.height * map.tile_height);
+
+    vec2 scale = {48.f, 48.f};
+    vec2 sprite_half = scale * 0.5f;
+
+    target_pos.x = std::clamp(target_pos.x, sprite_half.x, map_w - sprite_half.x);
+    target_pos.y = std::clamp(target_pos.y, sprite_half.y, map_h - sprite_half.y);
+
+    registry.renderRequests.insert(
+        entity,
+        {TEXTURE_ASSET_ID::SNOWBALL, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+    registry.renderLayers.emplace(entity, RenderLayer::TOPMOST);
+    registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
+
+    SnowballDrop& drop = registry.snowballDrops.emplace(entity);
+    drop.target_pos = target_pos;
+    drop.visual_y_offset = -10.f;
+    drop.blast_radius = blast_radius;
+    drop.damage = damage;
+    drop.fall_speed = 520.f;
+    drop.telegraph_timer_ms = 700.f;
+
+    Motion& motion = registry.motions.emplace(entity);
+    motion.position = {target_pos.x, -150.f + drop.visual_y_offset};
+    motion.velocity = {0.f, 0.f};
+    motion.scale = scale;
+    motion.hitbox_scale = {0.9f, 0.9f};
+
+    Entity shadow = Entity();
+    registry.renderRequests.insert(
+        shadow,
+        {TEXTURE_ASSET_ID::PLAYER_SHADOW, EFFECT_ASSET_ID::TEXTURED,
+         GEOMETRY_BUFFER_ID::SPRITE});
+    registry.renderLayers.emplace(shadow, RenderLayer::SHADOW);
+    registry.colors.emplace(shadow, vec3{0.55f, 0.7f, 1.f});
+    Motion& shadow_motion = registry.motions.emplace(shadow);
+    shadow_motion.position = target_pos;
+    shadow_motion.velocity = {0.f, 0.f};
+    shadow_motion.scale = {54.f, 18.f};
+    drop.shadow_entity = shadow;
+
+    return entity;
+}
+
+Entity createIceSpikeHazard(vec2 target_pos, float telegraph_timer_ms,
+                            float active_duration_ms, float damage_radius,
+                            int damage) {
+    Entity entity = Entity();
+
+    registry.renderRequests.insert(
+        entity,
+        {TEXTURE_ASSET_ID::ICE_SPIKE, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+    registry.renderLayers.emplace(entity, RenderLayer::TOPMOST);
+    registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
+
+    IceSpikeHazard& spike = registry.iceSpikeHazards.emplace(entity);
+    spike.telegraph_timer_ms = telegraph_timer_ms;
+    spike.active_timer_ms = active_duration_ms;
+    spike.damage_radius = damage_radius;
+    spike.damage = damage;
+
+    Motion& motion = registry.motions.emplace(entity);
+    motion.position = target_pos;
+    motion.velocity = {0.f, 0.f};
+    motion.scale = {0.f, 0.f};
+    motion.hitbox_scale = {0.75f, 0.75f};
+
+    Entity shadow = Entity();
+    registry.renderRequests.insert(
+        shadow,
+        {TEXTURE_ASSET_ID::PLAYER_SHADOW, EFFECT_ASSET_ID::TEXTURED,
+         GEOMETRY_BUFFER_ID::SPRITE});
+    registry.renderLayers.emplace(shadow, RenderLayer::SHADOW);
+    registry.colors.emplace(shadow, vec3{0.5f, 0.8f, 1.f});
+    Motion& shadow_motion = registry.motions.emplace(shadow);
+    shadow_motion.position = target_pos;
+    shadow_motion.velocity = {0.f, 0.f};
+    shadow_motion.scale = {18.f, 6.f};
+    spike.shadow_entity = shadow;
 
     return entity;
 }

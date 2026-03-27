@@ -77,7 +77,14 @@ float ProgressionSystem::get_speed_multiplier(Entity player_entity) const {
   }
 
   const Player &player = registry.players.get(player_entity);
-  return 1.f + SPEED_PER_SPEED_POINT * player.speed_points;
+  float multiplier = 1.f + SPEED_PER_SPEED_POINT * player.speed_points;
+  if (registry.blizzardSlows.has(player_entity)) {
+    const BlizzardSlow& slow = registry.blizzardSlows.get(player_entity);
+    if (slow.remaining_ms > 0.f) {
+      multiplier *= slow.speed_multiplier;
+    }
+  }
+  return multiplier;
 }
 
 float ProgressionSystem::get_damage_multiplier(Entity player_entity) const {

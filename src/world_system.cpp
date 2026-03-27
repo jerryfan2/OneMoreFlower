@@ -2173,6 +2173,20 @@ void WorldSystem::update_player_state(float elapsed_ms) {
     player.passive_regen_tick_ms = 0.f;
   }
 
+  if (registry.blizzardSlows.has(player_entity)) {
+    BlizzardSlow& slow = registry.blizzardSlows.get(player_entity);
+    slow.remaining_ms = std::max(0.f, slow.remaining_ms - elapsed_ms);
+    if (registry.colors.has(player_entity) &&
+        !registry.dodgeRolls.has(player_entity) &&
+        !registry.hitInvincibilities.has(player_entity)) {
+      registry.colors.get(player_entity) =
+          slow.remaining_ms > 0.f ? vec3{0.4f, 0.7f, 1.f} : PLAYER_COLOR;
+    }
+    if (slow.remaining_ms <= 0.f) {
+      registry.blizzardSlows.remove(player_entity);
+    }
+  }
+
   if (registry.bowAttacks.has(player_entity)) {
     BowAttack &bow = registry.bowAttacks.get(player_entity);
     bow.timer_ms += elapsed_ms;
@@ -2470,7 +2484,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       if (roll.flicker_visible) {
         registry.colors.get(player_entity) = PLAYER_COLOR;
       } else {
-        registry.colors.get(player_entity) = vec3(0.6f, 0.8f, 1.0f);  // Faded blue tint
+        registry.colors.get(player_entity) = vec3(0.4f, 0.7f, 1.0f);
       }
     }
 
@@ -2914,6 +2928,34 @@ void WorldSystem::load_current_map() {
     createSpawnZone(zone.name, zone.position, zone.size);
   }
 
+  const auto& beacon_hitboxes = tilemap_system.get_map().beacon_hitboxes;
+  for (const CollisionShape& beacon_hitbox : beacon_hitboxes) {
+    Enemy beacon_data = get_mob_default_stats(EnemyType::HEALING_BEACON);
+    beacon_data.tag = level_manager.current_map_display_name();
+    beacon_data.color = {0.75f, 0.9f, 1.f};
+    const vec2 size = {beacon_hitbox.width, beacon_hitbox.height};
+    const vec2 position = {beacon_hitbox.x + beacon_hitbox.width * 0.5f,
+                           beacon_hitbox.y + beacon_hitbox.height * 0.5f};
+    Entity beacon_entity = createHealingBeacon(position, size, beacon_data.color, beacon_data,
+                        beacon_hitbox.name);
+
+    // spawn 3 bosslings
+    Enemy bossling_data = get_mob_default_stats(EnemyType::SNOW_GOLEM_BOSSLING);
+    bossling_data.tag = level_manager.current_map_display_name();
+    bossling_data.color = {0.85f, 0.95f, 1.f};
+    const vec2 bossling_size = {56.f, 56.f};
+    // Four guard anchors at cardinal offsets around the beacon
+    const vec2 guard_offsets[3] = {
+        {-25.f, -25.f}, {25.f, -25.f}, {-25.f, 25.f}
+    };
+    for (int slot = 0; slot < 3; ++slot) {
+      vec2 anchor = position + guard_offsets[slot];
+      createSnowGolemBossling(anchor, bossling_size, bossling_data.color,
+                              bossling_data, beacon_entity,
+                              beacon_hitbox.name, anchor, slot);
+    }
+  }
+
   const auto blacksmith_spawns =
       tilemap_system.get_spawns_by_name("blacksmith_spawn_entrance");
   for (const SpawnPoint& spawn : blacksmith_spawns) {
@@ -2993,12 +3035,12 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
     }
 
     const float target_speed = full_run_speed * surface_speed_scale * speed_scale;
+    vec2 target_velocity = dir_vec * target_speed;
 
     if (is_on_ice) {
-      vec2 target_velocity = dir_vec * target_speed;
       motion.velocity = motion.velocity * (1.f - ICE_ACCEL_FACTOR) + target_velocity * ICE_ACCEL_FACTOR;
     } else {
-      motion.velocity = dir_vec * target_speed;
+      motion.velocity = target_velocity;
     }
 
     if (!player.is_attacking && registry.spriteSheets.has(player_entity)) {
@@ -3415,7 +3457,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         if (!player.is_dying && !player.is_attacking &&
             !registry.bowAttacks.has(player_entity) &&
             !registry.dodgeRolls.has(player_entity) &&
-            !registry.dodgeRollCooldowns.has(player_entity)) {
+            !registry.dodgeRollCooldowns.has(player_entity) &&
+            !(registry.blizzardSlows.has(player_entity) &&
+              registry.blizzardSlows.get(player_entity).remaining_ms > 0.f)) {
           // Need at least one movement key held
           vec2 move_dir = {0.f, 0.f};
           if (movement_keys[0]) move_dir.y -= 1.f;  // W

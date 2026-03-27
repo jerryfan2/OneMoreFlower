@@ -1,0 +1,14 @@
+{ "columns":32,
+ "image":"..\/textures\/sources\/winter2\/Tiled_files\/Ground_ice.png",
+ "imageheight":768,
+ "imagewidth":512,
+ "margin":0,
+ "name":"Ground_ice",
+ "spacing":0,
+ "tilecount":1536,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

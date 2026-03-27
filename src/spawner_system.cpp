@@ -72,6 +72,9 @@ void create_enemy_for_type(EnemyType type, vec2 position, vec2 size,
   else if (type == EnemyType::DEMON_BOSS) {
     createDemonBoss(position, size, BOSS_COLOR, enemy_data, source_name);
   }
+  else if (type == EnemyType::SNOW_GOLEM) {
+    createSnowGolemBoss(position, size, BOSS_COLOR, enemy_data, source_name);
+  }
   else {
     createEnemy(position, size, ENEMY_COLOR, enemy_data, source_name);
   }

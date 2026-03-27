@@ -1,0 +1,14 @@
+{ "columns":36,
+ "image":"..\/textures\/sources\/winter2\/PNG\/Objects.png",
+ "imageheight":1008,
+ "imagewidth":576,
+ "margin":0,
+ "name":"winter2",
+ "spacing":0,
+ "tilecount":2268,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

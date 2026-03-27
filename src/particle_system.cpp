@@ -177,3 +177,77 @@ void ParticleSystem::createBossHealParticle(vec2 position) {
     float s = scale_dist(rng);
     createParticle(pos, velocity, {s, s}, {1.0f, 0.38f, 0.02f}, life);
 }
+
+void ParticleSystem::createBeaconHealParticle(vec2 position) {
+    std::uniform_real_distribution<float> angle_dist(0.f, 2.f * M_PI);
+    std::uniform_real_distribution<float> speed_dist(70.f, 140.f);
+    std::uniform_real_distribution<float> life_dist(260.f, 520.f);
+    std::uniform_real_distribution<float> scale_dist(3.f, 6.f);
+    std::uniform_real_distribution<float> offset_dist(-12.f, 12.f);
+
+    float angle = angle_dist(rng);
+    float speed = speed_dist(rng);
+    vec2 velocity = {std::cos(angle) * speed, std::sin(angle) * speed};
+    vec2 pos = position + vec2{offset_dist(rng), offset_dist(rng)};
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    createParticle(pos, velocity, {s, s}, {0.28f, 1.0f, 0.42f}, life);
+}
+
+void ParticleSystem::createBlizzardParticle(vec2 center, vec2 area) {
+    std::uniform_real_distribution<float> x_dist(-area.x * 0.5f, area.x * 0.5f);
+    std::uniform_real_distribution<float> y_dist(-area.y * 0.5f, area.y * 0.5f);
+    std::uniform_real_distribution<float> vx_dist(-25.f, 25.f);
+    std::uniform_real_distribution<float> vy_dist(80.f, 150.f);
+    std::uniform_real_distribution<float> life_dist(450.f, 800.f);
+    std::uniform_real_distribution<float> scale_dist(2.f, 5.f);
+
+    vec2 pos = center + vec2{x_dist(rng), y_dist(rng)};
+    vec2 velocity = {vx_dist(rng), vy_dist(rng)};
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    createParticle(pos, velocity, {s, s}, {0.88f, 0.94f, 1.0f}, life);
+}
+
+void ParticleSystem::createWindRippleParticle(vec2 position, vec2 direction) {
+    vec2 dir = glm::length(direction) > 0.001f ? glm::normalize(direction) : vec2{1.f, 0.f};
+    vec2 tangent = {-dir.y, dir.x};
+    std::uniform_real_distribution<float> tangent_dist(-10.f, 10.f);
+    std::uniform_real_distribution<float> speed_dist(20.f, 55.f);
+    std::uniform_real_distribution<float> life_dist(180.f, 320.f);
+    std::uniform_real_distribution<float> scale_dist(5.f, 9.f);
+
+    vec2 pos = position + tangent * tangent_dist(rng);
+    vec2 velocity = tangent * speed_dist(rng) + dir * 20.f;
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    createParticle(pos, velocity, {s * 1.7f, s * 0.45f}, {0.82f, 0.92f, 1.f}, life);
+}
+
+void ParticleSystem::createBeaconTetherParticle(vec2 position, vec2 direction,
+                                                float pulse_strength) {
+    vec2 dir = glm::length(direction) > 0.001f ? glm::normalize(direction) : vec2{1.f, 0.f};
+    std::uniform_real_distribution<float> life_dist(120.f, 180.f);
+    std::uniform_real_distribution<float> scale_dist(1.6f, 2.4f);
+
+    float life = life_dist(rng);
+    float s = scale_dist(rng) * glm::mix(1.f, 1.6f, pulse_strength);
+    vec3 color = glm::mix(vec3{0.12f, 0.22f, 0.7f}, vec3{0.55f, 0.8f, 1.f},
+                          pulse_strength);
+    createParticle(position, dir * glm::mix(3.f, 12.f, pulse_strength), {s, s},
+                   color, life);
+}
+
+void ParticleSystem::createRepairParticle(vec2 position) {
+    std::uniform_real_distribution<float> offset_dist(-10.f, 10.f);
+    std::uniform_real_distribution<float> speed_dist(15.f, 45.f);
+    std::uniform_real_distribution<float> life_dist(350.f, 650.f);
+    std::uniform_real_distribution<float> scale_dist(3.f, 6.f);
+
+    vec2 pos = position + vec2{offset_dist(rng), offset_dist(rng)};
+    float vy = -speed_dist(rng); // drift upward
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    // earthy brown
+    createParticle(pos, {0.f, vy}, {s, s}, {0.52f, 0.27f, 0.07f}, life);
+}

@@ -1,0 +1,14 @@
+{ "columns":21,
+ "image":"..\/textures\/sources\/winter2\/PNG\/spots.png",
+ "imageheight":320,
+ "imagewidth":336,
+ "margin":0,
+ "name":"icespots",
+ "spacing":0,
+ "tilecount":420,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}
