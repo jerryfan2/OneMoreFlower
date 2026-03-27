@@ -14,6 +14,7 @@
 
 namespace {
 constexpr vec2 PLAYER_BOW_SCALE = {6.f, 13.f};
+constexpr vec2 PLAYER_SHIELD_SCALE = {6.f, 13.f};
 constexpr vec2 PLAYER_ARROW_SCALE = {13.f, 5.f};
 constexpr float BOW_ANGLE_OFFSET_DEG = 0.f;
 
@@ -312,20 +313,49 @@ void RenderSystem::drawWorldSpriteRegion(vec2 position, vec2 scale,
   gl_has_errors();
 }
 
-void RenderSystem::drawPlayerBowVisuals(Entity player_entity,
-                                        const mat3 &projection,
-                                        bool front_pass) {
-  if (!registry.motions.has(player_entity) || !registry.bowAttacks.has(player_entity)) {
+void RenderSystem::drawPlayerHeldProjectileVisuals(Entity player_entity,
+                                                   const mat3 &projection,
+                                                   bool front_pass) {
+  if (!registry.motions.has(player_entity) || !registry.players.has(player_entity)) {
     return;
   }
 
   const Motion &player_motion = registry.motions.get(player_entity);
+  const Player& player = registry.players.get(player_entity);
+
+  if (player.projectile == ProjectileWeaponType::SHIELD && player.shield_raised) {
+    vec2 aim_dir = player.attack_aim_dir;
+    if (glm::length(aim_dir) < 0.001f) {
+      aim_dir = {1.f, 0.f};
+    } else {
+      aim_dir = glm::normalize(aim_dir);
+    }
+    const float aim_angle_deg =
+        std::atan2(aim_dir.y, aim_dir.x) * 180.f / (float)M_PI;
+    const bool should_draw_front = aim_dir.y >= 0.f;
+    if (should_draw_front == front_pass) {
+      const vec2 shield_pos =
+          player_motion.position + aim_dir * BowAttack::BOW_FORWARD_OFFSET;
+      drawWorldSprite(shield_pos, PLAYER_SHIELD_SCALE,
+                      aim_angle_deg + BOW_ANGLE_OFFSET_DEG,
+                      TEXTURE_ASSET_ID::SHIELD, projection);
+    }
+    return;
+  }
+
+  if (player.projectile == ProjectileWeaponType::SHIELD) {
+    return;
+  }
+
+  if (!registry.bowAttacks.has(player_entity)) {
+    return;
+  }
+
   const BowAttack &bow = registry.bowAttacks.get(player_entity);
   const float aim_angle_deg =
       std::atan2(bow.aim_dir.y, bow.aim_dir.x) * 180.f / (float)M_PI;
   const bool should_draw_front = bow.aim_dir.y >= 0.f;
-  const bool bow_front_pass = should_draw_front;
-  if (bow_front_pass == front_pass) {
+  if (should_draw_front == front_pass) {
     const vec2 bow_pos =
         player_motion.position + bow.aim_dir * BowAttack::BOW_FORWARD_OFFSET;
     const TEXTURE_ASSET_ID bow_texture =
@@ -969,9 +999,9 @@ void RenderSystem::draw() {
 
   auto draw_player_with_bow = [&](Entity entity) {
     drawPlayerShadow(entity, projection_2D);
-    drawPlayerBowVisuals(entity, projection_2D, false);
+    drawPlayerHeldProjectileVisuals(entity, projection_2D, false);
     drawTexturedMesh(entity, projection_2D);
-    drawPlayerBowVisuals(entity, projection_2D, true);
+    drawPlayerHeldProjectileVisuals(entity, projection_2D, true);
   };
 
   for (Entity entity : render_before_obstacles) {

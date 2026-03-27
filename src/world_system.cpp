@@ -53,6 +53,8 @@ constexpr float PLAYER_FULL_SPEED_FRAME_TIME_MS = 140.f;
 constexpr float PLAYER_MIN_FRAME_TIME_MS = 90.f;
 constexpr float PLAYER_MAX_FRAME_TIME_MS = 260.f;
 constexpr float PLAYER_MIN_ANIM_SPEED = 4.f;
+constexpr float SHIELD_MOVE_SPEED_MULTIPLIER = 0.52f;
+constexpr float SHIELD_MAX_HOLD_MS = 2200.f;
 // constexpr vec2 CHALLENGE_ICON_SIZE = {54.f, 54.f};
 // constexpr float CHALLENGE_ICON_MARGIN_RIGHT = 24.f;
 // constexpr float CHALLENGE_ICON_Y = 108.f;
@@ -116,6 +118,59 @@ vec2 normalized_or(vec2 value, vec2 fallback = {1.f, 0.f}) {
     return value / len;
   }
   return fallback;
+}
+
+std::string melee_weapon_type_to_string(MeleeWeaponType type) {
+  switch (type) {
+  case MeleeWeaponType::WOOD_SWORD:
+    return "wood_sword";
+  case MeleeWeaponType::STEEL_SWORD:
+    return "steel_sword";
+  }
+
+  return "wood_sword";
+}
+
+MeleeWeaponType melee_weapon_type_from_string(const std::string& value,
+                                              MeleeWeaponType fallback) {
+  std::string normalized;
+  normalized.reserve(value.size());
+  for (const unsigned char ch : value) {
+    normalized.push_back((char)std::tolower(ch));
+  }
+
+  if (normalized == "wood_sword") {
+    return MeleeWeaponType::WOOD_SWORD;
+  }
+  if (normalized == "steel_sword" || normalized == "sword") {
+    return MeleeWeaponType::STEEL_SWORD;
+  }
+  return fallback;
+}
+
+TEXTURE_ASSET_ID melee_weapon_texture(MeleeWeaponType type) {
+  switch (type) {
+  case MeleeWeaponType::WOOD_SWORD:
+    return TEXTURE_ASSET_ID::WOOD_SWORD;
+  case MeleeWeaponType::STEEL_SWORD:
+    return TEXTURE_ASSET_ID::SWORD;
+  }
+
+  return TEXTURE_ASSET_ID::WOOD_SWORD;
+}
+
+ProjectileWeaponType next_projectile_weapon(ProjectileWeaponType type) {
+  switch (type) {
+  case ProjectileWeaponType::NONE:
+  case ProjectileWeaponType::SHIELD:
+    return ProjectileWeaponType::BOW;
+  case ProjectileWeaponType::BOW:
+    return ProjectileWeaponType::BOOMERANG;
+  case ProjectileWeaponType::BOOMERANG:
+    return ProjectileWeaponType::SHIELD;
+  }
+
+  return ProjectileWeaponType::BOW;
 }
 
 void apply_player_aim_pose(Player& player, SpriteSheet& ss, vec2 aim) {
@@ -372,9 +427,10 @@ float ease_in_out_smoother(float t) {
   return t * t * t * (t * (t * 6.f - 15.f) + 10.f);
 }
 
-float ease_in_cubic(float t) {
+float ease_out_cubic(float t) {
   t = std::clamp(t, 0.f, 1.f);
-  return t * t * t;
+  const float inv = 1.f - t;
+  return 1.f - inv * inv * inv;
 }
 
 size_t adjust_visible_chars_for_emphasis_token(const std::string& text,
@@ -968,6 +1024,7 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.max_hp_points = saved_progression.max_hp_points;
   player.hp = std::min(saved_progression.hp,
                        progression_system.get_max_hp(player_entity));
+  apply_melee_weapon_to_player(saved_progression.melee);
 }
 
 void WorldSystem::save_player_progression() {
@@ -984,7 +1041,31 @@ void WorldSystem::save_player_progression() {
   saved_progression.speed_points = player.speed_points;
   saved_progression.max_hp_points = player.max_hp_points;
   saved_progression.hp = player.hp;
+  saved_progression.melee = player.melee;
   has_saved_progression = true;
+}
+
+void WorldSystem::apply_melee_weapon_to_player(MeleeWeaponType type) {
+  if (!registry.players.has(player_entity)) {
+    return;
+  }
+
+  Player& player = registry.players.get(player_entity);
+  player.melee = type;
+
+  if (registry.weapons.has(player_entity)) {
+    Weapon& weapon = registry.weapons.get(player_entity);
+    const MeleeWeaponStats stats = get_melee_weapon_stats(type);
+    weapon.damage = stats.damage;
+    weapon.reach = stats.reach;
+    weapon.knockback_force = stats.knockback_force;
+  }
+}
+
+void WorldSystem::grant_tutorial_steel_sword() {
+  saved_progression.melee = MeleeWeaponType::STEEL_SWORD;
+  has_saved_progression = true;
+  apply_melee_weapon_to_player(MeleeWeaponType::STEEL_SWORD);
 }
 
 void WorldSystem::save_resume_state_from_current_run() {
@@ -1126,6 +1207,7 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
     return false;
   }
 
+  bool loaded_melee_weapon = false;
   if (profile.contains("player") && profile["player"].is_object()) {
     const json& player = profile["player"];
     saved_progression.level = player.value("level", saved_progression.level);
@@ -1141,6 +1223,11 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
     saved_progression.max_hp_points =
         player.value("max_hp_points", saved_progression.max_hp_points);
     saved_progression.hp = player.value("hp", saved_progression.hp);
+    if (player.contains("melee_weapon") && player["melee_weapon"].is_string()) {
+      saved_progression.melee = melee_weapon_type_from_string(
+          player["melee_weapon"].get<std::string>(), saved_progression.melee);
+      loaded_melee_weapon = true;
+    }
     has_saved_progression = true;
   }
 
@@ -1165,6 +1252,14 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         }
       }
     }
+  }
+
+  if (!loaded_melee_weapon) {
+    const auto tutorial_it = area_runtime_state.find("tutorial");
+    const bool tutorial_completed =
+        tutorial_it != area_runtime_state.end() && tutorial_it->second.completed;
+    saved_progression.melee = tutorial_completed ? MeleeWeaponType::STEEL_SWORD
+                                                 : MeleeWeaponType::WOOD_SWORD;
   }
 
   last_crossroad_spawn_entrance_name =
@@ -1253,6 +1348,7 @@ void WorldSystem::persist_game_progress() const {
         {"speed_points", saved_progression.speed_points},
         {"max_hp_points", saved_progression.max_hp_points},
         {"hp", saved_progression.hp},
+        {"melee_weapon", melee_weapon_type_to_string(saved_progression.melee)},
     };
   }
 
@@ -2770,8 +2866,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     return true;
   }
 
-  glfwSetWindowTitle(window,
-                     "Playing: WASD move, mouse aims, LMB sword, MMB boomerang, RMB bow, C controls, U upgrades");
+  glfwSetWindowTitle(
+      window,
+      "Playing: WASD move, mouse aims, LMB sword, RMB offhand, Q swap offhand, C controls, U upgrades");
   if (!level_manager.current_biome().is_crossroad) {
     show_challenge_board = false;
     challenge_board_scroll = 0.f;
@@ -2915,6 +3012,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   }
 
   if (player.is_dying) {
+    player.shield_raised = false;
+    player.shield_hold_remaining_ms = 0.f;
     if (registry.bowAttacks.has(player_entity)) {
       registry.bowAttacks.remove(player_entity);
     }
@@ -3016,6 +3115,26 @@ void WorldSystem::update_player_state(float elapsed_ms) {
     }
   }
 
+  if (!registry.bowAttacks.has(player_entity) &&
+      player.projectile == ProjectileWeaponType::SHIELD &&
+      player.shield_raised &&
+      registry.motions.has(player_entity)) {
+    player.shield_hold_remaining_ms =
+        std::max(0.f, player.shield_hold_remaining_ms - elapsed_ms);
+    if (player.shield_hold_remaining_ms <= 0.f) {
+      player.shield_raised = false;
+      if (registry.spriteSheets.has(player_entity)) {
+        SpriteSheet& ss = registry.spriteSheets.get(player_entity);
+        apply_player_cutscene_idle_pose(player, ss, player.attack_aim_dir);
+      }
+    } else {
+    const Motion& player_motion = registry.motions.get(player_entity);
+    player.attack_aim_dir =
+        normalized_or(mouse_to_world() - player_motion.position,
+                      player.attack_aim_dir);
+    }
+  }
+
   // Handle sword attack animation phases
   if (registry.swordAttacks.has(player_entity)) {
     SwordAttack &attack = registry.swordAttacks.get(player_entity);
@@ -3070,7 +3189,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
               perp = {attack.aim_dir.y, -attack.aim_dir.x};   // -90 degrees
             }
 
-            vec2 sword_pos = player_pos + perp * 8.5f;
+            vec2 sword_pos = player_pos + perp * 10.0f;
 
             // Sword rotation: blade points along perpendicular (spec: atan2(perp.y, perp.x))
             float sword_angle_deg = std::atan2(perp.y, perp.x) * 180.f / (float)M_PI;
@@ -3084,7 +3203,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
 
             registry.renderRequests.emplace(sword);
             RenderRequest &srr = registry.renderRequests.get(sword);
-            srr.used_texture = TEXTURE_ASSET_ID::SWORD;
+            srr.used_texture = melee_weapon_texture(player.melee);
             srr.used_effect = EFFECT_ASSET_ID::TEXTURED;
             srr.used_geometry = GEOMETRY_BUFFER_ID::SPRITE;
 
@@ -3154,7 +3273,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
           } else {
             perp = {attack.aim_dir.y, -attack.aim_dir.x};
           }
-          sm.position = pm.position + perp * 10.f;
+          sm.position = pm.position + perp * 11.5f;
         }
 
         // Update slice position to follow player
@@ -3509,8 +3628,8 @@ void WorldSystem::show_controls_page() {
 
   row("WASD",        "Move");
   row("Left click",   "Swing sword toward cursor");
-  row("Middle click", "Throw boomerang at cursor");
-  row("Right click",  "Hold to aim bow, release to fire");
+  row("Right click",  "Use selected offhand weapon");
+  row("Q",            "Cycle shield, bow, and boomerang");
   row("U",           "Toggle upgrades panel");
   row("1..4",        "Upgrade STR/DEF/SPD/HP");
   row("SPACE",       "Open player login");
@@ -3811,6 +3930,8 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
   const bool bow_aiming =
       registry.bowAttacks.has(player_entity) &&
       registry.bowAttacks.get(player_entity).phase == BowAttackPhase::AIMING;
+  const bool shield_raised =
+      player.projectile == ProjectileWeaponType::SHIELD && player.shield_raised;
 
   if (player.is_dying) {
     motion.velocity = {0.f, 0.f};
@@ -3857,13 +3978,16 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
       is_on_ice ? ICE_SPEED_MULTIPLIER : GROUND_SPEED_MULTIPLIER;
   const float bow_charge_slowdown =
       bow_aiming
-          ? ease_in_cubic(registry.bowAttacks.get(player_entity).charge_level)
+          ? ease_out_cubic(registry.bowAttacks.get(player_entity).charge_level)
           : 0.f;
-  const float speed_scale =
+  float speed_scale =
       bow_aiming
           ? glm::mix(1.0f, BowAttack::MOVE_SPEED_MULTIPLIER,
                      bow_charge_slowdown)
           : 1.f;
+  if (shield_raised) {
+    speed_scale *= SHIELD_MOVE_SPEED_MULTIPLIER;
+  }
 
   if (glm::length(dir_vec) > 0.f) {
     dir_vec = glm::normalize(dir_vec);
@@ -3948,6 +4072,9 @@ void WorldSystem::handle_collisions(float elapsed_ms) {
       const BiomeConfig* target_biome =
           level_manager.biome_for_map_id(transition->to_map_id);
       if (target_biome != nullptr) {
+        if (cfg.is_tutorial && !target_biome->is_tutorial) {
+          grant_tutorial_steel_sword();
+        }
         save_player_progression();
         if (cfg.is_tutorial && !target_biome->is_tutorial) {
           level_manager.set_biome_completed(level_manager.current_biome_index(),
@@ -3976,6 +4103,9 @@ void WorldSystem::handle_collisions(float elapsed_ms) {
     } else if (!tutorial_exit_locked &&
                tilemap_system.is_exit_overlap(player_motion.position,
                                              player_half)) {
+      if (cfg.is_tutorial) {
+        grant_tutorial_steel_sword();
+      }
       save_player_progression();
       if (cfg.is_tutorial) {
         level_manager.set_biome_completed(level_manager.current_biome_index(),
@@ -4261,24 +4391,26 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
-  // Challenge log toggle disabled while the challenge system is being removed.
-  // if (key == GLFW_KEY_Q && action == GLFW_PRESS) {
-  //   if (game_state == GameState::PLAYING) {
-  //     show_upgrade_menu = false;
-  //     show_challenge_board = false;
-  //     show_minimap_expanded = false;
-  //     challenge_ui_buttons.clear();
-  //     challenge_board_scroll = 0.f;
-  //     show_challenge_log = !show_challenge_log;
-  //     if (show_challenge_log) {
-  //       show_challenge_board = false;
-  //       show_upgrade_menu = false;
-  //       challenge_log_scroll = 0.f;
-  //     }
-  //     update_hud_text();
-  //   }
-  //   return;
-  // }
+  if (key == GLFW_KEY_Q && action == GLFW_PRESS && game_state == GameState::PLAYING &&
+      registry.players.has(player_entity)) {
+    Player& player = registry.players.get(player_entity);
+    if (registry.bowAttacks.has(player_entity)) {
+      registry.bowAttacks.remove(player_entity);
+    }
+    player.is_attacking = false;
+    player.shield_raised = false;
+    player.shield_hold_remaining_ms = 0.f;
+    player.projectile = next_projectile_weapon(player.projectile);
+    if (registry.spriteSheets.has(player_entity) && registry.motions.has(player_entity)) {
+      SpriteSheet& ss = registry.spriteSheets.get(player_entity);
+      const vec2 aim = normalized_or(
+          mouse_to_world() - registry.motions.get(player_entity).position,
+          player.attack_aim_dir);
+      apply_player_cutscene_idle_pose(player, ss, aim);
+    }
+    update_player_movement();
+    return;
+  }
 
   //if (key == GLFW_KEY_C && action == GLFW_PRESS) {
   //  if (tutorial_locks_meta_controls) {
@@ -4438,7 +4570,8 @@ bool WorldSystem::try_start_melee_attack(Player& player, Motion& player_motion,
   }
 
   switch (player.melee) {
-  case MeleeWeaponType::SWORD:
+  case MeleeWeaponType::WOOD_SWORD:
+  case MeleeWeaponType::STEEL_SWORD:
     if (player.is_attacking) {
       return false;
     }
@@ -4489,6 +4622,20 @@ bool WorldSystem::handle_projectile_weapon_press(Player& player,
   switch (player.projectile) {
   case ProjectileWeaponType::NONE:
     return false;
+  case ProjectileWeaponType::SHIELD:
+    player.shield_raised = true;
+    player.shield_hold_remaining_ms = SHIELD_MAX_HOLD_MS;
+    ss.total_rows = 4;
+    ss.total_cols = 4;
+    ss.loop = true;
+    ss.is_finished = false;
+    ss.col = 0;
+    ss.frame_time_ms = 140.f;
+    ss.frame_count = 1;
+    apply_player_aim_pose(player, ss, aim);
+    player.is_attacking = false;
+    update_player_movement();
+    return true;
   case ProjectileWeaponType::BOW: {
     const BowWeaponStats bow_stats = get_bow_weapon_stats();
     BowAttack& bow = registry.bowAttacks.emplace(player_entity);
@@ -4543,6 +4690,12 @@ bool WorldSystem::handle_projectile_weapon_release(Player& player,
   case ProjectileWeaponType::NONE:
   case ProjectileWeaponType::BOOMERANG:
     return false;
+  case ProjectileWeaponType::SHIELD:
+    player.shield_raised = false;
+    player.shield_hold_remaining_ms = 0.f;
+    apply_player_aim_pose(player, ss, aim);
+    update_player_movement();
+    return true;
   case ProjectileWeaponType::BOW:
     if (!registry.bowAttacks.has(player_entity)) {
       return false;

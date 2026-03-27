@@ -183,8 +183,9 @@ private:
                              const mat3 &projection, vec2 uv_offset,
                              vec2 uv_scale,
                              vec3 tint = {1.f, 1.f, 1.f});
-  void drawPlayerBowVisuals(Entity player_entity, const mat3 &projection,
-                            bool front_pass);
+  void drawPlayerHeldProjectileVisuals(Entity player_entity,
+                                       const mat3 &projection,
+                                       bool front_pass);
   void drawPlayerShadow(Entity player_entity, const mat3 &projection);
   void drawHitboxOverlay(Entity entity, const mat3 &projection);
   void drawTriggerRadius(Entity entity, const mat3 &projection);

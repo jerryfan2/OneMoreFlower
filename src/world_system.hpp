@@ -263,6 +263,8 @@ private:
   void reset_player_progression();
   void apply_saved_progress_to_player();
   void save_player_progression();
+  void apply_melee_weapon_to_player(MeleeWeaponType type);
+  void grant_tutorial_steel_sword();
   void save_resume_state_from_current_run();
   void load_game_progress();
   bool load_player_profile(const std::string& player_id);

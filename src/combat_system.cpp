@@ -15,6 +15,11 @@
 namespace {
 constexpr vec2 PROJECTILE_SHADOW_OFFSET = {0.f, 4.f};
 constexpr float BOOMERANG_CATCH_RADIUS = 14.f;
+constexpr float SHIELD_BLOCK_RADIUS = 13.f;
+constexpr float SHIELD_BLOCK_FRONT_DOT = 0.2f;
+constexpr float SHIELD_BLOCK_PROJECTILE_RADIUS = 5.f;
+constexpr float SHIELD_BLOCK_LUNGE_KNOCKBACK = 120.f;
+constexpr float SHIELD_BLOCK_LUNGE_STUN_MS = 260.f;
 
 bool uses_phased_melee_attack(EnemyType etype) {
     return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR ||
@@ -112,6 +117,87 @@ vec2 normalized_or(vec2 value, vec2 fallback) {
     return fallback;
 }
 
+bool player_has_active_shield(const Player& player) {
+    return player.projectile == ProjectileWeaponType::SHIELD &&
+           player.shield_raised && player.shield_hold_remaining_ms > 0.f;
+}
+
+bool shield_blocks_source(const Motion& player_motion, const Player& player,
+                          vec2 source_position, float source_radius,
+                          vec2* out_block_dir = nullptr) {
+    if (!player_has_active_shield(player)) {
+        return false;
+    }
+
+    const vec2 shield_dir = normalized_or(player.attack_aim_dir, {1.f, 0.f});
+    const vec2 to_source = source_position - player_motion.position;
+    const vec2 to_source_dir = normalized_or(to_source, shield_dir);
+    if (glm::dot(shield_dir, to_source_dir) < SHIELD_BLOCK_FRONT_DOT) {
+        return false;
+    }
+
+    const vec2 shield_center =
+        player_motion.position + shield_dir * BowAttack::BOW_FORWARD_OFFSET;
+    if (glm::length(source_position - shield_center) >
+        SHIELD_BLOCK_RADIUS + source_radius) {
+        return false;
+    }
+
+    if (out_block_dir != nullptr) {
+        *out_block_dir = shield_dir;
+    }
+    return true;
+}
+
+void stagger_enemy_from_shield_block(Entity enemy_entity, vec2 away_from_player) {
+    if (!registry.motions.has(enemy_entity)) {
+        return;
+    }
+
+    const vec2 knockback_dir = normalized_or(away_from_player, {1.f, 0.f});
+    Motion& motion = registry.motions.get(enemy_entity);
+
+    if (!registry.knockbacks.has(enemy_entity)) {
+        Knockback& kb = registry.knockbacks.emplace(enemy_entity);
+        kb.duration_ms = 110.f;
+        kb.stun_duration_ms = SHIELD_BLOCK_LUNGE_STUN_MS;
+        kb.velocity = knockback_dir * SHIELD_BLOCK_LUNGE_KNOCKBACK;
+    } else {
+        Knockback& kb = registry.knockbacks.get(enemy_entity);
+        kb.duration_ms = 110.f;
+        kb.stun_duration_ms = std::max(kb.stun_duration_ms,
+                                       SHIELD_BLOCK_LUNGE_STUN_MS);
+        kb.velocity = knockback_dir * SHIELD_BLOCK_LUNGE_KNOCKBACK;
+    }
+    motion.velocity = registry.knockbacks.get(enemy_entity).velocity;
+
+    if (registry.aiStates.has(enemy_entity)) {
+        registry.aiStates.get(enemy_entity).target_velocity =
+            registry.knockbacks.get(enemy_entity).velocity;
+    }
+
+    if (registry.closeRangeAttacks.has(enemy_entity)) {
+        CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy_entity);
+        attack.has_hit_player = true;
+        attack.phase = CloseRangeAttackPhase::RECOVERY;
+        attack.phase_timer_ms =
+            std::max(attack.recovery_duration_ms, SHIELD_BLOCK_LUNGE_STUN_MS);
+        attack.current_cooldown_ms = attack.cooldown_ms;
+    }
+
+    if (registry.specialAbilities.has(enemy_entity) &&
+        registry.chargeAbilities.has(enemy_entity)) {
+        SpecialAbility& ability = registry.specialAbilities.get(enemy_entity);
+        if (ability.current_type == AbilityType::CHARGE &&
+            ability.current_phase == AbilityPhase::ACTIVE) {
+            ability.current_phase = AbilityPhase::RECOVERY;
+            ability.curr_phase_timer_ms =
+                std::max(ability.recovery_duration_ms, SHIELD_BLOCK_LUNGE_STUN_MS);
+            registry.chargeAbilities.get(enemy_entity).has_hit_player = true;
+        }
+    }
+}
+
 void remove_projectile_with_shadow(Entity projectile_entity) {
     Entity shadow_entity = Entity::invalid();
     if (registry.projectiles.has(projectile_entity)) {
@@ -132,7 +218,7 @@ void remove_projectile_with_shadow(Entity projectile_entity) {
     }
 }
 
-void update_boomerang_projectile(Entity projectile_entity) {
+void update_boomerang_projectile(Entity projectile_entity, float elapsed_ms) {
     if (!registry.projectiles.has(projectile_entity) ||
         !registry.motions.has(projectile_entity)) {
         return;
@@ -159,36 +245,75 @@ void update_boomerang_projectile(Entity projectile_entity) {
                                ? &registry.players.get(projectile.owner_entity)
                                : nullptr;
 
+    const float step_seconds = std::max(0.f, elapsed_ms) / 1000.f;
     const float distance_from_launch =
         glm::length(motion.position - projectile.launch_position);
+    const vec2 to_owner = owner_motion.position - motion.position;
+    const float distance_to_owner = glm::length(to_owner);
+
+    if (projectile.is_returning && distance_to_owner <= BOOMERANG_CATCH_RADIUS) {
+        if (owner_player != nullptr &&
+            owner_player->active_boomerang == projectile_entity) {
+            owner_player->active_boomerang = Entity::invalid();
+        }
+        if (!registry.deathTimers.has(projectile_entity)) {
+            registry.deathTimers.emplace(projectile_entity, DeathTimer{0.f});
+        } else {
+            registry.deathTimers.get(projectile_entity).counter_ms = 0.f;
+        }
+        return;
+    }
+
+    if (step_seconds > 0.f) {
+        const vec2 accel_dir =
+            normalized_or(to_owner, -projectile.launch_direction);
+        motion.velocity +=
+            accel_dir * projectile.return_acceleration * step_seconds;
+
+        if (projectile.is_returning) {
+            const vec2 desired_dir =
+                normalized_or(to_owner, -projectile.launch_direction);
+            const float radial_speed =
+                std::max(0.f, glm::dot(motion.velocity, desired_dir));
+            vec2 tangential_velocity =
+                motion.velocity - desired_dir * glm::dot(motion.velocity, desired_dir);
+            const float tangential_keep =
+                std::max(0.f, 1.f - 8.f * step_seconds);
+            tangential_velocity *= tangential_keep;
+            motion.velocity = desired_dir * radial_speed + tangential_velocity;
+
+            if (distance_to_owner <= BOOMERANG_CATCH_RADIUS * 4.f &&
+                glm::dot(motion.velocity, desired_dir) <= 0.f) {
+                const float rescue_speed =
+                    std::max(glm::length(motion.velocity),
+                             projectile.max_return_speed * 0.65f);
+                motion.velocity = desired_dir * rescue_speed;
+            }
+        }
+    }
+
+    const float speed = glm::length(motion.velocity);
     if (!projectile.is_returning &&
-        distance_from_launch >= projectile.max_distance) {
+        (distance_from_launch >= projectile.max_distance ||
+         glm::dot(motion.velocity, projectile.launch_direction) <= 0.f)) {
         projectile.is_returning = true;
     }
 
-    if (projectile.is_returning) {
-        const vec2 to_owner = owner_motion.position - motion.position;
-        const float distance_to_owner = glm::length(to_owner);
-        if (distance_to_owner <= BOOMERANG_CATCH_RADIUS) {
-            if (owner_player != nullptr &&
-                owner_player->active_boomerang == projectile_entity) {
-                owner_player->active_boomerang = Entity::invalid();
-            }
-            if (!registry.deathTimers.has(projectile_entity)) {
-                registry.deathTimers.emplace(projectile_entity, DeathTimer{0.f});
-            } else {
-                registry.deathTimers.get(projectile_entity).counter_ms = 0.f;
-            }
-            return;
+    if (speed > 0.01f) {
+        const float speed_cap =
+            projectile.is_returning ? projectile.max_return_speed
+                                    : projectile.travel_speed;
+        if (speed > speed_cap) {
+            motion.velocity = (motion.velocity / speed) * speed_cap;
         }
+    }
 
-        motion.velocity =
-            normalized_or(to_owner, projectile.launch_position - motion.position) *
-            projectile.return_speed;
-    } else {
-        motion.velocity =
-            normalized_or(motion.velocity, owner_motion.position - motion.position) *
-            projectile.travel_speed;
+    projectile.spin_speed_deg_per_s =
+        projectile.is_returning ? projectile.return_spin_speed_deg_per_s
+                                : projectile.outbound_spin_speed_deg_per_s;
+
+    if (!projectile.is_returning && distance_from_launch >= projectile.max_distance) {
+        projectile.is_returning = true;
     }
 }
 }
@@ -441,6 +566,10 @@ void apply_enemy_contact_damage(Entity player_entity, const Motion& player_motio
     if (registry.hitInvincibilities.has(player_entity)) return;
     if (registry.dodgeRolls.has(player_entity)) return;
 
+    if (shield_blocks_source(player_motion, player, enemy_motion.position, 10.f)) {
+        return;
+    }
+
     ProgressionSystem progression_system;
     if (enemy.can_damage_player) {
         const int damage_taken = std::max(
@@ -612,6 +741,14 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                                        (side_dist <= attack.attack_hitbox_width * 0.5f + 6.f);
 
                 if (in_attack_range) {
+                    if (shield_blocks_source(pm, player, hitbox_center,
+                                             attack.attack_hitbox_width * 0.5f)) {
+                        attack.has_hit_player = true;
+                        edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
+                        stagger_enemy_from_shield_block(enemy, em.position - pm.position);
+                        continue;
+                    }
+
                     attack.has_hit_player = true;
                     edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
                     
@@ -652,6 +789,13 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                 ability.current_type == AbilityType::CHARGE) {
                 
                 if (!charge.has_hit_player && entities_collided_this_frame(player_entity, enemy)) {
+                    if (shield_blocks_source(pm, player, em.position, 14.f)) {
+                        charge.has_hit_player = true;
+                        edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
+                        stagger_enemy_from_shield_block(enemy, em.position - pm.position);
+                        continue;
+                    }
+
                     charge.has_hit_player = true;
                     edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
                     
@@ -784,7 +928,7 @@ void CombatSystem::step(float elapsed_ms) {
 
         Projectile& projectile = registry.projectiles.get(projectile_entity);
         if (projectile.is_boomerang) {
-            update_boomerang_projectile(projectile_entity);
+            update_boomerang_projectile(projectile_entity, elapsed_ms);
             if (!registry.projectiles.has(projectile_entity) ||
                 !registry.motions.has(projectile_entity)) {
                 continue;
@@ -1006,6 +1150,12 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
             }
         } else {
             if (!registry.hitInvincibilities.has(player_entity) && entities_collided_this_frame(player_entity, projectile_entity)) {
+                if (shield_blocks_source(pm, player, projectile_motion.position,
+                                         SHIELD_BLOCK_PROJECTILE_RADIUS)) {
+                    to_remove.push_back(projectile_entity);
+                    continue;
+                }
+
                 const int damage_taken = std::max(
                     1, (int)std::round(projectile.damage * progression_system.get_defense_multiplier(player_entity)));
                 player.hp = std::max(0, player.hp - damage_taken);

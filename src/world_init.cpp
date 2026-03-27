@@ -612,7 +612,7 @@ Entity createPlayer(vec2 position, vec2 size) {
   registry.colors.emplace(entity, PLAYER_COLOR);
 
   Player& player = registry.players.emplace(entity);
-  player.melee = MeleeWeaponType::SWORD;
+  player.melee = MeleeWeaponType::WOOD_SWORD;
   player.projectile = ProjectileWeaponType::BOW;
 
   Weapon& weapon = registry.weapons.emplace(entity);
@@ -957,13 +957,17 @@ Entity createBoomerangProjectile(vec2 position, vec2 direction, Entity owner_ent
   projectile.knockback_force = stats.knockback_force;
   projectile.from_player = true;
   projectile.align_to_velocity = false;
-  projectile.spin_speed_deg_per_s = 720.f;
+  projectile.spin_speed_deg_per_s = stats.outbound_spin_speed_deg_per_s;
   projectile.is_boomerang = true;
   projectile.launch_position = position;
+  projectile.launch_direction = aim;
   projectile.owner_entity = owner_entity;
   projectile.max_distance = stats.max_distance;
   projectile.travel_speed = stats.travel_speed;
-  projectile.return_speed = stats.return_speed;
+  projectile.return_acceleration = stats.return_acceleration;
+  projectile.max_return_speed = stats.max_return_speed;
+  projectile.outbound_spin_speed_deg_per_s = stats.outbound_spin_speed_deg_per_s;
+  projectile.return_spin_speed_deg_per_s = stats.return_spin_speed_deg_per_s;
 
   return entity;
 }

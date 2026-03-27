@@ -5,11 +5,13 @@
 #include <vector>
 
 enum class MeleeWeaponType {
-  SWORD,
+  WOOD_SWORD,
+  STEEL_SWORD,
 };
 
 enum class ProjectileWeaponType {
   NONE,
+  SHIELD,
   BOW,
   BOOMERANG,
 };
@@ -33,15 +35,20 @@ struct BoomerangWeaponStats {
   int damage = 14;
   float knockback_force = 90.f;
   float max_distance = 80.f;
-  float travel_speed = 180.f;
-  float return_speed = 220.f;
+  float travel_speed = 260.f;
+  float return_acceleration = 520.f;
+  float max_return_speed = 320.f;
+  float outbound_spin_speed_deg_per_s = 420.f;
+  float return_spin_speed_deg_per_s = 900.f;
   float cooldown_ms = 650.f;
   float spawn_offset = 10.f;
 };
 
 inline MeleeWeaponStats get_melee_weapon_stats(MeleeWeaponType type) {
   switch (type) {
-  case MeleeWeaponType::SWORD:
+  case MeleeWeaponType::WOOD_SWORD:
+    return {14, 15.f, 55.f};
+  case MeleeWeaponType::STEEL_SWORD:
     return {20, 17.f, 80.f};
   }
 
@@ -80,8 +87,10 @@ struct Player {
   int max_hp_points = 0;
   float time_since_damage_ms = 0.f;
   float passive_regen_tick_ms = 0.f;
-  MeleeWeaponType melee = MeleeWeaponType::SWORD;
+  MeleeWeaponType melee = MeleeWeaponType::WOOD_SWORD;
   ProjectileWeaponType projectile = ProjectileWeaponType::BOW;
+  bool shield_raised = false;
+  float shield_hold_remaining_ms = 0.f;
   float boomerang_cooldown_ms = 0.f;
   Entity active_boomerang = Entity::invalid();
 };
@@ -465,7 +474,8 @@ enum class TEXTURE_ASSET_ID {
   LOOT_MAMA_BOAR = LOOT_HARE + 1,
   PLAYER_SHADOW = LOOT_MAMA_BOAR + 1,
   SWORD = PLAYER_SHADOW + 1,
-  SLICE_ANIM = SWORD + 1,
+  WOOD_SWORD = SWORD + 1,
+  SLICE_ANIM = WOOD_SWORD + 1,
   BLOB1 = SLICE_ANIM + 1,
   BLOB2 = BLOB1 + 1,
   BLOB3 = BLOB2 + 1,
@@ -477,7 +487,8 @@ enum class TEXTURE_ASSET_ID {
   ARROW = BOW2 + 1,
   ARROW_SHADOW = ARROW + 1,
   BOOMERANG = ARROW_SHADOW + 1,
-  DEMON1_IDLE = BOOMERANG + 1,
+  SHIELD = BOOMERANG + 1,
+  DEMON1_IDLE = SHIELD + 1,
   DEMON1_WALK = DEMON1_IDLE + 1,
   DEMON1_RUN = DEMON1_WALK + 1,
   DEMON1_HURT = DEMON1_RUN + 1,
@@ -627,10 +638,14 @@ struct Projectile {
   bool is_boomerang = false;
   bool is_returning = false;
   vec2 launch_position = {0.f, 0.f};
+  vec2 launch_direction = {1.f, 0.f};
   Entity owner_entity = Entity::invalid();
   float max_distance = 120.f;
   float travel_speed = 180.f;
-  float return_speed = 220.f;
+  float return_acceleration = 320.f;
+  float max_return_speed = 220.f;
+  float outbound_spin_speed_deg_per_s = 360.f;
+  float return_spin_speed_deg_per_s = 720.f;
   std::vector<unsigned int> enemies_hit_outbound;
   std::vector<unsigned int> enemies_hit_return;
 };

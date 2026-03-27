@@ -898,12 +898,14 @@ void RenderSystem::loadSwordTextures() {
   };
 
   load_to_id(assets_path("textures/sprites/misc/sword.png"), TEXTURE_ASSET_ID::SWORD);
+  load_to_id(assets_path("textures/sprites/misc/wood_sword.png"), TEXTURE_ASSET_ID::WOOD_SWORD);
   load_to_id(assets_path("textures/sprites/misc/sliceAnim.png"), TEXTURE_ASSET_ID::SLICE_ANIM);
   load_to_id(assets_path("textures/sprites/misc/bow1.png"), TEXTURE_ASSET_ID::BOW1);
   load_to_id(assets_path("textures/sprites/misc/bow2.png"), TEXTURE_ASSET_ID::BOW2);
   load_to_id(assets_path("textures/sprites/misc/arrow.png"), TEXTURE_ASSET_ID::ARROW);
   load_to_id(assets_path("textures/sprites/misc/arrowShadow.png"), TEXTURE_ASSET_ID::ARROW_SHADOW);
   load_to_id(assets_path("textures/sprites/player/boomerang.png"), TEXTURE_ASSET_ID::BOOMERANG);
+  load_to_id(assets_path("textures/sprites/misc/shield.png"), TEXTURE_ASSET_ID::SHIELD);
   
   // Load blob textures for hit particles
   load_to_id(assets_path("textures/sprites/misc/blob1.png"), TEXTURE_ASSET_ID::BLOB1);
