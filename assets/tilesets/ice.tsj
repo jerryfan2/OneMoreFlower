@@ -1,0 +1,14 @@
+{ "columns":24,
+ "image":"..\/textures\/sources\/winter2\/PNG\/Ice.png",
+ "imageheight":448,
+ "imagewidth":384,
+ "margin":0,
+ "name":"ice",
+ "spacing":0,
+ "tilecount":672,
+ "tiledversion":"1.11.2",
+ "tileheight":16,
+ "tilewidth":16,
+ "type":"tileset",
+ "version":"1.10"
+}

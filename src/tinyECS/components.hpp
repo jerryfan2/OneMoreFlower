@@ -118,7 +118,7 @@ struct BowAttack {
   BowAttackPhase phase = BowAttackPhase::AIMING;
   float timer_ms = 0.f;
   vec2 aim_dir = {1.f, 0.f};
-  
+
   float charge_level = 0.f;
   static constexpr float CHARGE_TIME_MS = 1500.f;
   int min_damage = 9;
@@ -185,13 +185,15 @@ enum EnemyType {
   GOLEM2,
   GOLEM3,
   SNOW_GOLEM,
+  SNOW_GOLEM_BOSSLING,
   BEHOLDER1,
   BEHOLDER2,
   BEHOLDER3,
   SLIME1,
   SLIME2,
   SLIME3,
-  BAT
+  BAT,
+  HEALING_BEACON
 };
 
 enum class ItemType { BOAR_DROP, HARE_DROP, MAMA_BOAR_DROP };
@@ -239,7 +241,17 @@ struct Healer {
 	float heal_amount = MAMA_BOAR_HEAL_AMOUNT;
 };
 
-enum class AbilityType { NONE, STOMP, CHARGE, LAVA_RAIN, SHOOT_FIRE };
+enum class AbilityType {
+  NONE,
+  STOMP,
+  CHARGE,
+  LAVA_RAIN,
+  SHOOT_FIRE,
+  SNOWBALL_DROP,
+  BLIZZARD,
+  ICE_SPIKES,
+  POUNCE
+};
 
 enum class AbilityPhase { READY, WINDUP, ACTIVE, RECOVERY };
 
@@ -296,6 +308,71 @@ struct ShootFireAbility {
     float fire_interval_ms = 400.f;
 };
 
+struct SnowballDrop {
+    float fall_speed = 520.f;
+    vec2 target_pos = {0.f, 0.f};
+    float visual_y_offset = -10.f;
+    float blast_radius = 56.f;
+    int damage = 24;
+    float telegraph_timer_ms = 700.f;
+    Entity shadow_entity = Entity::invalid();
+};
+
+struct SnowballDropAbility {
+    bool spawned_drop = false;
+    float blast_radius = 56.f;
+    int damage = 24;
+};
+
+struct BlizzardAbility {
+    float particle_timer_ms = 0.f;
+    float particle_interval_ms = 40.f;
+    float player_slow_multiplier = 0.45f;
+    float linger_duration_ms = 2500.f;
+};
+
+struct IceSpikeAbility {
+    bool spawned_wave = false;
+    float spike_spacing = 28.f;
+    float first_rise_delay_ms = 140.f;
+    float rise_step_delay_ms = 110.f;
+    float active_duration_ms = 500.f;
+    float damage_radius = 20.f;
+    int damage = 18;
+};
+
+struct PounceAbility {
+    bool spawned_waves = false;
+    float wave_speed = 180.f;
+    float wave_radius = 26.f;
+    float freeze_duration_ms = 3500.f;
+    float freeze_speed_multiplier = 0.18f;
+    float knockback_force = 340.f;
+    float knockback_duration_ms = 380.f;
+};
+
+struct PounceWave {
+    vec2 direction = {1.f, 0.f};
+    float speed = 180.f;
+    float lifetime_ms = 1200.f;
+    float hit_radius = 26.f;
+    float freeze_duration_ms = 3500.f;
+    float freeze_speed_multiplier = 0.18f;
+    float knockback_force = 340.f;
+    float knockback_duration_ms = 380.f;
+    float ripple_timer_ms = 0.f;
+    bool hit_player = false;
+};
+
+struct IceSpikeHazard {
+    float telegraph_timer_ms = 0.f;
+    float active_timer_ms = 500.f;
+    float damage_radius = 20.f;
+    int damage = 18;
+    bool damage_applied = false;
+    Entity shadow_entity = Entity::invalid();
+};
+
 struct Burn {
     float total_duration_ms = 4000.f;
     float remaining_duration_ms = 4000.f;
@@ -315,6 +392,43 @@ struct DemonBossState {
     float heal_tick_timer_ms = 0.f;
     int heal_ticks_applied = 0;
     float aggressive_special_cooldown_ms = 750.f;
+};
+
+struct SnowGolemBossState {
+    bool enraged = false;
+    float normal_move_speed = 0.f;
+    vec3 normal_color = {1.f, 1.f, 1.f};
+    float aggressive_special_cooldown_ms = 700.f;
+    AbilityType queued_followup_type = AbilityType::NONE;
+};
+
+struct BlizzardSlow {
+    float remaining_ms = 0.f;
+    float speed_multiplier = 0.3f;
+};
+
+struct HealingBeaconState {
+    float heal_interval_ms = 1000.f;
+    float heal_timer_ms = 1000.f;
+    int heal_percent_per_tick = 1;
+    float tether_particle_interval_ms = 90.f;
+    float tether_particle_timer_ms = 0.f;
+};
+
+enum class BosslingRole { GUARD, ATTACK, REPAIR };
+
+struct SnowGolemBosslingState {
+    Entity beacon_entity = Entity::invalid();
+    std::string beacon_name;
+    vec2 guard_anchor = {0.f, 0.f};
+    float protect_radius = 80.f;
+    float repair_radius = 10.f;
+    float boss_engage_radius = 140.f;
+    float repair_interval_ms = 900.f;
+    float repair_timer_ms = 900.f;
+    int repair_amount = 8;
+    int squad_slot = 0;
+    BosslingRole role = BosslingRole::GUARD;
 };
 
 enum class CloseRangeAttackPhase { NONE, APPROACHING, WINDUP, STRIKE, RECOVERY };
@@ -585,7 +699,8 @@ enum class TEXTURE_ASSET_ID {
   SNOWBALL = BAT_DEATH + 1,
   LAVA_RAIN = SNOWBALL + 1,
   SHOOT_FIRE = LAVA_RAIN + 1,
-  BLACKSMITH_IDLE = SHOOT_FIRE + 1,
+  ICE_SPIKE = SHOOT_FIRE + 1,
+  BLACKSMITH_IDLE = ICE_SPIKE + 1,
   BLACKSMITH_WALK = BLACKSMITH_IDLE + 1,
   CITIZEN1_IDLE = BLACKSMITH_WALK + 1,
   CITIZEN1_WALK = CITIZEN1_IDLE + 1,

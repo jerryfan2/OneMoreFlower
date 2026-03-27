@@ -672,7 +672,7 @@ void RenderSystem::loadEnemyTextures() {
   std::unordered_set<int> loaded_textures;
 
   for (int enemy_index = (int)EnemyType::BOAR;
-       enemy_index <= (int)EnemyType::BAT; ++enemy_index) {
+       enemy_index <= (int)EnemyType::HEALING_BEACON; ++enemy_index) {
     EnemyType enemy_type = static_cast<EnemyType>(enemy_index);
     for (EnemyAnimationState state : animation_states) {
       EnemyAnimationConfig cfg = get_enemy_animation_config(enemy_type, state);
@@ -799,6 +799,8 @@ void RenderSystem::loadItemTextures() {
   load_to_id(assets_path("textures/sprites/items/snowball.png"), TEXTURE_ASSET_ID::SNOWBALL);
   load_to_id(assets_path("textures/sprites/items/lavarain.png"), TEXTURE_ASSET_ID::LAVA_RAIN);
   load_to_id(assets_path("textures/sprites/items/shootingfire.png"), TEXTURE_ASSET_ID::SHOOT_FIRE);
+  load_to_id(assets_path("textures/sources/winter2/PNG/Objects_separately/64/Crystal_sharp_snow_shadow2.png"),
+             TEXTURE_ASSET_ID::ICE_SPIKE);
 }
 
 void RenderSystem::loadNpcTextures() {

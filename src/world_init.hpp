@@ -22,6 +22,19 @@ Entity createDemonBoss(vec2 position, vec2 size, vec3 color,
     const Enemy& enemy_data,
     const std::string& spawn_source_name = "");
 
+Entity createSnowGolemBoss(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data,
+    const std::string& spawn_source_name = "");
+
+Entity createSnowGolemBossling(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data, Entity beacon_entity,
+    const std::string& beacon_name, vec2 guard_anchor,
+    int squad_slot);
+
+Entity createHealingBeacon(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data,
+    const std::string& layer_name);
+
 Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size);
 
 Entity createFlower(vec2 position, vec2 size, vec3 color);
@@ -58,6 +71,10 @@ Entity createBoomerangProjectile(vec2 position, vec2 direction, Entity owner_ent
                                  const BoomerangWeaponStats& stats);
 
 Entity createLavaDrop(vec2 target_pos, float blast_radius, int damage);
+Entity createSnowballDrop(vec2 target_pos, float blast_radius, int damage);
+Entity createIceSpikeHazard(vec2 target_pos, float telegraph_timer_ms,
+                            float active_duration_ms, float damage_radius,
+                            int damage);
 
 Entity createFireProjectile(vec2 position, vec2 velocity, int damage);
 

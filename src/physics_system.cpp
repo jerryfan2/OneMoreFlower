@@ -23,8 +23,9 @@ constexpr float ROLL_WALL_SHAKE_VERTICAL_SCALE = 0.1f;
 void PhysicsSystem::init(RenderSystem *renderer) { render_system = renderer; }
 
 static bool ignores_physical_collisions(Entity entity) {
-  return registry.enemies.has(entity) &&
-         registry.enemies.get(entity).etype == EnemyType::BAT;
+  if (!registry.enemies.has(entity)) return false;
+  const Enemy& e = registry.enemies.get(entity);
+  return e.etype == EnemyType::BAT || e.is_passive;
 }
 
 static void get_static_collision_rect(Entity entity, const Motion &motion,

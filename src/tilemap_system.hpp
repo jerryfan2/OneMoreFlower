@@ -93,6 +93,7 @@ struct TileMap {
     std::vector<MapTransition> transitions;
     std::vector<SpawnPoint> spawns;
     std::vector<SpawnZoneArea> spawn_zones;
+    std::vector<CollisionShape> beacon_hitboxes;
 };
 
 class TileMapSystem {
@@ -103,6 +104,9 @@ public:
     vec2 get_spawn_position(const std::string& name) const;
     std::vector<SpawnPoint> get_spawns_by_name(const std::string& name) const;
     const std::vector<SpawnZoneArea>& get_spawn_zones() const { return current_map.spawn_zones; }
+    const std::vector<CollisionShape>& get_beacon_hitboxes() const {
+        return current_map.beacon_hitboxes;
+    }
     
     const TilesetInfo* get_tileset_for_gid(int gid) const;
     vec4 get_tile_uv(int gid, bool animate = true) const;
