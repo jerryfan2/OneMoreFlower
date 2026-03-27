@@ -32,7 +32,7 @@ struct BowWeaponStats {
 struct BoomerangWeaponStats {
   int damage = 14;
   float knockback_force = 90.f;
-  float max_distance = 120.f;
+  float max_distance = 80.f;
   float travel_speed = 180.f;
   float return_speed = 220.f;
   float cooldown_ms = 650.f;
