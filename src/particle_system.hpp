@@ -21,7 +21,7 @@ public:
     void createBlizzardParticle(vec2 center, vec2 area);
     void createWindRippleParticle(vec2 position, vec2 direction);
     void createBeaconTetherParticle(vec2 position, vec2 direction,
-                                    float pulse_strength = 0.f);
+                                    float ppulse_strength = 0.f);
     void createRepairParticle(vec2 position);
     void createMamaBoarChargeParticle(vec2 position, bool charging);
 

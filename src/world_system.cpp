@@ -413,6 +413,10 @@ bool is_boss_map_id(const std::string& map_id) {
   return map_id.find("boss") != std::string::npos;
 }
 
+bool has_boss_intro_camera_pan(const std::string& map_id) {
+  return is_boss_map_id(map_id) || map_id == "tutorialmap4";
+}
+
 float ease_in_out_cubic(float t) {
   t = std::clamp(t, 0.f, 1.f);
   if (t < 0.5f) {
@@ -1461,7 +1465,7 @@ void WorldSystem::try_start_boss_intro() {
 
   const std::string& map_id = level_manager.current_map_id();
   const std::string& biome_id = level_manager.current_biome().id;
-  if (!is_boss_map_id(map_id) || !registry.motions.has(player_entity)) {
+  if (!has_boss_intro_camera_pan(map_id) || !registry.motions.has(player_entity)) {
     return;
   }
 
@@ -1483,7 +1487,7 @@ void WorldSystem::try_start_boss_intro() {
 
   const bool intro_already_seen =
       area_runtime_state[map_id].boss_intro_seen ||
-      area_runtime_state[biome_id].boss_intro_seen;
+      (is_boss_map_id(map_id) && area_runtime_state[biome_id].boss_intro_seen);
   if (intro_already_seen) {
     if (registry.enemies.has(boss_entity)) {
       registry.enemies.get(boss_entity).can_damage_player = true;
@@ -1564,11 +1568,27 @@ void WorldSystem::update_boss_intro(float elapsed_ms) {
       renderer->camera_position =
           renderer->getCameraView(boss_intro.player_camera_target, CAMERA_ZOOM, true).center;
       renderer->camera_initialized = true;
-      area_runtime_state[level_manager.current_map_id()].boss_intro_seen = true;
-      area_runtime_state[level_manager.current_biome().id].boss_intro_seen = true;
+      const std::string current_map_id = level_manager.current_map_id();
+      area_runtime_state[current_map_id].boss_intro_seen = true;
+      if (is_boss_map_id(current_map_id)) {
+        area_runtime_state[level_manager.current_biome().id].boss_intro_seen = true;
+      }
       boss_intro.active = false;
       boss_intro.encounter_live = true;
       boss_intro.phase = BossIntroState::Phase::NONE;
+      if (current_map_id == "tutorialmap4") {
+        start_cutscene(
+            "tutorial_mama_boar_intro",
+            {{CutsceneStepType::DIALOGUE_SCENE,
+              DialogueActor::NONE,
+              {},
+              0.f,
+              0.f,
+              4.f,
+              "",
+              "tutorial_mama_boar_intro_dialogue"},
+             {CutsceneStepType::END}});
+      }
     }
     break;
   case BossIntroState::Phase::NONE:
@@ -1932,6 +1952,20 @@ void WorldSystem::begin_tutorial_blacksmith_lesson() {
   tutorial.has_rolled = false;
 }
 
+void WorldSystem::begin_tutorial_upgrade_lesson() {
+  tutorial.lesson.stage = TutorialLessonStage::WAIT_OPEN_UPGRADES;
+  tutorial.upgrade_point_spent = false;
+  tutorial.lesson.hint_text =
+      "Killing mobs grant you EXP for you to level up. Mobs have certain "
+      "levels - if you kill higher level mobs, you can get bonus EXP, but "
+      "they are harder to kill. Every time you level up, you gain stat points"
+      " you can apply.";
+  tutorial.lesson.speech_text.clear();
+  tutorial.lesson.stage_timer_ms = 6000.f;
+  tutorial.lesson.input_unlock_ms = 0.f;
+  show_upgrade_menu = false;
+}
+
 void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
   if (!level_manager.current_biome().is_tutorial ||
       tutorial.lesson.stage == TutorialLessonStage::INACTIVE ||
@@ -2002,6 +2036,30 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
         tutorial.lesson.speech_text.clear();
       }
     }
+    break;
+  case TutorialLessonStage::WAIT_OPEN_UPGRADES:
+    if (tutorial.lesson.stage_timer_ms > 0.f) {
+      tutorial.lesson.stage_timer_ms =
+          std::max(0.f, tutorial.lesson.stage_timer_ms - elapsed_ms);
+      if (tutorial.lesson.stage_timer_ms <= 0.f) {
+        tutorial.lesson.hint_text =
+            "Click U to open the stat menu and upgrade your skills.";
+      }
+    } else if (show_upgrade_menu) {
+      tutorial.lesson.stage = TutorialLessonStage::WAIT_SPEND_UPGRADE;
+    }
+    break;
+  case TutorialLessonStage::WAIT_SPEND_UPGRADE:
+    if (tutorial.upgrade_point_spent) {
+      tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
+      tutorial.lesson.hint_text.clear();
+      tutorial.lesson.speech_text.clear();
+      tutorial.lesson.stage_timer_ms = 0.f;
+    }
+    break;
+  case TutorialLessonStage::UPGRADE_PRAISE:
+    break;
+  case TutorialLessonStage::UPGRADE_COMPLETE:
     break;
   case TutorialLessonStage::INACTIVE:
     break;
@@ -2237,6 +2295,11 @@ void WorldSystem::start_cutscene(const std::string& id,
   if (registry.motions.has(player_entity)) {
     registry.motions.get(player_entity).velocity = {0.f, 0.f};
   }
+  if (tutorial.blacksmith_entity.is_valid() &&
+      registry.motions.has(tutorial.blacksmith_entity)) {
+    registry.motions.get(tutorial.blacksmith_entity).velocity = {0.f, 0.f};
+    set_blacksmith_animation(false);
+  }
 }
 
 void WorldSystem::play_cutscene(const std::string& id) {
@@ -2353,6 +2416,9 @@ void WorldSystem::finish_cutscene() {
   if (finished_cutscene_id == "tutorial" &&
       level_manager.current_map_id() == "tutorialmap0") {
     begin_tutorial_blacksmith_lesson();
+  }
+  if (finished_cutscene_id == "tutorial_levelup_intro") {
+    begin_tutorial_upgrade_lesson();
   }
   if (!pending_biome_travel_id.empty()) {
     const auto& biomes = level_manager.all_biomes();
@@ -2905,14 +2971,29 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     }
   }
 
-  if (registry.players.has(player_entity)) {
-    const int current_level = registry.players.get(player_entity).level;
-    if (current_level > tutorial_last_player_level) {
-      audioSystem.playSound("levelup");
-      tutorial_last_player_level = current_level;
-      level_up_banner_ms = 1800.f;
-      level_up_particles_ms = 1500.f;
-      level_up_particle_emit_cooldown_ms = 0.f;
+    if (registry.players.has(player_entity)) {
+      const int current_level = registry.players.get(player_entity).level;
+      if (current_level > tutorial_last_player_level) {
+        audioSystem.playSound("levelup");
+        if (level_manager.current_biome().is_tutorial &&
+            !tutorial.upgrade_tutorial_triggered) {
+          tutorial.upgrade_tutorial_triggered = true;
+          start_cutscene(
+              "tutorial_levelup_intro",
+              {{CutsceneStepType::DIALOGUE_SCENE,
+                DialogueActor::NONE,
+                {},
+                0.f,
+                0.f,
+                4.f,
+                "",
+                "tutorial_levelup_intro_dialogue"},
+               {CutsceneStepType::END}});
+        }
+        tutorial_last_player_level = current_level;
+        level_up_banner_ms = 1800.f;
+        level_up_particles_ms = 1500.f;
+        level_up_particle_emit_cooldown_ms = 0.f;
     } else if (current_level < tutorial_last_player_level) {
       tutorial_last_player_level = current_level;
     }
@@ -3657,6 +3738,8 @@ void WorldSystem::start_game() {
       level_manager.current_biome().is_tutorial && tutorial.lesson.escort_active;
   const bool preserve_tutorial_boar_hint =
       level_manager.current_biome().is_tutorial && tutorial.boar_dodge_hint_shown;
+  const bool preserve_upgrade_tutorial_triggered =
+      level_manager.current_biome().is_tutorial && tutorial.upgrade_tutorial_triggered;
 
   level_up_banner_ms = 0.f;
   level_up_particles_ms = 0.f;
@@ -3681,6 +3764,9 @@ void WorldSystem::start_game() {
   }
   if (preserve_tutorial_boar_hint) {
     tutorial.boar_dodge_hint_shown = true;
+  }
+  if (preserve_upgrade_tutorial_triggered) {
+    tutorial.upgrade_tutorial_triggered = true;
   }
   cutscene = CutsceneState{};
   dialogue_runner.reset();
@@ -3762,7 +3848,7 @@ void WorldSystem::start_game() {
   registry.colors.emplace(compass_arrow_entity, vec3(1.f, 1.f, 1.f));
   registry.renderLayers.emplace(compass_arrow_entity, RenderLayer::TOPMOST);
 
-  if (is_boss_map_id(level_manager.current_map_id())) {
+  if (has_boss_intro_camera_pan(level_manager.current_map_id())) {
     renderer->camera_position = spawn_pos;
     renderer->camera_initialized = true;
   }
@@ -4063,9 +4149,13 @@ void WorldSystem::handle_collisions(float elapsed_ms) {
     const vec2 player_half =
         abs(player_motion.scale * player_motion.hitbox_scale) * 0.5f;
     const bool tutorial_exit_locked =
-        level_manager.current_map_id() == "tutorialmap0" &&
-        tutorial.lesson.stage != TutorialLessonStage::INACTIVE &&
-        !tutorial.lesson.exit_unlocked;
+        (level_manager.current_map_id() == "tutorialmap0" &&
+         tutorial.lesson.stage != TutorialLessonStage::INACTIVE &&
+         !tutorial.lesson.exit_unlocked) ||
+        (level_manager.current_biome().is_tutorial &&
+         (tutorial.lesson.stage == TutorialLessonStage::WAIT_OPEN_UPGRADES ||
+          tutorial.lesson.stage == TutorialLessonStage::WAIT_SPEND_UPGRADE ||
+          tutorial.lesson.stage == TutorialLessonStage::UPGRADE_PRAISE));
 
     const BiomeConfig& cfg = level_manager.current_biome();
     const MapTransition* transition =
@@ -4317,9 +4407,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
   if (key == GLFW_KEY_U && action == GLFW_PRESS) {
-      if (tutorial_locks_meta_controls) {
-          return;
-      }
       show_upgrade_menu = !show_upgrade_menu;
       show_challenge_log = false;
       show_challenge_board = false;
@@ -5123,6 +5210,17 @@ void WorldSystem::try_upgrade_stat(ProgressionSystem::PlayerStat stat) {
   std::string error;
   if (progression_system.try_upgrade_stat(player_entity, stat, error)) {
     upgrade_feedback = std::string(ProgressionSystem::stat_name(stat)) + " upgraded";
+    if (tutorial.lesson.stage == TutorialLessonStage::WAIT_OPEN_UPGRADES ||
+        tutorial.lesson.stage == TutorialLessonStage::WAIT_SPEND_UPGRADE) {
+      tutorial.upgrade_point_spent = true;
+      tutorial.lesson.exit_unlocked = true;
+      tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
+      tutorial.lesson.hint_text.clear();
+      tutorial.lesson.speech_text.clear();
+      tutorial.lesson.stage_timer_ms = 0.f;
+      show_upgrade_menu = false;
+      resumeGameplay();
+    }
   } else {
     upgrade_feedback =
         "Cannot upgrade " + std::string(ProgressionSystem::stat_name(stat));
@@ -5381,7 +5479,8 @@ void WorldSystem::update_hud_text() const {
     const float text_scale = 0.28f;
     const float padding_x = 12.f;
     const float padding_y = 10.f;
-    const float max_width = 240.f;
+    const float max_width =
+        active_tutorial_hint.size() > 90 ? 360.f : 240.f;
     const float line_height = 20.f;
     const auto hint_lines = wrap_text_lines(
         renderer, active_tutorial_hint, text_scale,

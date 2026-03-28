@@ -363,6 +363,73 @@
           "auto_advance_ms": 700.0
         }
       ]
+    },
+    {
+      "scene_id": "tutorial_mama_boar_intro_dialogue",
+      "map_id": "tutorialmap4",
+      "entry_node_id": "tutorial_mama_boar_intro_1",
+      "nodes": [
+        {
+          "id": "tutorial_mama_boar_intro_1",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Easy now, kid. One of the great mythical beasts guards this road back to town.",
+          "next_node_id": "tutorial_mama_boar_intro_2",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "tutorial_mama_boar_intro_2",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "She isn't the scariest thing in the wilds, but get too close and she'll charge you flat.",
+          "next_node_id": "tutorial_mama_boar_intro_3",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "tutorial_mama_boar_intro_3",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Worse, she patches up the other beasts around her. Put her down first or the whole pack gets harder to kill.",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "tutorial_levelup_intro_dialogue",
+      "map_id": "tutorial",
+      "entry_node_id": "tutorial_levelup_intro_1",
+      "nodes": [
+        {
+          "id": "tutorial_levelup_intro_1",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Nice, kid. You're already getting stronger.",
+          "next_node_id": "tutorial_levelup_intro_2",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "tutorial_levelup_intro_2",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "When you're fighting, there are things you want to consider. You can be the strongest, the fastest, the most defensive, or the tankiest.",
+          "next_node_id": "tutorial_levelup_intro_3",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "tutorial_levelup_intro_3",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "As you continue learning the art, you should choose your own mastery.",
+          "chars_per_second": 34.0,
+          "wait_for_input": false,
+          "auto_advance_ms": 700.0
+        }
+      ]
     }
   ]
 }

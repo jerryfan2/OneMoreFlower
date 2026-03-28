@@ -197,6 +197,10 @@ private:
     WAIT_ROLL,
     ROLL_PRAISE,
     COMPLETE,
+    WAIT_OPEN_UPGRADES,
+    WAIT_SPEND_UPGRADE,
+    UPGRADE_PRAISE,
+    UPGRADE_COMPLETE,
   };
 
   struct TutorialLessonState {
@@ -213,6 +217,8 @@ private:
   struct TutorialState {
     bool has_swung_sword = false;
     bool has_rolled = false;
+    bool upgrade_tutorial_triggered = false;
+    bool upgrade_point_spent = false;
     bool boar_dodge_hint_shown = false;
     float context_hint_ms = 0.f;
     std::string context_hint_text;
@@ -299,6 +305,7 @@ private:
   bool try_start_boat_dialogue();
   std::vector<CutsceneStep> build_tutorial_intro_cutscene_steps() const;
   void begin_tutorial_blacksmith_lesson();
+  void begin_tutorial_upgrade_lesson();
   void update_tutorial_blacksmith_lesson(float elapsed_ms);
   void update_tutorial_blacksmith_follow(float elapsed_ms);
   const DialogueNode* current_dialogue_node() const;
