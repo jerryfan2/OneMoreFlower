@@ -5,9 +5,24 @@
 AudioSystem audioSystem;
 
 namespace {
-bool uses_random_pitch(const std::string& name) {
-    return name == "arrow" || name == "hit" || name == "pigdeath" ||
-           name == "playerdamage" || name == "roll" || name == "whoosh";
+struct PitchRange {
+    float min = 1.f;
+    float max = 1.f;
+};
+
+bool get_random_pitch_range(const std::string& name, PitchRange& out_range) {
+    if (name == "boomerang") {
+        out_range = {1.02f, 1.14f};
+        return true;
+    }
+
+    if (name == "arrow" || name == "hit" || name == "pigdeath" ||
+        name == "playerdamage" || name == "roll" || name == "whoosh" ||
+        name == "block" || name == "crit_strike") {
+        out_range = {0.9f, 1.1f};
+        return true;
+    }
+    return false;
 }
 
 Mix_Chunk* create_pitch_variant(Mix_Chunk* source, float pitch_factor) {
@@ -82,11 +97,17 @@ void AudioSystem::loadSoundAtPath(const std::string& name, const std::string& fu
     }
     sounds[name] = chunk;
 
-    if (uses_random_pitch(name)) {
-        constexpr float pitch_factors[] = {0.94f, 0.98f, 1.03f, 1.07f};
+    PitchRange pitch_range;
+    if (get_random_pitch_range(name, pitch_range)) {
+        constexpr int pitch_variant_count = 7;
         std::vector<Mix_Chunk*> variants;
-        variants.reserve(4);
-        for (float pitch_factor : pitch_factors) {
+        variants.reserve(pitch_variant_count);
+        for (int i = 0; i < pitch_variant_count; ++i) {
+            const float t = pitch_variant_count == 1
+                                ? 0.f
+                                : (float)i / (float)(pitch_variant_count - 1);
+            const float pitch_factor =
+                pitch_range.min + (pitch_range.max - pitch_range.min) * t;
             Mix_Chunk* variant = create_pitch_variant(chunk, pitch_factor);
             if (variant != nullptr) {
                 variants.push_back(variant);

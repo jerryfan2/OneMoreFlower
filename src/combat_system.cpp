@@ -19,8 +19,9 @@ constexpr float BOOMERANG_CATCH_RADIUS = 14.f;
 constexpr float SHIELD_BLOCK_RADIUS = 13.f;
 constexpr float SHIELD_BLOCK_FRONT_DOT = 0.2f;
 constexpr float SHIELD_BLOCK_PROJECTILE_RADIUS = 5.f;
-constexpr float SHIELD_BLOCK_LUNGE_KNOCKBACK = 120.f;
-constexpr float SHIELD_BLOCK_LUNGE_STUN_MS = 260.f;
+constexpr float SHIELD_BLOCK_LUNGE_KNOCKBACK = 220.f;
+constexpr float SHIELD_BLOCK_LUNGE_KNOCKBACK_DURATION_MS = 240.f;
+constexpr float SHIELD_BLOCK_LUNGE_STUN_MS = 2000.f;
 
 bool uses_phased_melee_attack(EnemyType etype) {
     return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR ||
@@ -67,6 +68,15 @@ bool enemy_has_boar_attack_armor(Entity enemy_entity) {
     }
 
     return false;
+}
+
+bool enemy_is_in_stun_window(Entity enemy_entity) {
+    if (!registry.knockbacks.has(enemy_entity)) {
+        return false;
+    }
+
+    const Knockback& kb = registry.knockbacks.get(enemy_entity);
+    return kb.duration_ms <= 0.f && kb.stun_duration_ms > 0.f;
 }
 
 bool projectile_already_hit_enemy(const Projectile& projectile, Entity enemy_entity) {
@@ -179,7 +189,8 @@ bool shield_blocks_source(const Motion& player_motion, const Player& player,
     return true;
 }
 
-void stagger_enemy_from_shield_block(Entity enemy_entity, vec2 away_from_player) {
+void stagger_enemy_from_shield_block(Entity enemy_entity, vec2 away_from_player,
+                                     RenderSystem* render_system) {
     if (!registry.motions.has(enemy_entity)) {
         return;
     }
@@ -189,17 +200,37 @@ void stagger_enemy_from_shield_block(Entity enemy_entity, vec2 away_from_player)
 
     if (!registry.knockbacks.has(enemy_entity)) {
         Knockback& kb = registry.knockbacks.emplace(enemy_entity);
-        kb.duration_ms = 110.f;
+        kb.duration_ms = SHIELD_BLOCK_LUNGE_KNOCKBACK_DURATION_MS;
+        kb.total_duration_ms = SHIELD_BLOCK_LUNGE_KNOCKBACK_DURATION_MS;
         kb.stun_duration_ms = SHIELD_BLOCK_LUNGE_STUN_MS;
-        kb.velocity = knockback_dir * SHIELD_BLOCK_LUNGE_KNOCKBACK;
+        kb.initial_velocity = knockback_dir * SHIELD_BLOCK_LUNGE_KNOCKBACK;
+        kb.velocity = kb.initial_velocity;
+        kb.use_eased_motion = true;
+        kb.trigger_stun_effects = true;
+        kb.stun_effects_started = false;
+        kb.stun_effect_emit_ms = 0.f;
+        kb.hurt_anim_delay_ms = 0.f;
+        kb.hurt_anim_played = true;
     } else {
         Knockback& kb = registry.knockbacks.get(enemy_entity);
-        kb.duration_ms = 110.f;
+        kb.duration_ms = SHIELD_BLOCK_LUNGE_KNOCKBACK_DURATION_MS;
+        kb.total_duration_ms = SHIELD_BLOCK_LUNGE_KNOCKBACK_DURATION_MS;
         kb.stun_duration_ms = std::max(kb.stun_duration_ms,
                                        SHIELD_BLOCK_LUNGE_STUN_MS);
-        kb.velocity = knockback_dir * SHIELD_BLOCK_LUNGE_KNOCKBACK;
+        kb.initial_velocity = knockback_dir * SHIELD_BLOCK_LUNGE_KNOCKBACK;
+        kb.velocity = kb.initial_velocity;
+        kb.use_eased_motion = true;
+        kb.trigger_stun_effects = true;
+        kb.stun_effects_started = false;
+        kb.stun_effect_emit_ms = 0.f;
+        kb.hurt_anim_delay_ms = 0.f;
+        kb.hurt_anim_played = true;
     }
     motion.velocity = registry.knockbacks.get(enemy_entity).velocity;
+    if (render_system) {
+        render_system->startScreenShake(95.f, 1.1f, 26.f);
+    }
+    audioSystem.playSound("block");
 
     if (registry.aiStates.has(enemy_entity)) {
         registry.aiStates.get(enemy_entity).target_velocity =
@@ -210,8 +241,7 @@ void stagger_enemy_from_shield_block(Entity enemy_entity, vec2 away_from_player)
         CloseRangeAttack& attack = registry.closeRangeAttacks.get(enemy_entity);
         attack.has_hit_player = true;
         attack.phase = CloseRangeAttackPhase::RECOVERY;
-        attack.phase_timer_ms =
-            std::max(attack.recovery_duration_ms, SHIELD_BLOCK_LUNGE_STUN_MS);
+        attack.phase_timer_ms = 1.f;
         attack.current_cooldown_ms = attack.cooldown_ms;
     }
 
@@ -221,10 +251,15 @@ void stagger_enemy_from_shield_block(Entity enemy_entity, vec2 away_from_player)
         if (ability.current_type == AbilityType::CHARGE &&
             ability.current_phase == AbilityPhase::ACTIVE) {
             ability.current_phase = AbilityPhase::RECOVERY;
-            ability.curr_phase_timer_ms =
-                std::max(ability.recovery_duration_ms, SHIELD_BLOCK_LUNGE_STUN_MS);
+            ability.curr_phase_timer_ms = 1.f;
             registry.chargeAbilities.get(enemy_entity).has_hit_player = true;
         }
+    }
+
+    if (registry.enemies.has(enemy_entity)) {
+        Enemy& edata = registry.enemies.get(enemy_entity);
+        apply_enemy_animation(enemy_entity, EnemyAnimationState::HURT,
+                              edata.facing_row);
     }
 }
 
@@ -371,8 +406,22 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     const bool boss_is_healing =
         registry.demonBossStates.has(enemy_entity) &&
         registry.demonBossStates.get(enemy_entity).phase == DemonBossPhase::HEALING;
+    const bool stunned_crit = !from_bow && enemy_is_in_stun_window(enemy_entity);
 
-    const int applied_damage = damage;
+    if (stunned_crit && registry.knockbacks.has(enemy_entity)) {
+        registry.knockbacks.remove(enemy_entity);
+        if (registry.motions.has(enemy_entity)) {
+            registry.motions.get(enemy_entity).velocity = {0.f, 0.f};
+        }
+        if (registry.aiStates.has(enemy_entity)) {
+            registry.aiStates.get(enemy_entity).target_velocity = {0.f, 0.f};
+        }
+        if (registry.colors.has(enemy_entity) && registry.enemies.has(enemy_entity)) {
+            registry.colors.get(enemy_entity) = registry.enemies.get(enemy_entity).color;
+        }
+    }
+
+    const int applied_damage = stunned_crit ? (damage * 2) : damage;
     edata.current_hp -= applied_damage;
     edata.hp_bar_visible_ms = 1500.f;
     create_damage_indicator(enemy_motion.position + vec2{0.f, -10.f},
@@ -391,10 +440,14 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
                                                   kb_dir);
 
     if (render_system) {
-        render_system->startScreenShake(100.f, 1.f, 50.f);
+        render_system->startScreenShake(stunned_crit ? 165.f : 100.f,
+                                        stunned_crit ? 1.6f : 1.f, 50.f);
     }
     if (world_system) {
-        world_system->triggerHitstop(50.f);
+        world_system->triggerHitstop(stunned_crit ? 220.f : 50.f);
+    }
+    if (stunned_crit) {
+        audioSystem.playSound("crit_strike");
     }
 
     if (apply_player_recoil && registry.motions.has(player_entity)) {
@@ -842,7 +895,8 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                                              attack.attack_hitbox_width * 0.5f)) {
                         attack.has_hit_player = true;
                         edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
-                        stagger_enemy_from_shield_block(enemy, em.position - pm.position);
+                        stagger_enemy_from_shield_block(enemy, em.position - pm.position,
+                                                        render_system);
                         continue;
                     }
 
@@ -889,7 +943,8 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     if (shield_blocks_source(pm, player, em.position, 14.f)) {
                         charge.has_hit_player = true;
                         edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
-                        stagger_enemy_from_shield_block(enemy, em.position - pm.position);
+                        stagger_enemy_from_shield_block(enemy, em.position - pm.position,
+                                                        render_system);
                         continue;
                     }
 
@@ -1262,13 +1317,49 @@ void CombatSystem::step(float elapsed_ms) {
             }
         }
         
+        if (kb.use_eased_motion && registry.motions.has(e)) {
+            const float total = std::max(1.f, kb.total_duration_ms);
+            const float progress =
+                std::clamp(1.f - (kb.duration_ms / total), 0.f, 1.f);
+            const float eased_progress =
+                progress * progress * progress *
+                (progress * (progress * 6.f - 15.f) + 10.f);
+            const float speed_factor = 0.82f * (1.f - eased_progress);
+            kb.velocity = kb.initial_velocity * speed_factor;
+            registry.motions.get(e).velocity = kb.velocity;
+            if (registry.aiStates.has(e)) {
+                registry.aiStates.get(e).target_velocity = kb.velocity;
+            }
+        }
+
         kb.duration_ms -= elapsed_ms;
         
         if (kb.duration_ms <= 0.f) {
             if (kb.stun_duration_ms > 0.f) {
+                if (kb.trigger_stun_effects && !kb.stun_effects_started &&
+                    registry.motions.has(e)) {
+                    Motion& motion = registry.motions.get(e);
+                    particle_system.createShieldStunStars(motion.position);
+                    particle_system.createShieldStunStatic(motion.position);
+                    kb.stun_effects_started = true;
+                    kb.stun_effect_emit_ms = 120.f;
+                    if (registry.colors.has(e)) {
+                        registry.colors.get(e) = {1.f, 1.f, 1.f};
+                    }
+                }
+
                 kb.stun_duration_ms -= elapsed_ms;
                 if (registry.motions.has(e)) {
                     registry.motions.get(e).velocity = {0.f, 0.f};
+                }
+                if (kb.trigger_stun_effects && kb.stun_effects_started &&
+                    registry.motions.has(e)) {
+                    kb.stun_effect_emit_ms -= elapsed_ms;
+                    while (kb.stun_effect_emit_ms <= 0.f) {
+                        particle_system.createShieldStunStatic(
+                            registry.motions.get(e).position);
+                        kb.stun_effect_emit_ms += 95.f;
+                    }
                 }
                 if (kb.stun_duration_ms <= 0.f) {
                     knockback_done.push_back(e);
@@ -1284,6 +1375,9 @@ void CombatSystem::step(float elapsed_ms) {
             if (registry.aiStates.has(e)) {
                 registry.aiStates.get(e).target_velocity = {0.f, 0.f};
             }
+        }
+        if (registry.colors.has(e) && registry.enemies.has(e)) {
+            registry.colors.get(e) = registry.enemies.get(e).color;
         }
         registry.knockbacks.remove(e);
     }
