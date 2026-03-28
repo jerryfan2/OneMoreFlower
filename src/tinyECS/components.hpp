@@ -779,10 +779,16 @@ struct HitFlash {
 
 struct Knockback {
   float duration_ms = 300.f;
+  float total_duration_ms = 300.f;
   vec2 velocity = {0.f, 0.f};
+  vec2 initial_velocity = {0.f, 0.f};
   float stun_duration_ms = 0.f;
+  float stun_effect_emit_ms = 0.f;
   float hurt_anim_delay_ms = 0.f;
   bool hurt_anim_played = false;
+  bool use_eased_motion = false;
+  bool trigger_stun_effects = false;
+  bool stun_effects_started = false;
 };
 
 struct HitInvincibility {

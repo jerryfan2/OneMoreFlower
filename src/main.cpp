@@ -89,7 +89,9 @@ int main() {
     }
 
     world_system.handle_collisions(elapsed_ms);
-    animation_system.step(elapsed_ms);
+    if (!world_system.isHitstopActive()) {
+      animation_system.step(elapsed_ms);
+    }
 
     renderer_system.draw();
   }

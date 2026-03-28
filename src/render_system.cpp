@@ -1683,13 +1683,18 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
       drawFilledRect(x, y, width * ratio, height, fill_color, 1.f, projection);
     }
 
-    const std::string level_text = "Lv " + std::to_string(enemy.level);
-    const float level_scale = 0.22f;
-    const float level_width = getTextWidth(level_text, level_scale);
-    const vec2 bar_screen_pos = world_to_screen(projection, {x, y});
-    text_draw_calls.push_back(
-        {level_text, bar_screen_pos.x - level_width - 4.f, bar_screen_pos.y + 2.f,
-         level_scale, {0.f, 0.f, 0.f}});
+    if (shake_duration_ms <= 0.f) {
+      const std::string level_text = "Lv " + std::to_string(enemy.level);
+      const float level_scale = 0.22f;
+      const float level_width = getTextWidth(level_text, level_scale);
+      const vec2 bar_screen_pos = world_to_screen(projection, {x, y});
+      text_draw_calls.push_back(
+          {level_text,
+           bar_screen_pos.x - level_width - 4.f,
+           bar_screen_pos.y + 2.f,
+           level_scale,
+           {0.f, 0.f, 0.f}});
+    }
   }
 }
 

@@ -271,3 +271,37 @@ void ParticleSystem::createMamaBoarChargeParticle(vec2 position, bool charging) 
     }
     createParticle(pos, velocity, { s, s }, color, life);
 }
+
+void ParticleSystem::createShieldStunStars(vec2 position) {
+    constexpr int STAR_COUNT = 5;
+    constexpr float RING_RADIUS_X = 10.f;
+    constexpr float RING_RADIUS_Y = 5.f;
+    constexpr float HEAD_OFFSET_Y = -20.f;
+    constexpr float ORBIT_SPEED = 16.f;
+
+    for (int i = 0; i < STAR_COUNT; ++i) {
+        const float angle = (2.f * M_PI * i) / STAR_COUNT;
+        const vec2 offset = {std::cos(angle) * RING_RADIUS_X,
+                             std::sin(angle) * RING_RADIUS_Y + HEAD_OFFSET_Y};
+        const vec2 tangent = {-std::sin(angle), std::cos(angle)};
+        createParticle(position + offset, tangent * ORBIT_SPEED, {3.5f, 3.5f},
+                       {1.f, 0.93f, 0.35f}, 900.f);
+    }
+}
+
+void ParticleSystem::createShieldStunStatic(vec2 position) {
+    std::uniform_real_distribution<float> offset_x(-10.f, 10.f);
+    std::uniform_real_distribution<float> offset_y(-16.f, 10.f);
+    std::uniform_real_distribution<float> vel_x(-8.f, 8.f);
+    std::uniform_real_distribution<float> vel_y(-12.f, 6.f);
+    std::uniform_real_distribution<float> scale_dist(1.8f, 3.2f);
+    std::uniform_real_distribution<float> life_dist(90.f, 160.f);
+
+    for (int i = 0; i < 7; ++i) {
+        vec2 pos = position + vec2{offset_x(rng), offset_y(rng)};
+        vec2 velocity = {vel_x(rng), vel_y(rng)};
+        float s = scale_dist(rng);
+        float life = life_dist(rng);
+        createParticle(pos, velocity, {s, s}, {1.f, 1.f, 1.f}, life);
+    }
+}

@@ -981,8 +981,11 @@ void WorldSystem::init_sounds() {
   audioSystem.loadSound("levelup", "levelUp.wav");
   audioSystem.loadSound("roll", "roll.wav");
   audioSystem.loadSound("whoosh", "whoosh.wav");
+  audioSystem.loadSound("boomerang", "boomerang.wav");
   audioSystem.loadSound("pickup", "pickingup.wav");
   audioSystem.loadSound("knock", "knock.wav");
+  audioSystem.loadSound("block", "block.wav");
+  audioSystem.loadSound("crit_strike", "crit_strike.wav");
   audioSystem.loadSound("doorslamshut", "doorslamshut.wav");
   audioSystem.loadSound("dialogue_blip", "dialogue_blip.wav");
   audioSystem.loadSound("dialogue_select", "prompt_select.wav");
@@ -2891,6 +2894,11 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     }
   }
 
+  if (hitstop_timer_ms > 0.f && game_state == GameState::PLAYING &&
+      !cutscene.active && !tutorial.intro_prelude.active) {
+    return true;
+  }
+
   update_player_state(elapsed_ms_since_last_update);
   progression_system.step(player_entity, elapsed_ms_since_last_update);
   update_boss_intro(elapsed_ms_since_last_update);
@@ -4680,7 +4688,7 @@ bool WorldSystem::handle_projectile_weapon_press(Player& player,
         player_motion.position + aim * boomerang_stats.spawn_offset, aim,
         player_entity, boomerang_stats);
     player.boomerang_cooldown_ms = boomerang_stats.cooldown_ms;
-    audioSystem.playSound("whoosh");
+    audioSystem.playSound("boomerang");
     return true;
     }
   }
