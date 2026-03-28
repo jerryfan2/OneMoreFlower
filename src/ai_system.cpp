@@ -3103,6 +3103,8 @@ void AISystem::step(float elapsed_ms) {
                     hitbox_size = {attack.attack_hitbox_depth, attack.attack_hitbox_width};
                 }
 
+                vec2 enemy_collision_box = get_collision_box(motion);
+                createDebugRect(motion.position, enemy_collision_box * 0.5f, { 1.f, 0.5f, 0.f });
                 createDebugRect(hitbox_center, hitbox_size, { 1.f, 0.5f, 0.f }); // Orange for attack hitbox
             }
         }

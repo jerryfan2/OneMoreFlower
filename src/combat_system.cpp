@@ -885,9 +885,17 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     float forward_dist = glm::dot(player_rel, attack.attack_direction);
                     float side_dist = std::abs(glm::dot(player_rel, perp_dir));
 
+                    const vec2 player_half = get_collision_box(pm) * 0.5f;
+                    const vec2 enemy_half = get_collision_box(em) * 0.5f;
+                    const vec2 delta = glm::abs(pm.position - em.position);
+                    const bool overlapping =
+                        delta.x < (player_half.x + enemy_half.x) &&
+                        delta.y < (player_half.y + enemy_half.y);
+
                     in_attack_range =
-                        (std::abs(forward_dist) <= attack.attack_hitbox_depth * 0.5f + 6.f) &&
-                        (side_dist <= attack.attack_hitbox_width * 0.5f + 6.f);
+                        ((std::abs(forward_dist) <= attack.attack_hitbox_depth * 0.5f + 6.f) &&
+                        (side_dist <= attack.attack_hitbox_width * 0.5f + 6.f)) ||
+                        overlapping;
                 }
 
                 if (in_attack_range) {
