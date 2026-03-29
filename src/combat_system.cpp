@@ -25,6 +25,11 @@ constexpr float SHIELD_BLOCK_LUNGE_STUN_MS = 2000.f;
 
 bool uses_phased_melee_attack(EnemyType etype) {
     return etype == EnemyType::BOAR || etype == EnemyType::MAMA_BOAR ||
+           etype == EnemyType::PLANT1 || etype == EnemyType::PLANT2 ||
+           etype == EnemyType::PLANT3 || etype == EnemyType::ORC1 ||
+           etype == EnemyType::ORC2 || etype == EnemyType::ORC3 ||
+           etype == EnemyType::TREEENT1 || etype == EnemyType::TREEENT2 ||
+           etype == EnemyType::TREEENT3 ||
            etype == EnemyType::DEMON1 || etype == EnemyType::DEMON2 ||
            etype == EnemyType::DEMON3 || etype == EnemyType::DEMON_BOSS ||
            etype == EnemyType::GHOST1 || etype == EnemyType::GHOST2 ||

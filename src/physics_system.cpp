@@ -811,7 +811,8 @@ void PhysicsSystem::step(float elapsed_ms) {
             if (!registry.enemies.has(e)) return false;
             const Enemy& enemy = registry.enemies.get(e);
             return enemy.etype == EnemyType::MAMA_BOAR || 
-                   enemy.etype == EnemyType::DEMON_BOSS;
+                   enemy.etype == EnemyType::DEMON_BOSS ||
+                   enemy.etype == EnemyType::TREEENT3;
           };
 
           bool i_is_boss = is_boss(entity_i);

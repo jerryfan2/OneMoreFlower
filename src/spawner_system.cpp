@@ -11,12 +11,20 @@ vec2 enemy_spawn_size(EnemyType type) {
   switch (type) {
   case EnemyType::MAMA_BOAR:
     return MAMA_BOAR_SIZE;
+  case EnemyType::ORC1:
+  case EnemyType::ORC2:
+  case EnemyType::ORC3:
+    return {48.f, 48.f};
   case EnemyType::DEMON1:
   case EnemyType::DEMON2:
   case EnemyType::DEMON3:
     return {85.f, 85.f};
   case EnemyType::DEMON_BOSS:
     return { 120.f, 120.f };
+  case EnemyType::TREEENT1:
+  case EnemyType::TREEENT2:
+  case EnemyType::TREEENT3:
+    return {80.f, 80.f};
   case EnemyType::GOLEM1:
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
@@ -74,6 +82,9 @@ void create_enemy_for_type(EnemyType type, vec2 position, vec2 size,
   }
   else if (type == EnemyType::SNOW_GOLEM) {
     createSnowGolemBoss(position, size, BOSS_COLOR, enemy_data, source_name);
+  }
+  else if (type == EnemyType::TREEENT3) {
+    createEnemy(position, size, BOSS_COLOR, enemy_data, source_name);
   }
   else {
     createEnemy(position, size, ENEMY_COLOR, enemy_data, source_name);

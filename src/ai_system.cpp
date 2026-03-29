@@ -145,6 +145,21 @@ static bool is_slime_enemy_type(EnemyType etype) {
            etype == EnemyType::SLIME3;
 }
 
+static bool is_plant_enemy_type(EnemyType etype) {
+    return etype == EnemyType::PLANT1 || etype == EnemyType::PLANT2 ||
+           etype == EnemyType::PLANT3;
+}
+
+static bool is_orc_enemy_type(EnemyType etype) {
+    return etype == EnemyType::ORC1 || etype == EnemyType::ORC2 ||
+           etype == EnemyType::ORC3;
+}
+
+static bool is_treeent_enemy_type(EnemyType etype) {
+    return etype == EnemyType::TREEENT1 || etype == EnemyType::TREEENT2 ||
+           etype == EnemyType::TREEENT3;
+}
+
 static bool is_ghost_enemy_type(EnemyType etype) {
     return etype == EnemyType::GHOST1 || etype == EnemyType::GHOST2 ||
            etype == EnemyType::GHOST3;
@@ -172,6 +187,8 @@ static bool is_bat_enemy_type(EnemyType etype) {
 
 static bool uses_close_range_attack(EnemyType etype) {
     return is_boar_enemy(etype)|| is_slime_enemy_type(etype) ||
+           is_plant_enemy_type(etype) || is_orc_enemy_type(etype) ||
+           is_treeent_enemy_type(etype) ||
            is_ghost_enemy_type(etype) || is_demon_enemy_type(etype) ||
            is_golem_enemy_type(etype) || is_beholder_enemy_type(etype);
 }
@@ -427,6 +444,36 @@ static void configure_phased_attack(Entity entity, CloseRangeAttack& attack) {
         attack.attack_hitbox_depth = 8.f;
         attack.cooldown_ms = 1100.f;
         attack.melee_range = 16.f;
+    } else if (is_plant_enemy_type(etype)) {
+        attack.windup_duration_ms = 240.f;
+        attack.strike_duration_ms = 220.f;
+        attack.recovery_duration_ms = 260.f;
+        attack.attack_range = 22.f;
+        attack.charge_speed = 120.f;
+        attack.attack_hitbox_width = 12.f;
+        attack.attack_hitbox_depth = 12.f;
+        attack.cooldown_ms = 1100.f;
+        attack.melee_range = 18.f;
+    } else if (is_orc_enemy_type(etype)) {
+        attack.windup_duration_ms = 220.f;
+        attack.strike_duration_ms = 220.f;
+        attack.recovery_duration_ms = 240.f;
+        attack.attack_range = 28.f;
+        attack.charge_speed = 145.f;
+        attack.attack_hitbox_width = 18.f;
+        attack.attack_hitbox_depth = 22.f;
+        attack.cooldown_ms = 950.f;
+        attack.melee_range = 24.f;
+    } else if (is_treeent_enemy_type(etype)) {
+        attack.windup_duration_ms = 280.f;
+        attack.strike_duration_ms = 240.f;
+        attack.recovery_duration_ms = 320.f;
+        attack.attack_range = 30.f;
+        attack.charge_speed = 90.f;
+        attack.attack_hitbox_width = 22.f;
+        attack.attack_hitbox_depth = 24.f;
+        attack.cooldown_ms = 1400.f;
+        attack.melee_range = 24.f;
     } else if (is_ghost_enemy_type(etype)) {
         attack.windup_duration_ms = 220.f;
         attack.strike_duration_ms = 180.f;
@@ -477,7 +524,14 @@ static float get_close_range_attack_start_range(Entity entity) {
 
     switch (registry.enemies.get(entity).etype) {
     case EnemyType::SLIME1:
+    case EnemyType::PLANT1:
+    case EnemyType::PLANT2:
+    case EnemyType::PLANT3:
         return 20.f;
+    case EnemyType::TREEENT1:
+    case EnemyType::TREEENT2:
+    case EnemyType::TREEENT3:
+        return 30.f;
     case EnemyType::GOLEM1:
     case EnemyType::GOLEM2:
     case EnemyType::GOLEM3:
@@ -2861,6 +2915,15 @@ AISystem::AISystem() {
 
 	decision_trees[(int)EnemyType::BOAR] = close_range_dt_root;
     decision_trees[(int)EnemyType::FOX] = close_range_dt_root;
+    decision_trees[(int)EnemyType::PLANT1] = close_range_dt_root;
+    decision_trees[(int)EnemyType::PLANT2] = close_range_dt_root;
+    decision_trees[(int)EnemyType::PLANT3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::ORC1] = close_range_dt_root;
+    decision_trees[(int)EnemyType::ORC2] = close_range_dt_root;
+    decision_trees[(int)EnemyType::ORC3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::TREEENT1] = close_range_dt_root;
+    decision_trees[(int)EnemyType::TREEENT2] = close_range_dt_root;
+    decision_trees[(int)EnemyType::TREEENT3] = close_range_dt_root;
 
     decision_trees[(int)EnemyType::HARE] = initialize_hare_dt();
 	decision_trees[(int)EnemyType::MAMA_BOAR] = mama_boar_dt_root;
