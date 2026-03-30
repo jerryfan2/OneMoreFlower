@@ -142,17 +142,17 @@ inline bool is_bow_weapon_type(ProjectileWeaponType type) {
 inline BowWeaponStats get_bow_weapon_stats(ProjectileWeaponType type) {
   switch (type) {
   case ProjectileWeaponType::WOOD_BOW:
-    return {"Wood Bow", 14, 14, 40.f, 40.f, 110.f, 220.f, 1000.f, 50};
+    return {"Wood Bow", 10, 15, 40.f, 40.f, 110.f, 220.f, 1000.f, 50};
   case ProjectileWeaponType::HUNTERS_BOW:
-    return {"Hunter's Bow", 18, 18, 45.f, 45.f, 150.f, 250.f, 800.f, 180};
+    return {"Hunter's Bow", 13, 18, 45.f, 45.f, 150.f, 250.f, 800.f, 180};
   case ProjectileWeaponType::LONGBOW:
-    return {"Longbow", 22, 22, 50.f, 50.f, 250.f, 350.f, 1200.f, 260};
+    return {"Longbow", 15, 20, 50.f, 50.f, 250.f, 350.f, 1200.f, 260};
   case ProjectileWeaponType::WAR_BOW:
-    return {"War Bow", 30, 30, 70.f, 70.f, 200.f, 300.f, 1400.f, 320};
+    return {"War Bow", 25, 30, 70.f, 70.f, 200.f, 300.f, 1400.f, 320};
   case ProjectileWeaponType::SWIFT_BOW:
-    return {"Swift Bow", 16, 16, 35.f, 35.f, 200.f, 300.f, 600.f, 240};
+    return {"Swift Bow", 16, 21, 35.f, 35.f, 200.f, 300.f, 600.f, 240};
   case ProjectileWeaponType::HEAVY_CROSSBOW:
-    return {"Heavy Crossbow", 40, 40, 80.f, 80.f, 180.f, 280.f, 1800.f, 420};
+    return {"Heavy Crossbow", 35, 40, 80.f, 80.f, 180.f, 280.f, 1800.f, 420};
   default:
     return {};
   }
@@ -161,6 +161,16 @@ inline BowWeaponStats get_bow_weapon_stats(ProjectileWeaponType type) {
 inline BoomerangWeaponStats get_boomerang_weapon_stats() {
   return {};
 }
+
+struct OwnedMeleeWeapon {
+  MeleeWeaponType type = MeleeWeaponType::WOOD_SWORD;
+  WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+};
+
+struct OwnedProjectileWeapon {
+  ProjectileWeaponType type = ProjectileWeaponType::NONE;
+  WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+};
 
 struct Player {
   int hp = 100;
@@ -185,8 +195,11 @@ struct Player {
   float passive_regen_tick_ms = 0.f;
   MeleeWeaponType melee = MeleeWeaponType::WOOD_SWORD;
   WeaponEnchantmentType melee_enchantment = WeaponEnchantmentType::NONE;
+  std::vector<OwnedMeleeWeapon> owned_melee_weapons;
+  bool melee_unlocked = false;
   ProjectileWeaponType projectile = ProjectileWeaponType::NONE;
   WeaponEnchantmentType projectile_enchantment = WeaponEnchantmentType::NONE;
+  std::vector<OwnedProjectileWeapon> owned_projectile_weapons;
   bool shield_unlocked = false;
   bool bow_unlocked = false;
   bool boomerang_unlocked = false;

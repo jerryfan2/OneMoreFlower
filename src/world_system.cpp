@@ -183,8 +183,38 @@ TEXTURE_ASSET_ID melee_weapon_texture(MeleeWeaponType type) {
   return TEXTURE_ASSET_ID::WOOD_SWORD;
 }
 
+const OwnedProjectileWeapon* find_owned_projectile_weapon(
+    const Player& player, ProjectileWeaponType type);
+
+TEXTURE_ASSET_ID projectile_weapon_texture(ProjectileWeaponType type) {
+  switch (type) {
+  case ProjectileWeaponType::NONE:
+    return TEXTURE_ASSET_ID::TEXTURE_COUNT;
+  case ProjectileWeaponType::SHIELD:
+    return TEXTURE_ASSET_ID::SHIELD;
+  case ProjectileWeaponType::WOOD_BOW:
+  case ProjectileWeaponType::HUNTERS_BOW:
+  case ProjectileWeaponType::LONGBOW:
+  case ProjectileWeaponType::WAR_BOW:
+  case ProjectileWeaponType::SWIFT_BOW:
+  case ProjectileWeaponType::HEAVY_CROSSBOW:
+    return TEXTURE_ASSET_ID::BOW1;
+  case ProjectileWeaponType::BOOMERANG:
+    return TEXTURE_ASSET_ID::BOOMERANG;
+  }
+
+  return TEXTURE_ASSET_ID::TEXTURE_COUNT;
+}
+
 bool is_projectile_weapon_unlocked(const Player& player,
                                    ProjectileWeaponType type) {
+  if (type == ProjectileWeaponType::NONE) {
+    return true;
+  }
+  if (!player.owned_projectile_weapons.empty()) {
+    return find_owned_projectile_weapon(player, type) != nullptr;
+  }
+
   switch (type) {
   case ProjectileWeaponType::NONE:
     return true;
@@ -205,9 +235,14 @@ bool is_projectile_weapon_unlocked(const Player& player,
 }
 
 ProjectileWeaponType first_unlocked_projectile_weapon(const Player& player) {
-  constexpr std::array<ProjectileWeaponType, 3> order = {
+  constexpr std::array<ProjectileWeaponType, 8> order = {
       ProjectileWeaponType::SHIELD,
       ProjectileWeaponType::WOOD_BOW,
+      ProjectileWeaponType::HUNTERS_BOW,
+      ProjectileWeaponType::LONGBOW,
+      ProjectileWeaponType::WAR_BOW,
+      ProjectileWeaponType::SWIFT_BOW,
+      ProjectileWeaponType::HEAVY_CROSSBOW,
       ProjectileWeaponType::BOOMERANG,
   };
   for (ProjectileWeaponType type : order) {
@@ -220,9 +255,14 @@ ProjectileWeaponType first_unlocked_projectile_weapon(const Player& player) {
 
 ProjectileWeaponType cycle_unlocked_projectile_weapon(
     const Player& player, ProjectileWeaponType current) {
-  constexpr std::array<ProjectileWeaponType, 3> order = {
+  constexpr std::array<ProjectileWeaponType, 8> order = {
       ProjectileWeaponType::SHIELD,
       ProjectileWeaponType::WOOD_BOW,
+      ProjectileWeaponType::HUNTERS_BOW,
+      ProjectileWeaponType::LONGBOW,
+      ProjectileWeaponType::WAR_BOW,
+      ProjectileWeaponType::SWIFT_BOW,
+      ProjectileWeaponType::HEAVY_CROSSBOW,
       ProjectileWeaponType::BOOMERANG,
   };
 
@@ -358,6 +398,107 @@ ProjectileWeaponType projectile_weapon_type_from_string(
     return ProjectileWeaponType::BOOMERANG;
   }
   return fallback;
+}
+
+OwnedMeleeWeapon* find_owned_melee_weapon(Player& player, MeleeWeaponType type) {
+  for (OwnedMeleeWeapon& owned : player.owned_melee_weapons) {
+    if (owned.type == type) {
+      return &owned;
+    }
+  }
+  return nullptr;
+}
+
+const OwnedMeleeWeapon* find_owned_melee_weapon(const Player& player,
+                                                MeleeWeaponType type) {
+  for (const OwnedMeleeWeapon& owned : player.owned_melee_weapons) {
+    if (owned.type == type) {
+      return &owned;
+    }
+  }
+  return nullptr;
+}
+
+OwnedProjectileWeapon* find_owned_projectile_weapon(Player& player,
+                                                    ProjectileWeaponType type) {
+  for (OwnedProjectileWeapon& owned : player.owned_projectile_weapons) {
+    if (owned.type == type) {
+      return &owned;
+    }
+  }
+  return nullptr;
+}
+
+const OwnedProjectileWeapon* find_owned_projectile_weapon(
+    const Player& player, ProjectileWeaponType type) {
+  for (const OwnedProjectileWeapon& owned : player.owned_projectile_weapons) {
+    if (owned.type == type) {
+      return &owned;
+    }
+  }
+  return nullptr;
+}
+
+void upsert_owned_melee_weapon(Player& player, MeleeWeaponType type,
+                               WeaponEnchantmentType enchantment) {
+  if (OwnedMeleeWeapon* owned = find_owned_melee_weapon(player, type)) {
+    owned->enchantment = enchantment;
+    return;
+  }
+  player.owned_melee_weapons.push_back({type, enchantment});
+}
+
+void upsert_owned_projectile_weapon(Player& player, ProjectileWeaponType type,
+                                    WeaponEnchantmentType enchantment) {
+  if (type == ProjectileWeaponType::NONE) {
+    return;
+  }
+  if (OwnedProjectileWeapon* owned = find_owned_projectile_weapon(player, type)) {
+    owned->enchantment = enchantment;
+    return;
+  }
+  player.owned_projectile_weapons.push_back({type, enchantment});
+}
+
+WeaponEnchantmentType owned_melee_enchantment_for(
+    const Player& player, MeleeWeaponType type,
+    WeaponEnchantmentType fallback = WeaponEnchantmentType::NONE) {
+  const OwnedMeleeWeapon* owned = find_owned_melee_weapon(player, type);
+  return owned != nullptr ? owned->enchantment : fallback;
+}
+
+WeaponEnchantmentType owned_projectile_enchantment_for(
+    const Player& player, ProjectileWeaponType type,
+    WeaponEnchantmentType fallback = WeaponEnchantmentType::NONE) {
+  const OwnedProjectileWeapon* owned = find_owned_projectile_weapon(player, type);
+  return owned != nullptr ? owned->enchantment : fallback;
+}
+
+void refresh_weapon_unlock_flags(Player& player) {
+  player.melee_unlocked = !player.owned_melee_weapons.empty();
+  player.shield_unlocked =
+      find_owned_projectile_weapon(player, ProjectileWeaponType::SHIELD) != nullptr;
+  player.boomerang_unlocked =
+      find_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG) != nullptr;
+  player.bow_unlocked = false;
+  for (const OwnedProjectileWeapon& owned : player.owned_projectile_weapons) {
+    if (is_bow_weapon_type(owned.type)) {
+      player.bow_unlocked = true;
+      break;
+    }
+  }
+}
+
+void equip_owned_melee_weapon(Player& player, MeleeWeaponType type) {
+  player.melee = type;
+  player.melee_enchantment = owned_melee_enchantment_for(
+      player, type, player.melee_enchantment);
+}
+
+void equip_owned_projectile_weapon(Player& player, ProjectileWeaponType type) {
+  player.projectile = type;
+  player.projectile_enchantment = owned_projectile_enchantment_for(
+      player, type, WeaponEnchantmentType::NONE);
 }
 
 void apply_player_aim_pose(Player& player, SpriteSheet& ss, vec2 aim) {
@@ -1184,6 +1325,7 @@ void WorldSystem::init_sounds() {
 void WorldSystem::reset_player_progression() {
   saved_progression = Player();
   saved_progression.hp = ProgressionSystem::BASE_MAX_HP;
+  refresh_weapon_unlock_flags(saved_progression);
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.melee_enchantment = WeaponEnchantmentType::NONE;
   saved_progression.projectile_enchantment = WeaponEnchantmentType::NONE;
@@ -1205,20 +1347,28 @@ void WorldSystem::apply_saved_progress_to_player() {
   }
 
   Player &player = registry.players.get(player_entity);
+  player.owned_melee_weapons = saved_progression.owned_melee_weapons;
+  player.owned_projectile_weapons = saved_progression.owned_projectile_weapons;
+  refresh_weapon_unlock_flags(player);
   player.strength_bonus = saved_progression.strength_bonus;
   player.defense_bonus = saved_progression.defense_bonus;
   player.speed_bonus = saved_progression.speed_bonus;
   player.max_hp_bonus = saved_progression.max_hp_bonus;
   player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
-  player.melee_enchantment = saved_progression.melee_enchantment;
-  apply_melee_weapon_to_player(saved_progression.melee);
-  player.projectile = saved_progression.projectile;
-  player.projectile_enchantment = saved_progression.projectile_enchantment;
-  player.shield_unlocked = saved_progression.shield_unlocked;
-  player.bow_unlocked = saved_progression.bow_unlocked;
-  player.boomerang_unlocked = saved_progression.boomerang_unlocked;
-  if (!is_projectile_weapon_unlocked(player, player.projectile)) {
-    player.projectile = first_unlocked_projectile_weapon(player);
+  if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&
+      !player.owned_melee_weapons.empty()) {
+    equip_owned_melee_weapon(player, player.owned_melee_weapons.front().type);
+  } else {
+    equip_owned_melee_weapon(player, saved_progression.melee);
+  }
+  apply_melee_weapon_to_player(player.melee);
+  if (saved_progression.projectile != ProjectileWeaponType::NONE &&
+      find_owned_projectile_weapon(player, saved_progression.projectile) != nullptr) {
+    equip_owned_projectile_weapon(player, saved_progression.projectile);
+  } else if (!is_projectile_weapon_unlocked(player, saved_progression.projectile)) {
+    equip_owned_projectile_weapon(player, first_unlocked_projectile_weapon(player));
+  } else {
+    equip_owned_projectile_weapon(player, saved_progression.projectile);
   }
   player.shield_raised = false;
   player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
@@ -1236,13 +1386,13 @@ void WorldSystem::save_player_progression() {
   saved_progression.defense_bonus = player.defense_bonus;
   saved_progression.speed_bonus = player.speed_bonus;
   saved_progression.max_hp_bonus = player.max_hp_bonus;
+  saved_progression.owned_melee_weapons = player.owned_melee_weapons;
+  saved_progression.owned_projectile_weapons = player.owned_projectile_weapons;
   saved_progression.melee = player.melee;
   saved_progression.melee_enchantment = player.melee_enchantment;
   saved_progression.projectile = player.projectile;
   saved_progression.projectile_enchantment = player.projectile_enchantment;
-  saved_progression.shield_unlocked = player.shield_unlocked;
-  saved_progression.bow_unlocked = player.bow_unlocked;
-  saved_progression.boomerang_unlocked = player.boomerang_unlocked;
+  refresh_weapon_unlock_flags(saved_progression);
   has_saved_progression = true;
 }
 
@@ -1252,7 +1402,7 @@ void WorldSystem::apply_melee_weapon_to_player(MeleeWeaponType type) {
   }
 
   Player& player = registry.players.get(player_entity);
-  player.melee = type;
+  equip_owned_melee_weapon(player, type);
 
   if (registry.weapons.has(player_entity)) {
     Weapon& weapon = registry.weapons.get(player_entity);
@@ -1265,9 +1415,18 @@ void WorldSystem::apply_melee_weapon_to_player(MeleeWeaponType type) {
 }
 
 void WorldSystem::grant_tutorial_steel_sword() {
-  saved_progression.melee = MeleeWeaponType::STEEL_SWORD;
+  upsert_owned_melee_weapon(saved_progression, MeleeWeaponType::STEEL_SWORD,
+                            WeaponEnchantmentType::NONE);
+  refresh_weapon_unlock_flags(saved_progression);
+  equip_owned_melee_weapon(saved_progression, MeleeWeaponType::STEEL_SWORD);
   has_saved_progression = true;
   apply_melee_weapon_to_player(MeleeWeaponType::STEEL_SWORD);
+  if (registry.players.has(player_entity)) {
+    Player& player = registry.players.get(player_entity);
+    upsert_owned_melee_weapon(player, MeleeWeaponType::STEEL_SWORD,
+                              WeaponEnchantmentType::NONE);
+    refresh_weapon_unlock_flags(player);
+  }
 }
 
 void WorldSystem::start_dev_tutorial_skip() {
@@ -1281,9 +1440,8 @@ void WorldSystem::start_dev_tutorial_skip() {
   }
 
   saved_progression.projectile = ProjectileWeaponType::NONE;
-  saved_progression.shield_unlocked = false;
-  saved_progression.bow_unlocked = false;
-  saved_progression.boomerang_unlocked = false;
+  saved_progression.owned_projectile_weapons.clear();
+  refresh_weapon_unlock_flags(saved_progression);
 
   const int tutorial_biome_index = level_manager.tutorial_biome_index();
   if (tutorial_biome_index >= 0) {
@@ -1475,15 +1633,59 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
               player["projectile_enchantment"].get<std::string>(),
               saved_progression.projectile_enchantment);
     }
-    saved_progression.shield_unlocked = player.value(
-        "shield_unlocked",
-        saved_progression.projectile == ProjectileWeaponType::SHIELD ||
-            saved_progression.projectile == ProjectileWeaponType::BOOMERANG);
-    saved_progression.bow_unlocked = player.value(
-        "bow_unlocked", is_bow_weapon_type(saved_progression.projectile));
-    saved_progression.boomerang_unlocked = player.value(
-        "boomerang_unlocked",
-        saved_progression.projectile == ProjectileWeaponType::BOOMERANG);
+    if (player.contains("owned_melee_weapons") &&
+        player["owned_melee_weapons"].is_array()) {
+      for (const auto& owned : player["owned_melee_weapons"]) {
+        const MeleeWeaponType type = melee_weapon_type_from_string(
+            owned.value("weapon", std::string()), MeleeWeaponType::WOOD_SWORD);
+        const WeaponEnchantmentType enchantment =
+            weapon_enchantment_type_from_string(
+                owned.value("enchantment", std::string("none")),
+                WeaponEnchantmentType::NONE);
+        upsert_owned_melee_weapon(saved_progression, type, enchantment);
+      }
+    }
+    if (player.contains("owned_projectile_weapons") &&
+        player["owned_projectile_weapons"].is_array()) {
+      for (const auto& owned : player["owned_projectile_weapons"]) {
+        const ProjectileWeaponType type = projectile_weapon_type_from_string(
+            owned.value("weapon", std::string()), ProjectileWeaponType::NONE);
+        const WeaponEnchantmentType enchantment =
+            weapon_enchantment_type_from_string(
+                owned.value("enchantment", std::string("none")),
+                WeaponEnchantmentType::NONE);
+        upsert_owned_projectile_weapon(saved_progression, type, enchantment);
+      }
+    }
+    if (saved_progression.owned_melee_weapons.empty()) {
+      upsert_owned_melee_weapon(saved_progression, saved_progression.melee,
+                                saved_progression.melee_enchantment);
+    }
+    if (saved_progression.projectile != ProjectileWeaponType::NONE &&
+        saved_progression.owned_projectile_weapons.empty()) {
+      upsert_owned_projectile_weapon(saved_progression,
+                                     saved_progression.projectile,
+                                     saved_progression.projectile_enchantment);
+    }
+    if (player.value("shield_unlocked", false)) {
+      upsert_owned_projectile_weapon(saved_progression,
+                                     ProjectileWeaponType::SHIELD,
+                                     WeaponEnchantmentType::NONE);
+    }
+    if (player.value("boomerang_unlocked", false)) {
+      upsert_owned_projectile_weapon(saved_progression,
+                                     ProjectileWeaponType::BOOMERANG,
+                                     WeaponEnchantmentType::NONE);
+    }
+    if (player.value("bow_unlocked", false) &&
+        find_owned_projectile_weapon(saved_progression,
+                                     ProjectileWeaponType::WOOD_BOW) == nullptr &&
+        !is_bow_weapon_type(saved_progression.projectile)) {
+      upsert_owned_projectile_weapon(saved_progression,
+                                     ProjectileWeaponType::WOOD_BOW,
+                                     WeaponEnchantmentType::NONE);
+    }
+    refresh_weapon_unlock_flags(saved_progression);
     has_saved_progression = true;
   }
 
@@ -1575,7 +1777,22 @@ void WorldSystem::persist_game_progress() const {
         {"shield_unlocked", saved_progression.shield_unlocked},
         {"bow_unlocked", saved_progression.bow_unlocked},
         {"boomerang_unlocked", saved_progression.boomerang_unlocked},
+        {"owned_melee_weapons", json::array()},
+        {"owned_projectile_weapons", json::array()},
     };
+    for (const OwnedMeleeWeapon& owned : saved_progression.owned_melee_weapons) {
+      profile["player"]["owned_melee_weapons"].push_back(
+          {{"weapon", melee_weapon_type_to_string(owned.type)},
+           {"enchantment",
+            weapon_enchantment_type_to_string(owned.enchantment)}});
+    }
+    for (const OwnedProjectileWeapon& owned :
+         saved_progression.owned_projectile_weapons) {
+      profile["player"]["owned_projectile_weapons"].push_back(
+          {{"weapon", projectile_weapon_type_to_string(owned.type)},
+           {"enchantment",
+            weapon_enchantment_type_to_string(owned.enchantment)}});
+    }
   }
 
   profile["levels"] = json::array();
@@ -1725,11 +1942,15 @@ void WorldSystem::dismiss_active_tutorial_hint_modal() {
     tutorial.context_hint_title = "Hint";
     tutorial.context_hint_modal = false;
     tutorial.context_hint_ms = 0.f;
+    std::fill(std::begin(movement_keys), std::end(movement_keys), false);
+    update_player_movement();
     return;
   }
 
   tutorial.lesson.hint_text.clear();
   tutorial.lesson.hint_acknowledged = true;
+  std::fill(std::begin(movement_keys), std::end(movement_keys), false);
+  update_player_movement();
 }
 
 bool WorldSystem::can_player_damage_enemy(Entity enemy_entity) const {
@@ -2787,13 +3008,23 @@ void WorldSystem::finish_cutscene() {
   }
   if (finished_cutscene_id == "tutorial" &&
       level_manager.current_map_id() == "tutorialmap0") {
+    if (registry.players.has(player_entity)) {
+      Player& player = registry.players.get(player_entity);
+      upsert_owned_melee_weapon(player, MeleeWeaponType::WOOD_SWORD,
+                                WeaponEnchantmentType::NONE);
+      refresh_weapon_unlock_flags(player);
+      equip_owned_melee_weapon(player, MeleeWeaponType::WOOD_SWORD);
+      save_player_progression();
+    }
     begin_tutorial_blacksmith_lesson();
   }
   if (finished_cutscene_id == "tutorial_map2_intro") {
     if (registry.players.has(player_entity)) {
       Player& player = registry.players.get(player_entity);
-      player.shield_unlocked = true;
-      player.projectile = ProjectileWeaponType::SHIELD;
+      upsert_owned_projectile_weapon(player, ProjectileWeaponType::SHIELD,
+                                     WeaponEnchantmentType::NONE);
+      refresh_weapon_unlock_flags(player);
+      equip_owned_projectile_weapon(player, ProjectileWeaponType::SHIELD);
       player.shield_raised = false;
       player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
       player.shield_exhausted_ms = 0.f;
@@ -2810,10 +3041,14 @@ void WorldSystem::finish_cutscene() {
   if (finished_cutscene_id == "tutorial_map3_intro") {
     if (registry.players.has(player_entity)) {
       Player& player = registry.players.get(player_entity);
-      player.shield_unlocked = true;
-      player.boomerang_unlocked = true;
+      upsert_owned_projectile_weapon(player, ProjectileWeaponType::SHIELD,
+                                     WeaponEnchantmentType::NONE);
+      upsert_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG,
+                                     WeaponEnchantmentType::NONE);
+      refresh_weapon_unlock_flags(player);
       if (!is_projectile_weapon_unlocked(player, player.projectile)) {
-        player.projectile = first_unlocked_projectile_weapon(player);
+        equip_owned_projectile_weapon(player,
+                                      first_unlocked_projectile_weapon(player));
       }
       save_player_progression();
     }
@@ -3499,7 +3734,13 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         save_player_progression();
         persist_game_progress();
         last_crossroad_spawn_entrance_name.clear();
-        begin_level_transition(level_manager.crossroad_biome_index());
+        if (level_manager.current_biome().is_tutorial) {
+          begin_level_transition(level_manager.current_biome_index(),
+                                 level_manager.current_map_id(),
+                                 "player_spawn_entrance");
+        } else {
+          begin_level_transition(level_manager.crossroad_biome_index());
+        }
       }
     }
     return;
@@ -4755,6 +4996,22 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (game_state == GameState::PLAYING && has_active_tutorial_hint_modal() &&
+      (key == GLFW_KEY_W || key == GLFW_KEY_A ||
+       key == GLFW_KEY_S || key == GLFW_KEY_D)) {
+    const bool pressed = action != GLFW_RELEASE;
+    if (key == GLFW_KEY_W)
+      movement_keys[0] = pressed;
+    else if (key == GLFW_KEY_S)
+      movement_keys[1] = pressed;
+    else if (key == GLFW_KEY_A)
+      movement_keys[2] = pressed;
+    else if (key == GLFW_KEY_D)
+      movement_keys[3] = pressed;
+    update_player_movement();
+    return;
+  }
+
   if (key == GLFW_KEY_E && action == GLFW_PRESS && try_start_boat_dialogue()) {
     update_hud_text();
     return;
@@ -4857,8 +5114,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     }
     player.is_attacking = false;
     player.shield_raised = false;
-    player.projectile =
-        cycle_unlocked_projectile_weapon(player, player.projectile);
+    equip_owned_projectile_weapon(
+        player, cycle_unlocked_projectile_weapon(player, player.projectile));
     if (registry.spriteSheets.has(player_entity) && registry.motions.has(player_entity)) {
       SpriteSheet& ss = registry.spriteSheets.get(player_entity);
       const vec2 aim = normalized_or(
@@ -5307,10 +5564,13 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
         return;
       }
       const ProjectileWeaponType previous_projectile = player.projectile;
-      player.projectile = ProjectileWeaponType::BOOMERANG;
+      const WeaponEnchantmentType previous_projectile_enchantment =
+          player.projectile_enchantment;
+      equip_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG);
       const bool handled =
           handle_projectile_weapon_press(player, player_motion, ss, aim);
       player.projectile = previous_projectile;
+      player.projectile_enchantment = previous_projectile_enchantment;
       if (handled) {
         return;
       }
@@ -5701,6 +5961,78 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + hp_bar_h + 2.f,
        hp_text_scale, primary_ui_text});
+
+  const float weapon_slot_size = 30.f;
+  const float weapon_panel_x = hp_bar_x + hp_bar_w + 18.f;
+  const float weapon_panel_y = hp_bar_y - 4.f;
+  const float weapon_slot_gap = 8.f;
+  const vec3 slot_border = winter_ui_text ? vec3{0.18f, 0.22f, 0.28f}
+                                          : vec3{0.30f, 0.24f, 0.16f};
+  const vec3 slot_fill = winter_ui_text ? vec3{0.90f, 0.95f, 0.98f}
+                                        : vec3{0.95f, 0.91f, 0.78f};
+  const vec3 slot_inner_fill = winter_ui_text ? vec3{0.82f, 0.89f, 0.95f}
+                                              : vec3{0.88f, 0.84f, 0.68f};
+  const vec3 badge_fill = winter_ui_text ? vec3{0.18f, 0.22f, 0.28f}
+                                         : vec3{0.24f, 0.18f, 0.12f};
+  const vec3 badge_text = winter_ui_text ? vec3{0.95f, 0.96f, 0.98f}
+                                         : vec3{0.98f, 0.95f, 0.86f};
+
+  auto draw_weapon_slot = [&](float x, float y, TEXTURE_ASSET_ID texture,
+                              bool show_swap_hint = false,
+                              vec3 icon_tint = vec3{1.f, 1.f, 1.f}) {
+    renderer->ui_rect_draw_calls.push_back(
+        {x - 2.f, y - 2.f, weapon_slot_size + 4.f, weapon_slot_size + 4.f,
+         slot_border, 1.f});
+    renderer->ui_rect_draw_calls.push_back(
+        {x, y, weapon_slot_size, weapon_slot_size, slot_fill, 1.f});
+    renderer->ui_rect_draw_calls.push_back(
+        {x + 2.f, y + 2.f, weapon_slot_size - 4.f, weapon_slot_size - 4.f,
+         slot_inner_fill, 1.f});
+    if (texture != TEXTURE_ASSET_ID::TEXTURE_COUNT) {
+      renderer->ui_sprite_draw_calls.push_back(
+          {x + 4.f, y + 4.f, weapon_slot_size - 8.f, weapon_slot_size - 8.f,
+           texture, icon_tint});
+    }
+    if (show_swap_hint) {
+      const float key_box = 12.f;
+      const float key_x = std::round(x + weapon_slot_size - key_box - 2.f);
+      const float key_y = std::round(y - 4.f);
+      renderer->ui_rect_draw_calls.push_back(
+          {key_x - 1.f, key_y - 1.f, key_box + 2.f, key_box + 2.f,
+           slot_border, 1.f});
+      renderer->ui_rect_draw_calls.push_back(
+          {key_x, key_y, key_box, key_box, badge_fill, 1.f});
+      const float key_scale = 0.18f;
+      const float key_text_w = renderer->getTextWidth("Q", key_scale);
+      renderer->text_draw_calls.push_back(
+          {"Q",
+           key_x + (key_box - key_text_w) * 0.5f + 0.25f,
+           key_y - 1.0f,
+           key_scale,
+           badge_text});
+    }
+  };
+
+  float next_weapon_slot_y = weapon_panel_y;
+  if (player.melee_unlocked) {
+    draw_weapon_slot(weapon_panel_x, next_weapon_slot_y,
+                     melee_weapon_texture(player.melee));
+    next_weapon_slot_y += weapon_slot_size + weapon_slot_gap;
+  }
+
+  const int unlocked_offhand_count =
+      (player.shield_unlocked ? 1 : 0) + (player.bow_unlocked ? 1 : 0) +
+      (player.boomerang_unlocked ? 1 : 0);
+  if (unlocked_offhand_count > 0) {
+    TEXTURE_ASSET_ID projectile_texture =
+        projectile_weapon_texture(player.projectile);
+    if (projectile_texture == TEXTURE_ASSET_ID::TEXTURE_COUNT) {
+      projectile_texture = projectile_weapon_texture(
+          first_unlocked_projectile_weapon(player));
+    }
+    draw_weapon_slot(weapon_panel_x, next_weapon_slot_y, projectile_texture,
+                     unlocked_offhand_count > 1);
+  }
 
   const bool show_boat_talk_prompt =
       level_manager.current_map_id() == "town" &&

@@ -17,7 +17,11 @@ namespace {
 constexpr vec2 PROJECTILE_SHADOW_OFFSET = {0.f, 4.f};
 constexpr float BOOMERANG_CATCH_RADIUS = 14.f;
 constexpr float SHIELD_BLOCK_RADIUS = 13.f;
-constexpr float SHIELD_BLOCK_FRONT_DOT = 0.2f;
+constexpr float SHIELD_BLOCK_FRONT_DOT = 0.05f;
+constexpr float SHIELD_BLOCK_FORWARD_REACH = 20.f;
+constexpr float SHIELD_BLOCK_HALF_WIDTH = 12.f;
+constexpr float SHIELD_BLOCK_CLOSE_RADIUS = 16.f;
+constexpr float SHIELD_BLOCK_REAR_GRACE = 4.f;
 constexpr float SHIELD_BLOCK_PROJECTILE_RADIUS = 5.f;
 constexpr float SHIELD_BLOCK_LUNGE_KNOCKBACK = 220.f;
 constexpr float SHIELD_BLOCK_LUNGE_KNOCKBACK_DURATION_MS = 240.f;
@@ -391,8 +395,22 @@ bool shield_blocks_source(const Motion& player_motion, const Player& player,
 
     const vec2 shield_center =
         player_motion.position + shield_dir * BowAttack::BOW_FORWARD_OFFSET;
-    if (glm::length(source_position - shield_center) >
-        SHIELD_BLOCK_RADIUS + source_radius) {
+    const vec2 shield_perp = {-shield_dir.y, shield_dir.x};
+    const vec2 relative_to_player = source_position - player_motion.position;
+    const float forward_from_player = glm::dot(relative_to_player, shield_dir);
+    const float side_from_player = std::abs(glm::dot(relative_to_player, shield_perp));
+    const bool inside_front_guard =
+        forward_from_player >= -SHIELD_BLOCK_REAR_GRACE - source_radius &&
+        forward_from_player <= SHIELD_BLOCK_FORWARD_REACH + source_radius &&
+        side_from_player <= SHIELD_BLOCK_HALF_WIDTH + source_radius;
+    const bool close_front_overlap =
+        glm::length(relative_to_player) <= SHIELD_BLOCK_CLOSE_RADIUS + source_radius &&
+        glm::dot(shield_dir, to_source_dir) >= -0.1f;
+    const bool near_shield_face =
+        glm::length(source_position - shield_center) <=
+        SHIELD_BLOCK_RADIUS + source_radius;
+
+    if (!inside_front_guard && !close_front_overlap && !near_shield_face) {
         return false;
     }
 
