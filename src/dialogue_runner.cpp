@@ -65,7 +65,8 @@ bool DialogueRunner::enter_node(const DialogueSystem& dialogue_system,
   runtime.choice_hover_index = -1;
   runtime.choice_appear_delay_remaining_ms =
       (!node->choices.empty() && node->speaker_actor != DialogueActor::PLAYER)
-          ? npc_choice_appear_delay_ms
+          ? (node->choice_appear_delay_ms > 0.f ? node->choice_appear_delay_ms
+                                                : npc_choice_appear_delay_ms)
           : 0.f;
   runtime.choice_reveal_elapsed_ms = 0.f;
   runtime.pending_choice_next_node_id.clear();

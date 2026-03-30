@@ -70,6 +70,7 @@
           "text": "Where are my flowers?",
           "chars_per_second": 29.0,
           "start_delay_ms": 2000.0,
+          "choice_appear_delay_ms": 1200.0,
           "wait_for_input": true,
           "choices": [
             {

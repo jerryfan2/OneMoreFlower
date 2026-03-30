@@ -173,6 +173,44 @@ ProjectileWeaponType next_projectile_weapon(ProjectileWeaponType type) {
   return ProjectileWeaponType::BOW;
 }
 
+std::string projectile_weapon_type_to_string(ProjectileWeaponType type) {
+  switch (type) {
+  case ProjectileWeaponType::NONE:
+    return "none";
+  case ProjectileWeaponType::SHIELD:
+    return "shield";
+  case ProjectileWeaponType::BOW:
+    return "bow";
+  case ProjectileWeaponType::BOOMERANG:
+    return "boomerang";
+  }
+
+  return "bow";
+}
+
+ProjectileWeaponType projectile_weapon_type_from_string(
+    const std::string& value, ProjectileWeaponType fallback) {
+  std::string normalized;
+  normalized.reserve(value.size());
+  for (const unsigned char ch : value) {
+    normalized.push_back((char)std::tolower(ch));
+  }
+
+  if (normalized == "none") {
+    return ProjectileWeaponType::NONE;
+  }
+  if (normalized == "shield") {
+    return ProjectileWeaponType::SHIELD;
+  }
+  if (normalized == "bow") {
+    return ProjectileWeaponType::BOW;
+  }
+  if (normalized == "boomerang") {
+    return ProjectileWeaponType::BOOMERANG;
+  }
+  return fallback;
+}
+
 void apply_player_aim_pose(Player& player, SpriteSheet& ss, vec2 aim) {
   ss.row = (aim.y >= 0.f) ? 0 : 1;
   ss.flip_x = (aim.x < 0.f);
@@ -976,6 +1014,7 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 
 void WorldSystem::init_sounds() {
   audioSystem.loadMusic("town_background", "town_background.mp3");
+  audioSystem.loadMusic("forest_background", "forest_background.mp3");
   audioSystem.setMusicVolume(9);
 
   audioSystem.loadSound("hit", "hit.wav");
@@ -1035,6 +1074,9 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.hp = std::min(saved_progression.hp,
                        progression_system.get_max_hp(player_entity));
   apply_melee_weapon_to_player(saved_progression.melee);
+  player.projectile = saved_progression.projectile;
+  player.shield_raised = false;
+  player.shield_hold_remaining_ms = 0.f;
 }
 
 void WorldSystem::save_player_progression() {
@@ -1052,6 +1094,7 @@ void WorldSystem::save_player_progression() {
   saved_progression.max_hp_points = player.max_hp_points;
   saved_progression.hp = player.hp;
   saved_progression.melee = player.melee;
+  saved_progression.projectile = player.projectile;
   has_saved_progression = true;
 }
 
@@ -1238,6 +1281,12 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
           player["melee_weapon"].get<std::string>(), saved_progression.melee);
       loaded_melee_weapon = true;
     }
+    if (player.contains("projectile_weapon") &&
+        player["projectile_weapon"].is_string()) {
+      saved_progression.projectile = projectile_weapon_type_from_string(
+          player["projectile_weapon"].get<std::string>(),
+          saved_progression.projectile);
+    }
     has_saved_progression = true;
   }
 
@@ -1330,6 +1379,8 @@ void WorldSystem::persist_game_progress() const {
         {"max_hp_points", saved_progression.max_hp_points},
         {"hp", saved_progression.hp},
         {"melee_weapon", melee_weapon_type_to_string(saved_progression.melee)},
+        {"projectile_weapon",
+         projectile_weapon_type_to_string(saved_progression.projectile)},
     };
   }
 
@@ -3851,6 +3902,8 @@ void WorldSystem::load_current_map() {
 
   if (level_manager.current_map_id() == "town") {
     audioSystem.playMusic("town_background");
+  } else if (level_manager.current_biome().id == "forest") {
+    audioSystem.playMusic("forest_background");
   } else {
     audioSystem.stopMusic();
   }
@@ -5167,6 +5220,7 @@ void WorldSystem::update_hud_text() const {
     const vec3 bubble_border = {0.1f, 0.1f, 0.1f};
     const vec3 bubble_fill = {0.02f, 0.02f, 0.02f};
     const vec3 response_outline = {1.f, 1.f, 1.f};
+    const vec2 ui_shake = renderer->getShakeOffset();
 
     vec2 anchor_screen = {VIRTUAL_W * 0.5f, 120.f};
     const Entity speaker_entity = resolve_cutscene_actor(dialogue.bubble_anchor_actor);
@@ -5179,6 +5233,7 @@ void WorldSystem::update_hud_text() const {
           motion.position + vec2{0.f, -actor_h * anchor_factor};
       anchor_screen = renderer->worldToScreen(world_anchor);
     }
+    anchor_screen += ui_shake;
 
     const float bubble_text_scale = 0.34f;
     const float bubble_padding_x = 14.f;
@@ -5229,7 +5284,7 @@ void WorldSystem::update_hud_text() const {
       const float response_line_h = 24.f;
       const float response_gap = 12.f;
       const float response_padding_y = 10.f;
-      const float response_x = (VIRTUAL_W - response_outer_w) * 0.5f;
+      const float response_x = (VIRTUAL_W - response_outer_w) * 0.5f + ui_shake.x;
       const int active_choice = dialogue.choice_hover_index >= 0
                                     ? dialogue.choice_hover_index
                                     : dialogue.selected_choice_index;
@@ -5250,7 +5305,7 @@ void WorldSystem::update_hud_text() const {
           response_gap * std::max(0, (int)choice_layouts.size() - 1);
 
       float response_y =
-          std::max(24.f, VIRTUAL_H - total_choice_h - 24.f);
+          std::max(24.f, VIRTUAL_H - total_choice_h - 24.f) + ui_shake.y;
       for (size_t i = 0; i < dialogue_node->choices.size(); ++i) {
         const float reveal_t =
             std::clamp((dialogue.choice_reveal_elapsed_ms -
@@ -5511,8 +5566,9 @@ void WorldSystem::update_hud_text() const {
     std::string fps_str = "FPS: " + std::to_string((int)fps_display);
     float fps_w = renderer->getTextWidth(fps_str, 0.45f);
     float fps_x = VIRTUAL_W - fps_w - HUD_TEXT_X;
+    float fps_y = 10.f + 88.f;
     renderer->text_draw_calls.push_back(
-        {fps_str, fps_x, HUD_TEXT_Y + 20.f, 0.45f, {1.f, 1.f, 0.f}});
+        {fps_str, fps_x, fps_y, 0.45f, {1.f, 1.f, 0.f}});
   }
 
   if (game_state == GameState::PAUSED && !has_overlay()) {
