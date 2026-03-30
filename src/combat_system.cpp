@@ -121,6 +121,206 @@ void apply_enemy_animation(Entity entity, EnemyAnimationState state, int row) {
     ss.elapsed_time_ms = 0.f;
     ss.row = row;
 }
+
+int consume_dot_tick_damage(int damage_per_tick, int& ticks_remaining) {
+    if (ticks_remaining <= 0 || damage_per_tick <= 0) {
+        return 0;
+    }
+
+    ticks_remaining -= 1;
+    return damage_per_tick;
+}
+
+void apply_burn_to_enemy(Entity enemy_entity, int hit_damage) {
+    const WeaponEnchantmentStats enchantment_stats =
+        get_weapon_enchantment_stats(WeaponEnchantmentType::FLAME);
+    const int damage_per_tick = std::max(
+        1, (int)std::round(hit_damage * enchantment_stats.dot_total_damage_ratio));
+    const int tick_count = std::max(1, enchantment_stats.tick_count);
+    if (!registry.burns.has(enemy_entity)) {
+        Burn& burn = registry.burns.emplace(enemy_entity);
+        burn.total_duration_ms = enchantment_stats.effect_duration_ms;
+        burn.remaining_duration_ms = enchantment_stats.effect_duration_ms;
+        burn.damage_interval_ms = enchantment_stats.effect_duration_ms / tick_count;
+        burn.next_damage_timer_ms = burn.damage_interval_ms;
+        burn.damage_per_tick = damage_per_tick;
+        burn.total_damage_remaining = damage_per_tick * tick_count;
+        burn.ticks_remaining = tick_count;
+        return;
+    }
+
+    Burn& burn = registry.burns.get(enemy_entity);
+    burn.total_duration_ms = enchantment_stats.effect_duration_ms;
+    burn.remaining_duration_ms = enchantment_stats.effect_duration_ms;
+    burn.damage_interval_ms = enchantment_stats.effect_duration_ms / tick_count;
+    burn.next_damage_timer_ms = burn.damage_interval_ms;
+    burn.damage_per_tick = damage_per_tick;
+    burn.total_damage_remaining = damage_per_tick * tick_count;
+    burn.ticks_remaining = tick_count;
+}
+
+void apply_poison_to_enemy(Entity enemy_entity, int hit_damage) {
+    const WeaponEnchantmentStats enchantment_stats =
+        get_weapon_enchantment_stats(WeaponEnchantmentType::POISON);
+    const int damage_per_tick = std::max(
+        1, (int)std::round(hit_damage * enchantment_stats.dot_total_damage_ratio));
+    const int tick_count = std::max(1, enchantment_stats.tick_count);
+    if (!registry.poisons.has(enemy_entity)) {
+        Poison& poison = registry.poisons.emplace(enemy_entity);
+        poison.total_duration_ms = enchantment_stats.effect_duration_ms;
+        poison.remaining_duration_ms = enchantment_stats.effect_duration_ms;
+        poison.damage_interval_ms = enchantment_stats.effect_duration_ms / tick_count;
+        poison.next_damage_timer_ms = poison.damage_interval_ms;
+        poison.damage_per_tick = damage_per_tick;
+        poison.total_damage_remaining = damage_per_tick * tick_count;
+        poison.ticks_remaining = tick_count;
+        poison.stack_count = 1;
+        return;
+    }
+
+    Poison& poison = registry.poisons.get(enemy_entity);
+    poison.total_duration_ms = enchantment_stats.effect_duration_ms;
+    poison.remaining_duration_ms = enchantment_stats.effect_duration_ms;
+    poison.damage_interval_ms = enchantment_stats.effect_duration_ms / tick_count;
+    poison.next_damage_timer_ms = poison.damage_interval_ms;
+    if (poison.stack_count < poison.max_stacks) {
+        poison.stack_count += 1;
+    }
+    poison.damage_per_tick = damage_per_tick * poison.stack_count;
+    poison.total_damage_remaining = poison.damage_per_tick * tick_count;
+    poison.ticks_remaining = tick_count;
+}
+
+void apply_frost_to_enemy(Entity enemy_entity) {
+    const WeaponEnchantmentStats enchantment_stats =
+        get_weapon_enchantment_stats(WeaponEnchantmentType::FROST);
+    if (!registry.frostSlows.has(enemy_entity)) {
+        FrostSlow& slow = registry.frostSlows.emplace(enemy_entity);
+        slow.remaining_ms = enchantment_stats.effect_duration_ms;
+        slow.speed_multiplier = enchantment_stats.slow_speed_multiplier;
+        return;
+    }
+
+    FrostSlow& slow = registry.frostSlows.get(enemy_entity);
+    slow.remaining_ms = enchantment_stats.effect_duration_ms;
+    slow.speed_multiplier = enchantment_stats.slow_speed_multiplier;
+}
+
+void apply_enchantment_to_enemy(Entity enemy_entity,
+                                WeaponEnchantmentType enchantment,
+                                int applied_damage) {
+    switch (enchantment) {
+    case WeaponEnchantmentType::FLAME:
+        apply_burn_to_enemy(enemy_entity, applied_damage);
+        break;
+    case WeaponEnchantmentType::FROST:
+        apply_frost_to_enemy(enemy_entity);
+        break;
+    case WeaponEnchantmentType::POISON:
+        apply_poison_to_enemy(enemy_entity, applied_damage);
+        break;
+    default:
+        break;
+    }
+}
+
+void apply_lifesteal_to_player(Entity player_entity, int applied_damage) {
+    if (!registry.players.has(player_entity)) {
+        return;
+    }
+
+    const ProgressionSystem progression_system;
+    Player& player = registry.players.get(player_entity);
+    const int max_hp = progression_system.get_max_hp(player_entity);
+    const WeaponEnchantmentStats enchantment_stats =
+        get_weapon_enchantment_stats(WeaponEnchantmentType::BLOOD);
+    const int heal_amount = std::max(
+        1, (int)std::floor(applied_damage * enchantment_stats.lifesteal_ratio));
+    player.hp = std::min(max_hp, player.hp + heal_amount);
+}
+
+void apply_damage_over_time_tint(Entity enemy_entity, vec3 tint_color) {
+    if (!registry.enemies.has(enemy_entity) || !registry.colors.has(enemy_entity)) {
+        return;
+    }
+
+    registry.colors.get(enemy_entity) = tint_color;
+    if (!registry.hitFlashes.has(enemy_entity)) {
+        registry.hitFlashes.emplace(enemy_entity).duration_ms = 120.f;
+        return;
+    }
+
+    registry.hitFlashes.get(enemy_entity).duration_ms =
+        std::max(registry.hitFlashes.get(enemy_entity).duration_ms, 120.f);
+}
+
+void handle_enemy_defeat(Entity enemy_entity, Entity player_entity, bool from_bow,
+                         float kill_distance_px, const vec2& death_velocity,
+                         WorldSystem* world_system) {
+    if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
+        return;
+    }
+
+    Enemy& edata = registry.enemies.get(enemy_entity);
+    edata.current_hp = 0;
+
+    if (edata.etype == EnemyType::HEALING_BEACON) {
+        if (registry.enemySpawnOrigins.has(enemy_entity)) {
+            const std::string& beacon_name =
+                registry.enemySpawnOrigins.get(enemy_entity).source_name;
+            TileMap& map = tilemap_system.mutable_map();
+            map.collisions.erase(
+                std::remove_if(map.collisions.begin(), map.collisions.end(),
+                               [&](const CollisionShape& shape) {
+                                   return shape.name == beacon_name;
+                               }),
+                map.collisions.end());
+        }
+        if (registry.colors.has(enemy_entity)) {
+            registry.colors.get(enemy_entity) = {1.f, 1.f, 1.f};
+        }
+        if (!registry.hitFlashes.has(enemy_entity)) {
+            registry.hitFlashes.emplace(enemy_entity).duration_ms = 180.f;
+        } else {
+            registry.hitFlashes.get(enemy_entity).duration_ms = 180.f;
+        }
+        if (registry.aiStates.has(enemy_entity)) {
+            registry.aiStates.remove(enemy_entity);
+        }
+        if (registry.knockbacks.has(enemy_entity)) {
+            registry.knockbacks.remove(enemy_entity);
+        }
+        registry.motions.get(enemy_entity).velocity = {0.f, 0.f};
+        return;
+    }
+
+    if (uses_pig_death_sound(edata.etype)) {
+        audioSystem.playSound("pigdeath");
+    }
+
+    if (world_system) {
+        world_system->on_enemy_killed(edata.etype, from_bow, kill_distance_px,
+                                      edata.is_boss);
+    }
+
+    if (registry.colors.has(enemy_entity)) {
+        registry.colors.get(enemy_entity) = {1.f, 0.2f, 0.2f};
+    }
+    if (registry.spriteSheets.has(enemy_entity)) {
+        apply_enemy_animation(enemy_entity, EnemyAnimationState::DEATH,
+                              edata.facing_row);
+    }
+
+    registry.motions.get(enemy_entity).velocity = death_velocity;
+    if (registry.aiStates.has(enemy_entity)) {
+        registry.aiStates.remove(enemy_entity);
+    }
+    if (registry.deathTimers.has(enemy_entity)) {
+        registry.deathTimers.get(enemy_entity).counter_ms = 800.f;
+    } else {
+        registry.deathTimers.emplace(enemy_entity).counter_ms = 800.f;
+    }
+}
 }
 
 void CombatSystem::init(WorldSystem* world, RenderSystem* render) {
@@ -402,6 +602,7 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
                                float player_recoil_speed,
                                bool from_bow,
                                float kill_distance_px,
+                               WeaponEnchantmentType enchantment,
                                RenderSystem* render_system,
                                WorldSystem* world_system) {
     if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
@@ -415,6 +616,10 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     Motion& enemy_motion = registry.motions.get(enemy_entity);
     const vec2 kb_dir = normalized_or(hit_dir, {1.f, 0.f});
     const bool ignore_knockback = enemy_has_boar_attack_armor(enemy_entity);
+
+    const WeaponEnchantmentStats enchantment_stats =
+        get_weapon_enchantment_stats(enchantment);
+    knockback_force *= enchantment_stats.knockback_multiplier;
 
     const bool boss_is_healing =
         registry.demonBossStates.has(enemy_entity) &&
@@ -443,6 +648,10 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     edata.hp_bar_visible_ms = 1500.f;
     create_damage_indicator(enemy_motion.position + vec2{0.f, -10.f},
                             applied_damage, {1.f, 0.95f, 0.8f});
+    apply_enchantment_to_enemy(enemy_entity, enchantment, applied_damage);
+    if (enchantment_stats.lifesteal_ratio > 0.f && !from_bow) {
+        apply_lifesteal_to_player(player_entity, applied_damage);
+    }
 
     if (uses_phased_melee_attack(edata.etype) &&
         registry.closeRangeAttacks.has(enemy_entity)) {
@@ -513,64 +722,10 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     audioSystem.playSound("hit");
 
     if (edata.current_hp <= 0) {
-        if (edata.etype == EnemyType::HEALING_BEACON) {
-            edata.current_hp = 0;
-            if (registry.enemySpawnOrigins.has(enemy_entity)) {
-                const std::string& beacon_name =
-                    registry.enemySpawnOrigins.get(enemy_entity).source_name;
-                TileMap& map = tilemap_system.mutable_map();
-                map.collisions.erase(
-                    std::remove_if(map.collisions.begin(), map.collisions.end(),
-                                   [&](const CollisionShape& shape) {
-                                       return shape.name == beacon_name;
-                                   }),
-                    map.collisions.end());
-            }
-            if (registry.colors.has(enemy_entity)) {
-                registry.colors.get(enemy_entity) = {1.f, 1.f, 1.f};
-            }
-            if (!registry.hitFlashes.has(enemy_entity)) {
-                registry.hitFlashes.emplace(enemy_entity).duration_ms = 180.f;
-            } else {
-                registry.hitFlashes.get(enemy_entity).duration_ms = 180.f;
-            }
-            if (registry.aiStates.has(enemy_entity)) {
-                registry.aiStates.remove(enemy_entity);
-            }
-            if (registry.knockbacks.has(enemy_entity)) {
-                registry.knockbacks.remove(enemy_entity);
-            }
-            registry.motions.get(enemy_entity).velocity = {0.f, 0.f};
-            return;
-        }
-
-        if (uses_pig_death_sound(edata.etype)) {
-            audioSystem.playSound("pigdeath");
-        }
-
-        if (world_system) {
-            world_system->on_enemy_killed(edata.etype, from_bow, kill_distance_px,
-                                          edata.is_boss);
-        }
-
-        if (registry.colors.has(enemy_entity)) {
-            registry.colors.get(enemy_entity) = {1.f, 0.2f, 0.2f};
-        }
-        if (registry.spriteSheets.has(enemy_entity)) {
-            apply_enemy_animation(enemy_entity, EnemyAnimationState::DEATH,
-                                  edata.facing_row);
-        }
-
-        registry.motions.get(enemy_entity).velocity =
-            (enemy_knockback != nullptr) ? enemy_knockback->velocity : vec2{0.f, 0.f};
-        if (registry.aiStates.has(enemy_entity)) {
-            registry.aiStates.remove(enemy_entity);
-        }
-        if (registry.deathTimers.has(enemy_entity)) {
-            registry.deathTimers.get(enemy_entity).counter_ms = 800.f;
-        } else {
-            registry.deathTimers.emplace(enemy_entity).counter_ms = 800.f;
-        }
+        handle_enemy_defeat(
+            enemy_entity, player_entity, from_bow, kill_distance_px,
+            (enemy_knockback != nullptr) ? enemy_knockback->velocity : vec2{0.f, 0.f},
+            world_system);
         return;
     }
 
@@ -744,6 +899,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         wep.damage = melee_stats.damage;
         wep.reach = melee_stats.reach;
         wep.knockback_force = melee_stats.knockback_force;
+        wep.enchantment = registry.players.get(player_entity).melee_enchantment;
     }
 
     const float origin_offset = PLAYER_SWORD_SWING_ORIGIN_OFFSET;
@@ -782,7 +938,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy_center / dist_to_center : aim_dir;
         apply_player_hit_to_enemy(player_entity, enemy, damage, kb_dir,
                                   wep.knockback_force, true, 80.f,
-                                  false, 0.f,
+                                  false, 0.f, wep.enchantment,
                                   render_system, world_system);
     }
 }
@@ -794,12 +950,20 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
 
     const BowAttack& bow_attack = registry.bowAttacks.get(player_entity);
     const vec2 normalized_aim = normalized_or(aim_dir, {1.f, 0.f});
+    WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+    if (registry.players.has(player_entity)) {
+        enchantment = registry.players.get(player_entity).projectile_enchantment;
+    }
+    const WeaponEnchantmentStats enchantment_stats =
+        get_weapon_enchantment_stats(enchantment);
 
-    const float interpolated_damage = glm::mix((float)bow_attack.min_damage, (float)bow_attack.max_damage, bow_attack.charge_level);
-    const float interpolated_arrow_speed = glm::mix(bow_attack.min_arrow_speed, bow_attack.max_arrow_speed, bow_attack.charge_level);
-    const float interpolated_knockback_force = glm::mix(bow_attack.min_knockback_force, bow_attack.max_knockback_force, bow_attack.charge_level);
+    float interpolated_damage = glm::mix((float)bow_attack.min_damage, (float)bow_attack.max_damage, bow_attack.charge_level);
+    float interpolated_arrow_speed = glm::mix(bow_attack.min_arrow_speed, bow_attack.max_arrow_speed, bow_attack.charge_level);
+    float interpolated_knockback_force = glm::mix(bow_attack.min_knockback_force, bow_attack.max_knockback_force, bow_attack.charge_level);
     const float interpolated_player_recoil_speed = glm::mix(bow_attack.min_recoil_speed, bow_attack.max_recoil_speed, bow_attack.charge_level);
     const float interpolated_player_recoil_duration = glm::mix(bow_attack.min_recoil_duration_ms, bow_attack.max_recoil_duration_ms, bow_attack.charge_level);
+
+    interpolated_knockback_force *= enchantment_stats.knockback_multiplier;
 
     const int damage = std::max(1, (int)std::round(interpolated_damage));
 
@@ -810,8 +974,12 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     const vec2 player_position = registry.motions.get(player_entity).position;
     const vec2 spawn_position =
         player_position + normalized_aim * BowAttack::PROJECTILE_SPAWN_OFFSET;
-    createArrowProjectile(spawn_position, normalized_aim * interpolated_arrow_speed,
-                          damage, interpolated_knockback_force);
+    const Entity arrow = createArrowProjectile(
+        spawn_position, normalized_aim * interpolated_arrow_speed,
+        damage, interpolated_knockback_force);
+    if (registry.projectiles.has(arrow)) {
+        registry.projectiles.get(arrow).enchantment = enchantment;
+    }
     audioSystem.playSound("arrow");
 
     if (registry.knockbacks.has(player_entity)) {
@@ -819,7 +987,7 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     }
 
     Knockback& kb = registry.knockbacks.emplace(player_entity);
-    kb.duration_ms = interpolated_player_recoil_speed;
+    kb.duration_ms = interpolated_player_recoil_duration;
     kb.velocity = -normalized_aim * interpolated_player_recoil_speed;
     registry.motions.get(player_entity).velocity = kb.velocity;
 }
@@ -1451,12 +1619,20 @@ void CombatSystem::step(float elapsed_ms) {
 
         if (burn.next_damage_timer_ms <= 0.f) {
             burn.next_damage_timer_ms = burn.damage_interval_ms;
+            const int tick_damage =
+                consume_dot_tick_damage(burn.damage_per_tick, burn.ticks_remaining);
+            if (tick_damage <= 0) {
+                burns_done.push_back(e);
+                continue;
+            }
+            burn.total_damage_remaining =
+                std::max(0, burn.total_damage_remaining - tick_damage);
             
             if (registry.players.has(e)) {
                 Player& player = registry.players.get(e);
                 if (!player.is_dying) {
                     const int damage_taken =
-                        scaled_player_damage_taken(e, burn.damage_per_tick);
+                        scaled_player_damage_taken(e, tick_damage);
                     player.hp = std::max(0, player.hp - damage_taken);
                     player.time_since_damage_ms = 0.f;
                     player.passive_regen_tick_ms = 0.f;
@@ -1468,6 +1644,24 @@ void CombatSystem::step(float elapsed_ms) {
 
                     apply_player_damage_reaction(e, player, {0.f, 0.f}, 0.f);
                 }
+            } else if (registry.enemies.has(e) && !registry.deathTimers.has(e)) {
+                Enemy& enemy = registry.enemies.get(e);
+                enemy.current_hp -= tick_damage;
+                enemy.hp_bar_visible_ms = 1500.f;
+
+                if (registry.motions.has(e)) {
+                    create_damage_indicator(
+                        registry.motions.get(e).position + vec2{0.f, -10.f},
+                        tick_damage, {1.0f, 0.4f, 0.1f});
+                }
+                apply_damage_over_time_tint(e, {1.f, 0.35f, 0.35f});
+
+                if (enemy.current_hp <= 0) {
+                    handle_enemy_defeat(e, Entity::invalid(), false, 0.f,
+                                        {0.f, 0.f}, world_system);
+                    burns_done.push_back(e);
+                    continue;
+                }
             }
         }
 
@@ -1477,6 +1671,65 @@ void CombatSystem::step(float elapsed_ms) {
     }
     for (Entity e : burns_done) {
         registry.burns.remove(e);
+    }
+
+    std::vector<Entity> poisons_done;
+    for (uint i = 0; i < registry.poisons.components.size(); ++i) {
+        Poison& poison = registry.poisons.components[i];
+        Entity e = registry.poisons.entities[i];
+
+        poison.remaining_duration_ms -= elapsed_ms;
+        poison.next_damage_timer_ms -= elapsed_ms;
+
+        if (poison.next_damage_timer_ms <= 0.f) {
+            poison.next_damage_timer_ms = poison.damage_interval_ms;
+            const int tick_damage = consume_dot_tick_damage(
+                poison.damage_per_tick, poison.ticks_remaining);
+            if (tick_damage <= 0) {
+                poisons_done.push_back(e);
+                continue;
+            }
+            poison.total_damage_remaining =
+                std::max(0, poison.total_damage_remaining - tick_damage);
+            if (registry.enemies.has(e) && !registry.deathTimers.has(e)) {
+                Enemy& enemy = registry.enemies.get(e);
+                enemy.current_hp -= tick_damage;
+                enemy.hp_bar_visible_ms = 1500.f;
+
+                if (registry.motions.has(e)) {
+                    create_damage_indicator(
+                        registry.motions.get(e).position + vec2{0.f, -10.f},
+                        tick_damage, {0.45f, 0.9f, 0.35f});
+                }
+                apply_damage_over_time_tint(e, {0.45f, 0.95f, 0.45f});
+
+                if (enemy.current_hp <= 0) {
+                    handle_enemy_defeat(e, Entity::invalid(), false, 0.f,
+                                        {0.f, 0.f}, world_system);
+                    poisons_done.push_back(e);
+                    continue;
+                }
+            }
+        }
+
+        if (poison.remaining_duration_ms <= 0.f) {
+            poisons_done.push_back(e);
+        }
+    }
+    for (Entity e : poisons_done) {
+        registry.poisons.remove(e);
+    }
+
+    std::vector<Entity> frost_done;
+    for (uint i = 0; i < registry.frostSlows.components.size(); ++i) {
+        FrostSlow& slow = registry.frostSlows.components[i];
+        slow.remaining_ms -= elapsed_ms;
+        if (slow.remaining_ms <= 0.f) {
+            frost_done.push_back(registry.frostSlows.entities[i]);
+        }
+    }
+    for (Entity e : frost_done) {
+        registry.frostSlows.remove(e);
     }
 }
 
@@ -1520,6 +1773,7 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                                           false, 0.f, true,
                                           glm::length(registry.motions.get(enemy).position -
                                                       pm.position),
+                                          projectile.enchantment,
                                           render_system, world_system);
                 if (projectile.is_boomerang) {
                     mark_projectile_hit_enemy(projectile, enemy);

@@ -119,6 +119,17 @@ static float get_charge_through_speed_factor(float progress) {
     return min_speed_factor + (1.f - min_speed_factor) * remaining * remaining;
 }
 
+static float current_enemy_move_speed(Entity entity, const Enemy& enemy) {
+    float move_speed = enemy.move_speed;
+    if (registry.frostSlows.has(entity)) {
+        const FrostSlow& slow = registry.frostSlows.get(entity);
+        if (slow.remaining_ms > 0.f) {
+            move_speed *= slow.speed_multiplier;
+        }
+    }
+    return move_speed;
+}
+
 static float get_charge_through_min_end_distance(Entity entity) {
     if (!registry.enemies.has(entity)) {
         return 18.f;
@@ -649,8 +660,9 @@ static void set_beeline(Entity entity, vec2 target_pos) {
 	AIState& ai = registry.aiStates.get(entity);
 	vec2 to_target = target_pos - motion.position;
 	float dist = glm::length(to_target);
+    const float move_speed = current_enemy_move_speed(entity, enemy);
 	if (dist > 0.f) {
-        ai.target_velocity = (to_target / dist) * enemy.move_speed;
+        ai.target_velocity = (to_target / dist) * move_speed;
     } else {
         ai.target_velocity = {0.f, 0.f};
     }
@@ -661,6 +673,7 @@ static void follow_tile_path(Entity entity) {
     Motion& motion = registry.motions.get(entity);
     AIState& ai = registry.aiStates.get(entity);
     Enemy& enemy = registry.enemies.get(entity);
+    const float move_speed = current_enemy_move_speed(entity, enemy);
 
     if (ai.path_tiles.empty()) {
         if (!registry.players.entities.empty()) {
@@ -691,7 +704,7 @@ static void follow_tile_path(Entity entity) {
         }
     }
     if (d_way > 0.f) {
-        ai.target_velocity = (to_waypoint / d_way) * enemy.move_speed;
+        ai.target_velocity = (to_waypoint / d_way) * move_speed;
     }
     else {
         ai.target_velocity = {0.f, 0.f};
@@ -774,6 +787,7 @@ static void enemy_wander(Entity entity, float elapsed_ms) {
 	if (!registry.aiStates.has(entity) || !registry.motions.has(entity) || !registry.enemies.has(entity)) return;
     AIState& ai = registry.aiStates.get(entity);
     Enemy& enemy = registry.enemies.get(entity);
+    const float move_speed = current_enemy_move_speed(entity, enemy);
     ai.wander_timer_ms -= elapsed_ms;
     if (ai.wander_timer_ms <= 0.f) {
         bool move = (std::rand() % 3) != 0;
@@ -782,7 +796,7 @@ static void enemy_wander(Entity entity, float elapsed_ms) {
             float y = ((float)(std::rand() % 201) - 100) / 100.f;
             vec2 dir = { x, y };
             if (glm::length(dir) > 0.01f) dir = glm::normalize(dir);
-            ai.wander_target = dir * (enemy.move_speed * 0.35f);
+            ai.wander_target = dir * (move_speed * 0.35f);
             ai.wander_timer_ms = 1500.f + (float)(std::rand() % 1000);
         }
         else {
@@ -903,7 +917,8 @@ static vec2 bat_swarm_velocity(Entity entity, const Motion& motion,
         speed_scale = 0.8f;
     }
 
-    return (pressure / pressure_len) * enemy.move_speed * speed_scale;
+    return (pressure / pressure_len) *
+           current_enemy_move_speed(entity, enemy) * speed_scale;
 }
 
 namespace {
@@ -1781,12 +1796,13 @@ namespace {
             AIState& ai = registry.aiStates.get(entity);
             Motion& motion = registry.motions.get(entity);
             Enemy& enemy = registry.enemies.get(entity);
+            const float move_speed = current_enemy_move_speed(entity, enemy);
 
             ai.hare_timer_ms -= elapsed_ms;
             if (ai.hare_timer_ms <= 0.f) {
                 float angle = ((float)std::rand() / (float)RAND_MAX) * 2.f * M_PI;
                 vec2 dir = { std::cos(angle), std::sin(angle) };
-                motion.velocity = dir * enemy.move_speed;
+                motion.velocity = dir * move_speed;
                 ai.hare_timer_ms = 2000.f;
 
                 set_hare_run(entity, motion.velocity);

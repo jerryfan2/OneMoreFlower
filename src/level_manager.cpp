@@ -79,6 +79,8 @@ void LevelManager::init() {
     tutorial_map_4.map_path = maps_path("tutorialmap4.tmj");
     tutorial_map_4.enemy_spawns.push_back(
         {EnemyType::MAMA_BOAR, 1, 1, "spawn_mama_boar"});
+    tutorial_map_4.enemy_spawns.push_back({EnemyType::BOAR, 1, 1, "spawn_boar"});
+    tutorial_map_4.enemy_spawns.push_back({EnemyType::FOX, 1, 1, "spawn_fox"});
     tutorial.levels.push_back(tutorial_map_4);
 
     biomes.push_back(tutorial);
