@@ -65,9 +65,10 @@ inline BoomerangWeaponStats get_boomerang_weapon_stats() {
 
 struct Player {
   int hp = 100;
-  int level = 1;
-  int exp = 0;
-  int unspent_points = 0;
+  int strength_bonus = 0;
+  int defense_bonus = 0;
+  int speed_bonus = 0;
+  int max_hp_bonus = 0;
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
@@ -81,16 +82,16 @@ struct Player {
     float tick_ms = 0.f;
   };
   std::vector<ActiveEffect> active_effects;
-  int strength_points = 0;
-  int defense_points = 0;
-  int speed_points = 0;
-  int max_hp_points = 0;
   float time_since_damage_ms = 0.f;
   float passive_regen_tick_ms = 0.f;
   MeleeWeaponType melee = MeleeWeaponType::WOOD_SWORD;
-  ProjectileWeaponType projectile = ProjectileWeaponType::BOW;
+  ProjectileWeaponType projectile = ProjectileWeaponType::NONE;
+  bool shield_unlocked = false;
+  bool bow_unlocked = false;
+  bool boomerang_unlocked = false;
   bool shield_raised = false;
-  float shield_hold_remaining_ms = 0.f;
+  float shield_charge_ms = 2200.f;
+  float shield_exhausted_ms = 0.f;
   float boomerang_cooldown_ms = 0.f;
   Entity active_boomerang = Entity::invalid();
 };
@@ -228,8 +229,6 @@ struct Enemy {
   std::vector<EnemyDropEntry> drop_table;
   float acceleration = 400.f;
   float hp_bar_visible_ms = 0.f;
-  int level = 1;
-  int base_exp = 0;
   bool is_boss = false;
   vec3 color = {1.f, 1.f, 1.f};
   float attack_windup_ms = 250.f;

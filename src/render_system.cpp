@@ -292,9 +292,10 @@ void RenderSystem::drawPlayerShadow(Entity player_entity, const mat3 &projection
 
 void RenderSystem::drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
                                    TEXTURE_ASSET_ID texture,
-                                   const mat3 &projection, vec3 tint) {
+                                   const mat3 &projection, vec3 tint,
+                                   float opacity) {
   drawWorldSpriteRegion(position, scale, angle_deg, texture, projection,
-                        {0.f, 0.f}, {1.f, 1.f}, tint);
+                        {0.f, 0.f}, {1.f, 1.f}, tint, opacity);
 }
 
 void RenderSystem::drawWorldSpriteRegion(vec2 position, vec2 scale,
@@ -302,7 +303,7 @@ void RenderSystem::drawWorldSpriteRegion(vec2 position, vec2 scale,
                                          TEXTURE_ASSET_ID texture,
                                          const mat3 &projection,
                                          vec2 uv_offset, vec2 uv_scale,
-                                         vec3 tint) {
+                                         vec3 tint, float opacity) {
   Transform transform;
   transform.translate(position);
   transform.rotate(radians(angle_deg));
@@ -352,7 +353,7 @@ void RenderSystem::drawWorldSpriteRegion(vec2 position, vec2 scale,
   }
   GLint opacity_uloc = glGetUniformLocation(program, "opacity");
   if (opacity_uloc >= 0) {
-    glUniform1f(opacity_uloc, 1.f);
+    glUniform1f(opacity_uloc, opacity);
   }
 
   GLint transform_uloc = glGetUniformLocation(program, "transform");
@@ -376,6 +377,7 @@ void RenderSystem::drawPlayerHeldProjectileVisuals(Entity player_entity,
 
   const Motion &player_motion = registry.motions.get(player_entity);
   const Player& player = registry.players.get(player_entity);
+  constexpr float SHIELD_MAX_CHARGE_MS = 6000.f;
 
   if (player.projectile == ProjectileWeaponType::SHIELD && player.shield_raised) {
     vec2 aim_dir = player.attack_aim_dir;
@@ -390,9 +392,19 @@ void RenderSystem::drawPlayerHeldProjectileVisuals(Entity player_entity,
     if (should_draw_front == front_pass) {
       const vec2 shield_pos =
           player_motion.position + aim_dir * BowAttack::BOW_FORWARD_OFFSET;
+      const float shield_charge_ratio =
+          std::clamp(player.shield_charge_ms / SHIELD_MAX_CHARGE_MS, 0.f, 1.f);
+      float shield_opacity = ease_out_cubic(shield_charge_ratio);
+      if (shield_charge_ratio <= 0.4f) {
+        const float t = (float)glfwGetTime();
+        const float flicker =
+            0.25f + 0.75f * (0.5f + 0.5f * std::sin(t * 11.f));
+        shield_opacity *= flicker;
+      }
       drawWorldSprite(shield_pos, PLAYER_SHIELD_SCALE,
                       aim_angle_deg + BOW_ANGLE_OFFSET_DEG,
-                      TEXTURE_ASSET_ID::SHIELD, projection);
+                      TEXTURE_ASSET_ID::SHIELD, projection,
+                      {1.f, 1.f, 1.f}, shield_opacity);
     }
     return;
   }
@@ -1725,18 +1737,6 @@ void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
       drawFilledRect(x, y, width * ratio, height, fill_color, 1.f, projection);
     }
 
-    if (shake_duration_ms <= 0.f) {
-      const std::string level_text = "Lv " + std::to_string(enemy.level);
-      const float level_scale = 0.22f;
-      const float level_width = getTextWidth(level_text, level_scale);
-      const vec2 bar_screen_pos = world_to_screen(projection, {x, y});
-      text_draw_calls.push_back(
-          {level_text,
-           bar_screen_pos.x - level_width - 4.f,
-           bar_screen_pos.y + 2.f,
-           level_scale,
-           {0.f, 0.f, 0.f}});
-    }
   }
 }
 
@@ -1949,6 +1949,16 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
   GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
   if (whiteout_uloc >= 0) {
     glUniform1f(whiteout_uloc, whiteout);
+  }
+
+  GLint alpha_uloc = glGetUniformLocation(program, "u_alpha");
+  if (alpha_uloc >= 0) {
+    glUniform1f(alpha_uloc, 1.f);
+  }
+
+  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
+  if (opacity_uloc >= 0) {
+    glUniform1f(opacity_uloc, 1.f);
   }
 
   GLuint transform_loc = glGetUniformLocation(program, "transform");

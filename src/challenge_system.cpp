@@ -10,7 +10,8 @@ constexpr float CHALLENGE_PIXELS_PER_METER = 20.f;
 constexpr int ANY_PLAYER_LEVEL = 999;
 
 int enemy_type_min_level(EnemyType type) {
-  return std::max(1, get_mob_default_stats(type).level);
+  (void)type;
+  return 1;
 }
 
 std::string enemy_type_name(EnemyType type) {

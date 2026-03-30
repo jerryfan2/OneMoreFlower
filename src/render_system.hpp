@@ -177,12 +177,13 @@ private:
   void drawTexturedMesh(Entity entity, const mat3 &projection);
   void drawWorldSprite(vec2 position, vec2 scale, float angle_deg,
                        TEXTURE_ASSET_ID texture, const mat3 &projection,
-                       vec3 tint = {1.f, 1.f, 1.f});
+                       vec3 tint = {1.f, 1.f, 1.f}, float opacity = 1.f);
   void drawWorldSpriteRegion(vec2 position, vec2 scale, float angle_deg,
                              TEXTURE_ASSET_ID texture,
                              const mat3 &projection, vec2 uv_offset,
                              vec2 uv_scale,
-                             vec3 tint = {1.f, 1.f, 1.f});
+                             vec3 tint = {1.f, 1.f, 1.f},
+                             float opacity = 1.f);
   void drawPlayerHeldProjectileVisuals(Entity player_entity,
                                        const mat3 &projection,
                                        bool front_pass);

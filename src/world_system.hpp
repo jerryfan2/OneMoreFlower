@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "combat_system.hpp"
-#include "challenge_system.hpp"
 #include "level_manager.hpp"
 #include "progression_system.hpp"
 #include "render_system.hpp"
@@ -79,7 +78,6 @@ public:
   // Hitstop functions for hit impact feel
   void triggerHitstop(float duration_ms);
   bool isHitstopActive() const { return hitstop_timer_ms > 0.f; }
-  int get_enemy_exp_reward(const Enemy& enemy, int player_level) const;
   void on_player_hit_by_enemy(EnemyType enemy_type);
   std::string map_display_name_for_id(const std::string& map_id) const;
 
@@ -108,6 +106,7 @@ private:
 
   enum class CutsceneStepType {
     WAIT,
+    CAMERA_PAN,
     MOVE_ACTOR,
     FACE_ACTOR,
     PLAY_SOUND,
@@ -145,6 +144,9 @@ private:
     bool step_initialized = false;
     float step_elapsed_ms = 0.f;
     bool advance_requested = false;
+    bool camera_override_active = false;
+    vec2 camera_override = {0.f, 0.f};
+    vec2 camera_pan_start = {0.f, 0.f};
   };
 
   struct BossIntroState {
@@ -165,15 +167,6 @@ private:
     bool active = false;
     bool boss_revealed = false;
     bool encounter_live = true;
-  };
-
-  struct ChallengeButtonHitbox {
-    enum class Action { ACCEPT, COMPLETE, CANCEL, ROLL };
-
-    Action action = Action::ACCEPT;
-    std::string challenge_id;
-    vec2 top_left = {0.f, 0.f};
-    vec2 size = {0.f, 0.f};
   };
 
   struct TutorialPreludeMove {
@@ -198,10 +191,6 @@ private:
     WAIT_ROLL,
     ROLL_PRAISE,
     COMPLETE,
-    WAIT_OPEN_UPGRADES,
-    WAIT_SPEND_UPGRADE,
-    UPGRADE_PRAISE,
-    UPGRADE_COMPLETE,
   };
 
   struct TutorialLessonState {
@@ -209,25 +198,36 @@ private:
     bool exit_unlocked = false;
     bool escort_active = false;
     bool skippable = false;
+    bool hint_acknowledged = false;
     std::string hint_text;
     std::string speech_text;
     float stage_timer_ms = 0.f;
+    float stage_elapsed_ms = 0.f;
+    float hint_delay_ms = 0.f;
     float input_unlock_ms = 0.f;
+    int swing_count = 0;
+    int roll_count = 0;
   };
 
   struct TutorialState {
     bool has_swung_sword = false;
     bool has_rolled = false;
-    bool upgrade_tutorial_triggered = false;
-    bool upgrade_point_spent = false;
     bool boar_dodge_hint_shown = false;
     float context_hint_ms = 0.f;
     std::string context_hint_text;
+    std::string context_hint_title = "Hint";
+    bool context_hint_modal = false;
     Entity blacksmith_entity = Entity::invalid();
     Entity house_girl_entity = Entity::invalid();
     Entity boatman_anchor_entity = Entity::invalid();
     TutorialIntroPreludeState intro_prelude;
     TutorialLessonState lesson;
+  };
+
+  struct TutorialHintButtonHitbox {
+    bool active = false;
+    vec2 position = {0.f, 0.f};
+    vec2 size = {0.f, 0.f};
   };
 
   float mouse_pos_x = 0.0f;
@@ -260,17 +260,17 @@ private:
                                       SpriteSheet& ss, vec2 aim);
   bool handle_projectile_weapon_release(Player& player, Motion& player_motion,
                                         SpriteSheet& ss, vec2 aim);
+  bool has_active_tutorial_hint_modal() const;
+  bool is_tutorial_hint_continue_enabled() const;
+  void dismiss_active_tutorial_hint_modal();
   void update_hud_text() const;
-  void draw_challenge_log_ui() const;
-  void draw_challenge_board_ui() const;
   void draw_controls_menu_ui() const;
-  void handle_challenge_ui_click(vec2 point);
-  void try_upgrade_stat(ProgressionSystem::PlayerStat stat);
   void init_sounds();
   void reset_player_progression();
   void apply_saved_progress_to_player();
   void save_player_progression();
   void apply_melee_weapon_to_player(MeleeWeaponType type);
+  void start_dev_tutorial_skip();
   void grant_tutorial_steel_sword();
   void save_resume_state_from_current_run();
   void load_game_progress();
@@ -285,6 +285,7 @@ private:
   void update_exit_compass();
   void try_start_boss_intro();
   void try_start_house_intro_cutscene();
+  void try_start_tutorial_map_intro_cutscene();
   void update_boss_intro(float elapsed_ms);
   void try_start_tutorial_intro_cutscene();
   void update_tutorial_intro_prelude(float elapsed_ms);
@@ -300,13 +301,16 @@ private:
   vec2 resolve_cutscene_target(const CutsceneTarget& target) const;
   const SpawnPoint* find_spawn_point(const std::string& name) const;
   std::vector<CutsceneStep> build_house_intro_cutscene_steps() const;
+  std::vector<CutsceneStep> build_tutorial_map1_intro_steps(
+      vec2 boar_focus) const;
+  std::vector<CutsceneStep> build_tutorial_map2_intro_steps() const;
+  std::vector<CutsceneStep> build_tutorial_map3_intro_steps() const;
   bool begin_house_intro_prelude();
   bool begin_tutorial_intro_prelude();
   bool is_player_in_named_zone(const std::string& zone_name) const;
   bool try_start_boat_dialogue();
   std::vector<CutsceneStep> build_tutorial_intro_cutscene_steps() const;
   void begin_tutorial_blacksmith_lesson();
-  void begin_tutorial_upgrade_lesson();
   void update_tutorial_blacksmith_lesson(float elapsed_ms);
   void update_tutorial_blacksmith_follow(float elapsed_ms);
   const DialogueNode* current_dialogue_node() const;
@@ -349,13 +353,8 @@ private:
   int current_level_number = 1;
   float play_time_ms = 0.f;
   bool show_fps = false;
-  bool show_upgrade_menu = false;
-  bool show_challenge_log = false;
-  bool show_challenge_board = false;
   bool show_minimap_expanded = false;
   bool show_controls_menu = false;
-  float challenge_board_scroll = 0.f;
-  float challenge_log_scroll = 0.f;
   float fps_display = 0.f;
   float fps_accum_ms = 0.f;
   int fps_frame_count = 0;
@@ -370,19 +369,11 @@ private:
   vec2 login_button_size = {320.f, 80.f};
   LevelManager level_manager;
   CombatSystem combat_system;
-  ChallengeSystem challenge_system;
   ProgressionSystem progression_system;
-  mutable std::vector<ChallengeButtonHitbox> challenge_ui_buttons;
 
   // Hitstop (global freeze) for hit impact feel
   float hitstop_timer_ms = 0.f;
 
-  int tutorial_last_player_level = 1;
-  float level_up_banner_ms = 0.f;
-  float level_up_particles_ms = 0.f;
-  float level_up_particle_emit_cooldown_ms = 0.f;
-  std::string upgrade_feedback;
-  float upgrade_feedback_ms = 0.f;
   Player saved_progression;
   bool has_saved_progression = false;
   bool has_saved_resume_state = false;
@@ -402,6 +393,7 @@ private:
   TutorialState tutorial;
   CutsceneState cutscene;
   mutable std::vector<DialogueChoiceHitbox> dialogue_choice_hitboxes;
+  mutable TutorialHintButtonHitbox tutorial_hint_button_hitbox;
 
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;

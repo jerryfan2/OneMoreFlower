@@ -54,18 +54,13 @@ constexpr float PLAYER_MIN_FRAME_TIME_MS = 90.f;
 constexpr float PLAYER_MAX_FRAME_TIME_MS = 260.f;
 constexpr float PLAYER_MIN_ANIM_SPEED = 4.f;
 constexpr float SHIELD_MOVE_SPEED_MULTIPLIER = 0.52f;
-constexpr float SHIELD_MAX_HOLD_MS = 2200.f;
+constexpr float SHIELD_MAX_HOLD_MS = 6000.f;
+constexpr float SHIELD_RECHARGE_MS_PER_SECOND = 900.f;
+constexpr float SHIELD_EXHAUSTED_DURATION_MS = 2000.f;
+constexpr float SHIELD_EXHAUSTED_MOVE_SPEED_MULTIPLIER = 0.62f;
 // constexpr vec2 CHALLENGE_ICON_SIZE = {54.f, 54.f};
 // constexpr float CHALLENGE_ICON_MARGIN_RIGHT = 24.f;
 // constexpr float CHALLENGE_ICON_Y = 108.f;
-constexpr float CHALLENGE_PANEL_WIDTH = 620.f;
-constexpr float CHALLENGE_PANEL_HEIGHT = 500.f;
-constexpr float CHALLENGE_LOG_PANEL_HEIGHT = 320.f;
-constexpr float CHALLENGE_BUTTON_WIDTH = 110.f;
-constexpr float CHALLENGE_BUTTON_HEIGHT = 28.f;
-constexpr float CHALLENGE_CARD_GAP = 12.f;
-constexpr float CHALLENGE_BOARD_CARD_HEIGHT = 58.f;
-constexpr float CHALLENGE_LOG_CARD_HEIGHT = 64.f;
 constexpr std::string_view DIALOGUE_EMPHASIS_TOKEN = "****";
 constexpr float DIALOGUE_EMPHASIS_PRE_PAUSE_MS = 320.f;
 constexpr float DIALOGUE_EMPHASIS_POST_PAUSE_MS = 190.f;
@@ -81,17 +76,16 @@ constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_MS = 260.f;
 constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_INTERVAL_MS = 45.f;
 constexpr float DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS = 260.f;
 constexpr float TUTORIAL_LESSON_INPUT_UNLOCK_MS = 1350.f;
+constexpr float TUTORIAL_SWING_LESSON_MIN_MS = 8000.f;
+constexpr float TUTORIAL_ROLL_LESSON_MIN_MS = 8000.f;
+constexpr int TUTORIAL_SWING_TARGET_COUNT = 3;
+constexpr int TUTORIAL_ROLL_TARGET_COUNT = 3;
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
 
 float menu_screen_scale(float scale) {
   return scale * MENU_SCREEN_FONT_SCALE;
-}
-
-bool point_in_rect(vec2 point, vec2 top_left, vec2 size) {
-  return point.x >= top_left.x && point.x <= top_left.x + size.x &&
-         point.y >= top_left.y && point.y <= top_left.y + size.y;
 }
 
 float dialogue_pause_for_char(char ch) {
@@ -159,18 +153,65 @@ TEXTURE_ASSET_ID melee_weapon_texture(MeleeWeaponType type) {
   return TEXTURE_ASSET_ID::WOOD_SWORD;
 }
 
-ProjectileWeaponType next_projectile_weapon(ProjectileWeaponType type) {
+bool is_projectile_weapon_unlocked(const Player& player,
+                                   ProjectileWeaponType type) {
   switch (type) {
   case ProjectileWeaponType::NONE:
+    return true;
   case ProjectileWeaponType::SHIELD:
-    return ProjectileWeaponType::BOW;
+    return player.shield_unlocked;
   case ProjectileWeaponType::BOW:
-    return ProjectileWeaponType::BOOMERANG;
+    return player.bow_unlocked;
   case ProjectileWeaponType::BOOMERANG:
-    return ProjectileWeaponType::SHIELD;
+    return player.boomerang_unlocked;
   }
 
-  return ProjectileWeaponType::BOW;
+  return false;
+}
+
+ProjectileWeaponType first_unlocked_projectile_weapon(const Player& player) {
+  constexpr std::array<ProjectileWeaponType, 3> order = {
+      ProjectileWeaponType::SHIELD,
+      ProjectileWeaponType::BOW,
+      ProjectileWeaponType::BOOMERANG,
+  };
+  for (ProjectileWeaponType type : order) {
+    if (is_projectile_weapon_unlocked(player, type)) {
+      return type;
+    }
+  }
+  return ProjectileWeaponType::NONE;
+}
+
+ProjectileWeaponType cycle_unlocked_projectile_weapon(
+    const Player& player, ProjectileWeaponType current) {
+  constexpr std::array<ProjectileWeaponType, 3> order = {
+      ProjectileWeaponType::SHIELD,
+      ProjectileWeaponType::BOW,
+      ProjectileWeaponType::BOOMERANG,
+  };
+
+  std::vector<ProjectileWeaponType> unlocked;
+  for (ProjectileWeaponType type : order) {
+    if (is_projectile_weapon_unlocked(player, type)) {
+      unlocked.push_back(type);
+    }
+  }
+
+  if (unlocked.empty()) {
+    return ProjectileWeaponType::NONE;
+  }
+
+  auto it = std::find(unlocked.begin(), unlocked.end(), current);
+  if (it == unlocked.end()) {
+    return unlocked.front();
+  }
+
+  ++it;
+  if (it == unlocked.end()) {
+    return unlocked.front();
+  }
+  return *it;
 }
 
 std::string projectile_weapon_type_to_string(ProjectileWeaponType type) {
@@ -992,9 +1033,6 @@ void WorldSystem::on_player_hit_by_enemy(EnemyType enemy_type) {
   }
 
   tutorial.boar_dodge_hint_shown = true;
-  tutorial.context_hint_text =
-      "Hold a direction and press Space to roll through a hit.";
-  tutorial.context_hint_ms = 2600.f;
 }
 
 void WorldSystem::init(RenderSystem *renderer_arg) {
@@ -1015,13 +1053,13 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 void WorldSystem::init_sounds() {
   audioSystem.loadMusic("town_background", "town_background.mp3");
   audioSystem.loadMusic("forest_background", "forest_background.mp3");
+  audioSystem.loadMusic("tutorial_background", "tutorial_background.mp3");
   audioSystem.setMusicVolume(9);
 
   audioSystem.loadSound("hit", "hit.wav");
   audioSystem.loadSound("arrow", "arrow.wav");
   audioSystem.loadSound("pigdeath", "pigDeath.wav");
   audioSystem.loadSound("playerdamage", "playerdamage.wav");
-  audioSystem.loadSound("levelup", "levelUp.wav");
   audioSystem.loadSound("roll", "roll.wav");
   audioSystem.loadSound("whoosh", "whoosh.wav");
   audioSystem.loadSound("boomerang", "boomerang.wav");
@@ -1036,16 +1074,9 @@ void WorldSystem::init_sounds() {
 }
 
 void WorldSystem::reset_player_progression() {
-  challenge_system.reset();
   saved_progression = Player();
-  saved_progression.level = 1;
-  saved_progression.exp = 0;
-  saved_progression.unspent_points = 0;
-  saved_progression.strength_points = 0;
-  saved_progression.defense_points = 0;
-  saved_progression.speed_points = 0;
-  saved_progression.max_hp_points = 0;
-  saved_progression.hp = 10;
+  saved_progression.hp = ProgressionSystem::BASE_MAX_HP;
+  saved_progression.projectile = ProjectileWeaponType::NONE;
   has_saved_progression = false;
   has_saved_resume_state = false;
   should_resume_saved_run = false;
@@ -1064,19 +1095,22 @@ void WorldSystem::apply_saved_progress_to_player() {
   }
 
   Player &player = registry.players.get(player_entity);
-  player.level = 1;
-  player.exp = 0;
-  player.unspent_points = saved_progression.unspent_points;
-  player.strength_points = saved_progression.strength_points;
-  player.defense_points = saved_progression.defense_points;
-  player.speed_points = saved_progression.speed_points;
-  player.max_hp_points = saved_progression.max_hp_points;
-  player.hp = std::min(saved_progression.hp,
-                       progression_system.get_max_hp(player_entity));
+  player.strength_bonus = saved_progression.strength_bonus;
+  player.defense_bonus = saved_progression.defense_bonus;
+  player.speed_bonus = saved_progression.speed_bonus;
+  player.max_hp_bonus = saved_progression.max_hp_bonus;
+  player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
   apply_melee_weapon_to_player(saved_progression.melee);
   player.projectile = saved_progression.projectile;
+  player.shield_unlocked = saved_progression.shield_unlocked;
+  player.bow_unlocked = saved_progression.bow_unlocked;
+  player.boomerang_unlocked = saved_progression.boomerang_unlocked;
+  if (!is_projectile_weapon_unlocked(player, player.projectile)) {
+    player.projectile = first_unlocked_projectile_weapon(player);
+  }
   player.shield_raised = false;
-  player.shield_hold_remaining_ms = 0.f;
+  player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
+  player.shield_exhausted_ms = 0.f;
 }
 
 void WorldSystem::save_player_progression() {
@@ -1085,16 +1119,16 @@ void WorldSystem::save_player_progression() {
   }
 
   const Player &player = registry.players.get(player_entity);
-  saved_progression.level = 1;
-  saved_progression.exp = 0;
-  saved_progression.unspent_points = player.unspent_points;
-  saved_progression.strength_points = player.strength_points;
-  saved_progression.defense_points = player.defense_points;
-  saved_progression.speed_points = player.speed_points;
-  saved_progression.max_hp_points = player.max_hp_points;
   saved_progression.hp = player.hp;
+  saved_progression.strength_bonus = player.strength_bonus;
+  saved_progression.defense_bonus = player.defense_bonus;
+  saved_progression.speed_bonus = player.speed_bonus;
+  saved_progression.max_hp_bonus = player.max_hp_bonus;
   saved_progression.melee = player.melee;
   saved_progression.projectile = player.projectile;
+  saved_progression.shield_unlocked = player.shield_unlocked;
+  saved_progression.bow_unlocked = player.bow_unlocked;
+  saved_progression.boomerang_unlocked = player.boomerang_unlocked;
   has_saved_progression = true;
 }
 
@@ -1119,6 +1153,38 @@ void WorldSystem::grant_tutorial_steel_sword() {
   saved_progression.melee = MeleeWeaponType::STEEL_SWORD;
   has_saved_progression = true;
   apply_melee_weapon_to_player(MeleeWeaponType::STEEL_SWORD);
+}
+
+void WorldSystem::start_dev_tutorial_skip() {
+  reset_player_progression();
+  current_player_id = "dev";
+  pending_player_id = current_player_id;
+  if (std::find(known_player_ids.begin(), known_player_ids.end(), current_player_id) ==
+      known_player_ids.end()) {
+    known_player_ids.push_back(current_player_id);
+    std::sort(known_player_ids.begin(), known_player_ids.end());
+  }
+
+  saved_progression.projectile = ProjectileWeaponType::NONE;
+  saved_progression.shield_unlocked = false;
+  saved_progression.bow_unlocked = false;
+  saved_progression.boomerang_unlocked = false;
+
+  const int tutorial_biome_index = level_manager.tutorial_biome_index();
+  if (tutorial_biome_index >= 0) {
+    level_manager.set_biome(tutorial_biome_index);
+    level_manager.set_current_map_id("tutorialmap0");
+  }
+
+  area_runtime_state["tutorial"].house_intro_seen = true;
+  area_runtime_state["tutorial"].tutorial_intro_seen = false;
+  area_runtime_state["tutorialmap1"].tutorial_intro_seen = false;
+  area_runtime_state["tutorialmap2"].tutorial_intro_seen = false;
+  area_runtime_state["tutorialmap3"].tutorial_intro_seen = false;
+  area_runtime_state["tutorialmap4"].tutorial_intro_seen = false;
+
+  login_status_message = "Dev skip: starting at tutorialmap0";
+  start_game();
 }
 
 void WorldSystem::save_resume_state_from_current_run() {
@@ -1260,26 +1326,20 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
     return false;
   }
 
-  bool loaded_melee_weapon = false;
   if (profile.contains("player") && profile["player"].is_object()) {
     const json& player = profile["player"];
-    saved_progression.level = player.value("level", saved_progression.level);
-    saved_progression.exp = player.value("exp", saved_progression.exp);
-    saved_progression.unspent_points =
-        player.value("unspent_points", saved_progression.unspent_points);
-    saved_progression.strength_points =
-        player.value("strength_points", saved_progression.strength_points);
-    saved_progression.defense_points =
-        player.value("defense_points", saved_progression.defense_points);
-    saved_progression.speed_points =
-        player.value("speed_points", saved_progression.speed_points);
-    saved_progression.max_hp_points =
-        player.value("max_hp_points", saved_progression.max_hp_points);
     saved_progression.hp = player.value("hp", saved_progression.hp);
+    saved_progression.strength_bonus = player.value(
+        "strength_bonus", player.value("strength_points", saved_progression.strength_bonus));
+    saved_progression.defense_bonus = player.value(
+        "defense_bonus", player.value("defense_points", saved_progression.defense_bonus));
+    saved_progression.speed_bonus = player.value(
+        "speed_bonus", player.value("speed_points", saved_progression.speed_bonus));
+    saved_progression.max_hp_bonus = player.value(
+        "max_hp_bonus", player.value("max_hp_points", saved_progression.max_hp_bonus));
     if (player.contains("melee_weapon") && player["melee_weapon"].is_string()) {
       saved_progression.melee = melee_weapon_type_from_string(
           player["melee_weapon"].get<std::string>(), saved_progression.melee);
-      loaded_melee_weapon = true;
     }
     if (player.contains("projectile_weapon") &&
         player["projectile_weapon"].is_string()) {
@@ -1287,6 +1347,15 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
           player["projectile_weapon"].get<std::string>(),
           saved_progression.projectile);
     }
+    saved_progression.shield_unlocked = player.value(
+        "shield_unlocked",
+        saved_progression.projectile == ProjectileWeaponType::SHIELD ||
+            saved_progression.projectile == ProjectileWeaponType::BOOMERANG);
+    saved_progression.bow_unlocked = player.value(
+        "bow_unlocked", saved_progression.projectile == ProjectileWeaponType::BOW);
+    saved_progression.boomerang_unlocked = player.value(
+        "boomerang_unlocked",
+        saved_progression.projectile == ProjectileWeaponType::BOOMERANG);
     has_saved_progression = true;
   }
 
@@ -1311,14 +1380,6 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         }
       }
     }
-  }
-
-  if (!loaded_melee_weapon) {
-    const auto tutorial_it = area_runtime_state.find("tutorial");
-    const bool tutorial_completed =
-        tutorial_it != area_runtime_state.end() && tutorial_it->second.completed;
-    saved_progression.melee = tutorial_completed ? MeleeWeaponType::STEEL_SWORD
-                                                 : MeleeWeaponType::WOOD_SWORD;
   }
 
   last_crossroad_spawn_entrance_name =
@@ -1370,17 +1431,17 @@ void WorldSystem::persist_game_progress() const {
   json profile;
   if (has_saved_progression) {
     profile["player"] = {
-        {"level", saved_progression.level},
-        {"exp", saved_progression.exp},
-        {"unspent_points", saved_progression.unspent_points},
-        {"strength_points", saved_progression.strength_points},
-        {"defense_points", saved_progression.defense_points},
-        {"speed_points", saved_progression.speed_points},
-        {"max_hp_points", saved_progression.max_hp_points},
         {"hp", saved_progression.hp},
+        {"strength_bonus", saved_progression.strength_bonus},
+        {"defense_bonus", saved_progression.defense_bonus},
+        {"speed_bonus", saved_progression.speed_bonus},
+        {"max_hp_bonus", saved_progression.max_hp_bonus},
         {"melee_weapon", melee_weapon_type_to_string(saved_progression.melee)},
         {"projectile_weapon",
          projectile_weapon_type_to_string(saved_progression.projectile)},
+        {"shield_unlocked", saved_progression.shield_unlocked},
+        {"bow_unlocked", saved_progression.bow_unlocked},
+        {"boomerang_unlocked", saved_progression.boomerang_unlocked},
     };
   }
 
@@ -1423,17 +1484,15 @@ void WorldSystem::persist_game_progress() const {
   out << root.dump(2);
 }
 
-int WorldSystem::get_enemy_exp_reward(const Enemy& enemy, int player_level) const {
-  return ProgressionSystem::get_enemy_exp_reward(enemy, player_level);
-}
-
 std::string WorldSystem::map_display_name_for_id(const std::string& map_id) const {
   return level_manager.display_name_for_map_id(map_id);
 }
 
 void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
                                   float kill_distance_px, bool was_boss) {
-  challenge_system.on_enemy_killed(enemy_type, from_bow, kill_distance_px);
+  (void)enemy_type;
+  (void)from_bow;
+  (void)kill_distance_px;
 
   if (!was_boss || !is_boss_map_id(level_manager.current_map_id())) {
     return;
@@ -1468,12 +1527,14 @@ void WorldSystem::begin_level_transition(int target_level_index,
 
 bool WorldSystem::should_process_player_input() const {
   return game_state == GameState::PLAYING && !boss_intro.active &&
-         !cutscene.active && !tutorial.intro_prelude.active;
+         !cutscene.active && !tutorial.intro_prelude.active &&
+         !has_active_tutorial_hint_modal();
 }
 
 bool WorldSystem::should_run_enemy_ai() const {
   return game_state == GameState::PLAYING && !boss_intro.active &&
-         !cutscene.active && !tutorial.intro_prelude.active;
+         !cutscene.active && !tutorial.intro_prelude.active &&
+         !has_active_tutorial_hint_modal();
 }
 
 bool WorldSystem::should_render_minimap() const {
@@ -1482,15 +1543,60 @@ bool WorldSystem::should_render_minimap() const {
 }
 
 bool WorldSystem::has_camera_override() const {
-  return boss_intro.active;
+  return boss_intro.active || cutscene.camera_override_active;
 }
 
 vec2 WorldSystem::camera_override_target() const {
-  return boss_intro.override_camera;
+  return boss_intro.active ? boss_intro.override_camera : cutscene.camera_override;
 }
 
 float WorldSystem::camera_override_zoom() const {
   return CAMERA_ZOOM;
+}
+
+bool WorldSystem::has_active_tutorial_hint_modal() const {
+  const bool lesson_lead_in_active =
+      tutorial.lesson.hint_delay_ms > 0.f && !tutorial.lesson.speech_text.empty();
+  return game_state == GameState::PLAYING &&
+         (lesson_lead_in_active || !tutorial.context_hint_text.empty() ||
+          !tutorial.lesson.hint_text.empty());
+}
+
+bool WorldSystem::is_tutorial_hint_continue_enabled() const {
+  if (!has_active_tutorial_hint_modal()) {
+    return false;
+  }
+
+  if (tutorial.context_hint_text.empty() && tutorial.lesson.hint_text.empty()) {
+    return false;
+  }
+
+  if (!tutorial.context_hint_text.empty()) {
+    return tutorial.context_hint_ms <= 0.f;
+  }
+
+  return tutorial.lesson.input_unlock_ms <= 0.f;
+}
+
+void WorldSystem::dismiss_active_tutorial_hint_modal() {
+  if (!has_active_tutorial_hint_modal()) {
+    return;
+  }
+
+  if (tutorial.context_hint_text.empty() && tutorial.lesson.hint_text.empty()) {
+    return;
+  }
+
+  if (!tutorial.context_hint_text.empty()) {
+    tutorial.context_hint_text.clear();
+    tutorial.context_hint_title = "Hint";
+    tutorial.context_hint_modal = false;
+    tutorial.context_hint_ms = 0.f;
+    return;
+  }
+
+  tutorial.lesson.hint_text.clear();
+  tutorial.lesson.hint_acknowledged = true;
 }
 
 bool WorldSystem::can_player_damage_enemy(Entity enemy_entity) const {
@@ -2000,24 +2106,85 @@ WorldSystem::build_tutorial_intro_cutscene_steps() const {
   };
 }
 
+std::vector<WorldSystem::CutsceneStep>
+WorldSystem::build_tutorial_map1_intro_steps(vec2 boar_focus) const {
+  return {
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::BLACKSMITH,
+       {CutsceneTargetType::PLAYER, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "tutorial_map1_boar_warning_dialogue"},
+      {CutsceneStepType::CAMERA_PAN,
+       DialogueActor::NONE,
+       {CutsceneTargetType::POSITION, boar_focus, {0.f, 0.f}},
+       950.f},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 900.f},
+      {CutsceneStepType::CAMERA_PAN,
+       DialogueActor::NONE,
+       {CutsceneTargetType::PLAYER, {0.f, 0.f}, {0.f, 0.f}},
+       1100.f},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "tutorial_map1_boar_sendoff_dialogue"},
+      {CutsceneStepType::END},
+  };
+}
+
+std::vector<WorldSystem::CutsceneStep>
+WorldSystem::build_tutorial_map2_intro_steps() const {
+  return {
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::BLACKSMITH,
+       {CutsceneTargetType::PLAYER, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "tutorial_map2_shield_intro_dialogue"},
+      {CutsceneStepType::END},
+  };
+}
+
+std::vector<WorldSystem::CutsceneStep>
+WorldSystem::build_tutorial_map3_intro_steps() const {
+  return {
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::BLACKSMITH,
+       {CutsceneTargetType::PLAYER, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "tutorial_map3_boomerang_intro_dialogue"},
+      {CutsceneStepType::END},
+  };
+}
+
 void WorldSystem::begin_tutorial_blacksmith_lesson() {
   tutorial.lesson = TutorialLessonState{};
   tutorial.lesson.stage = TutorialLessonStage::WAIT_SWING;
-  tutorial.lesson.hint_text = "Aim and click with the mouse to swing.";
-  tutorial.lesson.speech_text = "Try giving it a swing.";
-  tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
+  tutorial.lesson.speech_text = "Try giving it a few swings.";
+  tutorial.lesson.hint_delay_ms = 1200.f;
+  tutorial.lesson.input_unlock_ms = 0.f;
   tutorial.has_swung_sword = false;
   tutorial.has_rolled = false;
-}
-
-void WorldSystem::begin_tutorial_upgrade_lesson() {
-  tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
-  tutorial.upgrade_point_spent = false;
-  tutorial.lesson.hint_text.clear();
-  tutorial.lesson.speech_text.clear();
-  tutorial.lesson.stage_timer_ms = 0.f;
-  tutorial.lesson.input_unlock_ms = 0.f;
-  show_upgrade_menu = false;
 }
 
 void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
@@ -2031,13 +2198,31 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
     tutorial.lesson.input_unlock_ms =
         std::max(0.f, tutorial.lesson.input_unlock_ms - elapsed_ms);
   }
+  if (tutorial.lesson.hint_delay_ms > 0.f) {
+    tutorial.lesson.hint_delay_ms =
+        std::max(0.f, tutorial.lesson.hint_delay_ms - elapsed_ms);
+  }
+
+  if (!tutorial.lesson.hint_text.empty() || tutorial.lesson.hint_acknowledged) {
+    tutorial.lesson.stage_elapsed_ms += elapsed_ms;
+  }
 
   switch (tutorial.lesson.stage) {
   case TutorialLessonStage::WAIT_SWING:
-    if (tutorial.lesson.input_unlock_ms <= 0.f && tutorial.has_swung_sword) {
+    if (!tutorial.lesson.hint_acknowledged && tutorial.lesson.hint_text.empty() &&
+        tutorial.lesson.hint_delay_ms <= 0.f) {
+      tutorial.lesson.hint_text = "Aim and click with the mouse to swing.";
+      tutorial.lesson.stage_elapsed_ms = 0.f;
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
+    }
+    if (tutorial.lesson.input_unlock_ms <= 0.f &&
+        tutorial.lesson.swing_count >= TUTORIAL_SWING_TARGET_COUNT &&
+        tutorial.lesson.stage_elapsed_ms >= TUTORIAL_SWING_LESSON_MIN_MS) {
       tutorial.lesson.stage = TutorialLessonStage::SWING_PRAISE;
       tutorial.lesson.stage_timer_ms = 1700.f;
+      tutorial.lesson.stage_elapsed_ms = 0.f;
       tutorial.lesson.hint_text.clear();
+      tutorial.lesson.hint_acknowledged = false;
       tutorial.lesson.speech_text =
           "Yeah, thats pretty good to me.";
       tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
@@ -2049,19 +2234,32 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
     if (tutorial.lesson.stage_timer_ms <= 0.f &&
         tutorial.lesson.input_unlock_ms <= 0.f) {
       tutorial.lesson.stage = TutorialLessonStage::WAIT_ROLL;
-      tutorial.lesson.hint_text =
-          "Hold a direction and press Space to roll.";
+      tutorial.lesson.hint_text.clear();
       tutorial.lesson.speech_text =
           "The boars will try to charge at you. Try rolling with the sword to avoid them.";
-      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
+      tutorial.lesson.stage_elapsed_ms = 0.f;
+      tutorial.lesson.hint_delay_ms = 1400.f;
+      tutorial.lesson.input_unlock_ms = 0.f;
+      tutorial.lesson.hint_acknowledged = false;
+      tutorial.lesson.roll_count = 0;
       tutorial.has_rolled = false;
     }
     break;
   case TutorialLessonStage::WAIT_ROLL:
-    if (tutorial.lesson.input_unlock_ms <= 0.f && tutorial.has_rolled) {
+    if (!tutorial.lesson.hint_acknowledged && tutorial.lesson.hint_text.empty() &&
+        tutorial.lesson.hint_delay_ms <= 0.f) {
+      tutorial.lesson.hint_text = "Hold a direction and press Space to roll.";
+      tutorial.lesson.stage_elapsed_ms = 0.f;
+      tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
+    }
+    if (tutorial.lesson.input_unlock_ms <= 0.f &&
+        tutorial.lesson.roll_count >= TUTORIAL_ROLL_TARGET_COUNT &&
+        tutorial.lesson.stage_elapsed_ms >= TUTORIAL_ROLL_LESSON_MIN_MS) {
       tutorial.lesson.stage = TutorialLessonStage::ROLL_PRAISE;
       tutorial.lesson.stage_timer_ms = 1800.f;
+      tutorial.lesson.stage_elapsed_ms = 0.f;
       tutorial.lesson.hint_text.clear();
+      tutorial.lesson.hint_acknowledged = false;
       tutorial.lesson.speech_text =
           "Nice, that's actually a great roll. You're a natural kid.";
       tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
@@ -2076,6 +2274,7 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
       tutorial.lesson.exit_unlocked = true;
       tutorial.lesson.escort_active = true;
       tutorial.lesson.stage_timer_ms = 2600.f;
+      tutorial.lesson.stage_elapsed_ms = 0.f;
       tutorial.lesson.speech_text =
           "That's enough. Head for the pass. I'll stay behind you, so keep the boars off me.";
       tutorial.lesson.input_unlock_ms = TUTORIAL_LESSON_INPUT_UNLOCK_MS;
@@ -2091,22 +2290,6 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
       }
     }
     break;
-  case TutorialLessonStage::WAIT_OPEN_UPGRADES:
-    tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
-    tutorial.lesson.hint_text.clear();
-    tutorial.lesson.speech_text.clear();
-    tutorial.lesson.stage_timer_ms = 0.f;
-    break;
-  case TutorialLessonStage::WAIT_SPEND_UPGRADE:
-    tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
-    tutorial.lesson.hint_text.clear();
-    tutorial.lesson.speech_text.clear();
-    tutorial.lesson.stage_timer_ms = 0.f;
-    break;
-  case TutorialLessonStage::UPGRADE_PRAISE:
-    break;
-  case TutorialLessonStage::UPGRADE_COMPLETE:
-    break;
   case TutorialLessonStage::INACTIVE:
     break;
   }
@@ -2115,6 +2298,7 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
 void WorldSystem::update_tutorial_blacksmith_follow(float elapsed_ms) {
   if (!tutorial.lesson.escort_active || !level_manager.current_biome().is_tutorial ||
       cutscene.active || tutorial.intro_prelude.active ||
+      has_active_tutorial_hint_modal() ||
       !tutorial.blacksmith_entity.is_valid() ||
       !registry.motions.has(tutorial.blacksmith_entity) ||
       !registry.motions.has(player_entity)) {
@@ -2341,6 +2525,11 @@ void WorldSystem::start_cutscene(const std::string& id,
   if (registry.motions.has(player_entity)) {
     registry.motions.get(player_entity).velocity = {0.f, 0.f};
   }
+  if (registry.players.has(player_entity) && registry.spriteSheets.has(player_entity)) {
+    apply_player_cutscene_idle_pose(registry.players.get(player_entity),
+                                    registry.spriteSheets.get(player_entity),
+                                    registry.players.get(player_entity).attack_aim_dir);
+  }
   if (tutorial.blacksmith_entity.is_valid() &&
       registry.motions.has(tutorial.blacksmith_entity)) {
     registry.motions.get(tutorial.blacksmith_entity).velocity = {0.f, 0.f};
@@ -2440,6 +2629,10 @@ void WorldSystem::finish_cutscene() {
   dialogue_choice_hitboxes.clear();
   cutscene = CutsceneState{};
   dialogue_runner.reset();
+  if (renderer != nullptr && registry.motions.has(player_entity)) {
+    renderer->camera_position = registry.motions.get(player_entity).position;
+    renderer->camera_initialized = true;
+  }
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
@@ -2463,8 +2656,39 @@ void WorldSystem::finish_cutscene() {
       level_manager.current_map_id() == "tutorialmap0") {
     begin_tutorial_blacksmith_lesson();
   }
-  if (finished_cutscene_id == "tutorial_levelup_intro") {
-    begin_tutorial_upgrade_lesson();
+  if (finished_cutscene_id == "tutorial_map2_intro") {
+    if (registry.players.has(player_entity)) {
+      Player& player = registry.players.get(player_entity);
+      player.shield_unlocked = true;
+      player.projectile = ProjectileWeaponType::SHIELD;
+      player.shield_raised = false;
+      player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
+      player.shield_exhausted_ms = 0.f;
+      save_player_progression();
+    }
+    tutorial.context_hint_title = "Shield";
+    tutorial.context_hint_text =
+        "Hold Right Click to raise your shield. "
+        "If a boar charge hits your shield, it'll bounce back stunned so you can punish it. "
+        "Just don't keep it up forever or you'll tire yourself out.";
+    tutorial.context_hint_ms = 1100.f;
+    tutorial.context_hint_modal = true;
+  }
+  if (finished_cutscene_id == "tutorial_map3_intro") {
+    if (registry.players.has(player_entity)) {
+      Player& player = registry.players.get(player_entity);
+      player.shield_unlocked = true;
+      player.boomerang_unlocked = true;
+      if (!is_projectile_weapon_unlocked(player, player.projectile)) {
+        player.projectile = first_unlocked_projectile_weapon(player);
+      }
+      save_player_progression();
+    }
+    tutorial.context_hint_title = "Boomerang";
+    tutorial.context_hint_text =
+        "Press Q to switch weapons. The boomerang is great when a bunch of enemies are packed together.";
+    tutorial.context_hint_ms = 900.f;
+    tutorial.context_hint_modal = true;
   }
   if (!pending_biome_travel_id.empty()) {
     const auto& biomes = level_manager.all_biomes();
@@ -2534,6 +2758,20 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
     cutscene.step_elapsed_ms = 0.f;
 
     switch (step.type) {
+    case CutsceneStepType::CAMERA_PAN:
+      cutscene.camera_pan_start =
+          cutscene.camera_override_active
+              ? cutscene.camera_override
+              : (has_camera_override()
+                     ? camera_override_target()
+                     : (renderer != nullptr && renderer->camera_initialized)
+                           ? renderer->camera_position
+                           : registry.motions.has(player_entity)
+                                 ? registry.motions.get(player_entity).position
+                                 : resolve_cutscene_target(step.target));
+      cutscene.camera_override_active = true;
+      cutscene.camera_override = cutscene.camera_pan_start;
+      break;
     case CutsceneStepType::MOVE_ACTOR: {
       const Entity entity = resolve_cutscene_actor(step.actor);
       const vec2 target_pos = resolve_cutscene_target(step.target);
@@ -2606,6 +2844,14 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
   case CutsceneStepType::WAIT:
     completed_step = cutscene.step_elapsed_ms >= step.duration_ms;
     break;
+  case CutsceneStepType::CAMERA_PAN: {
+    const float duration_ms = std::max(1.f, step.duration_ms);
+    const float t = std::min(1.f, cutscene.step_elapsed_ms / duration_ms);
+    cutscene.camera_override =
+        eased_lerp(cutscene.camera_pan_start, resolve_cutscene_target(step.target), t);
+    completed_step = t >= 1.f;
+    break;
+  }
   case CutsceneStepType::PLAY_SOUND:
     completed_step = true;
     break;
@@ -2891,6 +3137,62 @@ void WorldSystem::try_start_tutorial_intro_cutscene() {
   }
 }
 
+void WorldSystem::try_start_tutorial_map_intro_cutscene() {
+  if (!level_manager.current_biome().is_tutorial || cutscene.active ||
+      tutorial.intro_prelude.active || !registry.motions.has(player_entity) ||
+      !tutorial.blacksmith_entity.is_valid() ||
+      !registry.motions.has(tutorial.blacksmith_entity)) {
+    return;
+  }
+
+  const std::string& map_id = level_manager.current_map_id();
+  if (map_id == "tutorialmap1") {
+    if (area_runtime_state[map_id].tutorial_intro_seen) {
+      return;
+    }
+
+    std::vector<vec2> boar_positions;
+    for (Entity enemy_entity : registry.enemies.entities) {
+      if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity) ||
+          registry.deathTimers.has(enemy_entity)) {
+        continue;
+      }
+      if (registry.enemies.get(enemy_entity).etype != EnemyType::BOAR) {
+        continue;
+      }
+      boar_positions.push_back(registry.motions.get(enemy_entity).position);
+      if (boar_positions.size() >= 2) {
+        break;
+      }
+    }
+
+    if (boar_positions.empty()) {
+      return;
+    }
+
+    vec2 boar_focus = boar_positions.front();
+    if (boar_positions.size() >= 2) {
+      boar_focus = (boar_positions[0] + boar_positions[1]) * 0.5f;
+    }
+
+    start_cutscene("tutorial_map1_intro",
+                   build_tutorial_map1_intro_steps(boar_focus));
+    area_runtime_state[map_id].tutorial_intro_seen = true;
+    return;
+  }
+
+  if (map_id == "tutorialmap2" && !area_runtime_state[map_id].tutorial_intro_seen) {
+    start_cutscene("tutorial_map2_intro", build_tutorial_map2_intro_steps());
+    area_runtime_state[map_id].tutorial_intro_seen = true;
+    return;
+  }
+
+  if (map_id == "tutorialmap3" && !area_runtime_state[map_id].tutorial_intro_seen) {
+    start_cutscene("tutorial_map3_intro", build_tutorial_map3_intro_steps());
+    area_runtime_state[map_id].tutorial_intro_seen = true;
+  }
+}
+
 void WorldSystem::try_start_house_intro_cutscene() {
   if (level_manager.current_map_id() != "house" ||
       area_runtime_state[level_manager.current_biome().id].house_intro_seen ||
@@ -2937,11 +3239,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
 
   glfwSetWindowTitle(
       window,
-      "Playing: WASD move, mouse aims, LMB sword, RMB offhand, Q swap offhand, C controls, U upgrades");
-  if (!level_manager.current_biome().is_crossroad) {
-    show_challenge_board = false;
-    challenge_board_scroll = 0.f;
-  }
+      "Playing: WASD move, mouse aims, LMB sword, RMB offhand, Q swap offhand, C controls");
 
   if (exit_transition_active) {
     exit_transition_ms += elapsed_ms_since_last_update;
@@ -3008,8 +3306,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     return true;
   }
 
-  update_player_state(elapsed_ms_since_last_update);
   progression_system.step(player_entity, elapsed_ms_since_last_update);
+  update_player_state(elapsed_ms_since_last_update);
   update_boss_intro(elapsed_ms_since_last_update);
   update_tutorial_intro_prelude(elapsed_ms_since_last_update);
   update_cutscene(elapsed_ms_since_last_update);
@@ -3017,32 +3315,21 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   if (tutorial.context_hint_ms > 0.f) {
     tutorial.context_hint_ms =
         std::max(0.f, tutorial.context_hint_ms - elapsed_ms_since_last_update);
-    if (tutorial.context_hint_ms <= 0.f) {
-      tutorial.context_hint_text.clear();
-    }
   }
-
-  level_up_banner_ms = 0.f;
-  level_up_particles_ms = 0.f;
 
   update_exit_compass();
   update_player_movement(elapsed_ms_since_last_update);
   update_tutorial_blacksmith_follow(elapsed_ms_since_last_update);
 
-  if (!cutscene.active && !tutorial.intro_prelude.active) {
-    challenge_system.step(elapsed_ms_since_last_update);
+  const bool tutorial_modal_active = has_active_tutorial_hint_modal();
+  if (!cutscene.active && !tutorial.intro_prelude.active && !tutorial_modal_active) {
     combat_system.step(elapsed_ms_since_last_update);
   }
   particle_system.step(elapsed_ms_since_last_update);
-  if (!cutscene.active && !tutorial.intro_prelude.active) {
+  if (!cutscene.active && !tutorial.intro_prelude.active && !tutorial_modal_active) {
     spawner_system.step(elapsed_ms_since_last_update,
                         level_manager.current_map_display_name());
   }
-  if (upgrade_feedback_ms > 0.f) {
-    upgrade_feedback_ms =
-        std::max(0.f, upgrade_feedback_ms - elapsed_ms_since_last_update);
-  }
-
   update_hud_text();
   return true;
 }
@@ -3062,7 +3349,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
 
   if (player.is_dying) {
     player.shield_raised = false;
-    player.shield_hold_remaining_ms = 0.f;
+    player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
+    player.shield_exhausted_ms = 0.f;
     if (registry.bowAttacks.has(player_entity)) {
       registry.bowAttacks.remove(player_entity);
     }
@@ -3073,10 +3361,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
     if (registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished && !exit_transition_active) {
-        player.exp = 0;
         player.hp = max_hp;
         player.is_dying = false;
-        saved_progression.exp = 0;
         save_player_progression();
         persist_game_progress();
         last_crossroad_spawn_entrance_name.clear();
@@ -3084,6 +3370,23 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       }
     }
     return;
+  }
+
+  player.shield_exhausted_ms =
+      std::max(0.f, player.shield_exhausted_ms - elapsed_ms);
+
+  if (player.projectile == ProjectileWeaponType::SHIELD && player.shield_raised) {
+    player.shield_charge_ms = std::max(0.f, player.shield_charge_ms - elapsed_ms);
+    if (player.shield_charge_ms <= 0.f) {
+      player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
+      player.shield_raised = false;
+      player.shield_exhausted_ms = SHIELD_EXHAUSTED_DURATION_MS;
+      update_player_movement();
+    }
+  } else {
+    player.shield_charge_ms = std::min(
+        SHIELD_MAX_HOLD_MS,
+        player.shield_charge_ms + SHIELD_RECHARGE_MS_PER_SECOND * (elapsed_ms / 1000.f));
   }
 
   if (player.hp < max_hp) {
@@ -3182,20 +3485,10 @@ void WorldSystem::update_player_state(float elapsed_ms) {
       player.projectile == ProjectileWeaponType::SHIELD &&
       player.shield_raised &&
       registry.motions.has(player_entity)) {
-    player.shield_hold_remaining_ms =
-        std::max(0.f, player.shield_hold_remaining_ms - elapsed_ms);
-    if (player.shield_hold_remaining_ms <= 0.f) {
-      player.shield_raised = false;
-      if (registry.spriteSheets.has(player_entity)) {
-        SpriteSheet& ss = registry.spriteSheets.get(player_entity);
-        apply_player_cutscene_idle_pose(player, ss, player.attack_aim_dir);
-      }
-    } else {
     const Motion& player_motion = registry.motions.get(player_entity);
     player.attack_aim_dir =
         normalized_or(mouse_to_world() - player_motion.position,
                       player.attack_aim_dir);
-    }
   }
 
   // Handle sword attack animation phases
@@ -3502,14 +3795,7 @@ void WorldSystem::show_start_screen() {
   game_state = GameState::START_SCREEN;
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
-  show_upgrade_menu = false;
-  show_challenge_log = false;
-  show_challenge_board = false;
   show_controls_menu = false;
-  challenge_board_scroll = 0.f;
-  challenge_log_scroll = 0.f;
-  upgrade_feedback.clear();
-  upgrade_feedback_ms = 0.f;
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
@@ -3521,7 +3807,6 @@ void WorldSystem::show_start_screen() {
   renderer->ui_rect_draw_calls.clear();
   renderer->ui_triangle_draw_calls.clear();
   renderer->ui_sprite_draw_calls.clear();
-  challenge_ui_buttons.clear();
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
@@ -3546,6 +3831,9 @@ void WorldSystem::show_start_screen() {
   float hint_y = start_button_center.y + start_button_size.y / 2.f + 30.f;
   renderer->text_draw_calls.push_back(
       {"Press ENTER to choose player", hint_x, hint_y, hint_scale, {0.7f, 0.7f, 0.7f}});
+  renderer->text_draw_calls.push_back(
+      {"F8: dev skip to tutorial", hint_x - 16.f, hint_y + 30.f,
+       menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
 }
 
 void WorldSystem::refresh_login_screen() {
@@ -3554,7 +3842,6 @@ void WorldSystem::refresh_login_screen() {
   renderer->ui_rect_draw_calls.clear();
   renderer->ui_triangle_draw_calls.clear();
   renderer->ui_sprite_draw_calls.clear();
-  challenge_ui_buttons.clear();
 
   float title_scale = menu_screen_scale(0.95f);
   float title_w = renderer->getTextWidth("Player Login", title_scale);
@@ -3593,20 +3880,17 @@ void WorldSystem::refresh_login_screen() {
        login_button_center.y + login_button_size.y * 0.5f + 28.f,
        menu_screen_scale(0.34f),
        {0.1f, 0.1f, 0.1f}});
+  renderer->text_draw_calls.push_back(
+      {"F8: dev skip to tutorial", login_button_center.x - 98.f,
+       login_button_center.y + login_button_size.y * 0.5f + 52.f,
+       menu_screen_scale(0.32f), {0.1f, 0.1f, 0.1f}});
 }
 
 void WorldSystem::show_login_screen() {
   clear_world_entities();
   game_state = GameState::LOGIN_SCREEN;
   movement_keys = {false, false, false, false};
-  show_upgrade_menu = false;
-  show_challenge_log = false;
-  show_challenge_board = false;
   show_controls_menu = false;
-  challenge_board_scroll = 0.f;
-  challenge_log_scroll = 0.f;
-  upgrade_feedback.clear();
-  upgrade_feedback_ms = 0.f;
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
@@ -3663,12 +3947,7 @@ void WorldSystem::show_controls_page() {
   renderer->ui_sprite_draw_calls.clear();
   game_state = GameState::CONTROLS;
   movement_keys = {false, false, false, false};
-  show_upgrade_menu = false;
-  show_challenge_log = false;
-  show_challenge_board = false;
   show_minimap_expanded = false;
-  challenge_board_scroll = 0.f;
-  challenge_log_scroll = 0.f;
 
   float title_scale = menu_screen_scale(0.9f);
   float title_w = renderer->getTextWidth("Controls", title_scale);
@@ -3693,8 +3972,6 @@ void WorldSystem::show_controls_page() {
   row("Left click",   "Swing sword toward cursor");
   row("Right click",  "Use selected offhand weapon");
   row("Q",            "Cycle shield, bow, and boomerang");
-  row("U",           "Toggle upgrades panel");
-  row("1..4",        "Upgrade STR/DEF/SPD/HP");
   row("SPACE",       "Open player login");
   row("F",           "Toggle FPS display");
   row("C",           "Controls menu in gameplay");
@@ -3719,10 +3996,6 @@ void WorldSystem::show_end_screen() {
   }
   game_state = GameState::END_SCREEN;
   movement_keys = {false, false, false, false};
-  show_challenge_log = false;
-  show_challenge_board = false;
-  challenge_board_scroll = 0.f;
-  challenge_log_scroll = 0.f;
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, END_BG_COLOR);
@@ -3749,21 +4022,10 @@ void WorldSystem::start_game() {
       level_manager.current_biome().is_tutorial && tutorial.lesson.escort_active;
   const bool preserve_tutorial_boar_hint =
       level_manager.current_biome().is_tutorial && tutorial.boar_dodge_hint_shown;
-  const bool preserve_upgrade_tutorial_triggered =
-      level_manager.current_biome().is_tutorial && tutorial.upgrade_tutorial_triggered;
-
-  level_up_banner_ms = 0.f;
-  level_up_particles_ms = 0.f;
-  level_up_particle_emit_cooldown_ms = 0.f;
   exit_transition_active = false;
   exit_transition_ms = 0.f;
   exit_transition_target_level = -1;
   exit_transition_target_map_id.clear();
-  show_challenge_log = false;
-  show_challenge_board = false;
-  challenge_board_scroll = 0.f;
-  challenge_log_scroll = 0.f;
-  challenge_ui_buttons.clear();
   tutorial = TutorialState{};
   if (area_runtime_state["tutorial"].tutorial_intro_seen) {
       tutorial.lesson.escort_active = true;
@@ -3775,9 +4037,6 @@ void WorldSystem::start_game() {
   }
   if (preserve_tutorial_boar_hint) {
     tutorial.boar_dodge_hint_shown = true;
-  }
-  if (preserve_upgrade_tutorial_triggered) {
-    tutorial.upgrade_tutorial_triggered = true;
   }
   cutscene = CutsceneState{};
   dialogue_runner.reset();
@@ -3865,10 +4124,10 @@ void WorldSystem::start_game() {
   }
 
   apply_saved_progress_to_player();
-  if (registry.players.has(player_entity)) {
-    tutorial_last_player_level = registry.players.get(player_entity).level;
-  } else {
-    tutorial_last_player_level = 1;
+  if (registry.players.has(player_entity) && registry.spriteSheets.has(player_entity)) {
+    Player& player = registry.players.get(player_entity);
+    SpriteSheet& ss = registry.spriteSheets.get(player_entity);
+    apply_player_cutscene_idle_pose(player, ss, player.attack_aim_dir);
   }
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
@@ -3888,6 +4147,7 @@ void WorldSystem::start_game() {
   try_start_boss_intro();
   try_start_house_intro_cutscene();
   try_start_tutorial_intro_cutscene();
+  try_start_tutorial_map_intro_cutscene();
 
   update_hud_text();
 }
@@ -3902,6 +4162,9 @@ void WorldSystem::load_current_map() {
 
   if (level_manager.current_map_id() == "town") {
     audioSystem.playMusic("town_background");
+  } else if (level_manager.current_biome().is_tutorial &&
+             level_manager.current_map_id() != "house") {
+    audioSystem.playMusic("tutorial_background");
   } else if (level_manager.current_biome().id == "forest") {
     audioSystem.playMusic("forest_background");
   } else {
@@ -4076,8 +4339,8 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
   vec2 dir_vec = {x_dir, y_dir};
   bool is_on_ice = tilemap_system.is_on_layer(motion.position, "ice");
   motion.linear_damping = is_on_ice ? ICE_LINEAR_DAMPING : PLAYER_LINEAR_DAMPING;
-  const float speed_mult = progression_system.get_speed_multiplier(player_entity);
-  const float full_run_speed = PLAYER_SPEED * speed_mult;
+  const float full_run_speed =
+      PLAYER_SPEED * progression_system.get_speed_multiplier(player_entity);
   const float surface_speed_scale =
       is_on_ice ? ICE_SPEED_MULTIPLIER : GROUND_SPEED_MULTIPLIER;
   const float bow_charge_slowdown =
@@ -4091,6 +4354,9 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
           : 1.f;
   if (shield_raised) {
     speed_scale *= SHIELD_MOVE_SPEED_MULTIPLIER;
+  }
+  if (player.shield_exhausted_ms > 0.f) {
+    speed_scale *= SHIELD_EXHAUSTED_MOVE_SPEED_MULTIPLIER;
   }
 
   if (glm::length(dir_vec) > 0.f) {
@@ -4251,7 +4517,7 @@ void WorldSystem::resumeGameplay() {
 }
 
 bool WorldSystem::has_overlay() const {
-    return show_challenge_log || show_challenge_board || show_controls_menu;
+    return show_controls_menu;
 }
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
@@ -4275,13 +4541,7 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       }
     }
     else if (game_state == GameState::PAUSED && has_overlay()) {
-      show_upgrade_menu = false;
-      show_challenge_log = false;
-      show_challenge_board = false;
       show_controls_menu = false;
-      challenge_ui_buttons.clear();
-      challenge_board_scroll = 0.f;
-      challenge_log_scroll = 0.f;
       resumeGameplay();
       update_hud_text();
     }
@@ -4318,6 +4578,13 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     }
   }
 
+  if ((game_state == GameState::START_SCREEN ||
+       game_state == GameState::LOGIN_SCREEN) &&
+      action == GLFW_PRESS && key == GLFW_KEY_F8) {
+    start_dev_tutorial_skip();
+    return;
+  }
+
   if (game_state == GameState::LOGIN_SCREEN) {
       if (action == GLFW_PRESS || action == GLFW_REPEAT) {
           if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
@@ -4344,6 +4611,17 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       return;
   }
 
+  if (game_state == GameState::PLAYING && has_active_tutorial_hint_modal() &&
+      action == GLFW_PRESS &&
+      (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER ||
+       key == GLFW_KEY_SPACE || key == GLFW_KEY_E)) {
+    if (is_tutorial_hint_continue_enabled()) {
+      dismiss_active_tutorial_hint_modal();
+      update_hud_text();
+    }
+    return;
+  }
+
   if (key == GLFW_KEY_E && action == GLFW_PRESS && try_start_boat_dialogue()) {
     update_hud_text();
     return;
@@ -4359,9 +4637,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     if (game_state == GameState::PLAYING || game_state == GameState::PAUSED) {
       show_controls_menu = !show_controls_menu;
       if (show_controls_menu) {
-        show_challenge_board = false;
-        show_challenge_log = false;
-        show_upgrade_menu = false;
         pauseGameplay();
       }
       else {
@@ -4410,12 +4685,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       return;
     }
     const bool will_expand = !show_minimap_expanded;
-    show_upgrade_menu = false;
-    show_challenge_log = false;
-    show_challenge_board = false;
-    challenge_ui_buttons.clear();
-    challenge_board_scroll = 0.f;
-    challenge_log_scroll = 0.f;
     show_minimap_expanded = will_expand;
     update_hud_text();
     return;
@@ -4455,8 +4724,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     }
     player.is_attacking = false;
     player.shield_raised = false;
-    player.shield_hold_remaining_ms = 0.f;
-    player.projectile = next_projectile_weapon(player.projectile);
+    player.projectile =
+        cycle_unlocked_projectile_weapon(player, player.projectile);
     if (registry.spriteSheets.has(player_entity) && registry.motions.has(player_entity)) {
       SpriteSheet& ss = registry.spriteSheets.get(player_entity);
       const vec2 aim = normalized_or(
@@ -4568,6 +4837,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
             audioSystem.playSound("roll");
             if (level_manager.current_biome().is_tutorial && tutorial.has_swung_sword) {
               tutorial.has_rolled = true;
+              if (tutorial.lesson.stage == TutorialLessonStage::WAIT_ROLL) {
+                tutorial.lesson.roll_count += 1;
+              }
             }
           }
         }
@@ -4627,6 +4899,10 @@ bool WorldSystem::try_start_melee_attack(Player& player, Motion& player_motion,
     return false;
   }
 
+  if (player.shield_exhausted_ms > 0.f) {
+    return false;
+  }
+
   switch (player.melee) {
   case MeleeWeaponType::WOOD_SWORD:
   case MeleeWeaponType::STEEL_SWORD:
@@ -4645,6 +4921,9 @@ bool WorldSystem::try_start_melee_attack(Player& player, Motion& player_motion,
     player.is_attacking = true;
     if (level_manager.current_biome().is_tutorial) {
       tutorial.has_swung_sword = true;
+      if (tutorial.lesson.stage == TutorialLessonStage::WAIT_SWING) {
+        tutorial.lesson.swing_count += 1;
+      }
     }
     ss.total_rows = 4;
     ss.total_cols = 4;
@@ -4681,8 +4960,10 @@ bool WorldSystem::handle_projectile_weapon_press(Player& player,
   case ProjectileWeaponType::NONE:
     return false;
   case ProjectileWeaponType::SHIELD:
+    if (player.shield_exhausted_ms > 0.f || player.shield_charge_ms <= 0.f) {
+      return false;
+    }
     player.shield_raised = true;
-    player.shield_hold_remaining_ms = SHIELD_MAX_HOLD_MS;
     ss.total_rows = 4;
     ss.total_cols = 4;
     ss.loop = true;
@@ -4750,7 +5031,6 @@ bool WorldSystem::handle_projectile_weapon_release(Player& player,
     return false;
   case ProjectileWeaponType::SHIELD:
     player.shield_raised = false;
-    player.shield_hold_remaining_ms = 0.f;
     apply_player_aim_pose(player, ss, aim);
     update_player_movement();
     return true;
@@ -4808,6 +5088,23 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   }
 
   if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
+    if (has_active_tutorial_hint_modal()) {
+      if (button == GLFW_MOUSE_BUTTON_LEFT &&
+          action == GLFW_PRESS &&
+          tutorial_hint_button_hitbox.active &&
+          is_tutorial_hint_continue_enabled()) {
+        const vec2 min = tutorial_hint_button_hitbox.position - vec2{8.f, 6.f};
+        const vec2 max = tutorial_hint_button_hitbox.position +
+                         tutorial_hint_button_hitbox.size + vec2{8.f, 6.f};
+        if (screen_point.x >= min.x && screen_point.x <= max.x &&
+            screen_point.y >= min.y && screen_point.y <= max.y) {
+          dismiss_active_tutorial_hint_modal();
+          update_hud_text();
+        }
+      }
+      return;
+    }
+
     if (cutscene.active) {
       if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
         const DialogueRunnerState& dialogue = dialogue_runner.state();
@@ -4831,30 +5128,6 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     if (!should_process_player_input()) {
       return;
     }
-
-    if (show_challenge_log || show_challenge_board) {
-      if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
-        handle_challenge_ui_click(screen_point);
-        update_hud_text();
-      }
-      return;
-    }
-
-    // Challenge board toggle disabled while the challenge system is being removed.
-    // if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS &&
-    //     level_manager.current_biome().is_crossroad &&
-    //     point_in_rect(screen_point, challenge_icon_top_left(),
-    //                   CHALLENGE_ICON_SIZE)) {
-    //   show_challenge_board = true;
-    //   show_challenge_log = false;
-    //   show_upgrade_menu = false;
-    //   show_minimap_expanded = false;
-    //   challenge_board_scroll = 0.f;
-    //   challenge_log_scroll = 0.f;
-    //   challenge_ui_buttons.clear();
-    //   update_hud_text();
-    //   return;
-    // }
 
     Player &player = registry.players.get(player_entity);
     if (player.is_dying) return;
@@ -4885,6 +5158,9 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     }
 
     if (button == GLFW_MOUSE_BUTTON_MIDDLE && action == GLFW_PRESS) {
+      if (!player.boomerang_unlocked) {
+        return;
+      }
       const ProjectileWeaponType previous_projectile = player.projectile;
       player.projectile = ProjectileWeaponType::BOOMERANG;
       const bool handled =
@@ -4904,295 +5180,6 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   }
 }
 
-void WorldSystem::handle_challenge_ui_click(vec2 point) {
-  for (const ChallengeButtonHitbox& button : challenge_ui_buttons) {
-    if (!point_in_rect(point, button.top_left, button.size)) {
-      continue;
-    }
-
-    std::string error;
-    if (button.action == ChallengeButtonHitbox::Action::ROLL) {
-      const int player_level =
-          registry.players.has(player_entity)
-              ? registry.players.get(player_entity).level
-              : 1;
-      if (challenge_system.roll_board(player_level, error)) {
-        upgrade_feedback = "Challenge board rerolled";
-        upgrade_feedback_ms = 1400.f;
-        challenge_ui_buttons.clear();
-        update_hud_text();
-      } else {
-        upgrade_feedback = error;
-        upgrade_feedback_ms = 1400.f;
-      }
-      return;
-    }
-
-    if (button.action == ChallengeButtonHitbox::Action::ACCEPT) {
-      if (challenge_system.accept_challenge(button.challenge_id, error)) {
-        upgrade_feedback = "Challenge accepted";
-        upgrade_feedback_ms = 1400.f;
-        challenge_ui_buttons.clear();
-        update_hud_text();
-      } else {
-        upgrade_feedback = error;
-        upgrade_feedback_ms = 1400.f;
-      }
-      return;
-    }
-
-    if (button.action == ChallengeButtonHitbox::Action::CANCEL) {
-      if (challenge_system.cancel_challenge(button.challenge_id, error)) {
-        upgrade_feedback = "Challenge canceled";
-        upgrade_feedback_ms = 1400.f;
-        challenge_ui_buttons.clear();
-        update_hud_text();
-      } else {
-        upgrade_feedback = error;
-        upgrade_feedback_ms = 1400.f;
-      }
-      return;
-    }
-
-    int exp_reward = 0;
-    if (challenge_system.complete_challenge(button.challenge_id, exp_reward, error)) {
-      ProgressionSystem::grant_exp(player_entity, exp_reward);
-      upgrade_feedback =
-          "Challenge complete: +" + std::to_string(exp_reward) + " EXP";
-      upgrade_feedback_ms = 1800.f;
-      challenge_ui_buttons.clear();
-      update_hud_text();
-    } else {
-      upgrade_feedback = error;
-      upgrade_feedback_ms = 1400.f;
-    }
-    return;
-  }
-
-  if (show_challenge_board || show_challenge_log) {
-    const vec2 panel_size = {CHALLENGE_PANEL_WIDTH,
-                             show_challenge_board ? CHALLENGE_PANEL_HEIGHT
-                                                  : CHALLENGE_LOG_PANEL_HEIGHT};
-    const vec2 panel_pos = {(VIRTUAL_W - panel_size.x) * 0.5f,
-                            (VIRTUAL_H - panel_size.y) * 0.5f};
-    if (!point_in_rect(point, panel_pos, panel_size)) {
-      show_challenge_board = false;
-      show_challenge_log = false;
-    }
-  }
-}
-
-void WorldSystem::draw_challenge_board_ui() const {
-  const float panel_w = CHALLENGE_PANEL_WIDTH;
-  const float panel_h = CHALLENGE_PANEL_HEIGHT;
-  const float panel_x = (VIRTUAL_W - panel_w) * 0.5f;
-  const float panel_y = (VIRTUAL_H - panel_h) * 0.5f;
-  const float pad = 18.f;
-  const float viewport_x = panel_x + pad;
-  const float viewport_y = panel_y + 104.f;
-  const float viewport_w = panel_w - pad * 2.f;
-  const float viewport_h = 168.f;
-
-  renderer->ui_rect_draw_calls.push_back(
-      {panel_x - 3.f, panel_y - 3.f, panel_w + 6.f, panel_h + 6.f,
-       {0.08f, 0.08f, 0.08f}});
-  renderer->ui_rect_draw_calls.push_back(
-      {panel_x, panel_y, panel_w, panel_h, {0.97f, 0.95f, 0.82f}});
-  renderer->text_draw_calls.push_back(
-      {"AVAILABLE CHALLENGES", panel_x + pad, panel_y + 18.f, 0.5f,
-       {0.18f, 0.14f, 0.06f}});
-  renderer->text_draw_calls.push_back(
-      {"Click a challenge to accept it. Max 3 active.", panel_x + pad,
-       panel_y + 46.f, 0.34f, {0.35f, 0.28f, 0.12f}});
-  const bool can_roll = challenge_system.can_roll_board();
-  const vec2 roll_button_pos = {panel_x + panel_w - pad - 86.f, panel_y + 16.f};
-  renderer->ui_rect_draw_calls.push_back(
-      {roll_button_pos.x, roll_button_pos.y, 86.f, 28.f,
-       can_roll ? vec3(0.32f, 0.48f, 0.8f) : vec3(0.4f, 0.4f, 0.48f)});
-  renderer->text_draw_calls.push_back(
-      {"Roll", roll_button_pos.x + 22.f, roll_button_pos.y + 6.f, 0.34f,
-       {0.96f, 0.97f, 1.f}});
-  if (can_roll) {
-    challenge_ui_buttons.push_back({ChallengeButtonHitbox::Action::ROLL, "",
-                                    roll_button_pos, {86.f, 28.f}});
-  }
-  char cooldown_buf[48];
-  std::snprintf(cooldown_buf, sizeof(cooldown_buf), "Next roll: %.0fs",
-                challenge_system.board_roll_cooldown_remaining_ms() / 1000.f);
-  renderer->text_draw_calls.push_back(
-      {can_roll ? "Ready" : std::string(cooldown_buf),
-       roll_button_pos.x - (can_roll ? 44.f : 92.f), roll_button_pos.y + 6.f,
-       0.3f, {0.35f, 0.28f, 0.12f}});
-
-  const auto available = challenge_system.board_challenges();
-
-  renderer->ui_rect_draw_calls.push_back(
-      {viewport_x, viewport_y, viewport_w, viewport_h, {0.88f, 0.85f, 0.72f}});
-
-  if (!challenge_system.can_accept_more()) {
-    renderer->text_draw_calls.push_back(
-        {"Challenge limit reached. Finish one from the C menu first.",
-         panel_x + pad, panel_y + 74.f, 0.34f, {0.6f, 0.18f, 0.12f}});
-  }
-
-  float card_y = viewport_y;
-  if (available.empty()) {
-    renderer->text_draw_calls.push_back(
-        {"No new challenges are available here right now.", panel_x + pad, viewport_y + 12.f,
-         0.4f, {0.25f, 0.22f, 0.18f}});
-  }
-
-  for (const ChallengeDefinition* challenge : available) {
-    const float card_h = CHALLENGE_BOARD_CARD_HEIGHT;
-    renderer->ui_rect_draw_calls.push_back(
-        {viewport_x, card_y, viewport_w, card_h,
-         {0.9f, 0.87f, 0.72f}});
-    renderer->text_draw_calls.push_back(
-        {challenge->title, viewport_x + 10.f, card_y + 8.f, 0.4f,
-         {0.12f, 0.1f, 0.08f}});
-    renderer->text_draw_calls.push_back(
-        {challenge->description, viewport_x + 10.f, card_y + 28.f, 0.31f,
-         {0.24f, 0.2f, 0.14f}});
-    renderer->text_draw_calls.push_back(
-        {challenge_system.reward_text(*challenge), viewport_x + 10.f,
-         card_y + 44.f, 0.3f, {0.15f, 0.4f, 0.12f}});
-
-    const bool can_accept = challenge_system.can_accept_more();
-    const vec2 button_pos = {viewport_x + viewport_w - CHALLENGE_BUTTON_WIDTH,
-                             card_y + 15.f};
-    renderer->ui_rect_draw_calls.push_back(
-        {button_pos.x, button_pos.y, CHALLENGE_BUTTON_WIDTH, CHALLENGE_BUTTON_HEIGHT,
-         can_accept ? vec3(0.2f, 0.55f, 0.2f) : vec3(0.45f, 0.35f, 0.35f)});
-    const std::string label = can_accept ? "Accept" : "At Limit";
-    renderer->text_draw_calls.push_back(
-        {label, button_pos.x + 22.f, button_pos.y + 6.f, 0.34f,
-         {0.98f, 0.98f, 0.94f}});
-    if (can_accept) {
-      challenge_ui_buttons.push_back({ChallengeButtonHitbox::Action::ACCEPT,
-                                      challenge->id, button_pos,
-                                      {CHALLENGE_BUTTON_WIDTH,
-                                       CHALLENGE_BUTTON_HEIGHT}});
-    }
-
-    card_y += card_h + CHALLENGE_CARD_GAP;
-  }
-}
-
-void WorldSystem::draw_challenge_log_ui() const {
-  const float panel_w = CHALLENGE_PANEL_WIDTH;
-  const float panel_h = CHALLENGE_LOG_PANEL_HEIGHT;
-  const float panel_x = (VIRTUAL_W - panel_w) * 0.5f;
-  const float panel_y = (VIRTUAL_H - panel_h) * 0.5f;
-  const float pad = 18.f;
-  const float viewport_x = panel_x + pad;
-  const float viewport_y = panel_y + 82.f;
-  const float viewport_w = panel_w - pad * 2.f;
-  const float viewport_h = 166.f;
-
-  renderer->ui_rect_draw_calls.push_back(
-      {panel_x - 3.f, panel_y - 3.f, panel_w + 6.f, panel_h + 6.f,
-       {0.06f, 0.08f, 0.1f}});
-  renderer->ui_rect_draw_calls.push_back(
-      {panel_x, panel_y, panel_w, panel_h, {0.84f, 0.9f, 0.95f}});
-  renderer->text_draw_calls.push_back(
-      {"CHALLENGE LOG", panel_x + pad, panel_y + 18.f, 0.5f,
-       {0.09f, 0.14f, 0.18f}});
-  renderer->text_draw_calls.push_back(
-      {"Press Q or ESC to close. Completed entries stay here until you turn them in.",
-       panel_x + pad, panel_y + 46.f, 0.31f, {0.24f, 0.3f, 0.35f}});
-
-  const auto active = challenge_system.active_challenges();
-
-  renderer->ui_rect_draw_calls.push_back(
-      {viewport_x, viewport_y, viewport_w, viewport_h, {0.72f, 0.81f, 0.87f}});
-
-  float card_y = viewport_y;
-  if (active.empty()) {
-    renderer->text_draw_calls.push_back(
-        {"No accepted challenges yet. Visit the crossroad lightbulb to pick some up.",
-         panel_x + pad, viewport_y + 12.f, 0.36f, {0.2f, 0.24f, 0.28f}});
-  }
-
-  for (const ChallengeRuntimeState* state : active) {
-    const ChallengeDefinition* definition =
-        challenge_system.find_definition(state->challenge_id);
-    if (!definition) {
-      continue;
-    }
-
-    const float card_h = CHALLENGE_LOG_CARD_HEIGHT;
-    renderer->ui_rect_draw_calls.push_back(
-        {viewport_x, card_y, viewport_w, card_h,
-         state->status == ChallengeRuntimeStatus::READY_TO_TURN_IN
-             ? vec3(0.8f, 0.92f, 0.8f)
-             : vec3(0.75f, 0.84f, 0.9f)});
-    renderer->text_draw_calls.push_back(
-        {definition->title, viewport_x + 10.f, card_y + 8.f, 0.39f,
-         {0.08f, 0.12f, 0.16f}});
-    renderer->text_draw_calls.push_back(
-        {challenge_system.progress_text(*state), viewport_x + 10.f,
-         card_y + 28.f, 0.31f, {0.16f, 0.21f, 0.25f}});
-    renderer->text_draw_calls.push_back(
-        {challenge_system.reward_text(*definition), viewport_x + 10.f,
-         card_y + 46.f, 0.3f, {0.12f, 0.4f, 0.16f}});
-
-    const vec2 cancel_button_pos = {viewport_x + viewport_w - 92.f, card_y + 18.f};
-    renderer->ui_rect_draw_calls.push_back(
-        {cancel_button_pos.x, cancel_button_pos.y, 82.f, CHALLENGE_BUTTON_HEIGHT,
-         {0.65f, 0.24f, 0.22f}});
-    renderer->text_draw_calls.push_back(
-        {"Cancel", cancel_button_pos.x + 13.f, cancel_button_pos.y + 6.f, 0.32f,
-         {0.98f, 0.97f, 0.95f}});
-    challenge_ui_buttons.push_back({ChallengeButtonHitbox::Action::CANCEL,
-                                    definition->id, cancel_button_pos,
-                                    {82.f, CHALLENGE_BUTTON_HEIGHT}});
-
-    if (state->status == ChallengeRuntimeStatus::READY_TO_TURN_IN) {
-      const vec2 button_pos = {viewport_x + viewport_w - 182.f, card_y + 18.f};
-      renderer->ui_rect_draw_calls.push_back(
-          {button_pos.x, button_pos.y, 82.f,
-           CHALLENGE_BUTTON_HEIGHT, {0.18f, 0.56f, 0.2f}});
-      renderer->text_draw_calls.push_back(
-          {"Complete", button_pos.x + 7.f, button_pos.y + 6.f, 0.3f,
-           {0.98f, 0.98f, 0.94f}});
-      challenge_ui_buttons.push_back({ChallengeButtonHitbox::Action::COMPLETE,
-                                      definition->id, button_pos,
-                                      {82.f,
-                                       CHALLENGE_BUTTON_HEIGHT}});
-    }
-
-    card_y += card_h + CHALLENGE_CARD_GAP;
-  }
-
-}
-
-void WorldSystem::try_upgrade_stat(ProgressionSystem::PlayerStat stat) {
-  if (game_state != GameState::PLAYING && game_state != GameState::PAUSED) {
-    return;
-  }
-
-  std::string error;
-  if (progression_system.try_upgrade_stat(player_entity, stat, error)) {
-    upgrade_feedback = std::string(ProgressionSystem::stat_name(stat)) + " upgraded";
-    if (tutorial.lesson.stage == TutorialLessonStage::WAIT_OPEN_UPGRADES ||
-        tutorial.lesson.stage == TutorialLessonStage::WAIT_SPEND_UPGRADE) {
-      tutorial.upgrade_point_spent = true;
-      tutorial.lesson.exit_unlocked = true;
-      tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
-      tutorial.lesson.hint_text.clear();
-      tutorial.lesson.speech_text.clear();
-      tutorial.lesson.stage_timer_ms = 0.f;
-      show_upgrade_menu = false;
-      resumeGameplay();
-    }
-  } else {
-    upgrade_feedback =
-        "Cannot upgrade " + std::string(ProgressionSystem::stat_name(stat));
-  }
-  upgrade_feedback_ms = 1400.f;
-  update_player_movement();
-}
-
 void WorldSystem::update_hud_text() const {
   if ((game_state != GameState::PLAYING && game_state != GameState::PAUSED) ||
       !registry.players.has(player_entity)) {
@@ -5201,6 +5188,7 @@ void WorldSystem::update_hud_text() const {
 
   const Player &player = registry.players.get(player_entity);
   renderer->text_draw_calls.clear();
+  tutorial_hint_button_hitbox = TutorialHintButtonHitbox{};
   renderer->hp_bar_draw_calls.clear();
   renderer->ui_rect_draw_calls.clear();
   renderer->ui_triangle_draw_calls.clear();
@@ -5270,6 +5258,33 @@ void WorldSystem::update_hud_text() const {
 
     const bool fully_revealed =
         dialogue.dialogue_visible_chars >= dialogue.dialogue_text.size();
+    if (dialogue_node != nullptr && dialogue_node->reveal_skippable &&
+        !fully_revealed && !bubble_is_waiting_to_start &&
+        bubble_open_progress >= 1.f) {
+      float content_w = 0.f;
+      for (const std::string& line : full_bubble_lines) {
+        content_w = std::max(
+            content_w, renderer->getTextWidth(line, bubble_text_scale));
+      }
+      const float bubble_width =
+          std::clamp(content_w + bubble_padding_x * 2.f, 68.f, bubble_max_width);
+      const float bubble_height = std::max(
+          68.f, bubble_padding_y * 2.f +
+                    bubble_line_height *
+                        static_cast<float>(full_bubble_lines.size()));
+      const float bubble_x = std::clamp(anchor_screen.x - bubble_width * 0.5f,
+                                        8.f,
+                                        VIRTUAL_W - bubble_width - 8.f);
+      const float bubble_y =
+          std::max(8.f, anchor_screen.y - bubble_height - 12.f - 12.f);
+      const std::string skip_text = "Enter";
+      const float skip_scale = 0.18f;
+      const float skip_w = renderer->getTextWidth(skip_text, skip_scale);
+      const float skip_x = bubble_x + bubble_width - bubble_padding_x - skip_w - 2.f;
+      const float skip_y = bubble_y + bubble_height - bubble_padding_y - 10.f;
+      append_shadowed_text(renderer, skip_text, skip_x, skip_y, skip_scale,
+                           {0.82f, 0.82f, 0.82f}, shadow_color);
+    }
     if (dialogue_node != nullptr && fully_revealed &&
         dialogue.choice_appear_delay_remaining_ms <= 0.f &&
         dialogue.choice_post_confirm_pause_remaining_ms <= 0.f &&
@@ -5433,8 +5448,8 @@ void WorldSystem::update_hud_text() const {
   }
 
   const std::string active_tutorial_hint =
-      tutorial.context_hint_ms > 0.f ? tutorial.context_hint_text
-                                     : tutorial.lesson.hint_text;
+      !tutorial.context_hint_text.empty() ? tutorial.context_hint_text
+                                          : tutorial.lesson.hint_text;
   if (!active_tutorial_hint.empty()) {
     const vec3 shadow_color = {0.f, 0.f, 0.f};
     const vec3 panel_border = {0.1f, 0.1f, 0.1f};
@@ -5443,26 +5458,45 @@ void WorldSystem::update_hud_text() const {
     const vec3 text_color = {0.92f, 0.92f, 0.92f};
     const float label_scale = 0.26f;
     const float text_scale = 0.28f;
-    const float padding_x = 12.f;
-    const float padding_y = 10.f;
+    const float padding_x = 14.f;
+    const float padding_y = 12.f;
     const float max_width =
-        active_tutorial_hint.size() > 90 ? 360.f : 240.f;
+        active_tutorial_hint.size() > 110 ? 420.f : 360.f;
     const float line_height = 20.f;
     const auto hint_lines = wrap_text_lines(
         renderer, active_tutorial_hint, text_scale,
         max_width - padding_x * 2.f);
 
-    float content_w = renderer->getTextWidth("Hint", label_scale);
+    const std::string hint_title =
+        !tutorial.context_hint_text.empty() ? tutorial.context_hint_title
+                                            : "Hint";
+    float content_w = renderer->getTextWidth(hint_title, label_scale);
     for (const std::string& line : hint_lines) {
       content_w = std::max(content_w, renderer->getTextWidth(line, text_scale));
     }
 
+    const bool continue_enabled = is_tutorial_hint_continue_enabled();
+    const float button_scale = 0.28f;
+    const std::string button_label = continue_enabled ? "Continue" : "...";
+    const float button_padding_x = 18.f;
+    const float button_w =
+        renderer->getTextWidth(button_label, button_scale) + button_padding_x * 2.f;
+    const float button_h = 28.f;
+    const float min_width = 320.f;
     const float panel_w =
-        std::clamp(content_w + padding_x * 2.f, 170.f, max_width);
+        std::clamp(content_w + padding_x * 2.f, min_width, max_width);
     const float panel_h =
-        padding_y * 2.f + 16.f + line_height * hint_lines.size();
-    const float panel_x = VIRTUAL_W - panel_w - 18.f;
-    const float panel_y = 18.f;
+        padding_y * 2.f + 16.f + line_height * hint_lines.size() + 48.f;
+    const float panel_x = std::round((VIRTUAL_W - panel_w) * 0.5f);
+    const bool has_blacksmith_speech =
+        !tutorial.lesson.speech_text.empty() &&
+        tutorial.blacksmith_entity.is_valid() &&
+        registry.motions.has(tutorial.blacksmith_entity);
+    const float panel_y = has_blacksmith_speech
+                              ? std::round((VIRTUAL_H - panel_h) * 0.58f)
+                              : std::round((VIRTUAL_H - panel_h) * 0.32f);
+    renderer->ui_rect_draw_calls.push_back(
+        {0.f, 0.f, (float)VIRTUAL_W, (float)VIRTUAL_H, {0.f, 0.f, 0.f}, 0.18f});
     push_chamfered_rect_calls(renderer, panel_x + 1.f, panel_y + 2.f,
                               panel_w + 2.f, panel_h + 2.f, 6.f,
                               {0.f, 0.f, 0.f}, 0.18f);
@@ -5471,7 +5505,7 @@ void WorldSystem::update_hud_text() const {
                               panel_border);
     push_chamfered_rect_calls(renderer, panel_x, panel_y, panel_w, panel_h,
                               4.f, panel_fill, 0.5f);
-    append_shadowed_text(renderer, "Hint", panel_x + padding_x,
+    append_shadowed_text(renderer, hint_title, panel_x + padding_x,
                          panel_y + padding_y, label_scale, label_color,
                          shadow_color);
 
@@ -5481,6 +5515,26 @@ void WorldSystem::update_hud_text() const {
                            text_scale, text_color, shadow_color);
       line_y += line_height;
     }
+
+    const float button_x = std::round(panel_x + (panel_w - button_w) * 0.5f);
+    const float button_y = std::round(panel_y + panel_h - button_h - 12.f);
+    const vec3 button_border = continue_enabled ? vec3{0.95f, 0.88f, 0.45f}
+                                                : vec3{0.35f, 0.35f, 0.35f};
+    const vec3 button_fill = continue_enabled ? vec3{0.16f, 0.16f, 0.16f}
+                                              : vec3{0.08f, 0.08f, 0.08f};
+    const vec3 button_text = continue_enabled ? vec3{0.96f, 0.96f, 0.9f}
+                                              : vec3{0.55f, 0.55f, 0.55f};
+    push_chamfered_rect_calls(renderer, button_x - 2.f, button_y - 2.f,
+                              button_w + 4.f, button_h + 4.f, 5.f,
+                              button_border, 1.f);
+    push_chamfered_rect_calls(renderer, button_x, button_y, button_w, button_h,
+                              4.f, button_fill, 1.f);
+    const float button_text_w = renderer->getTextWidth(button_label, button_scale);
+    append_shadowed_text(renderer, button_label,
+                         button_x + (button_w - button_text_w) * 0.5f,
+                         button_y + 5.f, button_scale, button_text,
+                         shadow_color);
+    tutorial_hint_button_hitbox = {true, {button_x, button_y}, {button_w, button_h}};
   }
 
   const int max_hp = progression_system.get_max_hp(player_entity);
@@ -5502,13 +5556,6 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + hp_bar_h + 2.f,
        hp_text_scale, primary_ui_text});
-  float status_y = HUD_TEXT_Y + 32.f;
-
-  if (upgrade_feedback_ms > 0.f && !upgrade_feedback.empty()) {
-    renderer->text_draw_calls.push_back(
-        {upgrade_feedback, HUD_TEXT_X, status_y, 0.42f, {0.95f, 0.95f, 0.2f}});
-    status_y += 20.f;
-  }
 
   const bool show_boat_talk_prompt =
       level_manager.current_map_id() == "town" &&
@@ -5552,14 +5599,6 @@ void WorldSystem::update_hud_text() const {
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(
         {hint, VIRTUAL_W * 0.5f - width * 0.5f, VIRTUAL_H - 76.f, scale, {1.f, 0.95f, 0.3f}});
-  }
-
-  if (level_up_banner_ms > 0.f && registry.players.has(player_entity)) {
-    const std::string level_up_text = "Level up!";
-    const float scale = 0.85f;
-    const float text_w = renderer->getTextWidth(level_up_text, scale);
-    renderer->text_draw_calls.push_back(
-        {level_up_text, (VIRTUAL_W - text_w) * 0.5f, 64.f, scale, {0.2f, 1.f, 0.2f}});
   }
 
   if (show_fps) {
@@ -5627,11 +5666,7 @@ void WorldSystem::update_hud_text() const {
     }
   }
 
-  if (show_challenge_board) {
-    draw_challenge_board_ui();
-  } else if (show_challenge_log) {
-    draw_challenge_log_ui();
-  } else if (show_controls_menu) {
+  if (show_controls_menu) {
     draw_controls_menu_ui();
   }
 }

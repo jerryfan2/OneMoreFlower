@@ -522,6 +522,8 @@ Enemy get_mob_default_stats(EnemyType etype) {
                         bool requires_contact_to_attack,
                         bool can_damage_player, bool is_passive,
                         float knockback_multiplier) {
+    (void)level;
+    (void)base_exp;
     Enemy enemy{};
     enemy.etype = type;
     enemy.max_hp = max_hp;
@@ -535,8 +537,6 @@ Enemy get_mob_default_stats(EnemyType etype) {
     enemy.detection_radius = detection_radius;
     enemy.acceleration = acceleration;
     enemy.hp_bar_visible_ms = 0.f;
-    enemy.level = level;
-    enemy.base_exp = base_exp;
     enemy.is_boss = is_boss;
     enemy.color = (type == EnemyType::SNOW_GOLEM) ? vec3(1.0f, 1.0f, 1.0f) : vec3(1.0f, 1.0f, 1.0f);
     enemy.attack_windup_ms = attack_windup_ms;
@@ -782,7 +782,7 @@ Entity createPlayer(vec2 position, vec2 size) {
 
   Player& player = registry.players.emplace(entity);
   player.melee = MeleeWeaponType::WOOD_SWORD;
-  player.projectile = ProjectileWeaponType::BOW;
+  player.projectile = ProjectileWeaponType::NONE;
 
   Weapon& weapon = registry.weapons.emplace(entity);
   const MeleeWeaponStats melee_stats = get_melee_weapon_stats(player.melee);

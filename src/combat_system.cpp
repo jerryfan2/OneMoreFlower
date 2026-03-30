@@ -3,9 +3,9 @@
 #include "tinyECS/components.hpp"
 #include "tinyECS/registry.hpp"
 #include "audio_system.hpp"
+#include "particle_system.hpp"
 #include "progression_system.hpp"
 #include "world_init.hpp"
-#include "particle_system.hpp"
 #include "world_system.hpp"
 #include "render_system.hpp"
 #include "tilemap_system.hpp"
@@ -162,9 +162,17 @@ vec2 normalized_or(vec2 value, vec2 fallback) {
     return fallback;
 }
 
+int scaled_player_damage_taken(Entity player_entity, int raw_damage) {
+    const ProgressionSystem progression_system;
+    const float defense_multiplier =
+        std::max(0.1f, progression_system.get_defense_multiplier(player_entity));
+    return std::max(1, (int)std::round(raw_damage / defense_multiplier));
+}
+
 bool player_has_active_shield(const Player& player) {
     return player.projectile == ProjectileWeaponType::SHIELD &&
-           player.shield_raised && player.shield_hold_remaining_ms > 0.f;
+           player.shield_raised && player.shield_charge_ms > 0.f &&
+           player.shield_exhausted_ms <= 0.f;
 }
 
 bool shield_blocks_source(const Motion& player_motion, const Player& player,
@@ -412,6 +420,7 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         registry.demonBossStates.has(enemy_entity) &&
         registry.demonBossStates.get(enemy_entity).phase == DemonBossPhase::HEALING;
     const bool stunned_crit = !from_bow && enemy_is_in_stun_window(enemy_entity);
+    const ProgressionSystem progression_system;
 
     if (stunned_crit && registry.knockbacks.has(enemy_entity)) {
         registry.knockbacks.remove(enemy_entity);
@@ -426,7 +435,10 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
         }
     }
 
-    const int applied_damage = stunned_crit ? (damage * 2) : damage;
+    const int scaled_damage = std::max(
+        1, (int)std::round(damage *
+                           progression_system.get_damage_multiplier(player_entity)));
+    const int applied_damage = stunned_crit ? (scaled_damage * 2) : scaled_damage;
     edata.current_hp -= applied_damage;
     edata.hp_bar_visible_ms = 1500.f;
     create_damage_indicator(enemy_motion.position + vec2{0.f, -10.f},
@@ -540,14 +552,6 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
             world_system->on_enemy_killed(edata.etype, from_bow, kill_distance_px,
                                           edata.is_boss);
         }
-
-        const int player_level = registry.players.has(player_entity)
-            ? registry.players.get(player_entity).level
-            : 1;
-        const int exp_reward = world_system
-            ? world_system->get_enemy_exp_reward(edata, player_level)
-            : ProgressionSystem::get_enemy_exp_reward(edata, player_level);
-        ProgressionSystem::grant_exp(player_entity, exp_reward);
 
         if (registry.colors.has(enemy_entity)) {
             registry.colors.get(enemy_entity) = {1.f, 0.2f, 0.2f};
@@ -698,10 +702,8 @@ void apply_enemy_contact_damage(Entity player_entity, const Motion& player_motio
         return;
     }
 
-    ProgressionSystem progression_system;
     if (enemy.can_damage_player) {
-        const int damage_taken = std::max(
-            1, (int)std::round(enemy.damage * progression_system.get_defense_multiplier(player_entity)));
+        const int damage_taken = scaled_player_damage_taken(player_entity, enemy.damage);
         player.hp = std::max(0, player.hp - damage_taken);
         player.time_since_damage_ms = 0.f;
         player.passive_regen_tick_ms = 0.f;
@@ -734,7 +736,6 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
     if (!registry.motions.has(player_entity) || !registry.weapons.has(player_entity))
         return;
 
-    ProgressionSystem progression_system;
     const Motion& pm = registry.motions.get(player_entity);
     Weapon& wep = registry.weapons.get(player_entity);
     if (registry.players.has(player_entity)) {
@@ -749,8 +750,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
     const vec2 shifted_origin = pm.position - aim_dir * origin_offset;
     const float effective_reach = wep.reach + origin_offset;
 
-    const int damage = std::max(
-        1, (int)std::round(wep.damage * progression_system.get_damage_multiplier(player_entity)));
+    const int damage = std::max(1, wep.damage);
     const float cos_half = std::cos(ATTACK_CONE_HALF_ANGLE_RAD);
 
     if (registry.players.has(player_entity))
@@ -792,7 +792,6 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
         return;
     }
 
-    ProgressionSystem progression_system;
     const BowAttack& bow_attack = registry.bowAttacks.get(player_entity);
     const vec2 normalized_aim = normalized_or(aim_dir, {1.f, 0.f});
 
@@ -802,9 +801,7 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
     const float interpolated_player_recoil_speed = glm::mix(bow_attack.min_recoil_speed, bow_attack.max_recoil_speed, bow_attack.charge_level);
     const float interpolated_player_recoil_duration = glm::mix(bow_attack.min_recoil_duration_ms, bow_attack.max_recoil_duration_ms, bow_attack.charge_level);
 
-    const int damage = std::max(
-        1, (int)std::round(interpolated_damage *
-                           progression_system.get_damage_multiplier(player_entity)));
+    const int damage = std::max(1, (int)std::round(interpolated_damage));
 
     if (registry.players.has(player_entity)) {
         registry.players.get(player_entity).attack_aim_dir = normalized_aim;
@@ -834,8 +831,6 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
     if (!registry.motions.has(player_entity)) return;
 
     const Motion& pm = registry.motions.get(player_entity);
-    ProgressionSystem progression_system;
-
     for (uint i = 0; i < registry.enemies.components.size(); ++i) {
         Entity enemy = registry.enemies.entities[i];
         if (registry.deathTimers.has(enemy)) continue;
@@ -916,8 +911,8 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     attack.has_hit_player = true;
                     edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
                     
-                    const int damage_taken = std::max(
-                        1, (int)std::round(edata.damage * progression_system.get_defense_multiplier(player_entity)));
+                    const int damage_taken =
+                        scaled_player_damage_taken(player_entity, edata.damage);
                     player.hp = std::max(0, player.hp - damage_taken);
                     player.time_since_damage_ms = 0.f;
                     player.passive_regen_tick_ms = 0.f;
@@ -964,8 +959,8 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     charge.has_hit_player = true;
                     edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
                     
-                    const int damage_taken = std::max(
-                        1, (int)std::round((edata.damage + charge.damage_bonus) * progression_system.get_defense_multiplier(player_entity)));
+                    const int damage_taken = scaled_player_damage_taken(
+                        player_entity, edata.damage + charge.damage_bonus);
                     player.hp = std::max(0, player.hp - damage_taken);
                     player.time_since_damage_ms = 0.f;
                     player.passive_regen_tick_ms = 0.f;
@@ -1052,9 +1047,8 @@ void CombatSystem::step(float elapsed_ms) {
 
                 float dist = glm::distance(motion.position, pm.position);
                 if (dist <= drop.blast_radius && !registry.hitInvincibilities.has(player_entity) && !registry.dodgeRolls.has(player_entity)) {
-                    ProgressionSystem progression_system;
-                    const int damage_taken = std::max(
-                        1, (int)std::round(drop.damage * progression_system.get_defense_multiplier(player_entity)));
+                    const int damage_taken =
+                        scaled_player_damage_taken(player_entity, drop.damage);
                     player.hp = std::max(0, player.hp - damage_taken);
                     player.time_since_damage_ms = 0.f;
                     player.passive_regen_tick_ms = 0.f;
@@ -1119,10 +1113,8 @@ void CombatSystem::step(float elapsed_ms) {
 
                 if (player_in_shadow && !registry.hitInvincibilities.has(player_entity) &&
                     !registry.dodgeRolls.has(player_entity)) {
-                    ProgressionSystem progression_system;
-                    const int damage_taken = std::max(
-                        1, (int)std::round(drop.damage *
-                                           progression_system.get_defense_multiplier(player_entity)));
+                    const int damage_taken =
+                        scaled_player_damage_taken(player_entity, drop.damage);
                     player.hp = std::max(0, player.hp - damage_taken);
                     player.time_since_damage_ms = 0.f;
                     player.passive_regen_tick_ms = 0.f;
@@ -1188,10 +1180,8 @@ void CombatSystem::step(float elapsed_ms) {
 
                 float dist = glm::distance(motion.position, pm.position);
                 if (dist <= spike.damage_radius && !registry.dodgeRolls.has(player_entity)) {
-                    ProgressionSystem progression_system;
-                    const int damage_taken = std::max(
-                        1, (int)std::round(spike.damage *
-                                           progression_system.get_defense_multiplier(player_entity)));
+                    const int damage_taken =
+                        scaled_player_damage_taken(player_entity, spike.damage);
                     player.hp = std::max(0, player.hp - damage_taken);
                     player.time_since_damage_ms = 0.f;
                     player.passive_regen_tick_ms = 0.f;
@@ -1465,13 +1455,15 @@ void CombatSystem::step(float elapsed_ms) {
             if (registry.players.has(e)) {
                 Player& player = registry.players.get(e);
                 if (!player.is_dying) {
-                    player.hp = std::max(0, player.hp - burn.damage_per_tick);
+                    const int damage_taken =
+                        scaled_player_damage_taken(e, burn.damage_per_tick);
+                    player.hp = std::max(0, player.hp - damage_taken);
                     player.time_since_damage_ms = 0.f;
                     player.passive_regen_tick_ms = 0.f;
                     
                     if (registry.motions.has(e)) {
                         create_damage_indicator(registry.motions.get(e).position + vec2{0.f, -18.f}, 
-                                                burn.damage_per_tick, {1.0f, 0.3f, 0.0f});
+                                                damage_taken, {1.0f, 0.3f, 0.0f});
                     }
 
                     apply_player_damage_reaction(e, player, {0.f, 0.f}, 0.f);
@@ -1492,7 +1484,6 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
     if (registry.players.entities.empty()) return;
     Player& player = registry.players.get(player_entity);
     Motion& pm = registry.motions.get(player_entity);
-    ProgressionSystem progression_system;
 
     std::vector<Entity> to_remove;
     for (Entity projectile_entity : registry.projectiles.entities) {
@@ -1546,8 +1537,8 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                     continue;
                 }
 
-                const int damage_taken = std::max(
-                    1, (int)std::round(projectile.damage * progression_system.get_defense_multiplier(player_entity)));
+                const int damage_taken =
+                    scaled_player_damage_taken(player_entity, projectile.damage);
                 player.hp = std::max(0, player.hp - damage_taken);
                 player.time_since_damage_ms = 0.f;
                 player.passive_regen_tick_ms = 0.f;
