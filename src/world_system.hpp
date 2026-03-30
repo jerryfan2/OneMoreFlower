@@ -81,6 +81,7 @@ public:
   bool isHitstopActive() const { return hitstop_timer_ms > 0.f; }
   int get_enemy_exp_reward(const Enemy& enemy, int player_level) const;
   void on_player_hit_by_enemy(EnemyType enemy_type);
+  std::string map_display_name_for_id(const std::string& map_id) const;
 
 private:
   struct AreaRuntimeState {

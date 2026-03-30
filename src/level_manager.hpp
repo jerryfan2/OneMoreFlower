@@ -66,6 +66,7 @@ public:
     bool set_current_biome_level(const std::string& biome_level_id);
     bool set_current_map_id(const std::string& map_id);
     const BiomeConfig* biome_for_map_id(const std::string& map_id) const;
+    std::string display_name_for_map_id(const std::string& map_id) const;
 
 private:
     std::vector<BiomeConfig> biomes;

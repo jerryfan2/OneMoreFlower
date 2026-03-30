@@ -15,7 +15,6 @@ constexpr float MAX_HP_PER_LEVEL = 0.12f;
 constexpr int BASE_PLAYER_MAX_HP = 100;
 constexpr int MAX_PLAYER_LEVEL = 15;
 constexpr int MAX_STAT_LEVEL = 15;
-constexpr int POINTS_PER_LEVEL = 3;
 constexpr int FIRST_LEVEL_EXP_REQUIREMENT = 13;
 
 int &stat_points_ref(Player &player, ProgressionSystem::PlayerStat stat) {
@@ -133,7 +132,7 @@ int ProgressionSystem::get_exp_required_for_next_level(int level) {
       720, // 9->10
       850, // 10->11
       1000, // 11->12
-      5940, // 12->13
+      1200, // 12->13
       8950, // 13->14
       13450 // 14->15
   };
@@ -163,33 +162,8 @@ int ProgressionSystem::get_stat_upgrade_cost(int current_points) {
 int ProgressionSystem::get_max_stat_level() { return MAX_STAT_LEVEL; }
 
 void ProgressionSystem::grant_exp(Entity player_entity, int exp_gained) {
-  if (!registry.players.has(player_entity) || exp_gained <= 0) {
-    return;
-  }
-
-  ProgressionSystem progression_system;
-  Player &player = registry.players.get(player_entity);
-  if (player.level >= MAX_PLAYER_LEVEL) {
-    player.exp = 0;
-    return;
-  }
-
-  player.exp += exp_gained;
-
-  while (player.level < MAX_PLAYER_LEVEL &&
-         player.exp >= get_exp_required_for_next_level(player.level)) {
-    const int required = get_exp_required_for_next_level(player.level);
-    player.exp -= required;
-    const int next_level = player.level + 1;
-    player.level = next_level;
-    player.unspent_points += (next_level == 2) ? 1 : POINTS_PER_LEVEL;
-    player.hp = progression_system.get_max_hp(player_entity);
-  }
-
-  if (player.level >= MAX_PLAYER_LEVEL) {
-    player.level = MAX_PLAYER_LEVEL;
-    player.exp = 0;
-  }
+  (void)player_entity;
+  (void)exp_gained;
 }
 
 bool ProgressionSystem::try_upgrade_stat(Entity player_entity, PlayerStat stat,

@@ -127,6 +127,7 @@ void LevelManager::init() {
     winter.display_name = "Winter";
     winter.crossroad_entrance_name = "area_1_entrance";
     winter.completed = false;
+    winter.post_process_style = BiomePostProcessStyle::WINTER;
 
     BiomeLevelConfig winter_map_1;
     winter_map_1.id = "winter_map_1";
@@ -389,4 +390,20 @@ const BiomeConfig* LevelManager::biome_for_map_id(const std::string& map_id) con
     }
 
     return nullptr;
+}
+
+std::string LevelManager::display_name_for_map_id(const std::string& map_id) const {
+    for (const BiomeConfig& biome : biomes) {
+        if (biome.id == map_id) {
+            return biome.display_name;
+        }
+
+        for (const BiomeLevelConfig& level : biome.levels) {
+            if (level.id == map_id) {
+                return level.display_name;
+            }
+        }
+    }
+
+    return map_id;
 }

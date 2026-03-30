@@ -1025,8 +1025,8 @@ void WorldSystem::apply_saved_progress_to_player() {
   }
 
   Player &player = registry.players.get(player_entity);
-  player.level = saved_progression.level;
-  player.exp = saved_progression.exp;
+  player.level = 1;
+  player.exp = 0;
   player.unspent_points = saved_progression.unspent_points;
   player.strength_points = saved_progression.strength_points;
   player.defense_points = saved_progression.defense_points;
@@ -1043,8 +1043,8 @@ void WorldSystem::save_player_progression() {
   }
 
   const Player &player = registry.players.get(player_entity);
-  saved_progression.level = player.level;
-  saved_progression.exp = player.exp;
+  saved_progression.level = 1;
+  saved_progression.exp = 0;
   saved_progression.unspent_points = player.unspent_points;
   saved_progression.strength_points = player.strength_points;
   saved_progression.defense_points = player.defense_points;
@@ -1374,6 +1374,10 @@ void WorldSystem::persist_game_progress() const {
 
 int WorldSystem::get_enemy_exp_reward(const Enemy& enemy, int player_level) const {
   return ProgressionSystem::get_enemy_exp_reward(enemy, player_level);
+}
+
+std::string WorldSystem::map_display_name_for_id(const std::string& map_id) const {
+  return level_manager.display_name_for_map_id(map_id);
 }
 
 void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
@@ -1956,15 +1960,11 @@ void WorldSystem::begin_tutorial_blacksmith_lesson() {
 }
 
 void WorldSystem::begin_tutorial_upgrade_lesson() {
-  tutorial.lesson.stage = TutorialLessonStage::WAIT_OPEN_UPGRADES;
+  tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
   tutorial.upgrade_point_spent = false;
-  tutorial.lesson.hint_text =
-      "Killing mobs grant you EXP for you to level up. Mobs have certain "
-      "levels - if you kill higher level mobs, you can get bonus EXP, but "
-      "they are harder to kill. Every time you level up, you gain stat points"
-      " you can apply.";
+  tutorial.lesson.hint_text.clear();
   tutorial.lesson.speech_text.clear();
-  tutorial.lesson.stage_timer_ms = 6000.f;
+  tutorial.lesson.stage_timer_ms = 0.f;
   tutorial.lesson.input_unlock_ms = 0.f;
   show_upgrade_menu = false;
 }
@@ -2041,24 +2041,16 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
     }
     break;
   case TutorialLessonStage::WAIT_OPEN_UPGRADES:
-    if (tutorial.lesson.stage_timer_ms > 0.f) {
-      tutorial.lesson.stage_timer_ms =
-          std::max(0.f, tutorial.lesson.stage_timer_ms - elapsed_ms);
-      if (tutorial.lesson.stage_timer_ms <= 0.f) {
-        tutorial.lesson.hint_text =
-            "Click U to open the stat menu and upgrade your skills.";
-      }
-    } else if (show_upgrade_menu) {
-      tutorial.lesson.stage = TutorialLessonStage::WAIT_SPEND_UPGRADE;
-    }
+    tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
+    tutorial.lesson.hint_text.clear();
+    tutorial.lesson.speech_text.clear();
+    tutorial.lesson.stage_timer_ms = 0.f;
     break;
   case TutorialLessonStage::WAIT_SPEND_UPGRADE:
-    if (tutorial.upgrade_point_spent) {
-      tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
-      tutorial.lesson.hint_text.clear();
-      tutorial.lesson.speech_text.clear();
-      tutorial.lesson.stage_timer_ms = 0.f;
-    }
+    tutorial.lesson.stage = TutorialLessonStage::INACTIVE;
+    tutorial.lesson.hint_text.clear();
+    tutorial.lesson.speech_text.clear();
+    tutorial.lesson.stage_timer_ms = 0.f;
     break;
   case TutorialLessonStage::UPGRADE_PRAISE:
     break;
@@ -2979,48 +2971,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     }
   }
 
-    if (registry.players.has(player_entity)) {
-      const int current_level = registry.players.get(player_entity).level;
-      if (current_level > tutorial_last_player_level) {
-        audioSystem.playSound("levelup");
-        if (level_manager.current_biome().is_tutorial &&
-            !tutorial.upgrade_tutorial_triggered) {
-          tutorial.upgrade_tutorial_triggered = true;
-          start_cutscene(
-              "tutorial_levelup_intro",
-              {{CutsceneStepType::DIALOGUE_SCENE,
-                DialogueActor::NONE,
-                {},
-                0.f,
-                0.f,
-                4.f,
-                "",
-                "tutorial_levelup_intro_dialogue"},
-               {CutsceneStepType::END}});
-        }
-        tutorial_last_player_level = current_level;
-        level_up_banner_ms = 1800.f;
-        level_up_particles_ms = 1500.f;
-        level_up_particle_emit_cooldown_ms = 0.f;
-    } else if (current_level < tutorial_last_player_level) {
-      tutorial_last_player_level = current_level;
-    }
-  }
-
-  if (level_up_banner_ms > 0.f) {
-    level_up_banner_ms =
-        std::max(0.f, level_up_banner_ms - elapsed_ms_since_last_update);
-  }
-
-  if (level_up_particles_ms > 0.f && registry.motions.has(player_entity)) {
-    level_up_particles_ms =
-        std::max(0.f, level_up_particles_ms - elapsed_ms_since_last_update);
-    level_up_particle_emit_cooldown_ms -= elapsed_ms_since_last_update;
-    while (level_up_particle_emit_cooldown_ms <= 0.f) {
-      particle_system.createRegenParticle(registry.motions.get(player_entity).position);
-      level_up_particle_emit_cooldown_ms += 40.f;
-    }
-  }
+  level_up_banner_ms = 0.f;
+  level_up_particles_ms = 0.f;
 
   update_exit_compass();
   update_player_movement(elapsed_ms_since_last_update);
@@ -4159,11 +4111,7 @@ void WorldSystem::handle_collisions(float elapsed_ms) {
     const bool tutorial_exit_locked =
         (level_manager.current_map_id() == "tutorialmap0" &&
          tutorial.lesson.stage != TutorialLessonStage::INACTIVE &&
-         !tutorial.lesson.exit_unlocked) ||
-        (level_manager.current_biome().is_tutorial &&
-         (tutorial.lesson.stage == TutorialLessonStage::WAIT_OPEN_UPGRADES ||
-          tutorial.lesson.stage == TutorialLessonStage::WAIT_SPEND_UPGRADE ||
-          tutorial.lesson.stage == TutorialLessonStage::UPGRADE_PRAISE));
+         !tutorial.lesson.exit_unlocked);
 
     const BiomeConfig& cfg = level_manager.current_biome();
     const MapTransition* transition =
@@ -4250,7 +4198,7 @@ void WorldSystem::resumeGameplay() {
 }
 
 bool WorldSystem::has_overlay() const {
-    return show_upgrade_menu || show_challenge_log || show_challenge_board || show_controls_menu;
+    return show_challenge_log || show_challenge_board || show_controls_menu;
 }
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
@@ -4388,51 +4336,6 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         show_controls_page();
     }
     return;
-  }
-
-  if (show_upgrade_menu && key == GLFW_KEY_1 && action == GLFW_PRESS) {
-      try_upgrade_stat(ProgressionSystem::PlayerStat::STRENGTH);
-      update_hud_text();
-      return;
-  }
-
-  if (show_upgrade_menu && key == GLFW_KEY_2 && action == GLFW_PRESS) {
-      try_upgrade_stat(ProgressionSystem::PlayerStat::DEFENSE);
-      update_hud_text();
-      return;
-  }
-
-  if (show_upgrade_menu && key == GLFW_KEY_3 && action == GLFW_PRESS) {
-      try_upgrade_stat(ProgressionSystem::PlayerStat::SPEED);
-      update_hud_text();
-      return;
-  }
-
-  if (show_upgrade_menu && key == GLFW_KEY_4 && action == GLFW_PRESS) {
-      try_upgrade_stat(ProgressionSystem::PlayerStat::MAX_HP);
-      update_hud_text();
-      return;
-  }
-
-  if (key == GLFW_KEY_U && action == GLFW_PRESS) {
-      show_upgrade_menu = !show_upgrade_menu;
-      show_challenge_log = false;
-      show_challenge_board = false;
-      show_minimap_expanded = false;
-      challenge_ui_buttons.clear();
-      challenge_board_scroll = 0.f;
-      challenge_log_scroll = 0.f;
-      if (show_upgrade_menu) {
-          show_challenge_log = false;
-          show_challenge_board = false;
-          show_controls_menu = false;
-          pauseGameplay();
-      }
-      else {
-          resumeGameplay();
-      }
-      update_hud_text();
-      return;
   }
 
   if (key == GLFW_KEY_F && action == GLFW_PRESS &&
@@ -5526,6 +5429,11 @@ void WorldSystem::update_hud_text() const {
   }
 
   const int max_hp = progression_system.get_max_hp(player_entity);
+  const bool winter_ui_text =
+      level_manager.current_biome().post_process_style ==
+      BiomePostProcessStyle::WINTER;
+  const vec3 primary_ui_text =
+      winter_ui_text ? vec3{0.05f, 0.05f, 0.05f} : vec3{1.f, 1.f, 0.95f};
   const float hp_bar_x = HUD_TEXT_X;
   const float hp_bar_y = HUD_TEXT_Y - 7.f;
   const float hp_bar_w = 100.f;
@@ -5538,11 +5446,7 @@ void WorldSystem::update_hud_text() const {
   const float hp_text_w = renderer->getTextWidth(hp_text, hp_text_scale);
   renderer->text_draw_calls.push_back(
       {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + hp_bar_h + 2.f,
-       hp_text_scale, {1.f, 1.f, 0.95f}});
-  renderer->text_draw_calls.push_back(
-      {"Stat Points: " + std::to_string(player.unspent_points),
-       hp_bar_x + hp_bar_w + 16.f, hp_bar_y + 0.5f, 0.34f, {0.85f, 1.f, 0.85f}});
-
+       hp_text_scale, primary_ui_text});
   float status_y = HUD_TEXT_Y + 32.f;
 
   if (upgrade_feedback_ms > 0.f && !upgrade_feedback.empty()) {
@@ -5666,124 +5570,6 @@ void WorldSystem::update_hud_text() const {
       }
     }
   }
-
-  if (show_upgrade_menu) {
-    const float panel_w = 620.f;
-    const float panel_h = 300.f;
-    const float panel_x = (VIRTUAL_W - panel_w) * 0.5f;
-    const float panel_y = (VIRTUAL_H - panel_h) * 0.5f;
-    renderer->ui_rect_draw_calls.push_back(
-        {panel_x - 2.f, panel_y - 2.f, panel_w + 4.f, panel_h + 4.f, {0.1f, 0.1f, 0.1f}});
-    renderer->ui_rect_draw_calls.push_back(
-        {panel_x, panel_y, panel_w, panel_h, {1.f, 1.f, 1.f}});
-
-    float ux = panel_x + 16.f;
-    float uy = panel_y + 20.f;
-    renderer->text_draw_calls.push_back(
-        {"UPGRADES (Press number to upgrade that stat)", ux, uy, 0.42f,
-         {0.08f, 0.08f, 0.08f}});
-    uy += 34.f;
-
-    const int max_stat_level = ProgressionSystem::get_max_stat_level();
-    const int str_cost = ProgressionSystem::get_stat_upgrade_cost(player.strength_points);
-    const int def_cost = ProgressionSystem::get_stat_upgrade_cost(player.defense_points);
-    const int spd_cost = ProgressionSystem::get_stat_upgrade_cost(player.speed_points);
-    const int hp_cost = ProgressionSystem::get_stat_upgrade_cost(player.max_hp_points);
-    const auto fmt_pct = [](float value) {
-      char buf[32];
-      if (std::abs(value - std::round(value)) < 0.05f) {
-        std::snprintf(buf, sizeof(buf), "%.0f%%", value);
-      } else {
-        std::snprintf(buf, sizeof(buf), "%.1f%%", value);
-      }
-      return std::string(buf);
-    };
-    const float str_now = player.strength_points * 5.f;
-    const float str_next =
-        std::min(player.strength_points + 1, max_stat_level) * 5.f;
-    const float def_now = std::min(45.f, player.defense_points * 4.f);
-    const float def_next =
-        std::min(45.f, std::min(player.defense_points + 1, max_stat_level) * 4.f);
-    const float spd_now = player.speed_points * 2.5f;
-    const float spd_next =
-        std::min(player.speed_points + 1, max_stat_level) * 2.5f;
-    const float hp_now = player.max_hp_points * 8.f;
-    const float hp_next = std::min(player.max_hp_points + 1, max_stat_level) * 8.f;
-    const bool can_strength =
-        player.strength_points < max_stat_level && player.unspent_points >= str_cost;
-    const bool can_defense =
-        player.defense_points < max_stat_level && player.unspent_points >= def_cost;
-    const bool can_speed =
-        player.speed_points < max_stat_level && player.unspent_points >= spd_cost;
-    const bool can_hp =
-        player.max_hp_points < max_stat_level && player.unspent_points >= hp_cost;
-    renderer->text_draw_calls.push_back(
-        {"[1] STRENGTH Lvl " + std::to_string(player.strength_points) + " -> " +
-             std::to_string(std::min(player.strength_points + 1, max_stat_level)) +
-             " (" + fmt_pct(str_now) + " -> " + fmt_pct(str_next) +
-             " boost, Cost " + std::to_string(str_cost) + ")",
-         ux, uy, 0.4f, can_strength ? vec3(0.1f, 0.45f, 0.1f)
-                                   : vec3(0.65f, 0.1f, 0.1f)});
-    uy += 28.f;
-    renderer->text_draw_calls.push_back(
-        {"[2] DEFENSE Lvl " + std::to_string(player.defense_points) + " -> " +
-             std::to_string(std::min(player.defense_points + 1, max_stat_level)) +
-             " (" + fmt_pct(def_now) + " -> " + fmt_pct(def_next) +
-             " boost, Cost " + std::to_string(def_cost) + ")",
-         ux, uy, 0.4f, can_defense ? vec3(0.1f, 0.45f, 0.1f)
-                                   : vec3(0.65f, 0.1f, 0.1f)});
-    uy += 28.f;
-    renderer->text_draw_calls.push_back(
-        {"[3] SPEED Lvl " + std::to_string(player.speed_points) + " -> " +
-             std::to_string(std::min(player.speed_points + 1, max_stat_level)) +
-             " (" + fmt_pct(spd_now) + " -> " + fmt_pct(spd_next) +
-             " boost, Cost " + std::to_string(spd_cost) + ")",
-         ux, uy, 0.4f, can_speed ? vec3(0.1f, 0.45f, 0.1f)
-                                   : vec3(0.65f, 0.1f, 0.1f)});
-    uy += 30.f;
-    renderer->text_draw_calls.push_back(
-        {"[4] MAX HP Lvl " + std::to_string(player.max_hp_points) + " -> " +
-             std::to_string(std::min(player.max_hp_points + 1, max_stat_level)) +
-             " (" + fmt_pct(hp_now) + " -> " + fmt_pct(hp_next) +
-             " boost, Cost " + std::to_string(hp_cost) + ")",
-         ux, uy, 0.4f, can_hp ? vec3(0.1f, 0.45f, 0.1f)
-                                   : vec3(0.65f, 0.1f, 0.1f)});
-    uy += 32.f;
-    renderer->text_draw_calls.push_back(
-        {"Available points: " + std::to_string(player.unspent_points), ux, uy,
-         0.4f, {0.08f, 0.08f, 0.08f}});
-    uy += 26.f;
-    renderer->text_draw_calls.push_back(
-        {"Press U or ESC to close", ux, uy, 0.38f, {0.2f, 0.2f, 0.2f}});
-  }
-
-  const int exp_required = ProgressionSystem::get_exp_required_for_next_level(player.level);
-  const bool at_max_level = exp_required <= 0;
-  const float exp_ratio = at_max_level
-                              ? 1.f
-                              : std::min(1.f, (float)player.exp / (float)exp_required);
-  const float exp_bar_w = VIRTUAL_W - 120.f;
-  const float exp_bar_h = 16.f;
-  const float exp_bar_x = (VIRTUAL_W - exp_bar_w) * 0.5f;
-  const float exp_bar_y = VIRTUAL_H - 28.f;
-  renderer->ui_rect_draw_calls.push_back(
-      {exp_bar_x - 2.f, exp_bar_y - 2.f, exp_bar_w + 4.f, exp_bar_h + 4.f, {0.12f, 0.12f, 0.12f}});
-  renderer->ui_rect_draw_calls.push_back(
-      {exp_bar_x, exp_bar_y, exp_bar_w, exp_bar_h, {0.15f, 0.25f, 0.15f}});
-  renderer->ui_rect_draw_calls.push_back(
-      {exp_bar_x, exp_bar_y, exp_bar_w * exp_ratio, exp_bar_h, {0.2f, 0.8f, 0.25f}});
-  std::string exp_text = at_max_level
-                             ? "EXP MAX"
-                             : "EXP " + std::to_string(player.exp) + "/" +
-                                   std::to_string(exp_required);
-  float exp_text_w = renderer->getTextWidth(exp_text, 0.36f);
-  renderer->text_draw_calls.push_back(
-      {exp_text, exp_bar_x + (exp_bar_w - exp_text_w) * 0.5f, exp_bar_y + 1.f, 0.36f,
-       {0.95f, 1.f, 0.95f}});
-  const std::string level_text = "Lv " + std::to_string(player.level);
-  renderer->text_draw_calls.push_back(
-      {level_text, exp_bar_x + exp_bar_w + 10.f, exp_bar_y + 1.f, 0.36f,
-       {0.95f, 1.f, 0.95f}});
 
   if (show_challenge_board) {
     draw_challenge_board_ui();
