@@ -132,37 +132,52 @@ void LevelManager::init() {
     BiomeLevelConfig winter_map_1;
     winter_map_1.id = "winter_map_1";
     winter_map_1.display_name = "Winter 1";
-    winter_map_1.map_path = maps_path("wintermap1.tmj");
+    winter_map_1.map_path = maps_path("winter_map_1.tmj");
     winter_map_1.enemy_spawns.push_back({EnemyType::SLIME1, 1, 2, "spawn_zone_1"});
-    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME2, 1, 1, "spawn_zone_1"});
-    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME3, 1, 2, "spawn_zone_2"});
-    winter_map_1.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_3"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME2, 1, 2, "spawn_zone_1"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME3, 3, 4, "spawn_zone_2"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 2, "spawn_zone_3"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_4"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME3, 1, 1, "spawn_zone_4"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_5"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME2, 1, 3, "spawn_zone_5"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 2, "spawn_zone_6"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME2, 1, 3, "spawn_zone_6"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::SLIME3, 1, 3, "spawn_zone_6"});
+    winter_map_1.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_7"});
     winter.levels.push_back(winter_map_1);
 
     BiomeLevelConfig winter_map_2;
     winter_map_2.id = "winter_map_2";
     winter_map_2.display_name = "Winter 2";
-    winter_map_2.map_path = maps_path("wintermap2.tmj");
+    winter_map_2.map_path = maps_path("winter_map_2.tmj");
+    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM2, 1, 2, "spawn_zone_1"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME3, 2, 4, "spawn_zone_1"});
     winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_1"});
-    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME1, 2, 3, "spawn_zone_2"});
-    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME3, 2, 3, "spawn_zone_2"});
-    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM3, 1, 2, "spawn_zone_3"});
+
+    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM2, 2, 2, "spawn_zone_2"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 2, "spawn_zone_2"});
+
+    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME3, 3, 4, "spawn_zone_3"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_3"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME2, 3, 3, "spawn_zone_3"});
+
+    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM3, 1, 2, "spawn_zone_5"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME2, 1, 3, "spawn_zone_5"});
+
+    winter_map_2.enemy_spawns.push_back({EnemyType::SLIME3, 2, 3, "spawn_zone_6"});
+    winter_map_2.enemy_spawns.push_back({EnemyType::GOLEM3, 1, 1, "spawn_zone_7"});
     winter.levels.push_back(winter_map_2);
 
     BiomeLevelConfig winter_map_boss;
     winter_map_boss.id = "winter_map_boss";
     winter_map_boss.display_name = "Winter Boss";
     winter_map_boss.map_path = maps_path("wintermapboss.tmj");
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::SLIME1, 1, 3, "spawn_zone_5"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::SLIME2, 1, 3, "spawn_zone_3"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::SLIME3, 1, 3, "spawn_zone_3"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::GOLEM3, 1, 2, "spawn_zone_2"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 2, "spawn_zone_4"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::GOLEM3, 1, 1, "spawn_zone_6"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_6"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::SLIME1, 1, 3, "spawn_zone_7"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::SLIME2, 1, 3, "spawn_zone_7"});
-    // winter_map_boss.enemy_spawns.push_back({EnemyType::SLIME3, 1, 3, "spawn_zone_7"});
+    winter_map_boss.enemy_spawns.push_back({EnemyType::GOLEM3, 1, 2, "spawn_zone_2"});
+    winter_map_boss.enemy_spawns.push_back({EnemyType::SLIME3, 3, 3, "spawn_zone_3"});
+    winter_map_boss.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_3"});
+    winter_map_boss.enemy_spawns.push_back({EnemyType::SLIME2, 3, 3, "spawn_zone_4"});
+    winter_map_boss.enemy_spawns.push_back({EnemyType::GOLEM1, 1, 1, "spawn_zone_4"});
     winter_map_boss.enemy_spawns.push_back({EnemyType::SNOW_GOLEM, 1, 1, "spawn_zone_1"});
     winter.levels.push_back(winter_map_boss);
 
