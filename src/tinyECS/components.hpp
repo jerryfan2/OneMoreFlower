@@ -69,6 +69,7 @@ struct Player {
   int defense_bonus = 0;
   int speed_bonus = 0;
   int max_hp_bonus = 0;
+  int gold = 0;
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
@@ -611,7 +612,8 @@ enum class TEXTURE_ASSET_ID {
   ARROW_SHADOW = ARROW + 1,
   BOOMERANG = ARROW_SHADOW + 1,
   SHIELD = BOOMERANG + 1,
-  PLANT1_IDLE = SHIELD + 1,
+  COIN_ICON = SHIELD + 1,
+  PLANT1_IDLE = COIN_ICON + 1,
   PLANT1_WALK = PLANT1_IDLE + 1,
   PLANT1_RUN = PLANT1_WALK + 1,
   PLANT1_HURT = PLANT1_RUN + 1,
