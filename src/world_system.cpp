@@ -1484,6 +1484,10 @@ void WorldSystem::persist_game_progress() const {
   out << root.dump(2);
 }
 
+std::string WorldSystem::map_display_name_for_id(const std::string& map_id) const {
+  return level_manager.display_name_for_map_id(map_id);
+}
+
 void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
                                   float kill_distance_px, bool was_boss) {
   (void)enemy_type;
@@ -5534,6 +5538,11 @@ void WorldSystem::update_hud_text() const {
   }
 
   const int max_hp = progression_system.get_max_hp(player_entity);
+  const bool winter_ui_text =
+      level_manager.current_biome().post_process_style ==
+      BiomePostProcessStyle::WINTER;
+  const vec3 primary_ui_text =
+      winter_ui_text ? vec3{0.05f, 0.05f, 0.05f} : vec3{1.f, 1.f, 0.95f};
   const float hp_bar_x = HUD_TEXT_X;
   const float hp_bar_y = HUD_TEXT_Y - 7.f;
   const float hp_bar_w = 100.f;
@@ -5546,7 +5555,7 @@ void WorldSystem::update_hud_text() const {
   const float hp_text_w = renderer->getTextWidth(hp_text, hp_text_scale);
   renderer->text_draw_calls.push_back(
       {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + hp_bar_h + 2.f,
-       hp_text_scale, {1.f, 1.f, 0.95f}});
+       hp_text_scale, primary_ui_text});
 
   const bool show_boat_talk_prompt =
       level_manager.current_map_id() == "town" &&

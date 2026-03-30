@@ -153,7 +153,7 @@ RenderLayer entity_render_layer(Entity entity) {
         rr.used_texture == TEXTURE_ASSET_ID::SNOWBALL) {
       return RenderLayer::TOPMOST;
     }
-    if (rr.used_effect == EFFECT_ASSET_ID::EGG && 
+    if (rr.used_effect == EFFECT_ASSET_ID::EGG &&
         rr.used_texture == TEXTURE_ASSET_ID::TEXTURE_COUNT) {
       return RenderLayer::TOPMOST;
     }
@@ -1004,7 +1004,7 @@ void RenderSystem::draw() {
 
     if (has_player_entity && entity == *player_entity_ptr)
       continue;
-    
+
     if (layer == RenderLayer::SHADOW) {
       render_shadows.push_back(entity);
       continue;
@@ -1555,9 +1555,13 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
   }
 
   const bool expanded = world->is_minimap_expanded();
+  const bool winter_text =
+      world->current_biome_postprocess_style() == BiomePostProcessStyle::WINTER;
+  const vec3 minimap_text_color =
+      winter_text ? vec3{0.05f, 0.05f, 0.05f} : vec3{0.98f, 0.98f, 0.95f};
   const float margin = 12.f;
   const float panel_w = expanded ? 520.f : 156.f;
-  const float panel_h = expanded ? 320.f : 88.f;
+  const float panel_h = expanded ? 320.f : 104.f;
   const float panel_x = expanded ? (VIRTUAL_W - panel_w) * 0.5f
                                  : (VIRTUAL_W - margin - panel_w);
   const float panel_y = expanded ? (VIRTUAL_H - panel_h) * 0.5f : 10.f;
@@ -1581,6 +1585,7 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
   const float map_y = inner_y + (inner_h - scaled_h) * 0.5f;
   const float tile_w = map.tile_width * scale;
   const float tile_h = map.tile_height * scale;
+  const vec2 map_center = {map_x + scaled_w * 0.5f, map_y + scaled_h * 0.5f};
 
   auto is_obstacle_layer = [](const TileLayer &layer) {
     std::string lower_name = layer.name;
@@ -1613,6 +1618,42 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
     }
   }
 
+  const float transition_marker_size = expanded ? 14.f : 10.f;
+  const float transition_label_scale = expanded ? 0.22f : 0.16f;
+  for (const auto& transition : map.transitions) {
+    const float center_x = transition.shape.x + transition.shape.width * 0.5f;
+    const float center_y = transition.shape.y + transition.shape.height * 0.5f;
+    const float tx = map_x + center_x * scale;
+    const float ty = map_y + center_y * scale;
+    vec2 dir = {tx - map_center.x, ty - map_center.y};
+    const float dir_len = glm::length(dir);
+    if (dir_len > 0.001f) {
+      dir /= dir_len;
+    } else {
+      dir = {1.f, 0.f};
+    }
+    const float angle_deg =
+        std::atan2(dir.y, dir.x) * 180.f / (float)M_PI + 90.f;
+    const std::string label =
+        "To: " + world->map_display_name_for_id(transition.to_map_id);
+    const vec2 arrow_pos = {tx, ty};
+    const vec2 label_offset = {transition_marker_size * 0.8f,
+                               -transition_marker_size * 0.45f};
+    const float label_x_unclamped = arrow_pos.x + label_offset.x;
+    const float label_y_unclamped = arrow_pos.y + label_offset.y;
+    const float label_w = getTextWidth(label, transition_label_scale);
+    const float label_x = std::clamp(
+        label_x_unclamped, map_x + 2.f,
+        map_x + scaled_w - label_w - 2.f);
+    const float label_y = std::clamp(
+        label_y_unclamped, map_y + 2.f,
+        map_y + scaled_h - transition_marker_size - 2.f);
+    drawWorldSprite(arrow_pos, {transition_marker_size, transition_marker_size},
+                    angle_deg, TEXTURE_ASSET_ID::COMPASS_ARROW, proj);
+    renderText(label, label_x, label_y,
+               transition_label_scale, minimap_text_color);
+  }
+
   const vec2 player_pos = registry.motions.get(player).position;
   const float marker_x = map_x + player_pos.x * scale;
   const float marker_y = map_y + player_pos.y * scale;
@@ -1638,9 +1679,10 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
 
   const std::string hint =
       expanded ? "Press M or ESC to close" : "Press M to expand";
-  const float hint_scale = expanded ? 0.32f : 0.2f;
+  const float hint_scale = expanded ? 0.2f : 0.1f;
   renderText(hint, panel_x + 10.f, panel_y + panel_h - (expanded ? 18.f : 12.f),
-             hint_scale, {0.95f, 0.95f, 0.9f});
+             hint_scale, winter_text ? vec3{0.05f, 0.05f, 0.05f}
+                                     : vec3{0.95f, 0.95f, 0.9f});
 }
 
 void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
