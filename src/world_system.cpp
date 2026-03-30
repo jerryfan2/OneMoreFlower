@@ -5607,8 +5607,9 @@ void WorldSystem::update_hud_text() const {
     std::string fps_str = "FPS: " + std::to_string((int)fps_display);
     float fps_w = renderer->getTextWidth(fps_str, 0.45f);
     float fps_x = VIRTUAL_W - fps_w - HUD_TEXT_X;
+    float fps_y = 10.f + 88.f;
     renderer->text_draw_calls.push_back(
-        {fps_str, fps_x, HUD_TEXT_Y + 20.f, 0.45f, {1.f, 1.f, 0.f}});
+        {fps_str, fps_x, fps_y, 0.45f, {1.f, 1.f, 0.f}});
   }
 
   if (game_state == GameState::PAUSED && !has_overlay()) {
