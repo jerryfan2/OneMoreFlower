@@ -153,6 +153,21 @@ TEXTURE_ASSET_ID melee_weapon_texture(MeleeWeaponType type) {
   return TEXTURE_ASSET_ID::WOOD_SWORD;
 }
 
+TEXTURE_ASSET_ID projectile_weapon_texture(ProjectileWeaponType type) {
+  switch (type) {
+  case ProjectileWeaponType::NONE:
+    return TEXTURE_ASSET_ID::TEXTURE_COUNT;
+  case ProjectileWeaponType::SHIELD:
+    return TEXTURE_ASSET_ID::SHIELD;
+  case ProjectileWeaponType::BOW:
+    return TEXTURE_ASSET_ID::BOW1;
+  case ProjectileWeaponType::BOOMERANG:
+    return TEXTURE_ASSET_ID::BOOMERANG;
+  }
+
+  return TEXTURE_ASSET_ID::TEXTURE_COUNT;
+}
+
 bool is_projectile_weapon_unlocked(const Player& player,
                                    ProjectileWeaponType type) {
   switch (type) {
@@ -1076,6 +1091,7 @@ void WorldSystem::init_sounds() {
 void WorldSystem::reset_player_progression() {
   saved_progression = Player();
   saved_progression.hp = ProgressionSystem::BASE_MAX_HP;
+  saved_progression.melee_unlocked = false;
   saved_progression.projectile = ProjectileWeaponType::NONE;
   has_saved_progression = false;
   has_saved_resume_state = false;
@@ -1101,6 +1117,7 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.max_hp_bonus = saved_progression.max_hp_bonus;
   player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
   apply_melee_weapon_to_player(saved_progression.melee);
+  player.melee_unlocked = saved_progression.melee_unlocked;
   player.projectile = saved_progression.projectile;
   player.shield_unlocked = saved_progression.shield_unlocked;
   player.bow_unlocked = saved_progression.bow_unlocked;
@@ -1125,6 +1142,7 @@ void WorldSystem::save_player_progression() {
   saved_progression.speed_bonus = player.speed_bonus;
   saved_progression.max_hp_bonus = player.max_hp_bonus;
   saved_progression.melee = player.melee;
+  saved_progression.melee_unlocked = player.melee_unlocked;
   saved_progression.projectile = player.projectile;
   saved_progression.shield_unlocked = player.shield_unlocked;
   saved_progression.bow_unlocked = player.bow_unlocked;
@@ -1151,8 +1169,12 @@ void WorldSystem::apply_melee_weapon_to_player(MeleeWeaponType type) {
 
 void WorldSystem::grant_tutorial_steel_sword() {
   saved_progression.melee = MeleeWeaponType::STEEL_SWORD;
+  saved_progression.melee_unlocked = true;
   has_saved_progression = true;
   apply_melee_weapon_to_player(MeleeWeaponType::STEEL_SWORD);
+  if (registry.players.has(player_entity)) {
+    registry.players.get(player_entity).melee_unlocked = true;
+  }
 }
 
 void WorldSystem::start_dev_tutorial_skip() {
@@ -1166,6 +1188,7 @@ void WorldSystem::start_dev_tutorial_skip() {
   }
 
   saved_progression.projectile = ProjectileWeaponType::NONE;
+  saved_progression.melee_unlocked = false;
   saved_progression.shield_unlocked = false;
   saved_progression.bow_unlocked = false;
   saved_progression.boomerang_unlocked = false;
@@ -1341,6 +1364,8 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
       saved_progression.melee = melee_weapon_type_from_string(
           player["melee_weapon"].get<std::string>(), saved_progression.melee);
     }
+    saved_progression.melee_unlocked =
+        player.value("melee_unlocked", true);
     if (player.contains("projectile_weapon") &&
         player["projectile_weapon"].is_string()) {
       saved_progression.projectile = projectile_weapon_type_from_string(
@@ -1437,6 +1462,7 @@ void WorldSystem::persist_game_progress() const {
         {"speed_bonus", saved_progression.speed_bonus},
         {"max_hp_bonus", saved_progression.max_hp_bonus},
         {"melee_weapon", melee_weapon_type_to_string(saved_progression.melee)},
+        {"melee_unlocked", saved_progression.melee_unlocked},
         {"projectile_weapon",
          projectile_weapon_type_to_string(saved_progression.projectile)},
         {"shield_unlocked", saved_progression.shield_unlocked},
@@ -1592,11 +1618,15 @@ void WorldSystem::dismiss_active_tutorial_hint_modal() {
     tutorial.context_hint_title = "Hint";
     tutorial.context_hint_modal = false;
     tutorial.context_hint_ms = 0.f;
+    std::fill(std::begin(movement_keys), std::end(movement_keys), false);
+    update_player_movement();
     return;
   }
 
   tutorial.lesson.hint_text.clear();
   tutorial.lesson.hint_acknowledged = true;
+  std::fill(std::begin(movement_keys), std::end(movement_keys), false);
+  update_player_movement();
 }
 
 bool WorldSystem::can_player_damage_enemy(Entity enemy_entity) const {
@@ -2654,6 +2684,11 @@ void WorldSystem::finish_cutscene() {
   }
   if (finished_cutscene_id == "tutorial" &&
       level_manager.current_map_id() == "tutorialmap0") {
+    if (registry.players.has(player_entity)) {
+      Player& player = registry.players.get(player_entity);
+      player.melee_unlocked = true;
+      save_player_progression();
+    }
     begin_tutorial_blacksmith_lesson();
   }
   if (finished_cutscene_id == "tutorial_map2_intro") {
@@ -4622,6 +4657,22 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (game_state == GameState::PLAYING && has_active_tutorial_hint_modal() &&
+      (key == GLFW_KEY_W || key == GLFW_KEY_A ||
+       key == GLFW_KEY_S || key == GLFW_KEY_D)) {
+    const bool pressed = action != GLFW_RELEASE;
+    if (key == GLFW_KEY_W)
+      movement_keys[0] = pressed;
+    else if (key == GLFW_KEY_S)
+      movement_keys[1] = pressed;
+    else if (key == GLFW_KEY_A)
+      movement_keys[2] = pressed;
+    else if (key == GLFW_KEY_D)
+      movement_keys[3] = pressed;
+    update_player_movement();
+    return;
+  }
+
   if (key == GLFW_KEY_E && action == GLFW_PRESS && try_start_boat_dialogue()) {
     update_hud_text();
     return;
@@ -5556,6 +5607,78 @@ void WorldSystem::update_hud_text() const {
   renderer->text_draw_calls.push_back(
       {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + hp_bar_h + 2.f,
        hp_text_scale, primary_ui_text});
+
+  const float weapon_slot_size = 30.f;
+  const float weapon_panel_x = hp_bar_x + hp_bar_w + 18.f;
+  const float weapon_panel_y = hp_bar_y - 4.f;
+  const float weapon_slot_gap = 8.f;
+  const vec3 slot_border = winter_ui_text ? vec3{0.18f, 0.22f, 0.28f}
+                                          : vec3{0.30f, 0.24f, 0.16f};
+  const vec3 slot_fill = winter_ui_text ? vec3{0.90f, 0.95f, 0.98f}
+                                        : vec3{0.95f, 0.91f, 0.78f};
+  const vec3 slot_inner_fill = winter_ui_text ? vec3{0.82f, 0.89f, 0.95f}
+                                              : vec3{0.88f, 0.84f, 0.68f};
+  const vec3 badge_fill = winter_ui_text ? vec3{0.18f, 0.22f, 0.28f}
+                                         : vec3{0.24f, 0.18f, 0.12f};
+  const vec3 badge_text = winter_ui_text ? vec3{0.95f, 0.96f, 0.98f}
+                                         : vec3{0.98f, 0.95f, 0.86f};
+
+  auto draw_weapon_slot = [&](float x, float y, TEXTURE_ASSET_ID texture,
+                              bool show_swap_hint = false,
+                              vec3 icon_tint = vec3{1.f, 1.f, 1.f}) {
+    renderer->ui_rect_draw_calls.push_back(
+        {x - 2.f, y - 2.f, weapon_slot_size + 4.f, weapon_slot_size + 4.f,
+         slot_border, 1.f});
+    renderer->ui_rect_draw_calls.push_back(
+        {x, y, weapon_slot_size, weapon_slot_size, slot_fill, 1.f});
+    renderer->ui_rect_draw_calls.push_back(
+        {x + 2.f, y + 2.f, weapon_slot_size - 4.f, weapon_slot_size - 4.f,
+         slot_inner_fill, 1.f});
+    if (texture != TEXTURE_ASSET_ID::TEXTURE_COUNT) {
+      renderer->ui_sprite_draw_calls.push_back(
+          {x + 4.f, y + 4.f, weapon_slot_size - 8.f, weapon_slot_size - 8.f,
+           texture, icon_tint});
+    }
+    if (show_swap_hint) {
+      const float key_box = 12.f;
+      const float key_x = std::round(x + weapon_slot_size - key_box - 2.f);
+      const float key_y = std::round(y - 4.f);
+      renderer->ui_rect_draw_calls.push_back(
+          {key_x - 1.f, key_y - 1.f, key_box + 2.f, key_box + 2.f,
+           slot_border, 1.f});
+      renderer->ui_rect_draw_calls.push_back(
+          {key_x, key_y, key_box, key_box, badge_fill, 1.f});
+      const float key_scale = 0.18f;
+      const float key_text_w = renderer->getTextWidth("Q", key_scale);
+      renderer->text_draw_calls.push_back(
+          {"Q",
+           key_x + (key_box - key_text_w) * 0.5f + 0.25f,
+           key_y - 1.0f,
+           key_scale,
+           badge_text});
+    }
+  };
+
+  float next_weapon_slot_y = weapon_panel_y;
+  if (player.melee_unlocked) {
+    draw_weapon_slot(weapon_panel_x, next_weapon_slot_y,
+                     melee_weapon_texture(player.melee));
+    next_weapon_slot_y += weapon_slot_size + weapon_slot_gap;
+  }
+
+  const int unlocked_offhand_count =
+      (player.shield_unlocked ? 1 : 0) + (player.bow_unlocked ? 1 : 0) +
+      (player.boomerang_unlocked ? 1 : 0);
+  if (unlocked_offhand_count > 0) {
+    TEXTURE_ASSET_ID projectile_texture =
+        projectile_weapon_texture(player.projectile);
+    if (projectile_texture == TEXTURE_ASSET_ID::TEXTURE_COUNT) {
+      projectile_texture = projectile_weapon_texture(
+          first_unlocked_projectile_weapon(player));
+    }
+    draw_weapon_slot(weapon_panel_x, next_weapon_slot_y, projectile_texture,
+                     unlocked_offhand_count > 1);
+  }
 
   const bool show_boat_talk_prompt =
       level_manager.current_map_id() == "town" &&

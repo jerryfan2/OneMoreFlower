@@ -85,6 +85,7 @@ struct Player {
   float time_since_damage_ms = 0.f;
   float passive_regen_tick_ms = 0.f;
   MeleeWeaponType melee = MeleeWeaponType::WOOD_SWORD;
+  bool melee_unlocked = false;
   ProjectileWeaponType projectile = ProjectileWeaponType::NONE;
   bool shield_unlocked = false;
   bool bow_unlocked = false;
