@@ -308,21 +308,21 @@
                  "y":64.5
                 }, 
                 {
-                 "height":70.75,
+                 "height":128.946606366569,
                  "id":15,
                  "name":"next",
                  "properties":[
                         {
                          "name":"to",
                          "type":"string",
-                         "value":"tutorialmap0"
+                         "value":"tutorialmap"
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
                  "width":37.3333333333333,
                  "x":282,
-                 "y":168.666666666667
+                 "y":110.470060300098
                 }, 
                 {
                  "height":0,

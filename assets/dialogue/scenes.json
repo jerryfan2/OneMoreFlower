@@ -180,7 +180,7 @@
           "id": "blacksmith_intro",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Hey kid. What are you looking so down for?",
+          "text": "Hey. You there. Can you give me a hand?",
           "next_node_id": "blacksmith_injured",
           "chars_per_second": 34.0,
           "wait_for_input": true
@@ -189,7 +189,7 @@
           "id": "blacksmith_injured",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Anyways, I was out here gathering some iron when I tripped and broke my arm.",
+          "text": "I was out gathering iron, slipped, and wrecked my arm. I need someone to walk me back before the boars decide I'm easy meat.",
           "next_node_id": "blacksmith_prompt",
           "chars_per_second": 34.0,
           "wait_for_input": true
@@ -198,55 +198,63 @@
           "id": "blacksmith_prompt",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Think you could offer this old man a hand?",
+          "text": "You don't have to carry me. Just keep them off me while we head down.",
           "chars_per_second": 34.0,
           "wait_for_input": true,
           "choices": [
             {
               "id": "help",
-              "text": "Sure, how so?",
+              "text": "Help with what, exactly?",
               "reply_nodes": [
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "This area is kind of known for wildlife."
+                  "text": "Just walk me back and keep the road clear."
                 },
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Just escort me back to town and make sure I don't get mauled by boars or something.",
+                  "text": "What are you even doing out here anyway?"
+                },
+                {
+                  "speaker_actor": "player",
+                  "text": "Looking for flowers."
+                },
+                {
+                  "speaker_actor": "blacksmith",
+                  "speaker_name": "Blacksmith",
+                  "text": "Then that works out. One of those beast flowers is further down the pass.",
                   "next_node_id": "blacksmith_sendoff"
                 }
               ]
             },
             {
               "id": "geezer",
-              "text": "Piss off, old geezer.",
+              "text": "Not my problem.",
               "reply_nodes": [
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "What did you say to me?"
+                  "text": "Fair enough."
                 },
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Ah, I take that back."
+                  "text": "But unless you're planning to live on this mountain, we're both heading the same direction sooner or later."
                 },
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "I guess I'm not in the best position to argue with ya."
+                  "text": "What are you after out here?"
+                },
+                {
+                  "speaker_actor": "player",
+                  "text": "Flowers."
                 },
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Hear me out and I'll offer you 20 gold coins."
-                },
-                {
-                  "speaker_actor": "blacksmith",
-                  "speaker_name": "Blacksmith",
-                  "text": "Get me down this mountain and I'll throw in a steel sword too.",
+                  "text": "Then listen. There's a beast flower down this road. Help me through and you'll be heading straight for it.",
                   "next_node_id": "blacksmith_sendoff"
                 }
               ]
@@ -258,21 +266,21 @@
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Busy doing what?"
+                  "text": "Doing what?"
                 },
                 {
                   "speaker_actor": "player",
-                  "text": "Heading back to town."
+                  "text": "Looking for flowers."
                 },
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Then we're already walking the same road."
+                  "text": "Then you're in luck. One of those beast flowers is right along this road."
                 },
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "You keep the boars off me, I keep out of your way, and when we get back I'll make it worth your time."
+                  "text": "Help me get through, and you'll be heading straight for it anyway."
                 },
                 {
                   "speaker_actor": "player",
@@ -287,19 +295,95 @@
           "id": "blacksmith_sendoff",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Here. Take this wood sword. Grip it tight, keep the point away from me, and get me down this mountain. Do that, and the steel blade back in town is yours.",
+          "text": "Take this wood sword. Keep the boars off me and let's get moving.",
+          "chars_per_second": 34.0
+        }
+      ]
+    },
+    {
+      "scene_id": "tutorial_map1_boar_warning_dialogue",
+      "map_id": "tutorialmap1",
+      "entry_node_id": "tutorial_map1_boar_warning_1",
+      "nodes": [
+        {
+          "id": "tutorial_map1_boar_warning_1",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "See those boars up ahead? There are a couple waiting on the road.",
           "chars_per_second": 34.0,
-          "wait_for_input": true,
-          "choices": [
-            {
-              "id": "dont_know",
-              "text": "I do not even know how to handle this."
-            },
-            {
-              "id": "what_now",
-              "text": "What am I even supposed to do with this thing?"
-            }
-          ]
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "tutorial_map1_boar_sendoff_dialogue",
+      "map_id": "tutorialmap1",
+      "entry_node_id": "tutorial_map1_boar_sendoff_1",
+      "nodes": [
+        {
+          "id": "tutorial_map1_boar_sendoff_1",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Go on then. Take them out before they box us in.",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "tutorial_map2_shield_intro_dialogue",
+      "map_id": "tutorialmap2",
+      "entry_node_id": "tutorial_map2_shield_intro_1",
+      "nodes": [
+        {
+          "id": "tutorial_map2_shield_intro_1",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "I also have this shield that you might need.",
+          "next_node_id": "tutorial_map2_shield_intro_2",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "tutorial_map2_shield_intro_2",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "When those boars charge, hold it up and let them crash into it. It'll knock them off balance and give you a free hit.",
+          "next_node_id": "tutorial_map2_shield_intro_3",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "tutorial_map2_shield_intro_3",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Just don't hold it too long or your arms will give out on you.",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "tutorial_map3_boomerang_intro_dialogue",
+      "map_id": "tutorialmap3",
+      "entry_node_id": "tutorial_map3_boomerang_intro_1",
+      "nodes": [
+        {
+          "id": "tutorial_map3_boomerang_intro_1",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Looks like there's a lot of boars up ahead.",
+          "next_node_id": "tutorial_map3_boomerang_intro_2",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "tutorial_map3_boomerang_intro_2",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Here, take this boomerang. Use that and you can clip a bunch of them all together.",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
         }
       ]
     },
@@ -395,40 +479,6 @@
           "text": "Worse, she patches up the other beasts around her. Put her down first or the whole pack gets harder to kill.",
           "chars_per_second": 34.0,
           "wait_for_input": true
-        }
-      ]
-    },
-    {
-      "scene_id": "tutorial_levelup_intro_dialogue",
-      "map_id": "tutorial",
-      "entry_node_id": "tutorial_levelup_intro_1",
-      "nodes": [
-        {
-          "id": "tutorial_levelup_intro_1",
-          "speaker_actor": "blacksmith",
-          "speaker_name": "Blacksmith",
-          "text": "Nice, kid. You're already getting stronger.",
-          "next_node_id": "tutorial_levelup_intro_2",
-          "chars_per_second": 34.0,
-          "wait_for_input": true
-        },
-        {
-          "id": "tutorial_levelup_intro_2",
-          "speaker_actor": "blacksmith",
-          "speaker_name": "Blacksmith",
-          "text": "When you're fighting, there are things you want to consider. You can be the strongest, the fastest, the most defensive, or the tankiest.",
-          "next_node_id": "tutorial_levelup_intro_3",
-          "chars_per_second": 34.0,
-          "wait_for_input": true
-        },
-        {
-          "id": "tutorial_levelup_intro_3",
-          "speaker_actor": "blacksmith",
-          "speaker_name": "Blacksmith",
-          "text": "As you continue learning the art, you should choose your own mastery.",
-          "chars_per_second": 34.0,
-          "wait_for_input": false,
-          "auto_advance_ms": 700.0
         }
       ]
     }
