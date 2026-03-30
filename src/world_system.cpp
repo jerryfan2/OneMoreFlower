@@ -3401,7 +3401,13 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         save_player_progression();
         persist_game_progress();
         last_crossroad_spawn_entrance_name.clear();
-        begin_level_transition(level_manager.crossroad_biome_index());
+        if (level_manager.current_biome().is_tutorial) {
+          begin_level_transition(level_manager.current_biome_index(),
+                                 level_manager.current_map_id(),
+                                 "player_spawn_entrance");
+        } else {
+          begin_level_transition(level_manager.crossroad_biome_index());
+        }
       }
     }
     return;

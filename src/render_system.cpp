@@ -1064,8 +1064,18 @@ void RenderSystem::draw() {
   }
 
   auto draw_player_with_bow = [&](Entity entity) {
+    Entity active_sword_entity = Entity::invalid();
+    if (registry.swordAttacks.has(entity)) {
+      const SwordAttack& sword_attack = registry.swordAttacks.get(entity);
+      active_sword_entity = sword_attack.sword_entity;
+    }
     drawPlayerShadow(entity, projection_2D);
     drawPlayerHeldProjectileVisuals(entity, projection_2D, false);
+    if (active_sword_entity.is_valid() &&
+        registry.motions.has(active_sword_entity) &&
+        registry.renderRequests.has(active_sword_entity)) {
+      drawTexturedMesh(active_sword_entity, projection_2D);
+    }
     drawTexturedMesh(entity, projection_2D);
     drawPlayerHeldProjectileVisuals(entity, projection_2D, true);
   };
@@ -1073,6 +1083,12 @@ void RenderSystem::draw() {
   for (Entity entity : render_before_obstacles) {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
+    if (registry.players.entities.size() > 0 &&
+        registry.swordAttacks.has(registry.players.entities.front()) &&
+        registry.swordAttacks.get(registry.players.entities.front()).sword_entity ==
+            entity) {
+      continue;
+    }
     if (has_player_entity && entity == *player_entity_ptr) {
       draw_player_with_bow(entity);
     } else {
@@ -1091,6 +1107,12 @@ void RenderSystem::draw() {
   for (Entity entity : render_after_obstacles) {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
+    if (registry.players.entities.size() > 0 &&
+        registry.swordAttacks.has(registry.players.entities.front()) &&
+        registry.swordAttacks.get(registry.players.entities.front()).sword_entity ==
+            entity) {
+      continue;
+    }
     if (has_player_entity && entity == *player_entity_ptr) {
       draw_player_with_bow(entity);
     } else {
@@ -1105,6 +1127,12 @@ void RenderSystem::draw() {
   for (Entity entity : render_front_of_player) {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
+    if (registry.players.entities.size() > 0 &&
+        registry.swordAttacks.has(registry.players.entities.front()) &&
+        registry.swordAttacks.get(registry.players.entities.front()).sword_entity ==
+            entity) {
+      continue;
+    }
     drawTexturedMesh(entity, projection_2D);
   }
 
