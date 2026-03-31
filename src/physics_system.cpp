@@ -600,7 +600,13 @@ void PhysicsSystem::step(float elapsed_ms) {
     new_pos.y += motion.velocity.y * step_seconds;
 
     if (registry.projectiles.has(entity)) {
-      // Player projectiles should travel through static map collision.
+        Motion test_motion = motion;
+        test_motion.position = new_pos;
+        Projectile& projectile = registry.projectiles.get(entity);
+        if (!(projectile.is_boomerang && projectile.is_returning) && check_static_collision(entity, test_motion)) {
+            blocked_projectiles.push_back(entity);
+            continue;
+        }
     } else if (registry.players.has(entity) || registry.enemies.has(entity)) {
       Motion test_motion = motion;
       test_motion.position = new_pos;
