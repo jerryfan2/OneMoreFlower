@@ -29,6 +29,7 @@ struct BiomeConfig {
     std::string id;
     int level_number;
     std::string display_name;
+    std::string unlock_prerequisite_biome_id;
     std::string map_path;
     std::vector<EnemySpawnConfig> enemy_spawns;
     std::vector<BiomeLevelConfig> levels;
@@ -54,6 +55,7 @@ public:
     void mark_biome_completed(int index);
     void set_biome_completed(int index, bool completed);
     bool is_biome_unlocked(int index) const;
+    bool is_biome_unlocked(const std::string& biome_id) const;
     int crossroad_biome_index() const;
     int tutorial_biome_index() const;
     int biome_index_for_entrance(const std::string& entrance_name) const;
@@ -65,6 +67,7 @@ public:
     bool has_biome_level(const std::string& biome_level_id) const;
     bool set_current_biome_level(const std::string& biome_level_id);
     bool set_current_map_id(const std::string& map_id);
+    const BiomeConfig* find_biome(const std::string& biome_id) const;
     const BiomeConfig* biome_for_map_id(const std::string& map_id) const;
     std::string display_name_for_map_id(const std::string& map_id) const;
 

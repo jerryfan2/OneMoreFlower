@@ -132,6 +132,8 @@ bool DialogueSystem::load_scenes(const std::string& file_path) {
           choice.text = choice_json.value("text", std::string());
           choice.next_node_id =
               choice_json.value("next_node_id", std::string());
+          choice.locked_next_node_id =
+              choice_json.value("locked_next_node_id", std::string());
           choice.travel_biome_id =
               choice_json.value("travel_biome_id", std::string());
 

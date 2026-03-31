@@ -3207,6 +3207,10 @@ void WorldSystem::finish_cutscene() {
       if (biomes[i].id != pending_biome_travel_id) {
         continue;
       }
+      if (!level_manager.is_biome_unlocked(i)) {
+        pending_biome_travel_id.clear();
+        break;
+      }
 
       const std::string first_map_id =
           biomes[i].uses_biome_levels() && !biomes[i].levels.empty()
@@ -3567,8 +3571,15 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
         const DialogueChoice& choice =
             node->choices[dialogue.choice_confirm_index];
         dialogue.choice_confirm_index = -1;
-        pending_biome_travel_id = choice.travel_biome_id;
-        dialogue.pending_choice_next_node_id = choice.next_node_id;
+        const bool biome_locked =
+            !choice.travel_biome_id.empty() &&
+            !level_manager.is_biome_unlocked(choice.travel_biome_id);
+        pending_biome_travel_id =
+            biome_locked ? std::string() : choice.travel_biome_id;
+        dialogue.pending_choice_next_node_id =
+            biome_locked && !choice.locked_next_node_id.empty()
+                ? choice.locked_next_node_id
+                : choice.next_node_id;
         dialogue.choice_post_confirm_pause_remaining_ms =
             DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS;
         break;

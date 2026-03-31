@@ -89,6 +89,7 @@ void LevelManager::init() {
     forest.id = "forest";
     forest.level_number = 1;
     forest.display_name = "Forest";
+    forest.unlock_prerequisite_biome_id.clear();
     forest.crossroad_entrance_name = "area_2_entrance";
     forest.completed = false;
     forest.post_process_style = BiomePostProcessStyle::FOREST;
@@ -133,6 +134,7 @@ void LevelManager::init() {
     winter.id = "winter";
     winter.level_number = 2;
     winter.display_name = "Winter";
+    winter.unlock_prerequisite_biome_id = "cave";
     winter.crossroad_entrance_name = "area_1_entrance";
     winter.completed = false;
     winter.post_process_style = BiomePostProcessStyle::WINTER;
@@ -195,6 +197,7 @@ void LevelManager::init() {
     cave.id = "cave";
     cave.level_number = 3;
     cave.display_name = "Cave";
+    cave.unlock_prerequisite_biome_id = "forest";
     cave.crossroad_entrance_name = "area_3_entrance";
     cave.completed = false;
 
@@ -269,7 +272,27 @@ void LevelManager::set_biome_completed(int index, bool completed) {
 }
 
 bool LevelManager::is_biome_unlocked(int index) const {
-    return index >= 0 && index < (int)biomes.size();
+    if (index < 0 || index >= (int)biomes.size()) {
+        return false;
+    }
+
+    const BiomeConfig& biome = biomes[index];
+    if (biome.unlock_prerequisite_biome_id.empty()) {
+        return true;
+    }
+
+    const BiomeConfig* prerequisite =
+        find_biome(biome.unlock_prerequisite_biome_id);
+    return prerequisite != nullptr && prerequisite->completed;
+}
+
+bool LevelManager::is_biome_unlocked(const std::string& biome_id) const {
+    for (int i = 0; i < (int)biomes.size(); ++i) {
+        if (biomes[i].id == biome_id) {
+            return is_biome_unlocked(i);
+        }
+    }
+    return false;
 }
 
 int LevelManager::crossroad_biome_index() const {
@@ -292,6 +315,15 @@ int LevelManager::biome_index_for_entrance(const std::string& entrance_name) con
         }
     }
     return -1;
+}
+
+const BiomeConfig* LevelManager::find_biome(const std::string& biome_id) const {
+    for (const BiomeConfig& biome : biomes) {
+        if (biome.id == biome_id) {
+            return &biome;
+        }
+    }
+    return nullptr;
 }
 
 const BiomeLevelConfig* LevelManager::current_biome_level() const {

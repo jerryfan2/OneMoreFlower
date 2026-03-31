@@ -163,6 +163,34 @@ void apply_burn_to_enemy(Entity enemy_entity, int hit_damage) {
     burn.ticks_remaining = tick_count;
 }
 
+void apply_burn_to_player(Entity player_entity, int hit_damage) {
+    const WeaponEnchantmentStats enchantment_stats =
+        get_weapon_enchantment_stats(WeaponEnchantmentType::FLAME);
+    const int damage_per_tick = std::max(
+        1, (int)std::round(hit_damage * enchantment_stats.dot_total_damage_ratio));
+    const int tick_count = std::max(1, enchantment_stats.tick_count);
+    if (!registry.burns.has(player_entity)) {
+        Burn& burn = registry.burns.emplace(player_entity);
+        burn.total_duration_ms = enchantment_stats.effect_duration_ms;
+        burn.remaining_duration_ms = enchantment_stats.effect_duration_ms;
+        burn.damage_interval_ms = enchantment_stats.effect_duration_ms / tick_count;
+        burn.next_damage_timer_ms = burn.damage_interval_ms;
+        burn.damage_per_tick = damage_per_tick;
+        burn.total_damage_remaining = damage_per_tick * tick_count;
+        burn.ticks_remaining = tick_count;
+        return;
+    }
+
+    Burn& burn = registry.burns.get(player_entity);
+    burn.total_duration_ms = enchantment_stats.effect_duration_ms;
+    burn.remaining_duration_ms = enchantment_stats.effect_duration_ms;
+    burn.damage_interval_ms = enchantment_stats.effect_duration_ms / tick_count;
+    burn.next_damage_timer_ms = burn.damage_interval_ms;
+    burn.damage_per_tick = damage_per_tick;
+    burn.total_damage_remaining = damage_per_tick * tick_count;
+    burn.ticks_remaining = tick_count;
+}
+
 void apply_poison_to_enemy(Entity enemy_entity, int hit_damage) {
     const WeaponEnchantmentStats enchantment_stats =
         get_weapon_enchantment_stats(WeaponEnchantmentType::POISON);
@@ -1843,12 +1871,7 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                 registry.hitInvincibilities.emplace(player_entity).duration_ms = 1000.f;
 
                 if (projectile.is_fireball) {
-                    if (!registry.burns.has(player_entity)) {
-                        registry.burns.emplace(player_entity);
-                    } else {
-                        Burn& burn = registry.burns.get(player_entity);
-                        burn.remaining_duration_ms = burn.total_duration_ms;
-                    }
+                    apply_burn_to_player(player_entity, projectile.damage);
                 }
                 
                 vec2 kb_dir = normalized_or(pm.position - projectile_motion.position,
