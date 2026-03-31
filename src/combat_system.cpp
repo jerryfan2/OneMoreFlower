@@ -196,18 +196,29 @@ void apply_poison_to_enemy(Entity enemy_entity, int hit_damage) {
 }
 
 void apply_frost_to_enemy(Entity enemy_entity) {
+    constexpr vec3 FROST_TINT = {0.25f, 0.55f, 1.f};
     const WeaponEnchantmentStats enchantment_stats =
         get_weapon_enchantment_stats(WeaponEnchantmentType::FROST);
     if (!registry.frostSlows.has(enemy_entity)) {
         FrostSlow& slow = registry.frostSlows.emplace(enemy_entity);
         slow.remaining_ms = enchantment_stats.effect_duration_ms;
         slow.speed_multiplier = enchantment_stats.slow_speed_multiplier;
-        return;
+        if (registry.enemies.has(enemy_entity)) {
+            slow.normal_color = registry.enemies.get(enemy_entity).color;
+            registry.enemies.get(enemy_entity).color = FROST_TINT;
+        }
+    } else {
+        FrostSlow& slow = registry.frostSlows.get(enemy_entity);
+        slow.remaining_ms = enchantment_stats.effect_duration_ms;
+        slow.speed_multiplier = enchantment_stats.slow_speed_multiplier;
+        if (registry.enemies.has(enemy_entity)) {
+            registry.enemies.get(enemy_entity).color = FROST_TINT;
+        }
     }
 
-    FrostSlow& slow = registry.frostSlows.get(enemy_entity);
-    slow.remaining_ms = enchantment_stats.effect_duration_ms;
-    slow.speed_multiplier = enchantment_stats.slow_speed_multiplier;
+    if (registry.colors.has(enemy_entity)) {
+        registry.colors.get(enemy_entity) = FROST_TINT;
+    }
 }
 
 void apply_enchantment_to_enemy(Entity enemy_entity,
@@ -1747,7 +1758,14 @@ void CombatSystem::step(float elapsed_ms) {
         }
     }
     for (Entity e : frost_done) {
+        const vec3 normal_color = registry.frostSlows.get(e).normal_color;
+        if (registry.enemies.has(e)) {
+            registry.enemies.get(e).color = normal_color;
+        }
         registry.frostSlows.remove(e);
+        if (registry.colors.has(e)) {
+            registry.colors.get(e) = normal_color;
+        }
     }
 }
 

@@ -52,7 +52,7 @@ inline WeaponEnchantmentStats get_weapon_enchantment_stats(
             .effect_duration_ms = 3000.f,
             .tick_count = 3};
   case WeaponEnchantmentType::FROST:
-    return {.effect_duration_ms = 2000.f, .slow_speed_multiplier = 0.80f};
+    return {.effect_duration_ms = 2000.f, .slow_speed_multiplier = 0.10f};
   case WeaponEnchantmentType::POISON:
     return {.dot_total_damage_ratio = 0.15f,
             .effect_duration_ms = 5000.f,
@@ -523,6 +523,7 @@ struct Poison {
 struct FrostSlow {
     float remaining_ms = 0.f;
     float speed_multiplier = 1.f;
+    vec3 normal_color = {1.f, 1.f, 1.f};
 };
 
 enum class DemonBossPhase { NORMAL, RETREATING, HEALING };
