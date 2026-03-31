@@ -230,6 +230,30 @@ private:
     vec2 size = {0.f, 0.f};
   };
 
+  enum class ShopWeaponKind { NONE, SWORD, PROJECTILE };
+  enum class ShopTab { SWORDS = 0, PROJECTILES = 1, ENCHANTMENTS = 2 };
+
+  struct ShopButtonHitbox {
+    bool active = false;
+    vec2 position = {0.f, 0.f};
+    vec2 size = {0.f, 0.f};
+    int item_index = -1;
+  };
+
+  struct ShopState {
+    bool open = false;
+    ShopTab active_tab = ShopTab::SWORDS;
+    ShopWeaponKind enchant_target_kind = ShopWeaponKind::SWORD;
+    int enchant_target_index = 0;
+    std::array<bool, 7> bought_swords = {false, false, false, false, false, false,
+                                         false};
+    std::array<bool, 7> bought_projectiles = {false, false, false, false,
+                                              false, false, false};
+    int boomerang_count = 0;
+    std::array<std::array<bool, 5>, 7> sword_enchantments = {};
+    std::array<std::array<bool, 7>, 7> projectile_enchantments = {};
+  };
+
   float mouse_pos_x = 0.0f;
   float mouse_pos_y = 0.0f;
 
@@ -263,6 +287,13 @@ private:
   bool has_active_tutorial_hint_modal() const;
   bool is_tutorial_hint_continue_enabled() const;
   void dismiss_active_tutorial_hint_modal();
+  bool is_player_in_blacksmith_shop_range() const;
+  bool can_open_blacksmith_shop() const;
+  void open_blacksmith_shop();
+  void close_blacksmith_shop();
+  void sync_shop_state_from_player() const;
+  bool handle_shop_click(vec2 screen_point);
+  void draw_shop_ui(const Player& player) const;
   void update_hud_text() const;
   void draw_controls_menu_ui() const;
   void init_sounds();
@@ -397,6 +428,12 @@ private:
   CutsceneState cutscene;
   mutable std::vector<DialogueChoiceHitbox> dialogue_choice_hitboxes;
   mutable TutorialHintButtonHitbox tutorial_hint_button_hitbox;
+  mutable std::array<ShopButtonHitbox, 3> shop_tab_hitboxes;
+  mutable ShopButtonHitbox shop_close_hitbox;
+  mutable std::vector<ShopButtonHitbox> shop_buy_weapon_hitboxes;
+  mutable std::vector<ShopButtonHitbox> shop_open_enchant_hitboxes;
+  mutable std::vector<ShopButtonHitbox> shop_buy_enchantment_hitboxes;
+  mutable ShopState shop_state;
   float displayed_gold = 0.f;
 
   std::default_random_engine rng;
