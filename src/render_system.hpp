@@ -170,6 +170,7 @@ public:
   void loadPlayerShadowTexture();
   void loadSwordTextures();
   void loadNpcTextures();
+  void loadAmbientCritterTextures();
   GLuint loadTextureFromFile(const std::string &path);
 
 private:

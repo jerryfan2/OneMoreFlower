@@ -26,6 +26,7 @@ public:
   ComponentContainer<Flower> flowers;
   ComponentContainer<Animation> animations;
   ComponentContainer<SpriteSheet> spriteSheets;
+  ComponentContainer<AmbientCritter> ambientCritters;
   ComponentContainer<AIState> aiStates;
   ComponentContainer<Knockback> knockbacks;
   ComponentContainer<HitInvincibility> hitInvincibilities;
@@ -82,6 +83,7 @@ public:
     registry_list.push_back(&flowers);
     registry_list.push_back(&animations);
     registry_list.push_back(&spriteSheets);
+    registry_list.push_back(&ambientCritters);
     registry_list.push_back(&aiStates);
     registry_list.push_back(&knockbacks);
     registry_list.push_back(&hitInvincibilities);

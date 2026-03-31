@@ -1759,7 +1759,7 @@
 </chunk>
    </data>
   </layer>
-  <layer id="48" name="NPC_trader_stall2" width="16" height="24" visible="0">
+  <layer id="48" name="NPC_trader_stall2" width="16" height="24">
    <data encoding="csv">
     <chunk x="-16" y="-16" width="16" height="16">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,

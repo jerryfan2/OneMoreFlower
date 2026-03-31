@@ -361,7 +361,8 @@ bool TileMapSystem::load_map(const std::string& tmj_path) {
                             const std::string object_name = obj.value("name", "");
                             const float width = obj.value("width", 0.f);
                             const float height = obj.value("height", 0.f);
-                            const bool is_spawn_zone = has_prefix(object_name, "spawn_zone");
+                            const bool is_spawn_zone =
+                                !is_point && width > 0.f && height > 0.f;
 
                             if (is_spawn_zone) {
                                 SpawnZoneArea zone;

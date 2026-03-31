@@ -281,6 +281,8 @@ private:
   void load_dialogue_scenes();
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
+  void spawn_town_farm_animals();
+  void update_ambient_critters(float elapsed_ms);
   void set_custom_cursor();
   void update_exit_compass();
   void try_start_boss_intro();

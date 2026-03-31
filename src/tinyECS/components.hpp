@@ -177,6 +177,12 @@ enum EnemyType {
   MAMA_BOAR,
   HARE,
   FOX,
+  FARM_RABBIT,
+  FARM_RABBIT_CUB,
+  FARM_GOAT,
+  FARM_GOATLING,
+  FARM_GOOSE,
+  FARM_GOSLING,
   PLANT1,
   PLANT2,
   PLANT3,
@@ -613,7 +619,13 @@ enum class TEXTURE_ASSET_ID {
   BOOMERANG = ARROW_SHADOW + 1,
   SHIELD = BOOMERANG + 1,
   COIN_ICON = SHIELD + 1,
-  PLANT1_IDLE = COIN_ICON + 1,
+  FARM_RABBIT_SHEET = COIN_ICON + 1,
+  FARM_RABBIT_CUB_SHEET = FARM_RABBIT_SHEET + 1,
+  FARM_GOAT_SHEET = FARM_RABBIT_CUB_SHEET + 1,
+  FARM_GOATLING_SHEET = FARM_GOAT_SHEET + 1,
+  FARM_GOOSE_SHEET = FARM_GOATLING_SHEET + 1,
+  FARM_GOSLING_SHEET = FARM_GOOSE_SHEET + 1,
+  PLANT1_IDLE = FARM_GOSLING_SHEET + 1,
   PLANT1_WALK = PLANT1_IDLE + 1,
   PLANT1_RUN = PLANT1_WALK + 1,
   PLANT1_HURT = PLANT1_RUN + 1,
@@ -913,6 +925,22 @@ struct SpriteSheet {
   bool is_finished = false;
   bool flip_x = false;
   bool flip_y = false;
+};
+
+struct AmbientCritter {
+  TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
+  vec2 home_center = {0.f, 0.f};
+  vec2 roam_half_extents = {16.f, 12.f};
+  vec2 move_goal = {0.f, 0.f};
+  float move_speed = 18.f;
+  float decision_timer_ms = 0.f;
+  float animation_timer_ms = 0.f;
+  int total_rows = 16;
+  int total_cols = 12;
+  int facing_row = 0;
+  bool uses_interleaved_columns = true;
+  bool use_alt_strip = false;
+  bool moving = false;
 };
 
 struct Particle {

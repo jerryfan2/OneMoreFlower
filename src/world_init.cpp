@@ -411,6 +411,78 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
     default:
       return {};
     }
+  case EnemyType::FARM_RABBIT:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {TEXTURE_ASSET_ID::FARM_RABBIT_SHEET, 4, 4, 4, 190.f, true, 0,
+              true};
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return {TEXTURE_ASSET_ID::FARM_RABBIT_SHEET, 4, 4, 4, 160.f, true, 0,
+              true};
+    default:
+      return {};
+    }
+  case EnemyType::FARM_RABBIT_CUB:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {TEXTURE_ASSET_ID::FARM_RABBIT_CUB_SHEET, 4, 4, 4, 210.f, true,
+              0, true};
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return {TEXTURE_ASSET_ID::FARM_RABBIT_CUB_SHEET, 4, 4, 4, 175.f, true,
+              0, true};
+    default:
+      return {};
+    }
+  case EnemyType::FARM_GOAT:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {TEXTURE_ASSET_ID::FARM_GOAT_SHEET, 4, 4, 4, 205.f, true, 0,
+              true};
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return {TEXTURE_ASSET_ID::FARM_GOAT_SHEET, 4, 4, 4, 170.f, true, 0,
+              true};
+    default:
+      return {};
+    }
+  case EnemyType::FARM_GOATLING:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {TEXTURE_ASSET_ID::FARM_GOATLING_SHEET, 4, 4, 4, 210.f, true, 0,
+              true};
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return {TEXTURE_ASSET_ID::FARM_GOATLING_SHEET, 4, 4, 4, 175.f, true, 0,
+              true};
+    default:
+      return {};
+    }
+  case EnemyType::FARM_GOOSE:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {TEXTURE_ASSET_ID::FARM_GOOSE_SHEET, 4, 4, 4, 180.f, true, 0,
+              true};
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return {TEXTURE_ASSET_ID::FARM_GOOSE_SHEET, 4, 4, 4, 150.f, true, 0,
+              true};
+    default:
+      return {};
+    }
+  case EnemyType::FARM_GOSLING:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+      return {TEXTURE_ASSET_ID::FARM_GOSLING_SHEET, 4, 4, 4, 200.f, true, 0,
+              true};
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return {TEXTURE_ASSET_ID::FARM_GOSLING_SHEET, 4, 4, 4, 165.f, true, 0,
+              true};
+    default:
+      return {};
+    }
   case EnemyType::BAT:
     switch (state) {
     case EnemyAnimationState::IDLE:
@@ -478,6 +550,60 @@ std::string get_enemy_texture_asset_path(EnemyType etype,
       return "textures/sprites/animals/PNG/With_Shadow/Hare/Hare_Run_with_shadow.png";
     case EnemyAnimationState::DEATH:
       return "textures/sprites/animals/PNG/With_Shadow/Hare/Hare_Death_with_shadow.png";
+    default:
+      return "";
+    }
+  case EnemyType::FARM_RABBIT:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return "textures/sprites/farm_animals/PNG/With_shadow/Rabbit_with_shadow.png";
+    default:
+      return "";
+    }
+  case EnemyType::FARM_RABBIT_CUB:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return "textures/sprites/farm_animals/PNG/With_shadow/Rabbit_cub_with_shadow.png";
+    default:
+      return "";
+    }
+  case EnemyType::FARM_GOAT:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return "textures/sprites/farm_animals/PNG/With_shadow/Goat_with_shadow.png";
+    default:
+      return "";
+    }
+  case EnemyType::FARM_GOATLING:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return "textures/sprites/farm_animals/PNG/With_shadow/Goatling_with_shadow.png";
+    default:
+      return "";
+    }
+  case EnemyType::FARM_GOOSE:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return "textures/sprites/farm_animals/PNG/With_shadow/Goose_with_shadow.png";
+    default:
+      return "";
+    }
+  case EnemyType::FARM_GOSLING:
+    switch (state) {
+    case EnemyAnimationState::IDLE:
+    case EnemyAnimationState::WALK:
+    case EnemyAnimationState::RUN:
+      return "textures/sprites/farm_animals/PNG/With_shadow/Gosling_with_shadow.png";
     default:
       return "";
     }
@@ -569,6 +695,30 @@ Enemy get_mob_default_stats(EnemyType etype) {
     return make_enemy(EnemyType::HARE, 10, 10, 250.f, {0.25f, 0.25f}, 30.f,
                       2000.f, 0.f, 400.f, 1, 6, false, 0.f, 0.f, false, true,
                       false, true, 1.f);
+  case EnemyType::FARM_RABBIT:
+    return make_enemy(etype, 18, 0, 28.f, {0.45f, 0.35f}, 0.f, 5000.f, 0.f,
+                      150.f, 1, 0, false, 0.f, 0.f, false, true, false, true,
+                      1.f);
+  case EnemyType::FARM_RABBIT_CUB:
+    return make_enemy(etype, 14, 0, 26.f, {0.4f, 0.32f}, 0.f, 5000.f, 0.f,
+                      145.f, 1, 0, false, 0.f, 0.f, false, true, false, true,
+                      1.f);
+  case EnemyType::FARM_GOAT:
+    return make_enemy(etype, 26, 0, 20.f, {0.5f, 0.4f}, 0.f, 5000.f, 0.f,
+                      120.f, 1, 0, false, 0.f, 0.f, false, true, false, true,
+                      1.f);
+  case EnemyType::FARM_GOATLING:
+    return make_enemy(etype, 18, 0, 22.f, {0.45f, 0.36f}, 0.f, 5000.f, 0.f,
+                      130.f, 1, 0, false, 0.f, 0.f, false, true, false, true,
+                      1.f);
+  case EnemyType::FARM_GOOSE:
+    return make_enemy(etype, 20, 0, 24.f, {0.48f, 0.38f}, 0.f, 5000.f, 0.f,
+                      135.f, 1, 0, false, 0.f, 0.f, false, true, false, true,
+                      1.f);
+  case EnemyType::FARM_GOSLING:
+    return make_enemy(etype, 14, 0, 23.f, {0.42f, 0.34f}, 0.f, 5000.f, 0.f,
+                      135.f, 1, 0, false, 0.f, 0.f, false, true, false, true,
+                      1.f);
   case EnemyType::PLANT1:
   case EnemyType::PLANT2:
   case EnemyType::PLANT3:

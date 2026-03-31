@@ -80,6 +80,40 @@ constexpr float TUTORIAL_SWING_LESSON_MIN_MS = 8000.f;
 constexpr float TUTORIAL_ROLL_LESSON_MIN_MS = 8000.f;
 constexpr int TUTORIAL_SWING_TARGET_COUNT = 3;
 constexpr int TUTORIAL_ROLL_TARGET_COUNT = 3;
+constexpr int TOWN_FARM_ANIMAL_CLUSTER_COUNT = 2;
+constexpr int TOWN_FARM_ANIMAL_SCATTER_COUNT = 1;
+constexpr float TOWN_FARM_ANIMAL_MIN_SPACING = 18.f;
+
+struct FarmAnimalSpawnSpec {
+  TEXTURE_ASSET_ID texture;
+  vec2 size;
+  float weight;
+  float move_speed;
+};
+
+const std::array<FarmAnimalSpawnSpec, 6> TOWN_FARM_ANIMAL_SPECS = {{
+    {TEXTURE_ASSET_ID::FARM_RABBIT_SHEET, {24.f, 24.f}, 2.8f, 18.f},
+    {TEXTURE_ASSET_ID::FARM_RABBIT_CUB_SHEET, {18.f, 18.f}, 1.7f, 17.f},
+    {TEXTURE_ASSET_ID::FARM_GOAT_SHEET, {30.f, 30.f}, 1.6f, 14.f},
+    {TEXTURE_ASSET_ID::FARM_GOATLING_SHEET, {24.f, 24.f}, 1.4f, 15.f},
+    {TEXTURE_ASSET_ID::FARM_GOOSE_SHEET, {24.f, 24.f}, 1.5f, 16.f},
+    {TEXTURE_ASSET_ID::FARM_GOSLING_SHEET, {18.f, 18.f}, 1.2f, 16.f},
+}};
+
+const std::array<vec2, 5> TOWN_FARM_ANIMAL_SCATTER_ANCHORS = {{
+    {118.f, 206.f},
+    {208.f, 246.f},
+    {262.f, 216.f},
+    {308.f, 280.f},
+    {360.f, 220.f},
+}};
+
+const std::array<vec2, 3> TOWN_FARM_ANIMAL_FARM_ZONE_ANCHORS = {{
+    {0.18f, 0.18f},
+    {0.52f, 0.24f},
+    {0.72f, 0.76f},
+}};
+
 void glfw_err_cb(int error, const char *desc) {
   std::cerr << error << ": " << desc << std::endl;
 }
@@ -496,6 +530,30 @@ bool aabb_overlaps_shape_bounds(vec2 center, vec2 half_extents,
   const vec2 delta = glm::abs(center - shape_center);
   return delta.x <= (half_extents.x + shape_half.x) &&
          delta.y <= (half_extents.y + shape_half.y);
+}
+
+const SpawnZoneArea* find_spawn_zone_by_name(const TileMap& map,
+                                             const std::string& name) {
+  for (const SpawnZoneArea& zone : map.spawn_zones) {
+    if (zone.name == name) {
+      return &zone;
+    }
+  }
+  return nullptr;
+}
+
+bool point_in_spawn_zone(vec2 point, const SpawnZoneArea& zone) {
+  const vec2 min = zone.position;
+  const vec2 max = zone.position + zone.size;
+  return point.x >= min.x && point.x <= max.x && point.y >= min.y &&
+         point.y <= max.y;
+}
+
+int ambient_critter_row_for_dir(vec2 dir) {
+  if (std::abs(dir.x) >= std::abs(dir.y)) {
+    return dir.x >= 0.f ? 2 : 3;
+  }
+  return dir.y >= 0.f ? 0 : 1;
 }
 
 vec2 get_safe_spawn_from_shape(const TileMap& map, const CollisionShape& shape) {
@@ -3440,6 +3498,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   update_exit_compass();
   update_player_movement(elapsed_ms_since_last_update);
   update_tutorial_blacksmith_follow(elapsed_ms_since_last_update);
+  update_ambient_critters(elapsed_ms_since_last_update);
 
   if (registry.players.has(player_entity)) {
     const float target_gold =
@@ -4249,6 +4308,9 @@ void WorldSystem::start_game() {
   }
 
   player_entity = createPlayer(spawn_pos, PLAYER_RENDER_SIZE);
+  if (level_manager.current_map_id() == "town") {
+    spawn_town_farm_animals();
+  }
   compass_arrow_entity = Entity();
   Motion &arrow_motion = registry.motions.emplace(compass_arrow_entity);
   arrow_motion.position = spawn_pos + vec2{0.f, -24.f};
@@ -4293,6 +4355,309 @@ void WorldSystem::start_game() {
   update_hud_text();
 }
 
+void WorldSystem::spawn_town_farm_animals() {
+  if (level_manager.current_map_id() != "town") {
+    return;
+  }
+
+  const TileMap& map = tilemap_system.get_map();
+  const SpawnZoneArea* farm_zone =
+      find_spawn_zone_by_name(map, "farm_animal_spawn_zone");
+  if (farm_zone == nullptr) {
+    return;
+  }
+
+  const float map_width_px = static_cast<float>(map.width * map.tile_width);
+  const float map_height_px = static_cast<float>(map.height * map.tile_height);
+  std::vector<vec2> spawned_positions;
+  spawned_positions.reserve(TOWN_FARM_ANIMAL_CLUSTER_COUNT +
+                            TOWN_FARM_ANIMAL_SCATTER_COUNT);
+
+  auto choose_animal_spec = [&]() -> const FarmAnimalSpawnSpec& {
+    float total_weight = 0.f;
+    for (const FarmAnimalSpawnSpec& spec : TOWN_FARM_ANIMAL_SPECS) {
+      total_weight += spec.weight;
+    }
+
+    float pick = uniform_dist(rng) * total_weight;
+    for (const FarmAnimalSpawnSpec& spec : TOWN_FARM_ANIMAL_SPECS) {
+      if (pick <= spec.weight) {
+        return spec;
+      }
+      pick -= spec.weight;
+    }
+    return TOWN_FARM_ANIMAL_SPECS.back();
+  };
+
+  auto sample_point_in_rect = [&](vec2 min_bound, vec2 max_bound) {
+    return vec2{
+        min_bound.x + uniform_dist(rng) * std::max(0.f, max_bound.x - min_bound.x),
+        min_bound.y + uniform_dist(rng) * std::max(0.f, max_bound.y - min_bound.y),
+    };
+  };
+
+  auto can_spawn_animal = [&](vec2 position, const FarmAnimalSpawnSpec& spec) {
+    const vec2 half_extents = spec.size * 0.22f;
+    if (position.x < half_extents.x || position.y < half_extents.y ||
+        position.x > map_width_px - half_extents.x ||
+        position.y > map_height_px - half_extents.y) {
+      return false;
+    }
+
+    if (tilemap_system.is_collision_overlap(position, half_extents)) {
+      return false;
+    }
+
+    for (vec2 other : spawned_positions) {
+      if (glm::distance(other, position) < TOWN_FARM_ANIMAL_MIN_SPACING) {
+        return false;
+      }
+    }
+
+    if (registry.motions.has(player_entity)) {
+      const vec2 player_pos = registry.motions.get(player_entity).position;
+      if (glm::distance(player_pos, position) < 44.f) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  auto spawn_animal = [&](const FarmAnimalSpawnSpec& spec, vec2 position,
+                          const std::string& source_name) {
+    Entity entity = Entity();
+    Motion& motion = registry.motions.emplace(entity);
+    motion.angle = 0.f;
+    motion.velocity = {0.f, 0.f};
+    motion.position = position;
+    motion.scale = spec.size;
+    motion.hitbox_scale = {0.f, 0.f};
+
+    registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
+    registry.renderRequests.insert(
+        entity,
+        {spec.texture, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+
+    SpriteSheet& ss = registry.spriteSheets.emplace(entity);
+    ss.total_rows = 8;
+    ss.total_cols = 6;
+    ss.row = 0;
+    ss.col = 0;
+    ss.frame_count = 1;
+    ss.frame_time_ms = 1000.f;
+    ss.loop = true;
+    ss.is_finished = false;
+
+    AmbientCritter& critter = registry.ambientCritters.emplace(entity);
+    critter.texture = spec.texture;
+    critter.home_center = position;
+    critter.roam_half_extents =
+        source_name == "farm_animal_spawn_zone" ? vec2{18.f, 14.f}
+                                                 : vec2{14.f, 12.f};
+    critter.move_goal = position;
+    critter.move_speed = spec.move_speed;
+    critter.decision_timer_ms = 140.f + uniform_dist(rng) * 900.f;
+    critter.animation_timer_ms = uniform_dist(rng) * 600.f;
+    critter.total_rows = 8;
+    critter.total_cols = 6;
+    critter.facing_row = (int)(uniform_dist(rng) * 4.f) % 4;
+    critter.uses_interleaved_columns = false;
+    critter.use_alt_strip = false;
+    critter.moving = false;
+
+    spawned_positions.push_back(position);
+  };
+
+  auto spawn_group = [&](int target_count, vec2 min_bound, vec2 max_bound,
+                         const std::string& source_name,
+                         bool reject_if_in_farm_zone) {
+    int spawned = 0;
+    int attempts = 0;
+    const int max_attempts = target_count * 40;
+    while (spawned < target_count && attempts < max_attempts) {
+      ++attempts;
+      const FarmAnimalSpawnSpec& spec = choose_animal_spec();
+      vec2 position = sample_point_in_rect(min_bound, max_bound);
+      if (reject_if_in_farm_zone && point_in_spawn_zone(position, *farm_zone)) {
+        continue;
+      }
+      if (!can_spawn_animal(position, spec)) {
+        continue;
+      }
+      spawn_animal(spec, position, source_name);
+      ++spawned;
+    }
+  };
+
+  auto try_spawn_at_position = [&](vec2 position,
+                                   const std::string& source_name) {
+    for (int attempt = 0; attempt < 16; ++attempt) {
+      const FarmAnimalSpawnSpec& spec = choose_animal_spec();
+      const vec2 jitter = {
+          (uniform_dist(rng) * 2.f - 1.f) * 10.f,
+          (uniform_dist(rng) * 2.f - 1.f) * 10.f,
+      };
+      const vec2 candidate = position + jitter;
+      if (!can_spawn_animal(candidate, spec)) {
+        continue;
+      }
+      spawn_animal(spec, candidate, source_name);
+      return true;
+    }
+    return false;
+  };
+
+  auto try_spawn_specific_at_position = [&](const FarmAnimalSpawnSpec& spec,
+                                            vec2 position,
+                                            const std::string& source_name) {
+    for (int attempt = 0; attempt < 18; ++attempt) {
+      const vec2 jitter = {
+          (uniform_dist(rng) * 2.f - 1.f) * 10.f,
+          (uniform_dist(rng) * 2.f - 1.f) * 10.f,
+      };
+      const vec2 candidate = position + jitter;
+      if (!can_spawn_animal(candidate, spec)) {
+        continue;
+      }
+      spawn_animal(spec, candidate, source_name);
+      return true;
+    }
+    return false;
+  };
+
+  const vec2 cluster_padding = {10.f, 10.f};
+  const vec2 cluster_min = farm_zone->position + cluster_padding;
+  const vec2 cluster_max = farm_zone->position + farm_zone->size - cluster_padding;
+
+  for (const vec2 anchor : TOWN_FARM_ANIMAL_FARM_ZONE_ANCHORS) {
+    const vec2 position =
+        farm_zone->position +
+        vec2{farm_zone->size.x * anchor.x, farm_zone->size.y * anchor.y};
+    try_spawn_at_position(position, "farm_animal_spawn_zone");
+  }
+
+  try_spawn_specific_at_position(
+      TOWN_FARM_ANIMAL_SPECS[4],
+      vec2{188.f, 274.f},
+      "town_farm_animals");
+  try_spawn_specific_at_position(
+      TOWN_FARM_ANIMAL_SPECS[5],
+      vec2{340.f, 236.f},
+      "town_farm_animals");
+
+  spawn_group(TOWN_FARM_ANIMAL_CLUSTER_COUNT, cluster_min, cluster_max,
+              "farm_animal_spawn_zone", false);
+
+  for (const vec2 anchor : TOWN_FARM_ANIMAL_SCATTER_ANCHORS) {
+    try_spawn_at_position(anchor, "town_farm_animals");
+  }
+
+  const vec2 scatter_padding = {16.f, 16.f};
+  const vec2 scatter_min = scatter_padding;
+  const vec2 scatter_max = vec2{map_width_px, map_height_px} - scatter_padding;
+  spawn_group(TOWN_FARM_ANIMAL_SCATTER_COUNT, scatter_min, scatter_max,
+              "town_farm_animals", true);
+}
+
+void WorldSystem::update_ambient_critters(float elapsed_ms) {
+  const std::array<int, 4> idle_cols = {0, 1, 2, 3};
+  const std::array<int, 6> walk_cols = {0, 1, 2, 3, 4, 5};
+
+  for (Entity entity : registry.ambientCritters.entities) {
+    if (!registry.ambientCritters.has(entity) || !registry.motions.has(entity) ||
+        !registry.spriteSheets.has(entity) || !registry.renderRequests.has(entity)) {
+      continue;
+    }
+
+    AmbientCritter& critter = registry.ambientCritters.get(entity);
+    Motion& motion = registry.motions.get(entity);
+    SpriteSheet& ss = registry.spriteSheets.get(entity);
+
+    critter.decision_timer_ms -= elapsed_ms;
+    vec2 to_goal = critter.move_goal - motion.position;
+    const float dist_to_goal = glm::length(to_goal);
+    if (critter.decision_timer_ms <= 0.f ||
+        (critter.moving && dist_to_goal <= 4.f)) {
+      const bool should_move = uniform_dist(rng) > 0.35f;
+      critter.moving = should_move;
+      if (should_move) {
+        const bool move_horizontally = uniform_dist(rng) > 0.5f;
+        const float direction = uniform_dist(rng) > 0.5f ? 1.f : -1.f;
+        const float travel =
+            6.f + uniform_dist(rng) *
+                      (move_horizontally ? critter.roam_half_extents.x
+                                         : critter.roam_half_extents.y);
+        vec2 candidate = motion.position;
+        if (move_horizontally) {
+          candidate.x += direction * travel;
+          candidate.x =
+              std::clamp(candidate.x,
+                         critter.home_center.x - critter.roam_half_extents.x,
+                         critter.home_center.x + critter.roam_half_extents.x);
+        } else {
+          candidate.y += direction * travel;
+          candidate.y =
+              std::clamp(candidate.y,
+                         critter.home_center.y - critter.roam_half_extents.y,
+                         critter.home_center.y + critter.roam_half_extents.y);
+        }
+        critter.move_goal = candidate;
+        critter.decision_timer_ms = 900.f + uniform_dist(rng) * 1000.f;
+      } else {
+        critter.move_goal = motion.position;
+        critter.decision_timer_ms = 700.f + uniform_dist(rng) * 900.f;
+      }
+    }
+
+    vec2 move_dir = {0.f, 0.f};
+    if (critter.moving) {
+      to_goal = critter.move_goal - motion.position;
+      const float abs_x = std::abs(to_goal.x);
+      const float abs_y = std::abs(to_goal.y);
+      if (abs_x > 3.f || abs_y > 3.f) {
+        if (abs_x >= abs_y) {
+          move_dir.x = to_goal.x >= 0.f ? 1.f : -1.f;
+        } else {
+          move_dir.y = to_goal.y >= 0.f ? 1.f : -1.f;
+        }
+      }
+    }
+    motion.velocity = move_dir * critter.move_speed;
+
+    if (glm::length(move_dir) > 0.01f) {
+      critter.facing_row = ambient_critter_row_for_dir(move_dir);
+    }
+
+    critter.animation_timer_ms += elapsed_ms;
+    const bool moving = glm::length(motion.velocity) > 0.5f;
+    if (!moving) {
+      motion.velocity = {0.f, 0.f};
+    }
+
+    const float frame_time_ms = moving ? 150.f : 180.f;
+    const int frame_index =
+        static_cast<int>(critter.animation_timer_ms / frame_time_ms);
+
+    ss.total_rows = critter.total_rows;
+    ss.total_cols = critter.total_cols;
+    ss.frame_count = 1;
+    ss.frame_time_ms = 1000.f;
+    ss.elapsed_time_ms = 0.f;
+    ss.loop = true;
+    ss.is_finished = false;
+    ss.flip_x = false;
+    ss.flip_y = false;
+
+    ss.row = (moving ? 0 : 4) + critter.facing_row;
+    if (moving) {
+      ss.col = walk_cols[frame_index % walk_cols.size()];
+    } else {
+      ss.col = idle_cols[frame_index % idle_cols.size()];
+    }
+  }
+}
+
 void WorldSystem::load_current_map() {
   current_map_path = level_manager.current_map_path();
 
@@ -4318,6 +4683,7 @@ void WorldSystem::load_current_map() {
   renderer->loadLootTextures();
   renderer->loadItemTextures();
   renderer->loadNpcTextures();
+  renderer->loadAmbientCritterTextures();
   renderer->loadPlayerShadowTexture();
   renderer->loadSwordTextures();
 
@@ -5705,8 +6071,9 @@ void WorldSystem::update_hud_text() const {
   const float hp_bar_w = 100.f;
   const float hp_bar_h = 14.f;
   renderer->ui_rect_draw_calls.push_back(
-      {hp_bar_x + 2.f, hp_bar_y + 2.f, hp_bar_w, hp_bar_h, {0.f, 0.f, 0.f},
-       0.28f});
+      {hp_bar_x - 1.f, hp_bar_y - 1.f, hp_bar_w + 4.f, hp_bar_h + 4.f,
+       {0.f, 0.f, 0.f},
+       0.55f});
   renderer->hp_bar_draw_calls.push_back(
       {hp_bar_x, hp_bar_y, hp_bar_w, hp_bar_h, player.hp, max_hp});
   const std::string hp_text =
@@ -5724,6 +6091,9 @@ void WorldSystem::update_hud_text() const {
       winter_ui_text ? vec3{0.96f, 0.86f, 0.34f} : vec3{1.f, 0.88f, 0.26f};
   const vec3 gold_shadow_color = winter_ui_text ? vec3{0.18f, 0.12f, 0.02f}
                                                 : vec3{0.12f, 0.07f, 0.01f};
+  renderer->ui_sprite_draw_calls.push_back(
+      {gold_x + 1.5f, gold_y + 1.5f, gold_icon_size, gold_icon_size,
+       TEXTURE_ASSET_ID::COIN_ICON, vec3{0.f, 0.f, 0.f}});
   renderer->ui_sprite_draw_calls.push_back(
       {gold_x, gold_y, gold_icon_size, gold_icon_size,
        TEXTURE_ASSET_ID::COIN_ICON, vec3{1.f, 1.f, 1.f}});
@@ -5754,8 +6124,8 @@ void WorldSystem::update_hud_text() const {
                               bool show_swap_hint = false,
                               vec3 icon_tint = vec3{1.f, 1.f, 1.f}) {
     renderer->ui_rect_draw_calls.push_back(
-        {x + 2.f, y + 2.f, weapon_slot_size, weapon_slot_size, {0.f, 0.f, 0.f},
-         0.24f});
+        {x - 1.f, y - 1.f, weapon_slot_size + 4.f, weapon_slot_size + 4.f,
+         {0.f, 0.f, 0.f}, 0.55f});
     renderer->ui_rect_draw_calls.push_back(
         {x - 2.f, y - 2.f, weapon_slot_size + 4.f, weapon_slot_size + 4.f,
          slot_border, 1.f});

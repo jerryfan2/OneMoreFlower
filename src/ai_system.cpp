@@ -185,6 +185,15 @@ static bool is_bat_enemy_type(EnemyType etype) {
     return etype == EnemyType::BAT;
 }
 
+static bool is_farm_animal_enemy_type(EnemyType etype) {
+    return etype == EnemyType::FARM_RABBIT ||
+           etype == EnemyType::FARM_RABBIT_CUB ||
+           etype == EnemyType::FARM_GOAT ||
+           etype == EnemyType::FARM_GOATLING ||
+           etype == EnemyType::FARM_GOOSE ||
+           etype == EnemyType::FARM_GOSLING;
+}
+
 static bool uses_close_range_attack(EnemyType etype) {
     return is_boar_enemy(etype)|| is_slime_enemy_type(etype) ||
            is_plant_enemy_type(etype) || is_orc_enemy_type(etype) ||
@@ -1805,6 +1814,28 @@ namespace {
         return root;
     }
 
+    std::shared_ptr<DT::Node> initialize_farm_animal_dt() {
+        auto wander = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            enemy_wander(entity, elapsed_ms);
+        });
+
+        auto set_wander_anim = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            set_enemy_wander_anim(entity);
+        });
+
+        auto idle_sequence = std::make_shared<DT::Sequence>();
+        idle_sequence->add_node(wander);
+        idle_sequence->add_node(set_wander_anim);
+
+        auto root = std::make_shared<DT::Decision>([](Entity entity) {
+            return registry.motions.has(entity) && registry.aiStates.has(entity) &&
+                   registry.enemies.has(entity) &&
+                   is_farm_animal_enemy_type(registry.enemies.get(entity).etype);
+        }, idle_sequence, nullptr);
+
+        return root;
+    }
+
     std::shared_ptr<DT::Node> initialize_bat_dt() {
         auto pursue_swarm = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
             if (!registry.aiStates.has(entity) || !registry.motions.has(entity) ||
@@ -2909,6 +2940,7 @@ AISystem::AISystem() {
     std::shared_ptr<DT::Node> close_range_dt_root = initialize_close_range_dt();
     std::shared_ptr<DT::Node> mama_boar_dt_root = initialize_mama_boar_dt();
     std::shared_ptr<DT::Node> bat_dt_root = initialize_bat_dt();
+    std::shared_ptr<DT::Node> farm_animal_dt_root = initialize_farm_animal_dt();
     std::shared_ptr<DT::Node> demon_boss_dt_root = initialize_demon_boss_dt(close_range_dt_root, this);
     std::shared_ptr<DT::Node> snow_golem_dt_root = initialize_snow_golem_dt(close_range_dt_root, this);
     std::shared_ptr<DT::Node> snow_golem_bossling_dt_root = initialize_snow_golem_bossling_dt();
@@ -2926,6 +2958,12 @@ AISystem::AISystem() {
     decision_trees[(int)EnemyType::TREEENT3] = close_range_dt_root;
 
     decision_trees[(int)EnemyType::HARE] = initialize_hare_dt();
+    decision_trees[(int)EnemyType::FARM_RABBIT] = farm_animal_dt_root;
+    decision_trees[(int)EnemyType::FARM_RABBIT_CUB] = farm_animal_dt_root;
+    decision_trees[(int)EnemyType::FARM_GOAT] = farm_animal_dt_root;
+    decision_trees[(int)EnemyType::FARM_GOATLING] = farm_animal_dt_root;
+    decision_trees[(int)EnemyType::FARM_GOOSE] = farm_animal_dt_root;
+    decision_trees[(int)EnemyType::FARM_GOSLING] = farm_animal_dt_root;
 	decision_trees[(int)EnemyType::MAMA_BOAR] = mama_boar_dt_root;
     decision_trees[(int)EnemyType::DEMON1] = close_range_dt_root;
     decision_trees[(int)EnemyType::DEMON2] = close_range_dt_root;
