@@ -46,26 +46,33 @@ struct WeaponEnchantmentStats {
 
 inline WeaponEnchantmentStats get_weapon_enchantment_stats(
     WeaponEnchantmentType type) {
+  WeaponEnchantmentStats stats;
   switch (type) {
   case WeaponEnchantmentType::FLAME:
-    return {.dot_total_damage_ratio = 0.20f,
-            .effect_duration_ms = 3000.f,
-            .tick_count = 3};
+    stats.dot_total_damage_ratio = 0.20f;
+    stats.effect_duration_ms = 3000.f;
+    stats.tick_count = 3;
+    break;
   case WeaponEnchantmentType::FROST:
-    return {.effect_duration_ms = 2000.f, .slow_speed_multiplier = 0.10f};
+    stats.effect_duration_ms = 2000.f;
+    stats.slow_speed_multiplier = 0.10f;
+    break;
   case WeaponEnchantmentType::POISON:
-    return {.dot_total_damage_ratio = 0.15f,
-            .effect_duration_ms = 5000.f,
-            .tick_count = 5};
+    stats.dot_total_damage_ratio = 0.15f;
+    stats.effect_duration_ms = 5000.f;
+    stats.tick_count = 5;
+    break;
   case WeaponEnchantmentType::KNOCKBACK:
-    return {.knockback_multiplier = 1.10f};
+    stats.knockback_multiplier = 1.10f;
+    break;
   case WeaponEnchantmentType::BLOOD:
-    return {.lifesteal_ratio = 0.25f};
+    stats.lifesteal_ratio = 0.25f;
+    break;
   case WeaponEnchantmentType::NONE:
-    return {};
+    break;
   }
 
-  return {};
+  return stats;
 }
 
 struct MeleeWeaponStats {
