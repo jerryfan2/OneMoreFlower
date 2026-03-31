@@ -1459,6 +1459,7 @@ void WorldSystem::reset_player_progression() {
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.melee_enchantment = WeaponEnchantmentType::NONE;
   saved_progression.projectile_enchantment = WeaponEnchantmentType::NONE;
+  saved_progression.rings.clear();
   displayed_gold = 0.f;
   has_saved_progression = false;
   has_saved_resume_state = false;
@@ -1488,6 +1489,7 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.speed_bonus = saved_progression.speed_bonus;
   player.max_hp_bonus = saved_progression.max_hp_bonus;
   player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
+  player.rings = saved_progression.rings;
   if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&
       !player.owned_melee_weapons.empty()) {
     equip_owned_melee_weapon(player, player.owned_melee_weapons.front().type);
@@ -1526,6 +1528,7 @@ void WorldSystem::save_player_progression() {
   saved_progression.melee_enchantment = player.melee_enchantment;
   saved_progression.projectile = player.projectile;
   saved_progression.projectile_enchantment = player.projectile_enchantment;
+  saved_progression.rings = player.rings;
   refresh_weapon_unlock_flags(saved_progression);
   has_saved_progression = true;
 }
@@ -1820,6 +1823,24 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
                                      ProjectileWeaponType::WOOD_BOW,
                                      WeaponEnchantmentType::NONE);
     }
+    if (player.contains("rings") && player["rings"].is_array()) {
+      for (const auto& ring_val : player["rings"]) {
+        if (ring_val.is_string()) {
+          const std::string ring_str = ring_val.get<std::string>();
+          if (ring_str == "thorn_ring") {
+            saved_progression.rings.push_back(ShopItemType::THORN_RING);
+          } else if (ring_str == "fury_ring") {
+            saved_progression.rings.push_back(ShopItemType::FURY_RING);
+          } else if (ring_str == "giant_ring") {
+            saved_progression.rings.push_back(ShopItemType::GIANT_RING);
+          } else if (ring_str == "fortune_ring") {
+            saved_progression.rings.push_back(ShopItemType::FORTUNE_RING);
+          } else if (ring_str == "vampirism_ring") {
+            saved_progression.rings.push_back(ShopItemType::VAMPIRISM_RING);
+          }
+        }
+      }
+    }
     refresh_weapon_unlock_flags(saved_progression);
     has_saved_progression = true;
   }
@@ -1915,7 +1936,17 @@ void WorldSystem::persist_game_progress() const {
         {"boomerang_unlocked", saved_progression.boomerang_unlocked},
         {"owned_melee_weapons", json::array()},
         {"owned_projectile_weapons", json::array()},
+        {"rings", json::array()},
     };
+    for (const auto& ring : saved_progression.rings) {
+      std::string ring_str = "none";
+      if (ring == ShopItemType::THORN_RING) ring_str = "thorn_ring";
+      else if (ring == ShopItemType::FURY_RING) ring_str = "fury_ring";
+      else if (ring == ShopItemType::GIANT_RING) ring_str = "giant_ring";
+      else if (ring == ShopItemType::FORTUNE_RING) ring_str = "fortune_ring";
+      else if (ring == ShopItemType::VAMPIRISM_RING) ring_str = "vampirism_ring";
+      profile["player"]["rings"].push_back(ring_str);
+    }
     for (const OwnedMeleeWeapon& owned : saved_progression.owned_melee_weapons) {
       profile["player"]["owned_melee_weapons"].push_back(
           {{"weapon", melee_weapon_type_to_string(owned.type)},

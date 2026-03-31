@@ -4,6 +4,23 @@
 #include <unordered_map>
 #include <vector>
 
+enum class ShopItemType {
+    STRENGTH_SCROLL,
+    SPEED_SCROLL,
+    DEFENSE_SCROLL,
+    MAX_HP_SCROLL,
+    THORN_RING,
+    FURY_RING,
+    GIANT_RING,
+    FORTUNE_RING,
+    VAMPIRISM_RING,
+    RENEWAL_AMULET,
+    SOLIDITY_AMULET,
+    VITALITY_AMULET,
+    AGGRESSION_AMULET,
+    COLOSSUS_AMULET,
+};
+
 enum class MeleeWeaponType {
   WOOD_SWORD,
   STEEL_SWORD,
@@ -221,6 +238,7 @@ struct Player {
   float shield_exhausted_ms = 0.f;
   float boomerang_cooldown_ms = 0.f;
   Entity active_boomerang = Entity::invalid();
+  std::vector<ShopItemType> rings;
 };
 
 enum class AttackPhase { WINDUP, HIT, HOLD, DONE };
