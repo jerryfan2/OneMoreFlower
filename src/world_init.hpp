@@ -37,7 +37,8 @@ Entity createHealingBeacon(vec2 position, vec2 size, vec3 color,
 
 Entity createSpawnZone(const std::string& name, vec2 top_left, vec2 size);
 
-Entity createFlower(vec2 position, vec2 size, vec3 color);
+Entity createFlower(vec2 position, vec2 size,
+                    TEXTURE_ASSET_ID texture_id = TEXTURE_ASSET_ID::FLOWER_REWARD);
 Entity createPortal(vec2 position, vec2 size);
 Entity createLootDrop(vec2 position, ItemType loot_type);
 

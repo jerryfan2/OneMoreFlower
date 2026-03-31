@@ -236,23 +236,6 @@
                  "y":60.3333333333334
                 }, 
                 {
-                 "height":159.666666666667,
-                 "id":28,
-                 "name":"next",
-                 "properties":[
-                        {
-                         "name":"to",
-                         "type":"string",
-                         "value":"town"
-                        }],
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":29.6666666666667,
-                 "x":609.333333333333,
-                 "y":80
-                }, 
-                {
                  "height":0,
                  "id":33,
                  "name":"blacksmith_spawn_entrance",

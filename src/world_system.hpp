@@ -169,6 +169,38 @@ private:
     bool encounter_live = true;
   };
 
+  struct BossDeathState {
+    enum class Phase {
+      NONE,
+      PAN_TO_BOSS,
+      RISE,
+      POP,
+      PAN_BACK_TO_PLAYER,
+      WAITING_FOR_PICKUP
+    };
+
+    Phase phase = Phase::NONE;
+    bool active = false;
+    Entity boss_entity = Entity::invalid();
+    Entity shadow_entity = Entity::invalid();
+    Entity flower_entity = Entity::invalid();
+    Entity flower_shadow_entity = Entity::invalid();
+    vec2 override_camera = {0.f, 0.f};
+    vec2 player_camera_target = {0.f, 0.f};
+    vec2 boss_camera_target = {0.f, 0.f};
+    vec2 boss_start_position = {0.f, 0.f};
+    vec2 shadow_position = {0.f, 0.f};
+    vec2 shadow_base_scale = {0.f, 0.f};
+    vec2 flower_start_position = {0.f, 0.f};
+    vec2 flower_end_position = {0.f, 0.f};
+    vec2 flower_ground_position = {0.f, 0.f};
+    vec2 flower_base_scale = {0.f, 0.f};
+    vec2 flower_shadow_scale = {0.f, 0.f};
+    float phase_elapsed_ms = 0.f;
+    float flower_hover_elapsed_ms = 0.f;
+    bool pop_triggered = false;
+  };
+
   struct TutorialPreludeMove {
     vec2 target = {0.f, 0.f};
     std::string dir;
@@ -229,6 +261,13 @@ private:
     bool active = false;
     vec2 position = {0.f, 0.f};
     vec2 size = {0.f, 0.f};
+  };
+
+  struct RewardPopupState {
+    bool active = false;
+    std::string title;
+    std::string text;
+    float timer_ms = 0.f;
   };
 
   enum class ShopWeaponKind { NONE, SWORD, PROJECTILE };
@@ -321,6 +360,7 @@ private:
   void save_player_progression();
   void apply_melee_weapon_to_player(MeleeWeaponType type);
   void start_dev_tutorial_skip();
+  void start_dev_first_boss_skip();
   void grant_tutorial_steel_sword();
   void save_resume_state_from_current_run();
   void load_game_progress();
@@ -339,6 +379,10 @@ private:
   void try_start_house_intro_cutscene();
   void try_start_tutorial_map_intro_cutscene();
   void update_boss_intro(float elapsed_ms);
+  void start_mama_boar_boss_death(Entity boss_entity);
+  void update_boss_death(float elapsed_ms);
+  void trigger_mama_boar_boss_pop();
+  bool try_pickup_boss_reward_flower();
   void try_start_tutorial_intro_cutscene();
   void update_tutorial_intro_prelude(float elapsed_ms);
   void start_cutscene(const std::string& id, std::vector<CutsceneStep> steps);
@@ -443,7 +487,9 @@ private:
   std::string pending_biome_travel_id;
   std::string last_crossroad_spawn_entrance_name;
   BossIntroState boss_intro;
+  BossDeathState boss_death;
   TutorialState tutorial;
+  RewardPopupState reward_popup;
   CutsceneState cutscene;
   mutable std::vector<DialogueChoiceHitbox> dialogue_choice_hitboxes;
   mutable TutorialHintButtonHitbox tutorial_hint_button_hitbox;

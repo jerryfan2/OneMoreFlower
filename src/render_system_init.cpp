@@ -671,6 +671,13 @@ void RenderSystem::loadEnemyTextures() {
       EnemyAnimationState::DEATH, EnemyAnimationState::ATTACK};
   std::unordered_set<int> loaded_textures;
 
+  load_to_id(assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_Death.png"),
+             TEXTURE_ASSET_ID::BOAR_DEATH);
+  load_to_id(assets_path("textures/sprites/animals/PNG/Without_shadow/Boar/Boar_shadow.png"),
+             TEXTURE_ASSET_ID::BOAR_SHADOW);
+  loaded_textures.insert((int)TEXTURE_ASSET_ID::BOAR_DEATH);
+  loaded_textures.insert((int)TEXTURE_ASSET_ID::BOAR_SHADOW);
+
   for (int enemy_index = (int)EnemyType::BOAR;
        enemy_index <= (int)EnemyType::HEALING_BEACON; ++enemy_index) {
     EnemyType enemy_type = static_cast<EnemyType>(enemy_index);
@@ -951,6 +958,8 @@ void RenderSystem::loadSwordTextures() {
   load_to_id(assets_path("textures/sprites/player/boomerang.png"), TEXTURE_ASSET_ID::BOOMERANG);
   load_to_id(assets_path("textures/sprites/misc/shield.png"), TEXTURE_ASSET_ID::SHIELD);
   load_to_id(assets_path("textures/sprites/misc/coinIcon.png"), TEXTURE_ASSET_ID::COIN_ICON);
+  load_to_id(assets_path("textures/sprites/Flowers/Flowers_Separated/Flowers_With_Ouline/DaffodilOUTLINED.png"),
+             TEXTURE_ASSET_ID::FLOWER_REWARD);
   
   // Load blob textures for hit particles
   load_to_id(assets_path("textures/sprites/misc/blob1.png"), TEXTURE_ASSET_ID::BLOB1);
