@@ -908,6 +908,7 @@ void RenderSystem::loadSwordTextures() {
   load_to_id(assets_path("textures/sprites/misc/arrowShadow.png"), TEXTURE_ASSET_ID::ARROW_SHADOW);
   load_to_id(assets_path("textures/sprites/player/boomerang.png"), TEXTURE_ASSET_ID::BOOMERANG);
   load_to_id(assets_path("textures/sprites/misc/shield.png"), TEXTURE_ASSET_ID::SHIELD);
+  load_to_id(assets_path("textures/sprites/misc/coinIcon.png"), TEXTURE_ASSET_ID::COIN_ICON);
   
   // Load blob textures for hit particles
   load_to_id(assets_path("textures/sprites/misc/blob1.png"), TEXTURE_ASSET_ID::BLOB1);

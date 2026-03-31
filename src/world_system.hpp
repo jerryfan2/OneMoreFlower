@@ -394,6 +394,7 @@ private:
   CutsceneState cutscene;
   mutable std::vector<DialogueChoiceHitbox> dialogue_choice_hitboxes;
   mutable TutorialHintButtonHitbox tutorial_hint_button_hitbox;
+  float displayed_gold = 0.f;
 
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;

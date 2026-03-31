@@ -501,6 +501,78 @@ void equip_owned_projectile_weapon(Player& player, ProjectileWeaponType type) {
       player, type, WeaponEnchantmentType::NONE);
 }
 
+int enemy_gold_reward(EnemyType type) {
+  switch (type) {
+  case EnemyType::HARE:
+  case EnemyType::BAT:
+    return 8;
+  case EnemyType::BOAR:
+    return 10;
+  case EnemyType::FOX:
+    return 14;
+  case EnemyType::PLANT1:
+    return 14;
+  case EnemyType::PLANT2:
+    return 16;
+  case EnemyType::ORC1:
+    return 18;
+  case EnemyType::PLANT3:
+    return 20;
+  default:
+    break;
+  }
+
+  switch (type) {
+  case EnemyType::ORC2:
+    return 22;
+  case EnemyType::DEMON1:
+    return 22;
+  case EnemyType::TREEENT1:
+    return 24;
+  case EnemyType::BEHOLDER1:
+    return 26;
+  case EnemyType::ORC3:
+    return 26;
+  case EnemyType::MAMA_BOAR:
+  case EnemyType::DEMON2:
+  case EnemyType::TREEENT2:
+    return 28;
+  case EnemyType::SLIME1:
+    return 30;
+  case EnemyType::GHOST1:
+    return 32;
+  case EnemyType::TREEENT3:
+  case EnemyType::DEMON3:
+    return 34;
+  case EnemyType::BEHOLDER2:
+    return 36;
+  case EnemyType::GOLEM1:
+    return 38;
+  case EnemyType::SNOW_GOLEM_BOSSLING:
+  case EnemyType::SLIME2:
+    return 40;
+  case EnemyType::GHOST2:
+    return 42;
+  case EnemyType::BEHOLDER3:
+    return 42;
+  case EnemyType::SLIME3:
+    return 46;
+  case EnemyType::GHOST3:
+    return 50;
+  case EnemyType::GOLEM2:
+    return 54;
+  case EnemyType::GOLEM3:
+    return 60;
+  case EnemyType::DEMON_BOSS:
+    return 120;
+  case EnemyType::SNOW_GOLEM:
+    return 140;
+  case EnemyType::HEALING_BEACON:
+    return 0;
+  default:
+    return 0;
+  }
+}
 void apply_player_aim_pose(Player& player, SpriteSheet& ss, vec2 aim) {
   ss.row = (aim.y >= 0.f) ? 0 : 1;
   ss.flip_x = (aim.x < 0.f);
@@ -1329,6 +1401,7 @@ void WorldSystem::reset_player_progression() {
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.melee_enchantment = WeaponEnchantmentType::NONE;
   saved_progression.projectile_enchantment = WeaponEnchantmentType::NONE;
+  displayed_gold = 0.f;
   has_saved_progression = false;
   has_saved_resume_state = false;
   should_resume_saved_run = false;
@@ -1350,6 +1423,8 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.owned_melee_weapons = saved_progression.owned_melee_weapons;
   player.owned_projectile_weapons = saved_progression.owned_projectile_weapons;
   refresh_weapon_unlock_flags(player);
+  player.gold = saved_progression.gold;
+  displayed_gold = static_cast<float>(player.gold);
   player.strength_bonus = saved_progression.strength_bonus;
   player.defense_bonus = saved_progression.defense_bonus;
   player.speed_bonus = saved_progression.speed_bonus;
@@ -1381,6 +1456,7 @@ void WorldSystem::save_player_progression() {
   }
 
   const Player &player = registry.players.get(player_entity);
+  saved_progression.gold = player.gold;
   saved_progression.hp = player.hp;
   saved_progression.strength_bonus = player.strength_bonus;
   saved_progression.defense_bonus = player.defense_bonus;
@@ -1601,6 +1677,7 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
 
   if (profile.contains("player") && profile["player"].is_object()) {
     const json& player = profile["player"];
+    saved_progression.gold = player.value("gold", saved_progression.gold);
     saved_progression.hp = player.value("hp", saved_progression.hp);
     saved_progression.strength_bonus = player.value(
         "strength_bonus", player.value("strength_points", saved_progression.strength_bonus));
@@ -1761,6 +1838,7 @@ void WorldSystem::persist_game_progress() const {
   json profile;
   if (has_saved_progression) {
     profile["player"] = {
+        {"gold", saved_progression.gold},
         {"hp", saved_progression.hp},
         {"strength_bonus", saved_progression.strength_bonus},
         {"defense_bonus", saved_progression.defense_bonus},
@@ -1840,9 +1918,15 @@ std::string WorldSystem::map_display_name_for_id(const std::string& map_id) cons
 
 void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
                                   float kill_distance_px, bool was_boss) {
-  (void)enemy_type;
   (void)from_bow;
   (void)kill_distance_px;
+
+  const int gold_reward = enemy_gold_reward(enemy_type);
+  if (gold_reward > 0 && registry.players.has(player_entity)) {
+    Player& player = registry.players.get(player_entity);
+    player.gold += gold_reward;
+    save_player_progression();
+  }
 
   if (!was_boss || !is_boss_map_id(level_manager.current_map_id())) {
     return;
@@ -3689,6 +3773,20 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   update_player_movement(elapsed_ms_since_last_update);
   update_tutorial_blacksmith_follow(elapsed_ms_since_last_update);
 
+  if (registry.players.has(player_entity)) {
+    const float target_gold =
+        static_cast<float>(registry.players.get(player_entity).gold);
+    if (displayed_gold < target_gold) {
+      const float dt_seconds = elapsed_ms_since_last_update / 1000.f;
+      const float catch_up_rate = std::max(24.f, (target_gold - displayed_gold) * 8.f);
+      displayed_gold = std::min(target_gold, displayed_gold + catch_up_rate * dt_seconds);
+    } else if (displayed_gold > target_gold) {
+      displayed_gold = target_gold;
+    }
+  } else {
+    displayed_gold = 0.f;
+  }
+
   const bool tutorial_modal_active = has_active_tutorial_hint_modal();
   if (!cutscene.active && !tutorial.intro_prelude.active && !tutorial_modal_active) {
     combat_system.step(elapsed_ms_since_last_update);
@@ -3729,9 +3827,9 @@ void WorldSystem::update_player_state(float elapsed_ms) {
     if (registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished && !exit_transition_active) {
-        player.hp = max_hp;
-        player.is_dying = false;
         save_player_progression();
+        saved_progression.hp = max_hp;
+        has_saved_progression = true;
         persist_game_progress();
         last_crossroad_spawn_entrance_name.clear();
         if (level_manager.current_biome().is_tutorial) {
@@ -4500,6 +4598,7 @@ void WorldSystem::start_game() {
   apply_saved_progress_to_player();
   if (registry.players.has(player_entity) && registry.spriteSheets.has(player_entity)) {
     Player& player = registry.players.get(player_entity);
+    displayed_gold = static_cast<float>(player.gold);
     SpriteSheet& ss = registry.spriteSheets.get(player_entity);
     apply_player_cutscene_idle_pose(player, ss, player.attack_aim_dir);
   }
@@ -5952,18 +6051,39 @@ void WorldSystem::update_hud_text() const {
   const float hp_bar_y = HUD_TEXT_Y - 7.f;
   const float hp_bar_w = 100.f;
   const float hp_bar_h = 14.f;
+  renderer->ui_rect_draw_calls.push_back(
+      {hp_bar_x + 2.f, hp_bar_y + 2.f, hp_bar_w, hp_bar_h, {0.f, 0.f, 0.f},
+       0.28f});
   renderer->hp_bar_draw_calls.push_back(
       {hp_bar_x, hp_bar_y, hp_bar_w, hp_bar_h, player.hp, max_hp});
   const std::string hp_text =
       "HP " + std::to_string(player.hp) + "/" + std::to_string(max_hp);
   const float hp_text_scale = 0.28f;
-  const float hp_text_w = renderer->getTextWidth(hp_text, hp_text_scale);
-  renderer->text_draw_calls.push_back(
-      {hp_text, hp_bar_x + (hp_bar_w - hp_text_w) * 0.5f, hp_bar_y + hp_bar_h + 2.f,
-       hp_text_scale, primary_ui_text});
+  append_shadowed_text(renderer, hp_text,
+                       hp_bar_x + (hp_bar_w - renderer->getTextWidth(hp_text, hp_text_scale)) * 0.5f,
+                       hp_bar_y + hp_bar_h + 2.f, hp_text_scale,
+                       primary_ui_text, {0.f, 0.f, 0.f}, {1.6f, 1.6f});
+
+  const float gold_icon_size = 18.f;
+  const float gold_x = hp_bar_x + hp_bar_w + 18.f;
+  const float gold_y = hp_bar_y - 2.f;
+  const vec3 gold_text_color =
+      winter_ui_text ? vec3{0.96f, 0.86f, 0.34f} : vec3{1.f, 0.88f, 0.26f};
+  const vec3 gold_shadow_color = winter_ui_text ? vec3{0.18f, 0.12f, 0.02f}
+                                                : vec3{0.12f, 0.07f, 0.01f};
+  renderer->ui_sprite_draw_calls.push_back(
+      {gold_x, gold_y, gold_icon_size, gold_icon_size,
+       TEXTURE_ASSET_ID::COIN_ICON, vec3{1.f, 1.f, 1.f}});
+  const int shown_gold =
+      std::max(0, static_cast<int>(std::round(displayed_gold)));
+  const std::string gold_text = std::to_string(shown_gold);
+  const float gold_text_w = renderer->getTextWidth(gold_text, 0.31f);
+  append_shadowed_text(renderer, gold_text, gold_x + gold_icon_size + 6.f,
+                       gold_y + 2.f, 0.31f, gold_text_color,
+                       gold_shadow_color, {1.4f, 1.4f});
 
   const float weapon_slot_size = 30.f;
-  const float weapon_panel_x = hp_bar_x + hp_bar_w + 18.f;
+  const float weapon_panel_x = gold_x + gold_icon_size + 14.f + gold_text_w + 22.f;
   const float weapon_panel_y = hp_bar_y - 4.f;
   const float weapon_slot_gap = 8.f;
   const vec3 slot_border = winter_ui_text ? vec3{0.18f, 0.22f, 0.28f}
@@ -5981,6 +6101,9 @@ void WorldSystem::update_hud_text() const {
                               bool show_swap_hint = false,
                               vec3 icon_tint = vec3{1.f, 1.f, 1.f}) {
     renderer->ui_rect_draw_calls.push_back(
+        {x + 2.f, y + 2.f, weapon_slot_size, weapon_slot_size, {0.f, 0.f, 0.f},
+         0.24f});
+    renderer->ui_rect_draw_calls.push_back(
         {x - 2.f, y - 2.f, weapon_slot_size + 4.f, weapon_slot_size + 4.f,
          slot_border, 1.f});
     renderer->ui_rect_draw_calls.push_back(
@@ -5989,6 +6112,9 @@ void WorldSystem::update_hud_text() const {
         {x + 2.f, y + 2.f, weapon_slot_size - 4.f, weapon_slot_size - 4.f,
          slot_inner_fill, 1.f});
     if (texture != TEXTURE_ASSET_ID::TEXTURE_COUNT) {
+      renderer->ui_sprite_draw_calls.push_back(
+          {x + 5.f, y + 5.f, weapon_slot_size - 8.f, weapon_slot_size - 8.f,
+           texture, vec3{0.f, 0.f, 0.f}});
       renderer->ui_sprite_draw_calls.push_back(
           {x + 4.f, y + 4.f, weapon_slot_size - 8.f, weapon_slot_size - 8.f,
            texture, icon_tint});
