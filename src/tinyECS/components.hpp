@@ -179,6 +179,10 @@ struct Player {
   int speed_bonus = 0;
   int max_hp_bonus = 0;
   int gold = 0;
+  float scroll_strength_bonus = 0.f;
+  float scroll_speed_bonus = 0.f;
+  float scroll_defense_bonus = 0.f;
+  float scroll_max_hp_bonus = 0.f;
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
