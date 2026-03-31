@@ -231,6 +231,31 @@ void apply_poison_to_enemy(Entity enemy_entity, int hit_damage) {
     poison.ticks_remaining = tick_count;
 }
 
+void apply_poison_to_player(Entity player_entity, int hit_damage) {
+    const float duration_ms = 4000.f;
+    const int tick_count = 4;
+    const int damage_per_tick = std::max(1, (int)std::round(hit_damage * 0.18f));
+    if (!registry.burns.has(player_entity)) {
+        Burn& burn = registry.burns.emplace(player_entity);
+        burn.total_duration_ms = duration_ms;
+        burn.remaining_duration_ms = duration_ms;
+        burn.damage_interval_ms = duration_ms / tick_count;
+        burn.next_damage_timer_ms = burn.damage_interval_ms;
+        burn.damage_per_tick = damage_per_tick;
+        burn.total_damage_remaining = damage_per_tick * tick_count;
+        burn.ticks_remaining = tick_count;
+        return;
+    }
+    Burn& burn = registry.burns.get(player_entity);
+    burn.total_duration_ms = duration_ms;
+    burn.remaining_duration_ms = duration_ms;
+    burn.damage_interval_ms = duration_ms / tick_count;
+    burn.next_damage_timer_ms = burn.damage_interval_ms;
+    burn.damage_per_tick = damage_per_tick;
+    burn.total_damage_remaining = damage_per_tick * tick_count;
+    burn.ticks_remaining = tick_count;
+}
+
 void apply_frost_to_enemy(Entity enemy_entity) {
     constexpr vec3 FROST_TINT = {0.25f, 0.55f, 1.f};
     const WeaponEnchantmentStats enchantment_stats =
@@ -403,6 +428,33 @@ void create_damage_indicator(vec2 position, int amount, vec3 color) {
     di.life_ms = 700.f;
     di.max_life_ms = 700.f;
     di.color = color;
+}
+
+void apply_thorn_reflection(Entity player_entity, Entity attacker_entity, int damage_taken, WorldSystem* world_system) {
+    if (!registry.players.has(player_entity) || !registry.enemies.has(attacker_entity)) return;
+    Player& player = registry.players.get(player_entity);
+    
+    int thorn_count = 0;
+    for (auto ring : player.rings) {
+        if (ring == ShopItemType::THORN_RING) thorn_count++;
+    }
+    
+    if (thorn_count > 0) {
+        int reflected_damage = (int)(damage_taken * 0.10f * thorn_count);
+        if (reflected_damage > 0) {
+            Enemy& edata = registry.enemies.get(attacker_entity);
+            Motion& enemy_motion = registry.motions.get(attacker_entity);
+            
+            edata.current_hp -= reflected_damage;
+            edata.hp_bar_visible_ms = 1500.f;
+            create_damage_indicator(enemy_motion.position + vec2{0.f, -10.f},
+                                    reflected_damage, {0.8f, 0.1f, 0.8f});
+            
+            if (edata.current_hp <= 0) {
+                handle_enemy_defeat(attacker_entity, player_entity, false, 0.f, {0.f, 0.f}, world_system);
+            }
+        }
+    }
 }
 
 vec2 normalized_or(vec2 value, vec2 fallback) {
@@ -906,7 +958,7 @@ void apply_player_damage_reaction(Entity player_entity, Player& player, vec2 kb_
 }
 
 void apply_enemy_contact_damage(Entity player_entity, const Motion& player_motion,
-                                Enemy& enemy, const Motion& enemy_motion,
+                                Entity enemy_entity, Enemy& enemy, const Motion& enemy_motion,
                                 RenderSystem* render_system,
                                 WorldSystem* world_system) {
     if (!registry.players.has(player_entity)) return;
@@ -934,6 +986,8 @@ void apply_enemy_contact_damage(Entity player_entity, const Motion& player_motio
         if (render_system) {
             render_system->startScreenShake(100.f, 2.f, 33.f);
         }
+
+        apply_thorn_reflection(player_entity, enemy_entity, damage_taken, world_system);
     }
 
     registry.hitInvincibilities.emplace(player_entity).duration_ms = PLAYER_HIT_INVINCIBILITY_TIME;
@@ -1149,6 +1203,9 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
                                             PLAYER_DAMAGE_COLOR);
                     audioSystem.playSound("playerdamage");
+                    
+                    apply_thorn_reflection(player_entity, enemy, damage_taken, world_system);
+
                     if (world_system) {
                         world_system->on_player_hit_by_enemy(edata.etype);
                     }
@@ -1197,6 +1254,9 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                     create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
                                             PLAYER_DAMAGE_COLOR);
                     audioSystem.playSound("playerdamage");
+                    
+                    apply_thorn_reflection(player_entity, enemy, damage_taken, world_system);
+
                     if (world_system) {
                         world_system->on_player_hit_by_enemy(edata.etype);
                     }
@@ -1227,7 +1287,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
                 edata.attack_animation_timer_ms <= 0.f) {
                 edata.attack_damage_applied = true;
                 if (dist <= edata.attack_range) {
-                    apply_enemy_contact_damage(player_entity, pm, edata, em,
+                    apply_enemy_contact_damage(player_entity, pm, enemy, edata, em,
                                                render_system, world_system);
                 }
             }
@@ -1243,7 +1303,7 @@ void CombatSystem::handle_enemy_attacks(Entity player_entity, float elapsed_ms) 
 
         if (edata.attack_duration_ms <= 0.f) {
             edata.current_attack_cooldown_ms = edata.attack_cooldown_ms;
-            apply_enemy_contact_damage(player_entity, pm, edata, em,
+            apply_enemy_contact_damage(player_entity, pm, enemy, edata, em,
                                        render_system, world_system);
             continue;
         }
@@ -1440,6 +1500,74 @@ void CombatSystem::step(float elapsed_ms) {
         registry.remove_all_components_of(entity);
     }
     for (Entity entity : spikes_to_remove) {
+        registry.remove_all_components_of(entity);
+    }
+
+    std::vector<Entity> vines_to_remove;
+    for (Entity entity : registry.vineHazards.entities) {
+        if (!registry.vineHazards.has(entity) || !registry.motions.has(entity)) {
+            vines_to_remove.push_back(entity);
+            continue;
+        }
+        VineHazard& vine = registry.vineHazards.get(entity);
+        Motion& motion = registry.motions.get(entity);
+
+        if (vine.telegraph_timer_ms > 0.f) {
+            vine.telegraph_timer_ms -= elapsed_ms;
+            float pulse = 0.5f + 0.5f * std::sin(vine.telegraph_timer_ms * 0.02f);
+            motion.scale = vec2{6.f, 3.f} * (0.8f + 0.4f * pulse);
+            if (vine.telegraph_timer_ms <= 0.f) {
+                motion.scale = {24.f, 24.f};
+                if (registry.colors.has(entity)) {
+                    registry.colors.get(entity) = vec3{0.15f, 0.65f, 0.05f};
+                }
+                if (vine.shadow_entity.is_valid() && registry.colors.has(vine.shadow_entity)) {
+                    registry.colors.get(vine.shadow_entity) = vec3{0.1f, 0.5f, 0.02f};
+                }
+                if (render_system) {
+                    render_system->startScreenShake(100.f, 1.4f, 18.f);
+                }
+                particle_system.createVineParticle(motion.position);
+                particle_system.createVineParticle(motion.position);
+                particle_system.createVineParticle(motion.position);
+            }
+            continue;
+        }
+
+        if (!vine.bind_applied && !registry.players.entities.empty()) {
+            Entity player_entity = registry.players.entities[0];
+            if (registry.motions.has(player_entity) && registry.players.has(player_entity)) {
+                Motion& pm = registry.motions.get(player_entity);
+                Player& player = registry.players.get(player_entity);
+                float dist = glm::distance(motion.position, pm.position);
+                if (dist <= vine.bind_radius && !registry.dodgeRolls.has(player_entity)) {
+                    const int damage_taken =
+                        scaled_player_damage_taken(player_entity, vine.damage);
+                    player.hp = std::max(0, player.hp - damage_taken);
+                    player.time_since_damage_ms = 0.f;
+                    player.passive_regen_tick_ms = 0.f;
+                    create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
+                                            {0.2f, 0.8f, 0.1f});
+                    audioSystem.playSound("playerdamage");
+
+                    VineBind& bind = registry.vineBinds.emplace_with_duplicates(player_entity);
+                    bind.remaining_ms = vine.bind_duration_ms;
+                    bind.particle_timer_ms = 0.f;
+                    pm.velocity = {0.f, 0.f};
+                }
+            }
+            vine.bind_applied = true;
+        }
+
+        vine.active_timer_ms -= elapsed_ms;
+        if (vine.active_timer_ms <= 0.f) {
+            vines_to_remove.push_back(entity);
+            if (vine.shadow_entity.is_valid()) {
+                registry.remove_all_components_of(vine.shadow_entity);
+            }
+        }
+    }
+    for (Entity entity : vines_to_remove) {
         registry.remove_all_components_of(entity);
     }
 
@@ -1868,9 +1996,10 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                 create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
                                         PLAYER_DAMAGE_COLOR);
                 audioSystem.playSound("playerdamage");
-                
-                if (render_system) {
-                    render_system->startScreenShake(100.f, 2.f, 30.f);
+
+                apply_thorn_reflection(player_entity, projectile.owner_entity, damage_taken, world_system);
+
+                if (render_system) {                    render_system->startScreenShake(100.f, 2.f, 30.f);
                 }
                 
                 registry.hitInvincibilities.emplace(player_entity).duration_ms = 1000.f;
@@ -1878,7 +2007,10 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                 if (projectile.is_fireball) {
                     apply_burn_to_player(player_entity, projectile.damage);
                 }
-                
+                if (projectile.is_poison_projectile) {
+                    apply_poison_to_player(player_entity, projectile.damage);
+                }
+
                 vec2 kb_dir = normalized_or(pm.position - projectile_motion.position,
                                             {1.f, 0.f});
                 

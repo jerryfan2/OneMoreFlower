@@ -289,6 +289,22 @@ void ParticleSystem::createShieldStunStars(vec2 position) {
     }
 }
 
+void ParticleSystem::createVineParticle(vec2 position) {
+    std::uniform_real_distribution<float> angle_dist(0.f, 2.f * M_PI);
+    std::uniform_real_distribution<float> speed_dist(20.f, 60.f);
+    std::uniform_real_distribution<float> life_dist(350.f, 650.f);
+    std::uniform_real_distribution<float> scale_dist(2.5f, 5.f);
+    std::uniform_real_distribution<float> offset_dist(-12.f, 12.f);
+
+    float angle = angle_dist(rng);
+    float speed = speed_dist(rng);
+    vec2 velocity = {std::cos(angle) * speed * 0.3f, -std::abs(std::sin(angle)) * speed};
+    vec2 pos = position + vec2{offset_dist(rng), offset_dist(rng)};
+    float life = life_dist(rng);
+    float s = scale_dist(rng);
+    createParticle(pos, velocity, {s, s}, {0.18f, 0.72f, 0.12f}, life);
+}
+
 void ParticleSystem::createShieldStunStatic(vec2 position) {
     std::uniform_real_distribution<float> offset_x(-10.f, 10.f);
     std::uniform_real_distribution<float> offset_y(-16.f, 10.f);

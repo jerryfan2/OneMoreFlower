@@ -10,6 +10,11 @@ constexpr float STRENGTH_BONUS_PER_POINT = 0.20f;
 constexpr float DEFENSE_BONUS_PER_POINT = 0.15f;
 constexpr float SPEED_BONUS_PER_POINT = 0.08f;
 constexpr int MAX_HP_BONUS_PER_POINT = 20;
+
+constexpr float SCROLL_STRENGTH_BONUS = 0.08f;
+constexpr float SCROLL_SPEED_BONUS = 0.06f;
+constexpr float SCROLL_DEFENSE_BONUS = 0.15f;
+constexpr float SCROLL_MAX_HP_BONUS = 0.25f;
 }
 
 void ProgressionSystem::step(Entity player_entity, float elapsed_ms) {
@@ -31,24 +36,49 @@ void ProgressionSystem::step(Entity player_entity, float elapsed_ms) {
 }
 
 float ProgressionSystem::get_speed_multiplier(Entity player_entity) const {
+  if (!registry.players.has(player_entity)) return 1.f;
   return 1.f + get_stat_bonus(player_entity, PlayerStat::SPEED) *
-                    SPEED_BONUS_PER_POINT;
+                    SPEED_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::SPEED);
 }
 
 float ProgressionSystem::get_damage_multiplier(Entity player_entity) const {
+  if (!registry.players.has(player_entity)) return 1.f;
   return 1.f + get_stat_bonus(player_entity, PlayerStat::STRENGTH) *
-                    STRENGTH_BONUS_PER_POINT;
+                    STRENGTH_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::STRENGTH);
 }
 
 float ProgressionSystem::get_defense_multiplier(Entity player_entity) const {
+  if (!registry.players.has(player_entity)) return 1.f;
   return 1.f + get_stat_bonus(player_entity, PlayerStat::DEFENSE) *
-                    DEFENSE_BONUS_PER_POINT;
+                    DEFENSE_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::DEFENSE);
 }
 
 int ProgressionSystem::get_max_hp(Entity player_entity) const {
-  return BASE_MAX_HP +
+  if (!registry.players.has(player_entity)) return BASE_MAX_HP;
+  int base_with_points = BASE_MAX_HP +
          get_stat_bonus(player_entity, PlayerStat::MAX_HP) *
              MAX_HP_BONUS_PER_POINT;
+  return (int)(base_with_points * (1.f + get_scroll_bonus(player_entity, PlayerStat::MAX_HP)));
+}
+
+float ProgressionSystem::get_scroll_bonus(Entity player_entity, PlayerStat stat) const {
+  if (!registry.players.has(player_entity)) {
+    return 0.f;
+  }
+
+  const Player& player = registry.players.get(player_entity);
+  switch (stat) {
+  case PlayerStat::STRENGTH:
+    return (float)player.scroll_strength_count * SCROLL_STRENGTH_BONUS;
+  case PlayerStat::DEFENSE:
+    return (float)player.scroll_defense_count * SCROLL_DEFENSE_BONUS;
+  case PlayerStat::SPEED:
+    return (float)player.scroll_speed_count * SCROLL_SPEED_BONUS;
+  case PlayerStat::MAX_HP:
+    return (float)player.scroll_max_hp_count * SCROLL_MAX_HP_BONUS;
+  }
+
+  return 0.f;
 }
 
 int ProgressionSystem::get_stat_bonus(Entity player_entity,

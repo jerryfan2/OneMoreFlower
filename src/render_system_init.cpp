@@ -801,6 +801,7 @@ void RenderSystem::loadItemTextures() {
   load_to_id(assets_path("textures/sprites/items/shootingfire.png"), TEXTURE_ASSET_ID::SHOOT_FIRE);
   load_to_id(assets_path("textures/sources/winter2/PNG/Objects_separately/64/Crystal_sharp_snow_shadow2.png"),
              TEXTURE_ASSET_ID::ICE_SPIKE);
+  load_to_id(assets_path("textures/sprites/items/shootingfire.png"), TEXTURE_ASSET_ID::POISON_PROJECTILE);
 }
 
 void RenderSystem::loadNpcTextures() {

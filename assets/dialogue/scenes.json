@@ -419,6 +419,11 @@
               "travel_biome_id": "winter",
               "locked_next_node_id": "boat_travel_locked_winter",
               "next_node_id": "boat_travel_confirm_winter"
+            },
+            {
+              "id": "boat_stay_town",
+              "text": "Actually, never mind. I'll stay here.",
+              "next_node_id": "boat_stay_confirm_town"
             }
           ]
         },
@@ -464,6 +469,15 @@
           "text": "Sorry kid, I'm afraid I can't bring you there. It's too dangerous. Come back another time when you've conquered the volcano.",
           "chars_per_second": 32.0,
           "wait_for_input": true
+        },
+        {
+          "id": "boat_stay_confirm_town",
+          "speaker_actor": "boatman",
+          "speaker_name": "Boatman",
+          "text": "Sure thing. Let me know if you change your mind.",
+          "chars_per_second": 32.0,
+          "wait_for_input": false,
+          "auto_advance_ms": 700.0
         }
       ]
     },

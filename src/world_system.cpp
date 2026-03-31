@@ -1463,10 +1463,15 @@ void WorldSystem::init_sounds() {
 void WorldSystem::reset_player_progression() {
   saved_progression = Player();
   saved_progression.hp = ProgressionSystem::BASE_MAX_HP;
+  saved_progression.scroll_strength_count = 0;
+  saved_progression.scroll_speed_count = 0;
+  saved_progression.scroll_defense_count = 0;
+  saved_progression.scroll_max_hp_count = 0;
   refresh_weapon_unlock_flags(saved_progression);
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.melee_enchantment = WeaponEnchantmentType::NONE;
   saved_progression.projectile_enchantment = WeaponEnchantmentType::NONE;
+  saved_progression.rings.clear();
   displayed_gold = 0.f;
   has_saved_progression = false;
   has_saved_resume_state = false;
@@ -1495,8 +1500,13 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.defense_bonus = saved_progression.defense_bonus;
   player.speed_bonus = saved_progression.speed_bonus;
   player.max_hp_bonus = saved_progression.max_hp_bonus;
+  player.scroll_strength_count = saved_progression.scroll_strength_count;
+  player.scroll_speed_count = saved_progression.scroll_speed_count;
+  player.scroll_defense_count = saved_progression.scroll_defense_count;
+  player.scroll_max_hp_count = saved_progression.scroll_max_hp_count;
   player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
   player.boomerang_owned = std::max(1, saved_progression.boomerang_owned);
+  player.rings = saved_progression.rings;
   if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&
       !player.owned_melee_weapons.empty()) {
     equip_owned_melee_weapon(player, player.owned_melee_weapons.front().type);
@@ -1530,12 +1540,17 @@ void WorldSystem::save_player_progression() {
   saved_progression.speed_bonus = player.speed_bonus;
   saved_progression.max_hp_bonus = player.max_hp_bonus;
   saved_progression.boomerang_owned = std::max(1, player.boomerang_owned);
+  saved_progression.scroll_strength_count = player.scroll_strength_count;
+  saved_progression.scroll_speed_count = player.scroll_speed_count;
+  saved_progression.scroll_defense_count = player.scroll_defense_count;
+  saved_progression.scroll_max_hp_count = player.scroll_max_hp_count;
   saved_progression.owned_melee_weapons = player.owned_melee_weapons;
   saved_progression.owned_projectile_weapons = player.owned_projectile_weapons;
   saved_progression.melee = player.melee;
   saved_progression.melee_enchantment = player.melee_enchantment;
   saved_progression.projectile = player.projectile;
   saved_progression.projectile_enchantment = player.projectile_enchantment;
+  saved_progression.rings = player.rings;
   refresh_weapon_unlock_flags(saved_progression);
   has_saved_progression = true;
 }
@@ -1757,6 +1772,14 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         "max_hp_bonus", player.value("max_hp_points", saved_progression.max_hp_bonus));
     saved_progression.boomerang_owned = std::max(
         1, player.value("boomerang_owned", saved_progression.boomerang_owned));
+    saved_progression.scroll_strength_count = player.value(
+        "scroll_strength_count", saved_progression.scroll_strength_count);
+    saved_progression.scroll_speed_count = player.value(
+        "scroll_speed_count", saved_progression.scroll_speed_count);
+    saved_progression.scroll_defense_count = player.value(
+        "scroll_defense_count", saved_progression.scroll_defense_count);
+    saved_progression.scroll_max_hp_count = player.value(
+        "scroll_max_hp_count", saved_progression.scroll_max_hp_count);
     if (player.contains("melee_weapon") && player["melee_weapon"].is_string()) {
     saved_progression.melee = melee_weapon_type_from_string(
         player["melee_weapon"].get<std::string>(), saved_progression.melee);
@@ -1831,6 +1854,24 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
       upsert_owned_projectile_weapon(saved_progression,
                                      ProjectileWeaponType::WOOD_BOW,
                                      WeaponEnchantmentType::NONE);
+    }
+    if (player.contains("rings") && player["rings"].is_array()) {
+      for (const auto& ring_val : player["rings"]) {
+        if (ring_val.is_string()) {
+          const std::string ring_str = ring_val.get<std::string>();
+          if (ring_str == "thorn_ring") {
+            saved_progression.rings.push_back(ShopItemType::THORN_RING);
+          } else if (ring_str == "fury_ring") {
+            saved_progression.rings.push_back(ShopItemType::FURY_RING);
+          } else if (ring_str == "giant_ring") {
+            saved_progression.rings.push_back(ShopItemType::GIANT_RING);
+          } else if (ring_str == "fortune_ring") {
+            saved_progression.rings.push_back(ShopItemType::FORTUNE_RING);
+          } else if (ring_str == "vampirism_ring") {
+            saved_progression.rings.push_back(ShopItemType::VAMPIRISM_RING);
+          }
+        }
+      }
     }
     refresh_weapon_unlock_flags(saved_progression);
     has_saved_progression = true;
@@ -1915,6 +1956,10 @@ void WorldSystem::persist_game_progress() const {
         {"speed_bonus", saved_progression.speed_bonus},
         {"max_hp_bonus", saved_progression.max_hp_bonus},
         {"boomerang_owned", saved_progression.boomerang_owned},
+        {"scroll_strength_count", saved_progression.scroll_strength_count},
+        {"scroll_speed_count", saved_progression.scroll_speed_count},
+        {"scroll_defense_count", saved_progression.scroll_defense_count},
+        {"scroll_max_hp_count", saved_progression.scroll_max_hp_count},
         {"melee_weapon", melee_weapon_type_to_string(saved_progression.melee)},
         {"melee_enchantment",
          weapon_enchantment_type_to_string(saved_progression.melee_enchantment)},
@@ -1928,7 +1973,17 @@ void WorldSystem::persist_game_progress() const {
         {"boomerang_unlocked", saved_progression.boomerang_unlocked},
         {"owned_melee_weapons", json::array()},
         {"owned_projectile_weapons", json::array()},
+        {"rings", json::array()},
     };
+    for (const auto& ring : saved_progression.rings) {
+      std::string ring_str = "none";
+      if (ring == ShopItemType::THORN_RING) ring_str = "thorn_ring";
+      else if (ring == ShopItemType::FURY_RING) ring_str = "fury_ring";
+      else if (ring == ShopItemType::GIANT_RING) ring_str = "giant_ring";
+      else if (ring == ShopItemType::FORTUNE_RING) ring_str = "fortune_ring";
+      else if (ring == ShopItemType::VAMPIRISM_RING) ring_str = "vampirism_ring";
+      profile["player"]["rings"].push_back(ring_str);
+    }
     for (const OwnedMeleeWeapon& owned : saved_progression.owned_melee_weapons) {
       profile["player"]["owned_melee_weapons"].push_back(
           {{"weapon", melee_weapon_type_to_string(owned.type)},
@@ -3978,6 +4033,34 @@ void WorldSystem::update_player_state(float elapsed_ms) {
     }
   }
 
+  if (registry.vineBinds.has(player_entity)) {
+    VineBind& bind = registry.vineBinds.get(player_entity);
+    bind.remaining_ms = std::max(0.f, bind.remaining_ms - elapsed_ms);
+    if (registry.motions.has(player_entity)) {
+      registry.motions.get(player_entity).velocity = {0.f, 0.f};
+    }
+    if (registry.colors.has(player_entity) &&
+        !registry.dodgeRolls.has(player_entity) &&
+        !registry.hitInvincibilities.has(player_entity)) {
+      registry.colors.get(player_entity) =
+          bind.remaining_ms > 0.f ? vec3{0.3f, 0.75f, 0.2f} : PLAYER_COLOR;
+    }
+    bind.particle_timer_ms -= elapsed_ms;
+    if (bind.remaining_ms > 0.f && bind.particle_timer_ms <= 0.f) {
+      bind.particle_timer_ms = 80.f;
+      if (registry.motions.has(player_entity)) {
+        particle_system.createVineParticle(
+            registry.motions.get(player_entity).position);
+      }
+    }
+    if (bind.remaining_ms <= 0.f) {
+      registry.vineBinds.remove(player_entity);
+      if (registry.colors.has(player_entity)) {
+        registry.colors.get(player_entity) = PLAYER_COLOR;
+      }
+    }
+  }
+
   if (registry.bowAttacks.has(player_entity)) {
     BowAttack &bow = registry.bowAttacks.get(player_entity);
     bow.timer_ms += elapsed_ms;
@@ -5178,7 +5261,13 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
     return;
   }
 
-  // Don't override movement during dodge roll
+  if (registry.vineBinds.has(player_entity) &&
+      registry.vineBinds.get(player_entity).remaining_ms > 0.f) {
+    motion.velocity = {0.f, 0.f};
+    motion.is_receiving_input = false;
+    return;
+  }
+
   if (registry.dodgeRolls.has(player_entity)) {
     return;
   }
@@ -5690,7 +5779,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
             !registry.dodgeRolls.has(player_entity) &&
             !registry.dodgeRollCooldowns.has(player_entity) &&
             !(registry.blizzardSlows.has(player_entity) &&
-              registry.blizzardSlows.get(player_entity).remaining_ms > 0.f)) {
+              registry.blizzardSlows.get(player_entity).remaining_ms > 0.f) &&
+            !(registry.vineBinds.has(player_entity) &&
+              registry.vineBinds.get(player_entity).remaining_ms > 0.f)) {
           // Need at least one movement key held
           vec2 move_dir = {0.f, 0.f};
           if (movement_keys[0]) move_dir.y -= 1.f;  // W

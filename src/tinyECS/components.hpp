@@ -4,6 +4,23 @@
 #include <unordered_map>
 #include <vector>
 
+enum class ShopItemType {
+    STRENGTH_SCROLL,
+    SPEED_SCROLL,
+    DEFENSE_SCROLL,
+    MAX_HP_SCROLL,
+    THORN_RING,
+    FURY_RING,
+    GIANT_RING,
+    FORTUNE_RING,
+    VAMPIRISM_RING,
+    RENEWAL_AMULET,
+    SOLIDITY_AMULET,
+    VITALITY_AMULET,
+    AGGRESSION_AMULET,
+    COLOSSUS_AMULET,
+};
+
 enum class MeleeWeaponType {
   WOOD_SWORD,
   STEEL_SWORD,
@@ -46,26 +63,33 @@ struct WeaponEnchantmentStats {
 
 inline WeaponEnchantmentStats get_weapon_enchantment_stats(
     WeaponEnchantmentType type) {
+  WeaponEnchantmentStats stats;
   switch (type) {
   case WeaponEnchantmentType::FLAME:
-    return {.dot_total_damage_ratio = 0.20f,
-            .effect_duration_ms = 3000.f,
-            .tick_count = 3};
+    stats.dot_total_damage_ratio = 0.20f;
+    stats.effect_duration_ms = 3000.f;
+    stats.tick_count = 3;
+    break;
   case WeaponEnchantmentType::FROST:
-    return {.effect_duration_ms = 2000.f, .slow_speed_multiplier = 0.10f};
+    stats.effect_duration_ms = 2000.f;
+    stats.slow_speed_multiplier = 0.10f;
+    break;
   case WeaponEnchantmentType::POISON:
-    return {.dot_total_damage_ratio = 0.15f,
-            .effect_duration_ms = 5000.f,
-            .tick_count = 5};
+    stats.dot_total_damage_ratio = 0.15f;
+    stats.effect_duration_ms = 5000.f;
+    stats.tick_count = 5;
+    break;
   case WeaponEnchantmentType::KNOCKBACK:
-    return {.knockback_multiplier = 1.10f};
+    stats.knockback_multiplier = 1.10f;
+    break;
   case WeaponEnchantmentType::BLOOD:
-    return {.lifesteal_ratio = 0.25f};
+    stats.lifesteal_ratio = 0.25f;
+    break;
   case WeaponEnchantmentType::NONE:
-    return {};
+    break;
   }
 
-  return {};
+  return stats;
 }
 
 struct MeleeWeaponStats {
@@ -173,12 +197,16 @@ struct OwnedProjectileWeapon {
 };
 
 struct Player {
-  int hp = 100;
+  int hp = 150;
   int strength_bonus = 0;
   int defense_bonus = 0;
   int speed_bonus = 0;
   int max_hp_bonus = 0;
   int gold = 0;
+  int scroll_strength_count = 0;
+  int scroll_speed_count = 0;
+  int scroll_defense_count = 0;
+  int scroll_max_hp_count = 0;
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
@@ -210,6 +238,7 @@ struct Player {
   float shield_exhausted_ms = 0.f;
   float boomerang_cooldown_ms = 0.f;
   std::vector<Entity> active_boomerangs;
+  std::vector<ShopItemType> rings;
 };
 
 enum class AttackPhase { WINDUP, HIT, HOLD, DONE };
@@ -381,7 +410,9 @@ enum class AbilityType {
   SNOWBALL_DROP,
   BLIZZARD,
   ICE_SPIKES,
-  POUNCE
+  POUNCE,
+  VINE_BIND,
+  SHOOT_POISON
 };
 
 enum class AbilityPhase { READY, WINDUP, ACTIVE, RECOVERY };
@@ -580,6 +611,41 @@ struct SnowGolemBosslingState {
     int repair_amount = 8;
     int squad_slot = 0;
     BosslingRole role = BosslingRole::GUARD;
+};
+
+struct TreeEntBossState {
+    bool enraged = false;
+    float normal_move_speed = 0.f;
+    vec3 normal_color = {1.f, 1.f, 1.f};
+};
+
+struct VineBindAbility {
+    bool spawned_hazard = false;
+    float bind_radius = 22.f;
+    float bind_duration_ms = 2000.f;
+    int damage = 12;
+};
+
+struct ShootPoisonAbility {
+    float poison_speed = 180.f;
+    int damage = 14;
+    float next_fire_timer_ms = 0.f;
+    float fire_interval_ms = 500.f;
+};
+
+struct VineHazard {
+    float telegraph_timer_ms = 0.f;
+    float active_timer_ms = 600.f;
+    float bind_radius = 22.f;
+    float bind_duration_ms = 2000.f;
+    int damage = 12;
+    bool bind_applied = false;
+    Entity shadow_entity = Entity::invalid();
+};
+
+struct VineBind {
+    float remaining_ms = 0.f;
+    float particle_timer_ms = 0.f;
 };
 
 enum class CloseRangeAttackPhase { NONE, APPROACHING, WINDUP, STRIKE, RECOVERY };
@@ -912,7 +978,8 @@ enum class TEXTURE_ASSET_ID {
   LAVA_RAIN = SNOWBALL + 1,
   SHOOT_FIRE = LAVA_RAIN + 1,
   ICE_SPIKE = SHOOT_FIRE + 1,
-  BLACKSMITH_IDLE = ICE_SPIKE + 1,
+  POISON_PROJECTILE = ICE_SPIKE + 1,
+  BLACKSMITH_IDLE = POISON_PROJECTILE + 1,
   BLACKSMITH_WALK = BLACKSMITH_IDLE + 1,
   CITIZEN1_IDLE = BLACKSMITH_WALK + 1,
   CITIZEN1_WALK = CITIZEN1_IDLE + 1,
@@ -963,6 +1030,7 @@ struct Projectile {
   float spin_speed_deg_per_s = 360.f;
   Entity shadow_entity = Entity::invalid();
   bool is_fireball = false;
+  bool is_poison_projectile = false;
   bool is_boomerang = false;
   bool is_returning = false;
   vec2 launch_position = {0.f, 0.f};
