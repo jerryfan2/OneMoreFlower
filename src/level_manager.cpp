@@ -134,7 +134,7 @@ void LevelManager::init() {
     winter.id = "winter";
     winter.level_number = 2;
     winter.display_name = "Winter";
-    winter.unlock_prerequisite_biome_id = "cave";
+    winter.unlock_prerequisite_biome_id = "forest";
     winter.crossroad_entrance_name = "area_1_entrance";
     winter.completed = false;
     winter.post_process_style = BiomePostProcessStyle::WINTER;
@@ -197,7 +197,7 @@ void LevelManager::init() {
     cave.id = "cave";
     cave.level_number = 3;
     cave.display_name = "Cave";
-    cave.unlock_prerequisite_biome_id = "forest";
+    cave.unlock_prerequisite_biome_id = "winter";
     cave.crossroad_entrance_name = "area_3_entrance";
     cave.completed = false;
 

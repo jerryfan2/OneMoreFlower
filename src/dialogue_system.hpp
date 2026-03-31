@@ -18,7 +18,6 @@ struct DialogueChoice {
   std::string id;
   std::string text;
   std::string next_node_id;
-  std::string locked_next_node_id;
   std::string travel_biome_id;
 };
 

@@ -153,7 +153,9 @@ private:
     enum class Phase {
       NONE,
       PAN_TO_BOSS,
-      HOLD_ON_BOSS,
+      PRE_IMPACT_PAUSE,
+      IMPACT_ZOOM,
+      IMPACT_HOLD,
       PAN_BACK_TO_PLAYER,
       PLAYER_GRACE
     };
@@ -163,9 +165,12 @@ private:
     vec2 override_camera = {0.f, 0.f};
     vec2 player_camera_target = {0.f, 0.f};
     vec2 boss_camera_target = {0.f, 0.f};
+    float override_zoom = CAMERA_ZOOM;
     float phase_elapsed_ms = 0.f;
+    float thunder_delay_remaining_ms = 0.f;
     bool active = false;
     bool boss_revealed = false;
+    bool thunder_played = false;
     bool encounter_live = true;
   };
 
@@ -425,6 +430,11 @@ private:
       vec2 boar_focus) const;
   std::vector<CutsceneStep> build_tutorial_map2_intro_steps() const;
   std::vector<CutsceneStep> build_tutorial_map3_intro_steps() const;
+  std::vector<CutsceneStep> build_tutorial_boss_return_cutscene_steps() const;
+  std::vector<CutsceneStep> build_followup_boss_return_cutscene_steps(
+      const std::string& pointer_scene_id,
+      const std::string& wrapup_scene_id) const;
+  std::vector<CutsceneStep> build_final_boss_return_cutscene_steps() const;
   bool begin_house_intro_prelude();
   bool begin_tutorial_intro_prelude();
   bool is_player_in_named_zone(const std::string& zone_name) const;
@@ -438,6 +448,10 @@ private:
   bool enter_dialogue_node(const std::string& node_id);
   bool move_dialogue_choice(int delta);
   bool update_dialogue_choice_hover(vec2 point);
+  bool should_show_dialogue_choice(const DialogueChoice& choice) const;
+  std::vector<int> visible_dialogue_choice_indices(
+      const DialogueNode& node) const;
+  void normalize_dialogue_choice_selection(const DialogueNode& node);
   void face_cutscene_actor_toward(DialogueActor actor,
                                   const CutsceneTarget& target);
   void set_blacksmith_animation(bool walking);

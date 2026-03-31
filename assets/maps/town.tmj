@@ -1532,6 +1532,17 @@
                  "width":36.751517911354,
                  "x":208.168032786885,
                  "y":173.371736490589
+                }, 
+                {
+                 "height":14.5,
+                 "id":80,
+                 "name":"",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":22,
+                 "x":141.5,
+                 "y":115.5
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -1579,6 +1590,18 @@
                  "width":130.666666666667,
                  "x":5.33333333333333,
                  "y":252.666666666667
+                }, 
+                {
+                 "height":0,
+                 "id":83,
+                 "name":"player_spawn_after_tutorial",
+                 "point":true,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":276.954545454545,
+                 "y":150.863636363636
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -1587,7 +1610,7 @@
          "y":0
         }],
  "nextlayerid":37,
- "nextobjectid":79,
+ "nextobjectid":84,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",
