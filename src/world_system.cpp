@@ -1455,6 +1455,10 @@ void WorldSystem::init_sounds() {
 void WorldSystem::reset_player_progression() {
   saved_progression = Player();
   saved_progression.hp = ProgressionSystem::BASE_MAX_HP;
+  saved_progression.scroll_strength_count = 0;
+  saved_progression.scroll_speed_count = 0;
+  saved_progression.scroll_defense_count = 0;
+  saved_progression.scroll_max_hp_count = 0;
   refresh_weapon_unlock_flags(saved_progression);
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.melee_enchantment = WeaponEnchantmentType::NONE;
@@ -1488,6 +1492,10 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.defense_bonus = saved_progression.defense_bonus;
   player.speed_bonus = saved_progression.speed_bonus;
   player.max_hp_bonus = saved_progression.max_hp_bonus;
+  player.scroll_strength_count = saved_progression.scroll_strength_count;
+  player.scroll_speed_count = saved_progression.scroll_speed_count;
+  player.scroll_defense_count = saved_progression.scroll_defense_count;
+  player.scroll_max_hp_count = saved_progression.scroll_max_hp_count;
   player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
   player.rings = saved_progression.rings;
   if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&
@@ -1522,6 +1530,10 @@ void WorldSystem::save_player_progression() {
   saved_progression.defense_bonus = player.defense_bonus;
   saved_progression.speed_bonus = player.speed_bonus;
   saved_progression.max_hp_bonus = player.max_hp_bonus;
+  saved_progression.scroll_strength_count = player.scroll_strength_count;
+  saved_progression.scroll_speed_count = player.scroll_speed_count;
+  saved_progression.scroll_defense_count = player.scroll_defense_count;
+  saved_progression.scroll_max_hp_count = player.scroll_max_hp_count;
   saved_progression.owned_melee_weapons = player.owned_melee_weapons;
   saved_progression.owned_projectile_weapons = player.owned_projectile_weapons;
   saved_progression.melee = player.melee;
@@ -1748,6 +1760,10 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         "speed_bonus", player.value("speed_points", saved_progression.speed_bonus));
     saved_progression.max_hp_bonus = player.value(
         "max_hp_bonus", player.value("max_hp_points", saved_progression.max_hp_bonus));
+    saved_progression.scroll_strength_count = player.value("scroll_strength_count", 0);
+    saved_progression.scroll_speed_count = player.value("scroll_speed_count", 0);
+    saved_progression.scroll_defense_count = player.value("scroll_defense_count", 0);
+    saved_progression.scroll_max_hp_count = player.value("scroll_max_hp_count", 0);
     if (player.contains("melee_weapon") && player["melee_weapon"].is_string()) {
     saved_progression.melee = melee_weapon_type_from_string(
         player["melee_weapon"].get<std::string>(), saved_progression.melee);
@@ -1923,6 +1939,10 @@ void WorldSystem::persist_game_progress() const {
         {"defense_bonus", saved_progression.defense_bonus},
         {"speed_bonus", saved_progression.speed_bonus},
         {"max_hp_bonus", saved_progression.max_hp_bonus},
+        {"scroll_strength_count", saved_progression.scroll_strength_count},
+        {"scroll_speed_count", saved_progression.scroll_speed_count},
+        {"scroll_defense_count", saved_progression.scroll_defense_count},
+        {"scroll_max_hp_count", saved_progression.scroll_max_hp_count},
         {"melee_weapon", melee_weapon_type_to_string(saved_progression.melee)},
         {"melee_enchantment",
          weapon_enchantment_type_to_string(saved_progression.melee_enchantment)},
