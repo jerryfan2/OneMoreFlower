@@ -600,12 +600,7 @@ void PhysicsSystem::step(float elapsed_ms) {
     new_pos.y += motion.velocity.y * step_seconds;
 
     if (registry.projectiles.has(entity)) {
-      Motion test_motion = motion;
-      test_motion.position = new_pos;
-      if (check_static_collision(entity, test_motion)) {
-        blocked_projectiles.push_back(entity);
-        continue;
-      }
+      // Player projectiles should travel through static map collision.
     } else if (registry.players.has(entity) || registry.enemies.has(entity)) {
       Motion test_motion = motion;
       test_motion.position = new_pos;
@@ -732,18 +727,12 @@ void PhysicsSystem::step(float elapsed_ms) {
 
     vec2 sprite_half = get_collision_box(motion) * 0.5f;
 
-    if (map_w >= 2.f * sprite_half.x && map_h >= 2.f * sprite_half.y) {
-        const vec2 unclamped_position = motion.position;
+    if (!registry.projectiles.has(entity) &&
+        map_w >= 2.f * sprite_half.x && map_h >= 2.f * sprite_half.y) {
         motion.position.x =
             std::clamp(motion.position.x, sprite_half.x, map_w - sprite_half.x);
         motion.position.y =
             std::clamp(motion.position.y, sprite_half.y, map_h - sprite_half.y);
-        if (registry.projectiles.has(entity) &&
-            (motion.position.x != unclamped_position.x ||
-             motion.position.y != unclamped_position.y)) {
-          blocked_projectiles.push_back(entity);
-          continue;
-        }
     }
 
     if (registry.projectiles.has(entity)) {

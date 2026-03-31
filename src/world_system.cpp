@@ -535,6 +535,14 @@ void equip_owned_projectile_weapon(Player& player, ProjectileWeaponType type) {
       player, type, WeaponEnchantmentType::NONE);
 }
 
+void prune_inactive_boomerangs(Player& player) {
+  player.active_boomerangs.erase(
+      std::remove_if(player.active_boomerangs.begin(),
+                     player.active_boomerangs.end(),
+                     [](Entity entity) { return !registry.projectiles.has(entity); }),
+      player.active_boomerangs.end());
+}
+
 int enemy_gold_reward(EnemyType type) {
   switch (type) {
   case EnemyType::HARE:
@@ -1488,6 +1496,7 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.speed_bonus = saved_progression.speed_bonus;
   player.max_hp_bonus = saved_progression.max_hp_bonus;
   player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
+  player.boomerang_owned = std::max(1, saved_progression.boomerang_owned);
   if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&
       !player.owned_melee_weapons.empty()) {
     equip_owned_melee_weapon(player, player.owned_melee_weapons.front().type);
@@ -1520,6 +1529,7 @@ void WorldSystem::save_player_progression() {
   saved_progression.defense_bonus = player.defense_bonus;
   saved_progression.speed_bonus = player.speed_bonus;
   saved_progression.max_hp_bonus = player.max_hp_bonus;
+  saved_progression.boomerang_owned = std::max(1, player.boomerang_owned);
   saved_progression.owned_melee_weapons = player.owned_melee_weapons;
   saved_progression.owned_projectile_weapons = player.owned_projectile_weapons;
   saved_progression.melee = player.melee;
@@ -1745,6 +1755,8 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         "speed_bonus", player.value("speed_points", saved_progression.speed_bonus));
     saved_progression.max_hp_bonus = player.value(
         "max_hp_bonus", player.value("max_hp_points", saved_progression.max_hp_bonus));
+    saved_progression.boomerang_owned = std::max(
+        1, player.value("boomerang_owned", saved_progression.boomerang_owned));
     if (player.contains("melee_weapon") && player["melee_weapon"].is_string()) {
     saved_progression.melee = melee_weapon_type_from_string(
         player["melee_weapon"].get<std::string>(), saved_progression.melee);
@@ -1902,6 +1914,7 @@ void WorldSystem::persist_game_progress() const {
         {"defense_bonus", saved_progression.defense_bonus},
         {"speed_bonus", saved_progression.speed_bonus},
         {"max_hp_bonus", saved_progression.max_hp_bonus},
+        {"boomerang_owned", saved_progression.boomerang_owned},
         {"melee_weapon", melee_weapon_type_to_string(saved_progression.melee)},
         {"melee_enchantment",
          weapon_enchantment_type_to_string(saved_progression.melee_enchantment)},
@@ -3188,6 +3201,7 @@ void WorldSystem::finish_cutscene() {
                                      WeaponEnchantmentType::NONE);
       upsert_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG,
                                      WeaponEnchantmentType::NONE);
+      player.boomerang_owned = std::max(1, player.boomerang_owned);
       refresh_weapon_unlock_flags(player);
       if (!is_projectile_weapon_unlocked(player, player.projectile)) {
         equip_owned_projectile_weapon(player,
@@ -3879,10 +3893,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
 
   player.boomerang_cooldown_ms =
       std::max(0.f, player.boomerang_cooldown_ms - elapsed_ms);
-  if (player.active_boomerang.is_valid() &&
-      !registry.projectiles.has(player.active_boomerang)) {
-    player.active_boomerang = Entity::invalid();
-  }
+  prune_inactive_boomerangs(player);
 
   if (player.is_dying) {
     player.shield_raised = false;
@@ -3891,10 +3902,12 @@ void WorldSystem::update_player_state(float elapsed_ms) {
     if (registry.bowAttacks.has(player_entity)) {
       registry.bowAttacks.remove(player_entity);
     }
-    if (player.active_boomerang.is_valid()) {
-      registry.remove_all_components_of(player.active_boomerang);
-      player.active_boomerang = Entity::invalid();
+    for (Entity boomerang : player.active_boomerangs) {
+      if (registry.projectiles.has(boomerang)) {
+        registry.remove_all_components_of(boomerang);
+      }
     }
+    player.active_boomerangs.clear();
     if (registry.spriteSheets.has(player_entity)) {
       SpriteSheet &ss = registry.spriteSheets.get(player_entity);
       if (ss.is_finished && !exit_transition_active) {
@@ -5888,18 +5901,21 @@ bool WorldSystem::handle_projectile_weapon_press(Player& player,
     BoomerangWeaponStats boomerang_stats = get_boomerang_weapon_stats();
     const WeaponEnchantmentStats enchantment_stats =
         get_weapon_enchantment_stats(player.projectile_enchantment);
-    if (player.boomerang_cooldown_ms > 0.f || player.active_boomerang.is_valid()) {
+    prune_inactive_boomerangs(player);
+    if (player.boomerang_cooldown_ms > 0.f ||
+        (int)player.active_boomerangs.size() >= player.boomerang_owned) {
       return false;
     }
 
     boomerang_stats.knockback_force *= enchantment_stats.knockback_multiplier;
 
     apply_player_aim_pose(player, ss, aim);
-    player.active_boomerang = createBoomerangProjectile(
+    const Entity boomerang = createBoomerangProjectile(
         player_motion.position + aim * boomerang_stats.spawn_offset, aim,
         player_entity, boomerang_stats);
-    if (registry.projectiles.has(player.active_boomerang)) {
-      registry.projectiles.get(player.active_boomerang).enchantment =
+    player.active_boomerangs.push_back(boomerang);
+    if (registry.projectiles.has(boomerang)) {
+      registry.projectiles.get(boomerang).enchantment =
           player.projectile_enchantment;
     }
     player.boomerang_cooldown_ms = boomerang_stats.cooldown_ms;

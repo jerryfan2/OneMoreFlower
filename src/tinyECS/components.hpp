@@ -209,7 +209,7 @@ struct Player {
   float shield_charge_ms = 2200.f;
   float shield_exhausted_ms = 0.f;
   float boomerang_cooldown_ms = 0.f;
-  Entity active_boomerang = Entity::invalid();
+  std::vector<Entity> active_boomerangs;
 };
 
 enum class AttackPhase { WINDUP, HIT, HOLD, DONE };

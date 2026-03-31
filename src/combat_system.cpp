@@ -103,6 +103,14 @@ void mark_projectile_hit_enemy(Projectile& projectile, Entity enemy_entity) {
     hit_list.push_back(enemy_entity.id());
 }
 
+void remove_active_boomerang(Player& player, Entity projectile_entity) {
+    player.active_boomerangs.erase(
+        std::remove(player.active_boomerangs.begin(),
+                    player.active_boomerangs.end(),
+                    projectile_entity),
+        player.active_boomerangs.end());
+}
+
 void apply_enemy_animation(Entity entity, EnemyAnimationState state, int row) {
     if (!registry.enemies.has(entity) || !registry.spriteSheets.has(entity) ||
         !registry.renderRequests.has(entity)) {
@@ -542,9 +550,7 @@ void remove_projectile_with_shadow(Entity projectile_entity) {
             projectile.owner_entity.is_valid() &&
             registry.players.has(projectile.owner_entity)) {
             Player& player = registry.players.get(projectile.owner_entity);
-            if (player.active_boomerang == projectile_entity) {
-                player.active_boomerang = Entity::invalid();
-            }
+            remove_active_boomerang(player, projectile_entity);
         }
     }
     registry.remove_all_components_of(projectile_entity);
@@ -587,9 +593,8 @@ void update_boomerang_projectile(Entity projectile_entity, float elapsed_ms) {
     const float distance_to_owner = glm::length(to_owner);
 
     if (projectile.is_returning && distance_to_owner <= BOOMERANG_CATCH_RADIUS) {
-        if (owner_player != nullptr &&
-            owner_player->active_boomerang == projectile_entity) {
-            owner_player->active_boomerang = Entity::invalid();
+        if (owner_player != nullptr) {
+            remove_active_boomerang(*owner_player, projectile_entity);
         }
         if (!registry.deathTimers.has(projectile_entity)) {
             registry.deathTimers.emplace(projectile_entity, DeathTimer{0.f});
