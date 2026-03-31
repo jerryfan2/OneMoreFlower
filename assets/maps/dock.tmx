@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="28" height="32" tilewidth="16" tileheight="16" infinite="0" nextlayerid="37" nextobjectid="79">
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="28" height="32" tilewidth="16" tileheight="16" infinite="0" nextlayerid="37" nextobjectid="80">
  <editorsettings>
   <export target="town.tmj" format="json"/>
  </editorsettings>
@@ -10148,7 +10148,7 @@
  <objectgroup id="35" name="interact">
   <object id="42" name="boat_speak_zone" x="260.832" y="419.367" width="51.4166" height="49.8099"/>
   <object id="56" name="fruit_stand_interact_range" x="9" y="147.151" width="150.787" height="102.992"/>
-  <object id="59" name="merchant_interact_range" x="87.6418" y="75.1873" width="147.475" height="71.5"/>
+  <object id="59" name="merchant_interact_range" x="127.642" y="85.5206" width="49.475" height="61.1667"/>
   <object id="60" name="blacksmith_interact_range" x="255.384" y="93" width="48.866" height="63.447"/>
   <object id="62" name="baker_interact_range" x="329.401" y="178" width="116.599" height="71.5276"/>
  </objectgroup>

@@ -179,6 +179,24 @@ struct OwnedProjectileWeapon {
   WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
 };
 
+enum class RingType {
+    NONE,
+    THORNS,
+    FURY,
+    GIANT,
+    FORTUNE,
+    VAMPIRISM
+};
+
+enum class NecklaceType {
+    NONE,
+    RENEWAL,
+    SOLIDITY,
+    VITALITY,
+    AGGRESSION,
+    COLUSSUS
+};
+
 struct Player {
   int hp = 100;
   int strength_bonus = 0;
@@ -212,6 +230,8 @@ struct Player {
   ProjectileWeaponType projectile = ProjectileWeaponType::NONE;
   WeaponEnchantmentType projectile_enchantment = WeaponEnchantmentType::NONE;
   std::vector<OwnedProjectileWeapon> owned_projectile_weapons;
+  std::vector<RingType> owned_rings;
+  std::vector<NecklaceType> owned_necklaces;
   bool shield_unlocked = false;
   bool bow_unlocked = false;
   bool boomerang_unlocked = false;

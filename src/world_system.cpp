@@ -337,6 +337,36 @@ struct ShopProjectileEntry {
   bool boomerang_only = false;
 };
 
+struct MerchantShopItem {
+  std::string name;
+  std::string effect;
+  int cost;
+  float bonus_value;
+};
+
+const std::array<MerchantShopItem, 4> SHOP_SCROLLS = {{
+    {"Strength Scroll", "+8% damage", 120, 0.08f},
+    {"Speed Scroll", "+6% movement speed", 110, 0.06f},
+    {"Defense Scroll", "+15% defense", 130, 0.15f},
+    {"Max HP Scroll", "+25% max HP", 140, 0.25f}
+}};
+
+const std::array<MerchantShopItem, 5> SHOP_RINGS = {{
+    {"Ring of Thorns", "Reflect 10% damage taken", 250, 0.10f},
+    {"Ring of Fury", "+25% damage below 40% HP", 280, 0.25f},
+    {"Ring of the Giant", "+35% max HP, -20% speed", 300, 0.35f},
+    {"Ring of Fortune", "+20% gold per mob", 120, 0.20f},
+    {"Ring of Vampirism", "Heal 4% of damage dealt", 320, 0.04f}
+}};
+
+const std::array<MerchantShopItem, 5> SHOP_NECKLACES = {{
+    {"Amulet of Renewal", "Regenerate 15% HP per tick", 300, 0.15f},
+    {"Amulet of Solidity", "+30% defense", 300, 0.30f},
+    {"Amulet of Vitality", "+50% max HP", 330, 0.50f},
+    {"Amulet of Aggression", "+20% all damage", 370, 0.20f},
+    {"Amulet of the Colossus", "+40% max HP, -10% speed", 400, 0.40f}
+}};
+
 constexpr std::array<ShopProjectileEntry, 7> SHOP_PROJECTILE_ENTRIES = {{
     {ProjectileWeaponType::BOOMERANG, "Boomerang",
      "dmg 14, speed 26, kb 90, return 32", 50, true},
@@ -2447,6 +2477,74 @@ bool WorldSystem::can_open_blacksmith_shop() const {
          is_player_in_blacksmith_shop_range() && registry.players.has(player_entity);
 }
 
+bool WorldSystem::is_player_in_merchant_shop_range() const {
+  return is_paused() || is_player_in_named_zone("merchant_interact_range");
+}
+
+bool WorldSystem::can_open_merchant_shop() const {
+  return game_state == GameState::PLAYING && !cutscene.active &&
+         !boss_intro.active && !tutorial.intro_prelude.active &&
+         !has_active_tutorial_hint_modal() && !exit_transition_active &&
+         is_player_in_merchant_shop_range() && registry.players.has(player_entity);
+}
+
+void WorldSystem::sync_merchant_shop_state_from_player() const {
+  if (!registry.players.has(player_entity)) {
+    return;
+  }
+
+  Player& player = registry.players.get(player_entity);
+  merchant_shop_state.bought_rings.fill(false);
+  merchant_shop_state.bought_necklaces.fill(false);
+
+  for (size_t i = 0; i < SHOP_RINGS.size(); ++i) {
+    RingType type = static_cast<RingType>(i + 1);
+    bool owned = false;
+    for (RingType owned_ring : player.owned_rings) {
+      if (owned_ring == type) {
+        owned = true;
+        break;
+      }
+    }
+    merchant_shop_state.bought_rings[i] = owned;
+  }
+
+  for (size_t i = 0; i < SHOP_NECKLACES.size(); ++i) {
+    NecklaceType type = static_cast<NecklaceType>(i + 1);
+    bool owned = false;
+    for (NecklaceType owned_necklace : player.owned_necklaces) {
+      if (owned_necklace == type) {
+        owned = true;
+        break;
+      }
+    }
+    merchant_shop_state.bought_necklaces[i] = owned;
+  }
+}
+
+void WorldSystem::open_merchant_shop() {
+  if (!can_open_merchant_shop()) {
+    return;
+  }
+
+  merchant_shop_state.open = true;
+  merchant_shop_state.active_tab = MerchantShopTab::SCROLLS;
+  sync_merchant_shop_state_from_player();
+  pauseGameplay();
+  update_hud_text();
+}
+
+void WorldSystem::close_merchant_shop() {
+  if (!merchant_shop_state.open) {
+    return;
+  }
+  merchant_shop_state.open = false;
+  if (game_state == GameState::PAUSED) {
+    resumeGameplay();
+  }
+  update_hud_text();
+}
+
 void WorldSystem::sync_shop_state_from_player() const {
   if (!registry.players.has(player_entity)) {
     return;
@@ -2647,6 +2745,82 @@ bool WorldSystem::handle_shop_click(vec2 screen_point) {
 
   return false;
 }
+
+bool WorldSystem::handle_merchant_shop_click(vec2 screen_point) {
+  if (!merchant_shop_state.open || !registry.players.has(player_entity)) {
+    return false;
+  }
+  Player& player = registry.players.get(player_entity);
+
+  if (merchant_shop_close_hitbox.active &&
+      point_in_rect(screen_point, merchant_shop_close_hitbox.position,
+                    merchant_shop_close_hitbox.size, {4.f, 4.f})) {
+    close_merchant_shop();
+    return true;
+  }
+
+  for (size_t i = 0; i < merchant_shop_tab_hitboxes.size(); ++i) {
+    if (merchant_shop_tab_hitboxes[i].active &&
+        point_in_rect(screen_point, merchant_shop_tab_hitboxes[i].position,
+                      merchant_shop_tab_hitboxes[i].size, {2.f, 2.f})) {
+      merchant_shop_state.active_tab = static_cast<MerchantShopTab>(i);
+      update_hud_text();
+      return true;
+    }
+  }
+
+  for (const ShopButtonHitbox& hitbox : merchant_shop_buy_hitboxes) {
+    if (!hitbox.active ||
+        !point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
+      continue;
+    }
+
+    const int idx = hitbox.item_index;
+    if (merchant_shop_state.active_tab == MerchantShopTab::SCROLLS) {
+      if (idx < 0 || idx >= (int)SHOP_SCROLLS.size()) return true;
+      const auto& item = SHOP_SCROLLS[idx];
+      if (player.gold >= item.cost) {
+        player.gold -= item.cost;
+        if (item.name == "Strength Scroll") player.scroll_strength_bonus += item.bonus_value;
+        else if (item.name == "Speed Scroll") player.scroll_speed_bonus += item.bonus_value;
+        else if (item.name == "Defense Scroll") player.scroll_defense_bonus += item.bonus_value;
+        else if (item.name == "Max HP Scroll") player.scroll_max_hp_bonus += item.bonus_value;
+        save_player_progression();
+        update_hud_text();
+      }
+    } else if (merchant_shop_state.active_tab == MerchantShopTab::RINGS) {
+      if (idx < 0 || idx >= (int)SHOP_RINGS.size()) return true;
+      const auto& item = SHOP_RINGS[idx];
+      const RingType type = static_cast<RingType>(idx + 1);
+      bool owned = false;
+      for (RingType r : player.owned_rings) { if (r == type) { owned = true; break; } }
+      if (!owned && player.gold >= item.cost) {
+        player.gold -= item.cost;
+        player.owned_rings.push_back(type);
+        sync_merchant_shop_state_from_player();
+        save_player_progression();
+        update_hud_text();
+      }
+    } else if (merchant_shop_state.active_tab == MerchantShopTab::NECKLACES) {
+      if (idx < 0 || idx >= (int)SHOP_NECKLACES.size()) return true;
+      const auto& item = SHOP_NECKLACES[idx];
+      const NecklaceType type = static_cast<NecklaceType>(idx + 1);
+      bool owned = false;
+      for (NecklaceType n : player.owned_necklaces) { if (n == type) { owned = true; break; } }
+      if (!owned && player.gold >= item.cost) {
+        player.gold -= item.cost;
+        player.owned_necklaces.push_back(type);
+        sync_merchant_shop_state_from_player();
+        save_player_progression();
+        update_hud_text();
+      }
+    }
+    return true;
+  }
+
+  return true;
+}
+
 
 std::vector<WorldSystem::CutsceneStep>
 WorldSystem::build_house_intro_cutscene_steps() const {
@@ -4926,6 +5100,29 @@ void WorldSystem::start_game() {
         create_blacksmith_anchor(active_map.dialogue_zones) ||
         create_blacksmith_anchor(active_map.entrances) ||
         create_blacksmith_anchor(active_map.exits);
+
+    const auto create_merchant_anchor =
+        [&](const std::vector<CollisionShape>& shapes) {
+        for (const CollisionShape& shape : shapes) {
+            if (shape.name != "merchant_interact_range") {
+                continue;
+            }
+
+            tutorial.merchant_entity = Entity();
+            Motion& anchor_motion =
+                registry.motions.emplace(tutorial.merchant_entity);
+            anchor_motion.position = get_shape_center(shape);
+            anchor_motion.velocity = { 0.f, 0.f };
+            anchor_motion.scale = { 0.f, 0.f };
+            anchor_motion.hitbox_scale = { 0.f, 0.f };
+            return true;
+        }
+        return false;
+        };
+    create_merchant_anchor(active_map.collisions) ||
+        create_merchant_anchor(active_map.dialogue_zones) ||
+        create_merchant_anchor(active_map.entrances) ||
+        create_merchant_anchor(active_map.exits);
   }
 
   vec2 spawn_pos = {0.f, 0.f};
@@ -5698,6 +5895,10 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
         close_blacksmith_shop();
         return;
       }
+      else if (merchant_shop_state.open) {
+        close_merchant_shop();
+        return;
+      }
       show_controls_menu = false;
       resumeGameplay();
       update_hud_text();
@@ -5800,8 +6001,18 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (key == GLFW_KEY_E && action == GLFW_PRESS && merchant_shop_state.open) {
+    close_merchant_shop();
+    return;
+  }
+
   if (key == GLFW_KEY_E && action == GLFW_PRESS && can_open_blacksmith_shop()) {
     open_blacksmith_shop();
+    return;
+  }
+
+  if (key == GLFW_KEY_E && action == GLFW_PRESS && can_open_merchant_shop()) {
+    open_merchant_shop();
     return;
   }
 
@@ -6298,10 +6509,22 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
 
   if (shop_state.open) {
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
-      handle_shop_click(screen_point);
+      if (handle_shop_click(screen_point)) {
+        return;
+      }
     }
     return;
   }
+
+  if (merchant_shop_state.open) {
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+      if (handle_merchant_shop_click(screen_point)) {
+        return;
+      }
+    }
+    return;
+  }
+
 
   if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
     if (has_active_tutorial_hint_modal()) {
@@ -6654,6 +6877,171 @@ void WorldSystem::draw_shop_ui(const Player& player) const {
   }
 }
 
+void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
+  const vec3 shadow_color = {0.f, 0.f, 0.f};
+  const vec3 panel_border = {0.16f, 0.12f, 0.08f};
+  const vec3 panel_fill = {0.09f, 0.07f, 0.05f};
+  const vec3 row_border = {0.28f, 0.2f, 0.1f};
+  const vec3 row_fill = {0.15f, 0.11f, 0.07f};
+  const vec3 title_color = {0.99f, 0.88f, 0.52f};
+  const vec3 text_color = {0.93f, 0.93f, 0.93f};
+  const vec3 muted_text = {0.62f, 0.62f, 0.62f};
+  const vec3 button_fill = {0.19f, 0.15f, 0.1f};
+  const vec3 button_border = {0.88f, 0.72f, 0.36f};
+  const vec3 button_text = {0.96f, 0.95f, 0.88f};
+  const vec3 disabled_fill = {0.09f, 0.09f, 0.09f};
+  const vec3 disabled_border = {0.35f, 0.35f, 0.35f};
+  const vec3 disabled_text = {0.55f, 0.55f, 0.55f};
+
+  renderer->ui_rect_draw_calls.push_back(
+      {0.f, 0.f, (float)VIRTUAL_W, (float)VIRTUAL_H, {0.f, 0.f, 0.f}, 0.42f});
+
+  const float panel_w = 760.f;
+  const float panel_h = 520.f;
+  const float panel_x = std::round((VIRTUAL_W - panel_w) * 0.5f);
+  const float panel_y = std::round((VIRTUAL_H - panel_h) * 0.5f);
+  const float pad = 18.f;
+  push_chamfered_rect_calls(renderer, panel_x - 3.f, panel_y - 3.f, panel_w + 6.f,
+                             panel_h + 6.f, 7.f, panel_border, 1.f);
+  push_chamfered_rect_calls(renderer, panel_x, panel_y, panel_w, panel_h, 6.f,
+                             panel_fill, 0.98f);
+
+  append_shadowed_text(renderer, "MERCHANT", panel_x + pad, panel_y + 12.f, 0.56f,
+                        title_color, shadow_color);
+  append_shadowed_text(renderer, "Items & Accessories",
+                        panel_x + pad, panel_y + 42.f, 0.28f, text_color,
+                        shadow_color, {1.5f, 1.5f});
+
+  const std::string gold_text = "Gold: " + std::to_string(player.gold);
+  append_shadowed_text(renderer, gold_text, panel_x + panel_w - 136.f, panel_y + 14.f,
+                        0.3f, title_color, shadow_color, {1.5f, 1.5f});
+
+  const float close_w = 28.f;
+  const float close_h = 22.f;
+  const float close_x = panel_x + panel_w - close_w - 10.f;
+  const float close_y = panel_y + 8.f;
+  push_chamfered_rect_calls(renderer, close_x, close_y, close_w, close_h, 4.f,
+                             {0.25f, 0.11f, 0.11f});
+  append_shadowed_text(renderer, "X", close_x + 9.f, close_y + 3.f, 0.28f,
+                        {1.f, 0.92f, 0.92f}, shadow_color, {1.f, 1.f});
+  merchant_shop_close_hitbox = {true, {close_x, close_y}, {close_w, close_h}, -1};
+
+  const float tab_y = panel_y + 72.f;
+  const float tab_w = 164.f;
+  const float tab_h = 28.f;
+  const float tab_gap = 10.f;
+  const std::array<const char*, 3> tab_labels = {"Player Scrolls", "Rings", "Necklaces"};
+  for (size_t i = 0; i < tab_labels.size(); ++i) {
+    const float tab_x = panel_x + pad + i * (tab_w + tab_gap);
+    const bool active = static_cast<int>(merchant_shop_state.active_tab) == static_cast<int>(i);
+    push_chamfered_rect_calls(renderer, tab_x - 1.f, tab_y - 1.f, tab_w + 2.f,
+                              tab_h + 2.f, 4.f,
+                              active ? button_border : vec3{0.35f, 0.31f, 0.22f});
+    push_chamfered_rect_calls(renderer, tab_x, tab_y, tab_w, tab_h, 3.f,
+                              active ? button_fill : vec3{0.11f, 0.1f, 0.08f});
+    const float text_w = renderer->getTextWidth(tab_labels[i], 0.27f);
+    append_shadowed_text(renderer, tab_labels[i],
+                         tab_x + (tab_w - text_w) * 0.5f, tab_y + 4.f, 0.27f,
+                         active ? button_text : vec3{0.78f, 0.75f, 0.69f},
+                         shadow_color, {1.f, 1.f});
+    merchant_shop_tab_hitboxes[i] = {true, {tab_x, tab_y}, {tab_w, tab_h}, (int)i};
+  }
+
+  append_shadowed_text(renderer, "Press E or ESC to close", panel_x + panel_w - 220.f,
+                       tab_y + 6.f, 0.22f, muted_text, shadow_color, {1.f, 1.f});
+
+  const float table_x = panel_x + pad;
+  const float table_w = panel_w - pad * 2.f;
+  const float header_y = panel_y + 112.f;
+  const float row_h = 48.f;
+  const float col_1_x = table_x + 8.f;
+  const float col_2_x = table_x + 250.f;
+  const float col_3_x = table_x + table_w - 125.f;
+
+  auto draw_button = [&](float x, float y, float w, float h, const std::string& label,
+                         bool enabled, bool highlight = false) {
+    const vec3 fill = enabled ? (highlight ? button_fill : vec3{0.14f, 0.12f, 0.09f})
+                              : disabled_fill;
+    const vec3 border = enabled ? (highlight ? button_border : vec3{0.58f, 0.49f, 0.31f})
+                                : disabled_border;
+    const vec3 text = enabled ? button_text : disabled_text;
+    push_chamfered_rect_calls(renderer, x - 1.f, y - 1.f, w + 2.f, h + 2.f, 4.f, border);
+    push_chamfered_rect_calls(renderer, x, y, w, h, 3.f, fill);
+    const float text_w = renderer->getTextWidth(label, 0.24f);
+    append_shadowed_text(renderer, label, x + (w - text_w) * 0.5f, y + 4.f, 0.24f,
+                         text, shadow_color, {1.f, 1.f});
+  };
+
+  append_shadowed_text(renderer, "Item", col_1_x, header_y - 18.f, 0.25f,
+                       title_color, shadow_color, {1.f, 1.f});
+  append_shadowed_text(renderer, "Effect", col_2_x, header_y - 18.f, 0.25f,
+                       title_color, shadow_color, {1.f, 1.f});
+  append_shadowed_text(renderer, "Cost (Gold)", col_3_x + 12.f, header_y - 18.f, 0.25f,
+                       title_color, shadow_color, {1.f, 1.f});
+
+  merchant_shop_buy_hitboxes.clear();
+
+  if (merchant_shop_state.active_tab == MerchantShopTab::SCROLLS) {
+    for (size_t i = 0; i < SHOP_SCROLLS.size(); ++i) {
+      const float row_y = header_y + i * (row_h + 6.f);
+      const auto& item = SHOP_SCROLLS[i];
+      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
+      push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
+                                row_h + 2.f, 5.f, row_border, 0.75f);
+      append_shadowed_text(renderer, item.name, col_1_x, row_y + 13.f, 0.27f,
+                           text_color, shadow_color, {1.f, 1.f});
+      append_shadowed_text(renderer, item.effect, col_2_x, row_y + 13.f, 0.25f,
+                           text_color, shadow_color, {1.f, 1.f});
+
+      const float buy_w = 118.f;
+      const float button_y = row_y + 10.f;
+      const bool can_buy = player.gold >= item.cost;
+      draw_button(col_3_x, button_y, buy_w, 28.f, "Buy " + std::to_string(item.cost), can_buy, true);
+      merchant_shop_buy_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
+    }
+  } else if (merchant_shop_state.active_tab == MerchantShopTab::RINGS) {
+    for (size_t i = 0; i < SHOP_RINGS.size(); ++i) {
+      const float row_y = header_y + i * (row_h + 6.f);
+      const auto& item = SHOP_RINGS[i];
+      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
+      push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
+                                row_h + 2.f, 5.f, row_border, 0.75f);
+      append_shadowed_text(renderer, item.name, col_1_x, row_y + 13.f, 0.27f,
+                           text_color, shadow_color, {1.f, 1.f});
+      append_shadowed_text(renderer, item.effect, col_2_x, row_y + 13.f, 0.25f,
+                           text_color, shadow_color, {1.f, 1.f});
+
+      const float buy_w = 118.f;
+      const float button_y = row_y + 10.f;
+      const bool owned = merchant_shop_state.bought_rings[i];
+      const bool can_buy = !owned && player.gold >= item.cost;
+      const std::string label = owned ? "Owned" : ("Buy " + std::to_string(item.cost));
+      draw_button(col_3_x, button_y, buy_w, 28.f, label, owned || can_buy, !owned);
+      merchant_shop_buy_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
+    }
+  } else if (merchant_shop_state.active_tab == MerchantShopTab::NECKLACES) {
+    for (size_t i = 0; i < SHOP_NECKLACES.size(); ++i) {
+      const float row_y = header_y + i * (row_h + 6.f);
+      const auto& item = SHOP_NECKLACES[i];
+      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
+      push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
+                                row_h + 2.f, 5.f, row_border, 0.75f);
+      append_shadowed_text(renderer, item.name, col_1_x, row_y + 13.f, 0.27f,
+                           text_color, shadow_color, {1.f, 1.f});
+      append_shadowed_text(renderer, item.effect, col_2_x, row_y + 13.f, 0.25f,
+                           text_color, shadow_color, {1.f, 1.f});
+
+      const float buy_w = 118.f;
+      const float button_y = row_y + 10.f;
+      const bool owned = merchant_shop_state.bought_necklaces[i];
+      const bool can_buy = !owned && player.gold >= item.cost;
+      const std::string label = owned ? "Owned" : ("Buy " + std::to_string(item.cost));
+      draw_button(col_3_x, button_y, buy_w, 28.f, label, owned || can_buy, !owned);
+      merchant_shop_buy_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
+    }
+  }
+}
+
 void WorldSystem::update_hud_text() const {
   if ((game_state != GameState::PLAYING && game_state != GameState::PAUSED) ||
       !registry.players.has(player_entity)) {
@@ -6675,6 +7063,21 @@ void WorldSystem::update_hud_text() const {
     tab_hitbox = ShopButtonHitbox{};
   }
   shop_close_hitbox = ShopButtonHitbox{};
+
+  merchant_shop_buy_hitboxes.clear();
+  for (ShopButtonHitbox& tab_hitbox : merchant_shop_tab_hitboxes) {
+    tab_hitbox = ShopButtonHitbox{};
+  }
+  merchant_shop_close_hitbox = ShopButtonHitbox{};
+
+  if (shop_state.open) {
+    draw_shop_ui(player);
+    return;
+  }
+  if (merchant_shop_state.open) {
+    draw_merchant_shop_ui(player);
+    return;
+  }
 
   if (cutscene.active) {
     const DialogueRunnerState& dialogue = dialogue_runner.state();
@@ -7208,12 +7611,43 @@ void WorldSystem::update_hud_text() const {
            key_text_color });
   }
 
+  const bool show_merchant_shop_prompt = is_player_in_merchant_shop_range() &&
+      tutorial.merchant_entity.is_valid() &&
+      registry.motions.has(tutorial.merchant_entity);
+  if (show_merchant_shop_prompt) {
+      const Motion& merchant_motion = registry.motions.get(tutorial.merchant_entity);
+      const vec2 prompt_anchor =
+          renderer->worldToScreen(merchant_motion.position + vec2{ -10.f, -20.f });
+      const vec3 key_fill_color = { 1.f, 0.95f, 0.55f };
+      const vec3 key_text_color = { 0.12f, 0.1f, 0.05f };
+      const float key_box_w = 18.f;
+      const float key_box_h = 18.f;
+      const float key_text_scale = 0.22f;
+      const float prompt_x = std::round(prompt_anchor.x - key_box_w * 0.5f);
+      const float prompt_y = std::round(prompt_anchor.y - key_box_h * 0.5f);
+
+      push_chamfered_rect_calls(renderer, prompt_x, prompt_y, key_box_w, key_box_h,
+          4.f, key_fill_color, 1.f);
+
+      const float key_text_w = renderer->getTextWidth("E", key_text_scale);
+      const float key_text_x =
+          std::round(prompt_x + (key_box_w - key_text_w) * 0.5f + 1.0f);
+      const float key_text_y = std::round(prompt_y - 0.5f);
+      renderer->text_draw_calls.push_back(
+          { "E",
+           key_text_x,
+           key_text_y,
+           key_text_scale,
+           key_text_color });
+  }
+
   if (level_manager.current_biome().is_crossroad) {
     const std::string hint =
         level_manager.current_map_id() == "town" &&
                 is_player_in_named_zone("boat_speak_zone")
             ? "Press E to talk"
-            : (show_blacksmith_shop_prompt ? "Press E to open shop" : "");
+            : (show_blacksmith_shop_prompt ? "Press E to open weaponeer shop" : 
+              (is_player_in_merchant_shop_range() ? "Press E to open merchant shop" : ""));
     const float scale = 0.5f;
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(

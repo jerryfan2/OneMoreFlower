@@ -220,6 +220,7 @@ private:
     Entity blacksmith_entity = Entity::invalid();
     Entity house_girl_entity = Entity::invalid();
     Entity boatman_anchor_entity = Entity::invalid();
+    Entity merchant_entity = Entity::invalid();
     TutorialIntroPreludeState intro_prelude;
     TutorialLessonState lesson;
   };
@@ -252,6 +253,15 @@ private:
     int boomerang_count = 0;
     std::array<std::array<bool, 5>, 7> sword_enchantments = {};
     std::array<std::array<bool, 7>, 7> projectile_enchantments = {};
+  };
+
+  enum class MerchantShopTab { SCROLLS = 0, RINGS = 1, NECKLACES = 2 };
+
+  struct MerchantShopState {
+    bool open = false;
+    MerchantShopTab active_tab = MerchantShopTab::SCROLLS;
+    std::array<bool, 5> bought_rings = {false, false, false, false, false};
+    std::array<bool, 5> bought_necklaces = {false, false, false, false, false};
   };
 
   float mouse_pos_x = 0.0f;
@@ -294,6 +304,15 @@ private:
   void sync_shop_state_from_player() const;
   bool handle_shop_click(vec2 screen_point);
   void draw_shop_ui(const Player& player) const;
+
+  bool is_player_in_merchant_shop_range() const;
+  bool can_open_merchant_shop() const;
+  void open_merchant_shop();
+  void close_merchant_shop();
+  void sync_merchant_shop_state_from_player() const;
+  bool handle_merchant_shop_click(vec2 screen_point);
+  void draw_merchant_shop_ui(const Player& player) const;
+
   void update_hud_text() const;
   void draw_controls_menu_ui() const;
   void init_sounds();
@@ -434,6 +453,12 @@ private:
   mutable std::vector<ShopButtonHitbox> shop_open_enchant_hitboxes;
   mutable std::vector<ShopButtonHitbox> shop_buy_enchantment_hitboxes;
   mutable ShopState shop_state;
+
+  mutable std::array<ShopButtonHitbox, 3> merchant_shop_tab_hitboxes;
+  mutable ShopButtonHitbox merchant_shop_close_hitbox;
+  mutable std::vector<ShopButtonHitbox> merchant_shop_buy_hitboxes;
+  mutable MerchantShopState merchant_shop_state;
+
   float displayed_gold = 0.f;
 
   std::default_random_engine rng;
