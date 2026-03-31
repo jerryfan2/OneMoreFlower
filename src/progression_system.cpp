@@ -43,8 +43,23 @@ float ProgressionSystem::get_speed_multiplier(Entity player_entity) const {
 
 float ProgressionSystem::get_damage_multiplier(Entity player_entity) const {
   if (!registry.players.has(player_entity)) return 1.f;
-  return 1.f + get_stat_bonus(player_entity, PlayerStat::STRENGTH) *
+  const Player& player = registry.players.get(player_entity);
+  float multiplier = 1.f + get_stat_bonus(player_entity, PlayerStat::STRENGTH) *
                     STRENGTH_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::STRENGTH);
+  
+  int fury_ring_count = 0;
+  for (auto ring : player.rings) {
+      if (ring == ShopItemType::FURY_RING) fury_ring_count++;
+  }
+  
+  if (fury_ring_count > 0) {
+      float hp_ratio = (float)player.hp / (float)get_max_hp(player_entity);
+      if (hp_ratio < 0.40f) {
+          multiplier += 0.25f * fury_ring_count;
+      }
+  }
+  
+  return multiplier;
 }
 
 float ProgressionSystem::get_defense_multiplier(Entity player_entity) const {
