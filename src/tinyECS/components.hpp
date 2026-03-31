@@ -7,31 +7,89 @@
 enum class MeleeWeaponType {
   WOOD_SWORD,
   STEEL_SWORD,
+  WINDPIERCER,
+  STORMFORGED,
+  IRON_BAT,
+  NIGHTFALL,
+  SKULLSPLITTER,
 };
 
 enum class ProjectileWeaponType {
   NONE,
   SHIELD,
-  BOW,
+  WOOD_BOW,
+  HUNTERS_BOW,
+  LONGBOW,
+  WAR_BOW,
+  SWIFT_BOW,
+  HEAVY_CROSSBOW,
   BOOMERANG,
 };
 
+enum class WeaponEnchantmentType {
+  NONE,
+  FLAME,
+  FROST,
+  POISON,
+  KNOCKBACK,
+  BLOOD,
+};
+
+struct WeaponEnchantmentStats {
+  float dot_total_damage_ratio = 0.f;
+  float effect_duration_ms = 0.f;
+  int tick_count = 0;
+  float slow_speed_multiplier = 1.f;
+  float knockback_multiplier = 1.f;
+  float lifesteal_ratio = 0.f;
+};
+
+inline WeaponEnchantmentStats get_weapon_enchantment_stats(
+    WeaponEnchantmentType type) {
+  switch (type) {
+  case WeaponEnchantmentType::FLAME:
+    return {.dot_total_damage_ratio = 0.20f,
+            .effect_duration_ms = 3000.f,
+            .tick_count = 3};
+  case WeaponEnchantmentType::FROST:
+    return {.effect_duration_ms = 2000.f, .slow_speed_multiplier = 0.10f};
+  case WeaponEnchantmentType::POISON:
+    return {.dot_total_damage_ratio = 0.15f,
+            .effect_duration_ms = 5000.f,
+            .tick_count = 5};
+  case WeaponEnchantmentType::KNOCKBACK:
+    return {.knockback_multiplier = 1.10f};
+  case WeaponEnchantmentType::BLOOD:
+    return {.lifesteal_ratio = 0.25f};
+  case WeaponEnchantmentType::NONE:
+    return {};
+  }
+
+  return {};
+}
+
 struct MeleeWeaponStats {
+  const char* name = "Wood Sword";
   int damage = 20;
   float reach = 17.f;
   float knockback_force = 80.f;
+  int gold_cost = 0;
 };
 
 struct BowWeaponStats {
-  int min_damage = 9;
-  int max_damage = 20;
-  float min_knockback_force = 20.f;
-  float max_knockback_force = 80.f;
+  const char* name = "Wood Bow";
+  int min_damage = 14;
+  int max_damage = 14;
+  float min_knockback_force = 40.f;
+  float max_knockback_force = 40.f;
   float min_arrow_speed = 110.f;
   float max_arrow_speed = 220.f;
+  float aim_time_ms = 1000.f;
+  int gold_cost = 50;
 };
 
 struct BoomerangWeaponStats {
+  const char* name = "Boomerang";
   int damage = 14;
   float knockback_force = 90.f;
   float max_distance = 80.f;
@@ -42,26 +100,77 @@ struct BoomerangWeaponStats {
   float return_spin_speed_deg_per_s = 900.f;
   float cooldown_ms = 650.f;
   float spawn_offset = 10.f;
+  int gold_cost = 50;
+  int max_owned = 3;
 };
 
 inline MeleeWeaponStats get_melee_weapon_stats(MeleeWeaponType type) {
   switch (type) {
   case MeleeWeaponType::WOOD_SWORD:
-    return {14, 15.f, 55.f};
+    return {"Wood", 14, 15.f, 55.f, 0};
   case MeleeWeaponType::STEEL_SWORD:
-    return {20, 17.f, 80.f};
+    return {"Steel", 20, 17.f, 80.f, 180};
+  case MeleeWeaponType::WINDPIERCER:
+    return {"Windpiercer", 23, 22.f, 60.f, 260};
+  case MeleeWeaponType::STORMFORGED:
+    return {"Stormforged", 26, 18.f, 80.f, 320};
+  case MeleeWeaponType::IRON_BAT:
+    return {"Iron Bat", 18, 14.f, 95.f, 240};
+  case MeleeWeaponType::NIGHTFALL:
+    return {"Nightfall", 34, 16.f, 80.f, 420};
+  case MeleeWeaponType::SKULLSPLITTER:
+    return {"Skullsplitter", 38, 13.f, 65.f, 500};
   }
 
   return {};
 }
 
-inline BowWeaponStats get_bow_weapon_stats() {
-  return {};
+inline bool is_bow_weapon_type(ProjectileWeaponType type) {
+  switch (type) {
+  case ProjectileWeaponType::WOOD_BOW:
+  case ProjectileWeaponType::HUNTERS_BOW:
+  case ProjectileWeaponType::LONGBOW:
+  case ProjectileWeaponType::WAR_BOW:
+  case ProjectileWeaponType::SWIFT_BOW:
+  case ProjectileWeaponType::HEAVY_CROSSBOW:
+    return true;
+  default:
+    return false;
+  }
+}
+
+inline BowWeaponStats get_bow_weapon_stats(ProjectileWeaponType type) {
+  switch (type) {
+  case ProjectileWeaponType::WOOD_BOW:
+    return {"Wood Bow", 10, 15, 40.f, 40.f, 110.f, 220.f, 1000.f, 50};
+  case ProjectileWeaponType::HUNTERS_BOW:
+    return {"Hunter's Bow", 13, 18, 45.f, 45.f, 150.f, 250.f, 800.f, 180};
+  case ProjectileWeaponType::LONGBOW:
+    return {"Longbow", 15, 20, 50.f, 50.f, 250.f, 350.f, 1200.f, 260};
+  case ProjectileWeaponType::WAR_BOW:
+    return {"War Bow", 25, 30, 70.f, 70.f, 200.f, 300.f, 1400.f, 320};
+  case ProjectileWeaponType::SWIFT_BOW:
+    return {"Swift Bow", 16, 21, 35.f, 35.f, 200.f, 300.f, 600.f, 240};
+  case ProjectileWeaponType::HEAVY_CROSSBOW:
+    return {"Heavy Crossbow", 35, 40, 80.f, 80.f, 180.f, 280.f, 1800.f, 420};
+  default:
+    return {};
+  }
 }
 
 inline BoomerangWeaponStats get_boomerang_weapon_stats() {
   return {};
 }
+
+struct OwnedMeleeWeapon {
+  MeleeWeaponType type = MeleeWeaponType::WOOD_SWORD;
+  WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+};
+
+struct OwnedProjectileWeapon {
+  ProjectileWeaponType type = ProjectileWeaponType::NONE;
+  WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+};
 
 struct Player {
   int hp = 100;
@@ -86,11 +195,16 @@ struct Player {
   float time_since_damage_ms = 0.f;
   float passive_regen_tick_ms = 0.f;
   MeleeWeaponType melee = MeleeWeaponType::WOOD_SWORD;
+  WeaponEnchantmentType melee_enchantment = WeaponEnchantmentType::NONE;
+  std::vector<OwnedMeleeWeapon> owned_melee_weapons;
   bool melee_unlocked = false;
   ProjectileWeaponType projectile = ProjectileWeaponType::NONE;
+  WeaponEnchantmentType projectile_enchantment = WeaponEnchantmentType::NONE;
+  std::vector<OwnedProjectileWeapon> owned_projectile_weapons;
   bool shield_unlocked = false;
   bool bow_unlocked = false;
   bool boomerang_unlocked = false;
+  int boomerang_owned = 1;
   bool shield_raised = false;
   float shield_charge_ms = 2200.f;
   float shield_exhausted_ms = 0.f;
@@ -123,7 +237,7 @@ struct BowAttack {
   vec2 aim_dir = {1.f, 0.f};
 
   float charge_level = 0.f;
-  static constexpr float CHARGE_TIME_MS = 1500.f;
+  float charge_time_ms = 1500.f;
   int min_damage = 9;
   int max_damage = 20;
   float min_knockback_force = 20.f;
@@ -168,6 +282,7 @@ struct Weapon {
   int damage = 20;
   float reach = 20.f;
   float knockback_force = 80.f;
+  WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
 };
 
 struct Flower {};
@@ -390,11 +505,31 @@ struct IceSpikeHazard {
 };
 
 struct Burn {
-    float total_duration_ms = 4000.f;
-    float remaining_duration_ms = 4000.f;
-    float damage_interval_ms = 800.f;
+    float total_duration_ms = 0.f;
+    float remaining_duration_ms = 0.f;
+    float damage_interval_ms = 0.f;
     float next_damage_timer_ms = 0.f;
-    int damage_per_tick = 5;
+    int damage_per_tick = 0;
+    int total_damage_remaining = 0;
+    int ticks_remaining = 0;
+};
+
+struct Poison {
+    float total_duration_ms = 0.f;
+    float remaining_duration_ms = 0.f;
+    float damage_interval_ms = 0.f;
+    float next_damage_timer_ms = 0.f;
+    int damage_per_tick = 0;
+    int total_damage_remaining = 0;
+    int ticks_remaining = 0;
+    int stack_count = 1;
+    int max_stacks = 3;
+};
+
+struct FrostSlow {
+    float remaining_ms = 0.f;
+    float speed_multiplier = 1.f;
+    vec3 normal_color = {1.f, 1.f, 1.f};
 };
 
 enum class DemonBossPhase { NORMAL, RETREATING, HEALING };
@@ -822,6 +957,7 @@ struct RenderRequest {
 struct Projectile {
   int damage = 10;
   float knockback_force = 80.f;
+  WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
   bool from_player = false;
   bool align_to_velocity = false;
   float spin_speed_deg_per_s = 360.f;

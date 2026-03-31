@@ -53,6 +53,7 @@ public:
   ComponentContainer<IceSpikeHazard> iceSpikeHazards;
   ComponentContainer<SnowGolemBossState> snowGolemBossStates;
   ComponentContainer<BlizzardSlow> blizzardSlows;
+  ComponentContainer<FrostSlow> frostSlows;
   ComponentContainer<HealingBeaconState> healingBeaconStates;
   ComponentContainer<SnowGolemBosslingState> snowGolemBosslingStates;
   ComponentContainer<SwordAttack> swordAttacks;
@@ -64,6 +65,7 @@ public:
   ComponentContainer<Projectile> projectiles;
   ComponentContainer<RenderLayer> renderLayers;
   ComponentContainer<Burn> burns;
+  ComponentContainer<Poison> poisons;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -110,6 +112,7 @@ public:
     registry_list.push_back(&iceSpikeHazards);
     registry_list.push_back(&snowGolemBossStates);
     registry_list.push_back(&blizzardSlows);
+    registry_list.push_back(&frostSlows);
     registry_list.push_back(&healingBeaconStates);
     registry_list.push_back(&snowGolemBosslingStates);
     registry_list.push_back(&swordAttacks);
@@ -121,6 +124,7 @@ public:
     registry_list.push_back(&projectiles);
     registry_list.push_back(&renderLayers);
     registry_list.push_back(&burns);
+    registry_list.push_back(&poisons);
   }
 
   void clear_all_components() {
