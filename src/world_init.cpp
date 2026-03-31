@@ -1228,8 +1228,20 @@ Entity createSpawnZone(const std::string &name, vec2 top_left, vec2 size) {
   return entity;
 }
 
-Entity createFlower(vec2 position, vec2 size, vec3 color) {
-  Entity entity = createColoredRect(position, size, color);
+Entity createFlower(vec2 position, vec2 size, TEXTURE_ASSET_ID texture_id) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(entity, {texture_id, EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
+
+  Motion &motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0.f, 0.f};
+  motion.position = position;
+  motion.scale = size;
+  motion.hitbox_scale = {0.8f, 0.8f};
+
+  registry.colors.emplace(entity, vec3(1.f, 1.f, 1.f));
   registry.flowers.emplace(entity);
   return entity;
 }

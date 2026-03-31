@@ -180,7 +180,7 @@
           "id": "blacksmith_intro",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Hey. You there. Can you give me a hand?",
+          "text": "Hey. You there. Think you could give me a hand",
           "next_node_id": "blacksmith_injured",
           "chars_per_second": 34.0,
           "wait_for_input": true
@@ -198,18 +198,18 @@
           "id": "blacksmith_prompt",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "You don't have to carry me. Just keep them off me while we head down.",
+          "text": "Think you could guide me back to town?",
           "chars_per_second": 34.0,
           "wait_for_input": true,
           "choices": [
             {
               "id": "help",
-              "text": "Help with what, exactly?",
+              "text": "Guide? How so?",
               "reply_nodes": [
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Just walk me back and keep the road clear."
+                  "text": "Just walk me back and clear any threats from the path."
                 },
                 {
                   "speaker_actor": "blacksmith",
@@ -223,7 +223,7 @@
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Then that works out. One of those beast flowers is further down the pass.",
+                  "text": "Then that works out! One of the four great beasts containing the wilderflower is further down the pass.",
                   "next_node_id": "blacksmith_sendoff"
                 }
               ]
@@ -275,7 +275,7 @@
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Then you're in luck. One of those beast flowers is right along this road."
+                  "text": "Then you're in luck. The wilderflower beast is right along this road."
                 },
                 {
                   "speaker_actor": "blacksmith",
@@ -324,7 +324,7 @@
           "id": "tutorial_map1_boar_sendoff_1",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Go on then. Take them out before they box us in.",
+          "text": "Take them out before they box us in.",
           "chars_per_second": 34.0,
           "wait_for_input": true
         }
@@ -348,7 +348,7 @@
           "id": "tutorial_map2_shield_intro_2",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "When those boars charge, hold it up and let them crash into it. It'll knock them off balance and give you a free hit.",
+          "text": "When those boars charge, hold it up and let them crash into it. It'll knock them off balance and give you a strong hit.",
           "next_node_id": "tutorial_map2_shield_intro_3",
           "chars_per_second": 34.0,
           "wait_for_input": true

@@ -370,13 +370,33 @@ void handle_enemy_defeat(Entity enemy_entity, Entity player_entity, bool from_bo
         return;
     }
 
-    if (uses_pig_death_sound(edata.etype)) {
+    if (uses_pig_death_sound(edata.etype) &&
+        !(edata.etype == EnemyType::MAMA_BOAR && edata.is_boss)) {
         audioSystem.playSound("pigdeath");
     }
+
+    const bool uses_custom_mama_boar_boss_death =
+        edata.etype == EnemyType::MAMA_BOAR && edata.is_boss;
 
     if (world_system) {
         world_system->on_enemy_killed(edata.etype, from_bow, kill_distance_px,
                                       edata.is_boss);
+    }
+
+    if (uses_custom_mama_boar_boss_death) {
+        if (registry.colors.has(enemy_entity)) {
+            registry.colors.get(enemy_entity) = {1.f, 0.2f, 0.2f};
+        }
+        if (registry.aiStates.has(enemy_entity)) {
+            registry.aiStates.remove(enemy_entity);
+        }
+        registry.motions.get(enemy_entity).velocity = {0.f, 0.f};
+        if (registry.deathTimers.has(enemy_entity)) {
+            registry.deathTimers.get(enemy_entity).counter_ms = 7000.f;
+        } else {
+            registry.deathTimers.emplace(enemy_entity).counter_ms = 7000.f;
+        }
+        return;
     }
 
     if (registry.colors.has(enemy_entity)) {

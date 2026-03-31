@@ -83,6 +83,22 @@ constexpr int TUTORIAL_ROLL_TARGET_COUNT = 3;
 constexpr int TOWN_FARM_ANIMAL_CLUSTER_COUNT = 2;
 constexpr int TOWN_FARM_ANIMAL_SCATTER_COUNT = 1;
 constexpr float TOWN_FARM_ANIMAL_MIN_SPACING = 18.f;
+constexpr float MAMA_BOAR_BOSS_DEATH_PAN_MS = 800.f;
+constexpr float MAMA_BOAR_BOSS_DEATH_RISE_MS = 2600.f;
+constexpr float MAMA_BOAR_BOSS_DEATH_POP_HOLD_MS = 1200.f;
+constexpr float MAMA_BOAR_BOSS_DEATH_PAN_BACK_MS = 800.f;
+constexpr float MAMA_BOAR_BOSS_DEATH_RISE_PX = 20.f;
+constexpr float MAMA_BOAR_BOSS_DEATH_TREMBLE_X = 1.8f;
+constexpr float MAMA_BOAR_BOSS_DEATH_TREMBLE_Y = 1.1f;
+constexpr float MAMA_BOAR_BOSS_DEATH_TREMBLE_FREQ = 0.035f;
+constexpr vec2 MAMA_BOAR_BOSS_FLOWER_SIZE = {18.f, 18.f};
+constexpr float MAMA_BOAR_BOSS_FLOWER_ARC_MS = 1100.f;
+constexpr float MAMA_BOAR_BOSS_FLOWER_ARC_HEIGHT = 20.f;
+constexpr float MAMA_BOAR_BOSS_FLOWER_PICKUP_RADIUS = 18.f;
+constexpr float MAMA_BOAR_BOSS_FLOWER_HOVER_HEIGHT = 7.f;
+constexpr float MAMA_BOAR_BOSS_FLOWER_BOB_AMPLITUDE = 1.6f;
+constexpr float MAMA_BOAR_BOSS_FLOWER_BOB_FREQ = 0.0045f;
+constexpr float MAMA_BOAR_BOSS_FLOWER_PULSE_FREQ = 0.0058f;
 
 struct FarmAnimalSpawnSpec {
   TEXTURE_ASSET_ID texture;
@@ -1548,6 +1564,7 @@ void WorldSystem::init_sounds() {
   audioSystem.loadSound("knock", "knock.wav");
   audioSystem.loadSound("block", "block.wav");
   audioSystem.loadSound("crit_strike", "crit_strike.wav");
+  audioSystem.loadSound("boss_die", "boss_die.wav");
   audioSystem.loadSound("doorslamshut", "doorslamshut.wav");
   audioSystem.loadSound("dialogue_blip", "dialogue_blip.wav");
   audioSystem.loadSound("dialogue_select", "prompt_select.wav");
@@ -1710,6 +1727,45 @@ void WorldSystem::start_dev_tutorial_skip() {
   area_runtime_state["tutorialmap4"].tutorial_intro_seen = false;
 
   login_status_message = "Dev skip: starting at tutorialmap0";
+  start_game();
+}
+
+void WorldSystem::start_dev_first_boss_skip() {
+  reset_player_progression();
+  current_player_id = "dev";
+  pending_player_id = current_player_id;
+  if (std::find(known_player_ids.begin(), known_player_ids.end(), current_player_id) ==
+      known_player_ids.end()) {
+    known_player_ids.push_back(current_player_id);
+    std::sort(known_player_ids.begin(), known_player_ids.end());
+  }
+
+  upsert_owned_melee_weapon(saved_progression, MeleeWeaponType::WOOD_SWORD,
+                            WeaponEnchantmentType::NONE);
+  equip_owned_melee_weapon(saved_progression, MeleeWeaponType::WOOD_SWORD);
+  upsert_owned_projectile_weapon(saved_progression, ProjectileWeaponType::SHIELD,
+                                 WeaponEnchantmentType::NONE);
+  upsert_owned_projectile_weapon(saved_progression, ProjectileWeaponType::BOOMERANG,
+                                 WeaponEnchantmentType::NONE);
+  saved_progression.projectile = ProjectileWeaponType::SHIELD;
+  refresh_weapon_unlock_flags(saved_progression);
+  has_saved_progression = true;
+
+  const int tutorial_biome_index = level_manager.tutorial_biome_index();
+  if (tutorial_biome_index >= 0) {
+    level_manager.set_biome(tutorial_biome_index);
+    level_manager.set_current_map_id("tutorialmap4");
+  }
+
+  area_runtime_state["tutorial"].house_intro_seen = true;
+  area_runtime_state["tutorial"].tutorial_intro_seen = true;
+  area_runtime_state["tutorialmap1"].tutorial_intro_seen = true;
+  area_runtime_state["tutorialmap2"].tutorial_intro_seen = true;
+  area_runtime_state["tutorialmap3"].tutorial_intro_seen = true;
+  area_runtime_state["tutorialmap4"].tutorial_intro_seen = true;
+  area_runtime_state["tutorialmap4"].boss_intro_seen = false;
+
+  login_status_message = "Dev skip: starting at first boss";
   start_game();
 }
 
@@ -2148,7 +2204,10 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
     save_player_progression();
   }
 
-  if (!was_boss || !is_boss_map_id(level_manager.current_map_id())) {
+  const std::string current_map_id = level_manager.current_map_id();
+  const bool supports_boss_death_sequence =
+      is_boss_map_id(current_map_id) || current_map_id == "tutorialmap4";
+  if (!was_boss || !supports_boss_death_sequence) {
     return;
   }
 
@@ -2165,6 +2224,33 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
   area_runtime_state[biome.id].completed = true;
   save_player_progression();
   persist_game_progress();
+
+  if (enemy_type == EnemyType::MAMA_BOAR) {
+    Entity boss_entity = Entity::invalid();
+    for (Entity enemy_entity : registry.enemies.entities) {
+      if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
+        continue;
+      }
+      const Enemy& enemy = registry.enemies.get(enemy_entity);
+      if (!enemy.is_boss || enemy.etype != EnemyType::MAMA_BOAR ||
+          enemy.current_hp > 0) {
+        continue;
+      }
+      boss_entity = enemy_entity;
+      break;
+    }
+
+    if (!boss_entity.is_valid() && boss_intro.boss_entity.is_valid() &&
+        registry.enemies.has(boss_intro.boss_entity)) {
+      boss_entity = boss_intro.boss_entity;
+    }
+
+    if (boss_entity.is_valid()) {
+      start_mama_boar_boss_death(boss_entity);
+      return;
+    }
+  }
+
   play_cutscene(BOSS_CLEAR_RETURN_CUTSCENE_ID);
 }
 
@@ -2181,14 +2267,16 @@ void WorldSystem::begin_level_transition(int target_level_index,
 
 bool WorldSystem::should_process_player_input() const {
   return game_state == GameState::PLAYING && !boss_intro.active &&
+         !boss_death.active &&
          !cutscene.active && !tutorial.intro_prelude.active &&
-         !has_active_tutorial_hint_modal();
+         !has_active_tutorial_hint_modal() && !reward_popup.active;
 }
 
 bool WorldSystem::should_run_enemy_ai() const {
   return game_state == GameState::PLAYING && !boss_intro.active &&
+         !boss_death.active &&
          !cutscene.active && !tutorial.intro_prelude.active &&
-         !has_active_tutorial_hint_modal();
+         !has_active_tutorial_hint_modal() && !reward_popup.active;
 }
 
 bool WorldSystem::should_render_minimap() const {
@@ -2198,11 +2286,17 @@ bool WorldSystem::should_render_minimap() const {
 }
 
 bool WorldSystem::has_camera_override() const {
-  return boss_intro.active || cutscene.camera_override_active;
+  return boss_intro.active || boss_death.active || cutscene.camera_override_active;
 }
 
 vec2 WorldSystem::camera_override_target() const {
-  return boss_intro.active ? boss_intro.override_camera : cutscene.camera_override;
+  if (boss_intro.active) {
+    return boss_intro.override_camera;
+  }
+  if (boss_death.active) {
+    return boss_death.override_camera;
+  }
+  return cutscene.camera_override;
 }
 
 float WorldSystem::camera_override_zoom() const {
@@ -2417,6 +2511,325 @@ void WorldSystem::update_boss_intro(float elapsed_ms) {
   case BossIntroState::Phase::NONE:
     break;
   }
+}
+
+void WorldSystem::start_mama_boar_boss_death(Entity boss_entity) {
+  if (!boss_entity.is_valid() || !registry.motions.has(boss_entity)) {
+    play_cutscene(BOSS_CLEAR_RETURN_CUTSCENE_ID);
+    return;
+  }
+
+  boss_death = BossDeathState{};
+  boss_death.active = true;
+  boss_death.boss_entity = boss_entity;
+  boss_death.phase = BossDeathState::Phase::PAN_TO_BOSS;
+  boss_death.override_camera =
+      registry.motions.has(player_entity) ? registry.motions.get(player_entity).position
+                                          : registry.motions.get(boss_entity).position;
+  boss_death.player_camera_target =
+      registry.motions.has(player_entity) ? registry.motions.get(player_entity).position
+                                          : registry.motions.get(boss_entity).position;
+  const Motion& boss_motion = registry.motions.get(boss_entity);
+  boss_death.boss_start_position = boss_motion.position;
+  boss_death.boss_camera_target = boss_death.boss_start_position;
+  boss_death.shadow_position =
+      boss_death.boss_start_position + vec2{0.f, boss_motion.scale.y * 0.18f};
+  const float boss_width = std::abs(boss_motion.scale.x);
+  const float shadow_width = boss_width * 0.98f;
+  boss_death.shadow_base_scale = {shadow_width, shadow_width * 0.5f};
+
+  movement_keys.fill(false);
+  if (registry.motions.has(player_entity)) {
+    registry.motions.get(player_entity).velocity = {0.f, 0.f};
+  }
+  if (registry.players.has(player_entity) && registry.spriteSheets.has(player_entity)) {
+    apply_player_cutscene_idle_pose(registry.players.get(player_entity),
+                                    registry.spriteSheets.get(player_entity),
+                                    registry.players.get(player_entity).attack_aim_dir);
+  }
+
+  if (registry.deathTimers.has(boss_entity)) {
+    registry.deathTimers.get(boss_entity).counter_ms = 7000.f;
+  }
+  if (registry.motions.has(boss_entity)) {
+    registry.motions.get(boss_entity).velocity = {0.f, 0.f};
+  }
+  if (registry.renderRequests.has(boss_entity)) {
+    registry.renderRequests.get(boss_entity).used_texture = TEXTURE_ASSET_ID::BOAR_DEATH;
+  }
+  if (registry.spriteSheets.has(boss_entity) && registry.enemies.has(boss_entity)) {
+    SpriteSheet& ss = registry.spriteSheets.get(boss_entity);
+    const int death_row = std::clamp(registry.enemies.get(boss_entity).facing_row, 0, 3);
+    ss.total_rows = 4;
+    ss.total_cols = 6;
+    ss.row = death_row;
+    ss.col = 2;
+    ss.frame_count = 5;
+    ss.frame_time_ms = 100.f;
+    ss.loop = false;
+    ss.is_finished = false;
+    ss.elapsed_time_ms = 0.f;
+  }
+
+  boss_death.shadow_entity = Entity();
+  registry.renderRequests.insert(
+      boss_death.shadow_entity,
+      {TEXTURE_ASSET_ID::BOAR_SHADOW, EFFECT_ASSET_ID::TEXTURED,
+       GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(boss_death.shadow_entity, RenderLayer::SHADOW);
+  registry.colors.emplace(boss_death.shadow_entity, vec3{0.24f, 0.18f, 0.14f});
+  Motion& shadow_motion = registry.motions.emplace(boss_death.shadow_entity);
+  shadow_motion.position = boss_death.shadow_position;
+  shadow_motion.velocity = {0.f, 0.f};
+  shadow_motion.scale = boss_death.shadow_base_scale;
+  SpriteSheet& shadow_sheet = registry.spriteSheets.emplace(boss_death.shadow_entity);
+  shadow_sheet.total_rows = 3;
+  shadow_sheet.total_cols = 3;
+  shadow_sheet.row = 1;
+  shadow_sheet.col = 1;
+  shadow_sheet.frame_count = 1;
+  shadow_sheet.frame_time_ms = 1000.f;
+  shadow_sheet.loop = false;
+}
+
+void WorldSystem::trigger_mama_boar_boss_pop() {
+  if (!boss_death.boss_entity.is_valid() ||
+      !registry.motions.has(boss_death.boss_entity)) {
+    return;
+  }
+
+  const vec2 boss_pos = registry.motions.get(boss_death.boss_entity).position;
+  boss_death.pop_triggered = true;
+
+  audioSystem.playSound("boss_die");
+  audioSystem.playSound("boss_die");
+  if (renderer != nullptr) {
+    renderer->startScreenShake(300.f, 5.5f, 78.f, 0.55f);
+  }
+
+  const std::array<vec2, 12> burst_dirs = {{
+      {1.f, 0.f},
+      {-1.f, 0.f},
+      {0.f, 1.f},
+      {0.f, -1.f},
+      {0.7f, -0.7f},
+      {-0.7f, -0.7f},
+      {0.7f, 0.7f},
+      {-0.7f, 0.7f},
+      {0.35f, -0.94f},
+      {-0.35f, -0.94f},
+      {0.94f, -0.35f},
+      {-0.94f, -0.35f},
+  }};
+  for (const vec2& dir : burst_dirs) {
+    particle_system.createDirectionalHitParticles(boss_pos, dir);
+  }
+
+  boss_death.flower_start_position = boss_pos + vec2{0.f, -10.f};
+  boss_death.flower_ground_position = boss_pos + vec2{0.f, 10.f};
+  boss_death.flower_end_position =
+      boss_death.flower_ground_position + vec2{0.f, -MAMA_BOAR_BOSS_FLOWER_HOVER_HEIGHT};
+  boss_death.flower_base_scale = MAMA_BOAR_BOSS_FLOWER_SIZE;
+  boss_death.flower_shadow_scale = {12.f, 6.f};
+  boss_death.flower_hover_elapsed_ms = 0.f;
+  boss_death.flower_entity = createFlower(boss_death.flower_start_position,
+                                          MAMA_BOAR_BOSS_FLOWER_SIZE,
+                                          TEXTURE_ASSET_ID::FLOWER_REWARD);
+  boss_death.flower_shadow_entity = Entity();
+  registry.renderRequests.insert(
+      boss_death.flower_shadow_entity,
+      {TEXTURE_ASSET_ID::PLAYER_SHADOW, EFFECT_ASSET_ID::TEXTURED,
+       GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(boss_death.flower_shadow_entity, RenderLayer::SHADOW);
+  registry.colors.emplace(boss_death.flower_shadow_entity, vec3{0.35f, 0.28f, 0.22f});
+  Motion& flower_shadow_motion = registry.motions.emplace(boss_death.flower_shadow_entity);
+  flower_shadow_motion.position = boss_death.flower_ground_position;
+  flower_shadow_motion.velocity = {0.f, 0.f};
+  flower_shadow_motion.scale = boss_death.flower_shadow_scale;
+
+  if (boss_death.shadow_entity.is_valid()) {
+    registry.remove_all_components_of(boss_death.shadow_entity);
+    boss_death.shadow_entity = Entity::invalid();
+  }
+  registry.remove_all_components_of(boss_death.boss_entity);
+  boss_death.boss_entity = Entity::invalid();
+}
+
+void WorldSystem::update_boss_death(float elapsed_ms) {
+  if (!boss_death.active) {
+    return;
+  }
+
+  boss_death.flower_hover_elapsed_ms += elapsed_ms;
+
+  for (Entity enemy_entity : registry.enemies.entities) {
+    if (enemy_entity == boss_death.boss_entity || !registry.motions.has(enemy_entity)) {
+      continue;
+    }
+    registry.motions.get(enemy_entity).velocity = {0.f, 0.f};
+  }
+
+  if (registry.motions.has(player_entity)) {
+    boss_death.player_camera_target = registry.motions.get(player_entity).position;
+  }
+  if (boss_death.boss_entity.is_valid() && registry.motions.has(boss_death.boss_entity)) {
+    boss_death.boss_camera_target = registry.motions.get(boss_death.boss_entity).position;
+  }
+
+  boss_death.phase_elapsed_ms += elapsed_ms;
+
+  switch (boss_death.phase) {
+  case BossDeathState::Phase::PAN_TO_BOSS: {
+    const float t =
+        std::min(1.f, boss_death.phase_elapsed_ms / MAMA_BOAR_BOSS_DEATH_PAN_MS);
+    boss_death.override_camera =
+        eased_lerp(boss_death.player_camera_target, boss_death.boss_camera_target, t);
+    if (t >= 1.f) {
+      boss_death.phase = BossDeathState::Phase::RISE;
+      boss_death.phase_elapsed_ms = 0.f;
+      boss_death.override_camera = boss_death.boss_camera_target;
+    }
+    break;
+  }
+  case BossDeathState::Phase::RISE: {
+    const float t =
+        std::min(1.f, boss_death.phase_elapsed_ms / MAMA_BOAR_BOSS_DEATH_RISE_MS);
+    const float rise = ease_in_out_cubic(t) * MAMA_BOAR_BOSS_DEATH_RISE_PX;
+    if (boss_death.boss_entity.is_valid() &&
+        registry.motions.has(boss_death.boss_entity)) {
+      Motion& motion = registry.motions.get(boss_death.boss_entity);
+      motion.position = boss_death.boss_start_position + vec2{0.f, -rise};
+      motion.velocity = {0.f, 0.f};
+      boss_death.boss_camera_target = motion.position;
+      if (registry.renderRequests.has(boss_death.boss_entity)) {
+        registry.renderRequests.get(boss_death.boss_entity).used_texture =
+            TEXTURE_ASSET_ID::BOAR_DEATH;
+      }
+      if (registry.deathTimers.has(boss_death.boss_entity)) {
+        registry.deathTimers.get(boss_death.boss_entity).counter_ms = 7000.f;
+      }
+    }
+    if (boss_death.shadow_entity.is_valid() &&
+        registry.motions.has(boss_death.shadow_entity)) {
+      Motion& shadow_motion = registry.motions.get(boss_death.shadow_entity);
+      shadow_motion.position = boss_death.shadow_position;
+      const float shrink = glm::mix(1.f, 0.45f, ease_in_out_cubic(t));
+      shadow_motion.scale = boss_death.shadow_base_scale * shrink;
+    }
+    const float tremble_t = boss_death.phase_elapsed_ms;
+    const vec2 tremble = {
+        std::sin(tremble_t * MAMA_BOAR_BOSS_DEATH_TREMBLE_FREQ) *
+            MAMA_BOAR_BOSS_DEATH_TREMBLE_X,
+        std::cos(tremble_t * (MAMA_BOAR_BOSS_DEATH_TREMBLE_FREQ * 1.35f)) *
+            MAMA_BOAR_BOSS_DEATH_TREMBLE_Y};
+    boss_death.override_camera = boss_death.boss_camera_target + tremble;
+    if (t >= 1.f) {
+      boss_death.phase = BossDeathState::Phase::POP;
+      boss_death.phase_elapsed_ms = 0.f;
+      boss_death.override_camera = boss_death.boss_camera_target;
+    }
+    break;
+  }
+  case BossDeathState::Phase::POP: {
+    boss_death.override_camera = boss_death.boss_camera_target;
+    if (boss_death.boss_entity.is_valid() &&
+        registry.renderRequests.has(boss_death.boss_entity)) {
+      registry.renderRequests.get(boss_death.boss_entity).used_texture =
+          TEXTURE_ASSET_ID::BOAR_DEATH;
+    }
+    if (!boss_death.pop_triggered) {
+      trigger_mama_boar_boss_pop();
+    }
+    if (boss_death.flower_entity.is_valid() &&
+        registry.motions.has(boss_death.flower_entity)) {
+      const float t = std::min(1.f, boss_death.phase_elapsed_ms / MAMA_BOAR_BOSS_FLOWER_ARC_MS);
+      Motion& flower_motion = registry.motions.get(boss_death.flower_entity);
+      flower_motion.position =
+          glm::mix(boss_death.flower_start_position, boss_death.flower_end_position, t);
+      flower_motion.position.y -= std::sin(t * (float)M_PI) * MAMA_BOAR_BOSS_FLOWER_ARC_HEIGHT;
+      const float pulse = 1.f + 0.06f * std::sin(boss_death.flower_hover_elapsed_ms *
+                                                 MAMA_BOAR_BOSS_FLOWER_PULSE_FREQ);
+      flower_motion.scale = boss_death.flower_base_scale * pulse;
+      flower_motion.angle = 0.04f * std::sin(boss_death.flower_hover_elapsed_ms * 0.0035f);
+    }
+    if (boss_death.flower_shadow_entity.is_valid() &&
+        registry.motions.has(boss_death.flower_shadow_entity)) {
+      const float t = std::min(1.f, boss_death.phase_elapsed_ms / MAMA_BOAR_BOSS_FLOWER_ARC_MS);
+      Motion& shadow_motion = registry.motions.get(boss_death.flower_shadow_entity);
+      shadow_motion.position = boss_death.flower_ground_position;
+      const float shadow_grow = glm::mix(0.72f, 1.f, t);
+      shadow_motion.scale = boss_death.flower_shadow_scale * shadow_grow;
+    }
+    if (boss_death.phase_elapsed_ms >= MAMA_BOAR_BOSS_DEATH_POP_HOLD_MS) {
+      boss_death.phase = BossDeathState::Phase::PAN_BACK_TO_PLAYER;
+      boss_death.phase_elapsed_ms = 0.f;
+    }
+    break;
+  }
+  case BossDeathState::Phase::PAN_BACK_TO_PLAYER: {
+    const float t =
+        std::min(1.f, boss_death.phase_elapsed_ms / MAMA_BOAR_BOSS_DEATH_PAN_BACK_MS);
+    boss_death.override_camera =
+        eased_lerp(boss_death.boss_camera_target, boss_death.player_camera_target, t);
+    if (t >= 1.f) {
+      boss_death.phase = BossDeathState::Phase::WAITING_FOR_PICKUP;
+      boss_death.phase_elapsed_ms = 0.f;
+      boss_death.override_camera = boss_death.player_camera_target;
+      boss_death.active = false;
+    }
+    break;
+  }
+  case BossDeathState::Phase::WAITING_FOR_PICKUP:
+    if (boss_death.flower_entity.is_valid() &&
+        registry.motions.has(boss_death.flower_entity)) {
+      Motion& flower_motion = registry.motions.get(boss_death.flower_entity);
+      const float bob = std::sin(boss_death.flower_hover_elapsed_ms *
+                                 MAMA_BOAR_BOSS_FLOWER_BOB_FREQ) *
+                        MAMA_BOAR_BOSS_FLOWER_BOB_AMPLITUDE;
+      const float pulse = 1.f + 0.05f * std::sin(boss_death.flower_hover_elapsed_ms *
+                                                 MAMA_BOAR_BOSS_FLOWER_PULSE_FREQ);
+      flower_motion.position = boss_death.flower_end_position + vec2{0.f, bob};
+      flower_motion.scale = boss_death.flower_base_scale * pulse;
+      flower_motion.angle = 0.05f * std::sin(boss_death.flower_hover_elapsed_ms * 0.0028f);
+    }
+    if (boss_death.flower_shadow_entity.is_valid() &&
+        registry.motions.has(boss_death.flower_shadow_entity)) {
+      Motion& shadow_motion = registry.motions.get(boss_death.flower_shadow_entity);
+      const float bob_norm =
+          0.9f + 0.1f * (1.f - std::sin(boss_death.flower_hover_elapsed_ms *
+                                        MAMA_BOAR_BOSS_FLOWER_BOB_FREQ));
+      shadow_motion.position = boss_death.flower_ground_position;
+      shadow_motion.scale = boss_death.flower_shadow_scale * bob_norm;
+    }
+  case BossDeathState::Phase::NONE:
+    break;
+  }
+}
+
+bool WorldSystem::try_pickup_boss_reward_flower() {
+  if (!boss_death.flower_entity.is_valid() || !registry.motions.has(player_entity) ||
+      !registry.motions.has(boss_death.flower_entity)) {
+    return false;
+  }
+
+  const vec2 player_pos = registry.motions.get(player_entity).position;
+  const vec2 flower_pos = registry.motions.get(boss_death.flower_entity).position;
+  if (glm::length(player_pos - flower_pos) > MAMA_BOAR_BOSS_FLOWER_PICKUP_RADIUS) {
+    return false;
+  }
+
+  audioSystem.playSound("pickup");
+  registry.remove_all_components_of(boss_death.flower_entity);
+  boss_death.flower_entity = Entity::invalid();
+  if (boss_death.flower_shadow_entity.is_valid()) {
+    registry.remove_all_components_of(boss_death.flower_shadow_entity);
+    boss_death.flower_shadow_entity = Entity::invalid();
+  }
+  reward_popup.active = true;
+  reward_popup.title = "Flower Collected";
+  reward_popup.text = "You picked up the daffodil.";
+  reward_popup.timer_ms = 1050.f;
+  return true;
 }
 
 Entity WorldSystem::resolve_cutscene_actor(DialogueActor actor) const {
@@ -2849,10 +3262,10 @@ bool WorldSystem::handle_merchant_shop_click(vec2 screen_point) {
       const auto& item = SHOP_SCROLLS[idx];
       if (player.gold >= item.cost) {
         player.gold -= item.cost;
-        if (item.name == "Strength Scroll") player.scroll_strength_bonus += item.bonus_value;
-        else if (item.name == "Speed Scroll") player.scroll_speed_bonus += item.bonus_value;
-        else if (item.name == "Defense Scroll") player.scroll_defense_bonus += item.bonus_value;
-        else if (item.name == "Max HP Scroll") player.scroll_max_hp_bonus += item.bonus_value;
+        if (item.name == "Strength Scroll") player.scroll_strength_count++;
+        else if (item.name == "Speed Scroll") player.scroll_speed_count++;
+        else if (item.name == "Defense Scroll") player.scroll_defense_count++;
+        else if (item.name == "Max HP Scroll") player.scroll_max_hp_count++;
         save_player_progression();
         update_hud_text();
       }
@@ -4283,6 +4696,18 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
       window,
       "Playing: WASD move, mouse aims, LMB sword, RMB offhand, Q swap offhand, C controls");
 
+  if (reward_popup.active) {
+    reward_popup.timer_ms = std::max(0.f, reward_popup.timer_ms - elapsed_ms_since_last_update);
+    std::fill(std::begin(movement_keys), std::end(movement_keys), false);
+    if (registry.motions.has(player_entity)) {
+      registry.motions.get(player_entity).velocity = {0.f, 0.f};
+    }
+    if (reward_popup.timer_ms <= 0.f) {
+      reward_popup.active = false;
+      play_cutscene(BOSS_CLEAR_RETURN_CUTSCENE_ID);
+    }
+  }
+
   if (exit_transition_active) {
     exit_transition_ms += elapsed_ms_since_last_update;
     const float fade_duration_ms = 650.f;
@@ -4351,6 +4776,7 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   progression_system.step(player_entity, elapsed_ms_since_last_update);
   update_player_state(elapsed_ms_since_last_update);
   update_boss_intro(elapsed_ms_since_last_update);
+  update_boss_death(elapsed_ms_since_last_update);
   update_tutorial_intro_prelude(elapsed_ms_since_last_update);
   update_cutscene(elapsed_ms_since_last_update);
   update_tutorial_blacksmith_lesson(elapsed_ms_since_last_update);
@@ -4363,6 +4789,9 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   update_player_movement(elapsed_ms_since_last_update);
   update_tutorial_blacksmith_follow(elapsed_ms_since_last_update);
   update_ambient_critters(elapsed_ms_since_last_update);
+  if (!boss_death.active) {
+    try_pickup_boss_reward_flower();
+  }
 
   if (registry.players.has(player_entity)) {
     const float target_gold =
@@ -4379,11 +4808,13 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   }
 
   const bool tutorial_modal_active = has_active_tutorial_hint_modal();
-  if (!cutscene.active && !tutorial.intro_prelude.active && !tutorial_modal_active) {
+  if (!cutscene.active && !boss_death.active && !tutorial.intro_prelude.active &&
+      !tutorial_modal_active) {
     combat_system.step(elapsed_ms_since_last_update);
   }
   particle_system.step(elapsed_ms_since_last_update);
-  if (!cutscene.active && !tutorial.intro_prelude.active && !tutorial_modal_active) {
+  if (!cutscene.active && !boss_death.active && !tutorial.intro_prelude.active &&
+      !tutorial_modal_active) {
     spawner_system.step(elapsed_ms_since_last_update,
                         level_manager.current_map_display_name());
   }
@@ -4924,6 +5355,9 @@ void WorldSystem::show_start_screen() {
   renderer->text_draw_calls.push_back(
       {"F8: dev skip to tutorial", hint_x - 16.f, hint_y + 30.f,
        menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
+  renderer->text_draw_calls.push_back(
+      {"F9: dev skip to first boss", hint_x - 22.f, hint_y + 54.f,
+       menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
 }
 
 void WorldSystem::refresh_login_screen() {
@@ -4973,6 +5407,10 @@ void WorldSystem::refresh_login_screen() {
   renderer->text_draw_calls.push_back(
       {"F8: dev skip to tutorial", login_button_center.x - 98.f,
        login_button_center.y + login_button_size.y * 0.5f + 52.f,
+       menu_screen_scale(0.32f), {0.1f, 0.1f, 0.1f}});
+  renderer->text_draw_calls.push_back(
+      {"F9: dev skip to first boss", login_button_center.x - 106.f,
+       login_button_center.y + login_button_size.y * 0.5f + 74.f,
        menu_screen_scale(0.32f), {0.1f, 0.1f, 0.1f}});
 }
 
@@ -5130,6 +5568,8 @@ void WorldSystem::start_game() {
     tutorial.boar_dodge_hint_shown = true;
   }
   cutscene = CutsceneState{};
+  boss_death = BossDeathState{};
+  reward_popup = RewardPopupState{};
   dialogue_runner.reset();
   pending_biome_travel_id.clear();
 
@@ -6042,6 +6482,13 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
        game_state == GameState::LOGIN_SCREEN) &&
       action == GLFW_PRESS && key == GLFW_KEY_F8) {
     start_dev_tutorial_skip();
+    return;
+  }
+
+  if ((game_state == GameState::START_SCREEN ||
+       game_state == GameState::LOGIN_SCREEN) &&
+      action == GLFW_PRESS && key == GLFW_KEY_F9) {
+    start_dev_first_boss_skip();
     return;
   }
 
@@ -7531,6 +7978,42 @@ void WorldSystem::update_hud_text() const {
                          button_y + 5.f, button_scale, button_text,
                          shadow_color);
     tutorial_hint_button_hitbox = {true, {button_x, button_y}, {button_w, button_h}};
+  }
+
+  if (reward_popup.active) {
+    const vec3 shadow_color = {0.f, 0.f, 0.f};
+    const vec3 panel_border = {0.1f, 0.1f, 0.1f};
+    const vec3 panel_fill = {0.02f, 0.02f, 0.02f};
+    const vec3 title_color = {1.f, 0.95f, 0.55f};
+    const vec3 text_color = {0.92f, 0.92f, 0.92f};
+    const float title_scale = 0.3f;
+    const float text_scale = 0.28f;
+    const float padding_x = 16.f;
+    const float padding_y = 14.f;
+    const float panel_w = 320.f;
+    const float line_height = 20.f;
+    const auto text_lines =
+        wrap_text_lines(renderer, reward_popup.text, text_scale, panel_w - padding_x * 2.f);
+    const float panel_h = padding_y * 2.f + 20.f + line_height * text_lines.size() + 10.f;
+    const float panel_x = std::round((VIRTUAL_W - panel_w) * 0.5f);
+    const float panel_y = std::round((VIRTUAL_H - panel_h) * 0.28f);
+
+    renderer->ui_rect_draw_calls.push_back(
+        {0.f, 0.f, (float)VIRTUAL_W, (float)VIRTUAL_H, {0.f, 0.f, 0.f}, 0.14f});
+    push_chamfered_rect_calls(renderer, panel_x + 1.f, panel_y + 2.f, panel_w + 2.f,
+                              panel_h + 2.f, 6.f, {0.f, 0.f, 0.f}, 0.18f);
+    push_chamfered_rect_calls(renderer, panel_x - 3.f, panel_y - 3.f, panel_w + 6.f,
+                              panel_h + 6.f, 5.f, panel_border);
+    push_chamfered_rect_calls(renderer, panel_x, panel_y, panel_w, panel_h, 4.f,
+                              panel_fill, 0.5f);
+    append_shadowed_text(renderer, reward_popup.title, panel_x + padding_x,
+                         panel_y + padding_y, title_scale, title_color, shadow_color);
+    float line_y = panel_y + padding_y + 18.f;
+    for (const std::string& line : text_lines) {
+      append_shadowed_text(renderer, line, panel_x + padding_x, line_y, text_scale,
+                           text_color, shadow_color);
+      line_y += line_height;
+    }
   }
 
   const int max_hp = progression_system.get_max_hp(player_entity);
