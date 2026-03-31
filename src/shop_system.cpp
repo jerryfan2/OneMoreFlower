@@ -1,7 +1,9 @@
 #include "shop_system.hpp"
 #include "tinyECS/registry.hpp"
 #include "tinyECS/components.hpp"
+#include "progression_system.hpp"
 #include <iostream>
+#include <algorithm>
 
 ShopSystem::ShopSystem() {
 }
@@ -19,17 +21,21 @@ const std::vector<ShopItem>& ShopSystem::get_items() const {
     return items;
 }
 
-bool ShopSystem::buy_item(Entity player_entity, size_t item_index) {
+bool ShopSystem::buy_item(Entity player_entity, ShopItemType item_type) {
     if (!registry.players.has(player_entity)) {
         return false;
     }
 
-    if (item_index >= items.size()) {
+    auto it = std::find_if(items.begin(), items.end(), [item_type](const ShopItem& item) {
+        return item.type == item_type;
+    });
+
+    if (it == items.end()) {
         return false;
     }
 
     Player& player = registry.players.get(player_entity);
-    const ShopItem& item = items[item_index];
+    const ShopItem& item = *it;
 
     if (player.gold < item.cost) {
         std::cout << "Not enough gold!" << std::endl;
@@ -40,17 +46,18 @@ bool ShopSystem::buy_item(Entity player_entity, size_t item_index) {
 
     switch (item.type) {
     case ShopItemType::STRENGTH_SCROLL:
-        player.scroll_strength_bonus += item.bonus_value;
+        player.scroll_strength_count++;
         break;
     case ShopItemType::SPEED_SCROLL:
-        player.scroll_speed_bonus += item.bonus_value;
+        player.scroll_speed_count++;
         break;
     case ShopItemType::DEFENSE_SCROLL:
-        player.scroll_defense_bonus += item.bonus_value;
+        player.scroll_defense_count++;
         break;
-    case ShopItemType::MAX_HP_SCROLL:
-        player.scroll_max_hp_bonus += item.bonus_value;
+    case ShopItemType::MAX_HP_SCROLL: {
+        player.scroll_max_hp_count++;
         break;
+    }
     }
 
     std::cout << "Bought " << item.name << "!" << std::endl;

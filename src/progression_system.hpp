@@ -13,6 +13,7 @@ public:
   float get_damage_multiplier(Entity player_entity) const;
   float get_defense_multiplier(Entity player_entity) const;
   int get_max_hp(Entity player_entity) const;
+  float get_scroll_bonus(Entity player_entity, PlayerStat stat) const;
 
 private:
   int get_stat_bonus(Entity player_entity, PlayerStat stat) const;

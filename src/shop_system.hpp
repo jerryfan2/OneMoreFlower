@@ -27,7 +27,7 @@ public:
 
     const std::vector<ShopItem>& get_items() const;
 
-    bool buy_item(Entity player_entity, size_t item_index);
+    bool buy_item(Entity player_entity, ShopItemType item_type);
 
 private:
     std::vector<ShopItem> items;
