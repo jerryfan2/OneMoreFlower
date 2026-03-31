@@ -77,6 +77,13 @@ Entity createIceSpikeHazard(vec2 target_pos, float telegraph_timer_ms,
                             int damage);
 
 Entity createFireProjectile(vec2 position, vec2 velocity, int damage);
+Entity createPoisonProjectile(vec2 position, vec2 velocity, int damage);
+Entity createVineHazard(vec2 target_pos, float telegraph_ms, float active_ms,
+                        float bind_radius, float bind_duration_ms, int damage);
+
+Entity createTreeEntBoss(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data,
+    const std::string& spawn_source_name = "");
 
 Entity createDebugRect(vec2 position, vec2 size, vec3 color);
 

@@ -66,6 +66,11 @@ public:
   ComponentContainer<RenderLayer> renderLayers;
   ComponentContainer<Burn> burns;
   ComponentContainer<Poison> poisons;
+  ComponentContainer<TreeEntBossState> treeEntBossStates;
+  ComponentContainer<VineBindAbility> vineBindAbilities;
+  ComponentContainer<ShootPoisonAbility> shootPoisonAbilities;
+  ComponentContainer<VineHazard> vineHazards;
+  ComponentContainer<VineBind> vineBinds;
 
   // constructor that adds all containers for looping over them
   ECSRegistry() {
@@ -125,6 +130,11 @@ public:
     registry_list.push_back(&renderLayers);
     registry_list.push_back(&burns);
     registry_list.push_back(&poisons);
+    registry_list.push_back(&treeEntBossStates);
+    registry_list.push_back(&vineBindAbilities);
+    registry_list.push_back(&shootPoisonAbilities);
+    registry_list.push_back(&vineHazards);
+    registry_list.push_back(&vineBinds);
   }
 
   void clear_all_components() {

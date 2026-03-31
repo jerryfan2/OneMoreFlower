@@ -223,6 +223,31 @@ void apply_poison_to_enemy(Entity enemy_entity, int hit_damage) {
     poison.ticks_remaining = tick_count;
 }
 
+void apply_poison_to_player(Entity player_entity, int hit_damage) {
+    const float duration_ms = 4000.f;
+    const int tick_count = 4;
+    const int damage_per_tick = std::max(1, (int)std::round(hit_damage * 0.18f));
+    if (!registry.burns.has(player_entity)) {
+        Burn& burn = registry.burns.emplace(player_entity);
+        burn.total_duration_ms = duration_ms;
+        burn.remaining_duration_ms = duration_ms;
+        burn.damage_interval_ms = duration_ms / tick_count;
+        burn.next_damage_timer_ms = burn.damage_interval_ms;
+        burn.damage_per_tick = damage_per_tick;
+        burn.total_damage_remaining = damage_per_tick * tick_count;
+        burn.ticks_remaining = tick_count;
+        return;
+    }
+    Burn& burn = registry.burns.get(player_entity);
+    burn.total_duration_ms = duration_ms;
+    burn.remaining_duration_ms = duration_ms;
+    burn.damage_interval_ms = duration_ms / tick_count;
+    burn.next_damage_timer_ms = burn.damage_interval_ms;
+    burn.damage_per_tick = damage_per_tick;
+    burn.total_damage_remaining = damage_per_tick * tick_count;
+    burn.ticks_remaining = tick_count;
+}
+
 void apply_frost_to_enemy(Entity enemy_entity) {
     constexpr vec3 FROST_TINT = {0.25f, 0.55f, 1.f};
     const WeaponEnchantmentStats enchantment_stats =
@@ -1473,6 +1498,74 @@ void CombatSystem::step(float elapsed_ms) {
         registry.remove_all_components_of(entity);
     }
 
+    std::vector<Entity> vines_to_remove;
+    for (Entity entity : registry.vineHazards.entities) {
+        if (!registry.vineHazards.has(entity) || !registry.motions.has(entity)) {
+            vines_to_remove.push_back(entity);
+            continue;
+        }
+        VineHazard& vine = registry.vineHazards.get(entity);
+        Motion& motion = registry.motions.get(entity);
+
+        if (vine.telegraph_timer_ms > 0.f) {
+            vine.telegraph_timer_ms -= elapsed_ms;
+            float pulse = 0.5f + 0.5f * std::sin(vine.telegraph_timer_ms * 0.02f);
+            motion.scale = vec2{6.f, 3.f} * (0.8f + 0.4f * pulse);
+            if (vine.telegraph_timer_ms <= 0.f) {
+                motion.scale = {24.f, 24.f};
+                if (registry.colors.has(entity)) {
+                    registry.colors.get(entity) = vec3{0.15f, 0.65f, 0.05f};
+                }
+                if (vine.shadow_entity.is_valid() && registry.colors.has(vine.shadow_entity)) {
+                    registry.colors.get(vine.shadow_entity) = vec3{0.1f, 0.5f, 0.02f};
+                }
+                if (render_system) {
+                    render_system->startScreenShake(100.f, 1.4f, 18.f);
+                }
+                particle_system.createVineParticle(motion.position);
+                particle_system.createVineParticle(motion.position);
+                particle_system.createVineParticle(motion.position);
+            }
+            continue;
+        }
+
+        if (!vine.bind_applied && !registry.players.entities.empty()) {
+            Entity player_entity = registry.players.entities[0];
+            if (registry.motions.has(player_entity) && registry.players.has(player_entity)) {
+                Motion& pm = registry.motions.get(player_entity);
+                Player& player = registry.players.get(player_entity);
+                float dist = glm::distance(motion.position, pm.position);
+                if (dist <= vine.bind_radius && !registry.dodgeRolls.has(player_entity)) {
+                    const int damage_taken =
+                        scaled_player_damage_taken(player_entity, vine.damage);
+                    player.hp = std::max(0, player.hp - damage_taken);
+                    player.time_since_damage_ms = 0.f;
+                    player.passive_regen_tick_ms = 0.f;
+                    create_damage_indicator(pm.position + vec2{0.f, -18.f}, damage_taken,
+                                            {0.2f, 0.8f, 0.1f});
+                    audioSystem.playSound("playerdamage");
+
+                    VineBind& bind = registry.vineBinds.emplace_with_duplicates(player_entity);
+                    bind.remaining_ms = vine.bind_duration_ms;
+                    bind.particle_timer_ms = 0.f;
+                    pm.velocity = {0.f, 0.f};
+                }
+            }
+            vine.bind_applied = true;
+        }
+
+        vine.active_timer_ms -= elapsed_ms;
+        if (vine.active_timer_ms <= 0.f) {
+            vines_to_remove.push_back(entity);
+            if (vine.shadow_entity.is_valid()) {
+                registry.remove_all_components_of(vine.shadow_entity);
+            }
+        }
+    }
+    for (Entity entity : vines_to_remove) {
+        registry.remove_all_components_of(entity);
+    }
+
     std::vector<Entity> pounce_waves_to_remove;
     for (Entity entity : registry.pounceWaves.entities) {
         if (!registry.pounceWaves.has(entity) || !registry.motions.has(entity)) {
@@ -1909,7 +2002,10 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                 if (projectile.is_fireball) {
                     apply_burn_to_player(player_entity, projectile.damage);
                 }
-                
+                if (projectile.is_poison_projectile) {
+                    apply_poison_to_player(player_entity, projectile.damage);
+                }
+
                 vec2 kb_dir = normalized_or(pm.position - projectile_motion.position,
                                             {1.f, 0.f});
                 

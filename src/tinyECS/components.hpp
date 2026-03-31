@@ -410,7 +410,9 @@ enum class AbilityType {
   SNOWBALL_DROP,
   BLIZZARD,
   ICE_SPIKES,
-  POUNCE
+  POUNCE,
+  VINE_BIND,
+  SHOOT_POISON
 };
 
 enum class AbilityPhase { READY, WINDUP, ACTIVE, RECOVERY };
@@ -609,6 +611,41 @@ struct SnowGolemBosslingState {
     int repair_amount = 8;
     int squad_slot = 0;
     BosslingRole role = BosslingRole::GUARD;
+};
+
+struct TreeEntBossState {
+    bool enraged = false;
+    float normal_move_speed = 0.f;
+    vec3 normal_color = {1.f, 1.f, 1.f};
+};
+
+struct VineBindAbility {
+    bool spawned_hazard = false;
+    float bind_radius = 22.f;
+    float bind_duration_ms = 2000.f;
+    int damage = 12;
+};
+
+struct ShootPoisonAbility {
+    float poison_speed = 180.f;
+    int damage = 14;
+    float next_fire_timer_ms = 0.f;
+    float fire_interval_ms = 500.f;
+};
+
+struct VineHazard {
+    float telegraph_timer_ms = 0.f;
+    float active_timer_ms = 600.f;
+    float bind_radius = 22.f;
+    float bind_duration_ms = 2000.f;
+    int damage = 12;
+    bool bind_applied = false;
+    Entity shadow_entity = Entity::invalid();
+};
+
+struct VineBind {
+    float remaining_ms = 0.f;
+    float particle_timer_ms = 0.f;
 };
 
 enum class CloseRangeAttackPhase { NONE, APPROACHING, WINDUP, STRIKE, RECOVERY };
@@ -941,7 +978,8 @@ enum class TEXTURE_ASSET_ID {
   LAVA_RAIN = SNOWBALL + 1,
   SHOOT_FIRE = LAVA_RAIN + 1,
   ICE_SPIKE = SHOOT_FIRE + 1,
-  BLACKSMITH_IDLE = ICE_SPIKE + 1,
+  POISON_PROJECTILE = ICE_SPIKE + 1,
+  BLACKSMITH_IDLE = POISON_PROJECTILE + 1,
   BLACKSMITH_WALK = BLACKSMITH_IDLE + 1,
   CITIZEN1_IDLE = BLACKSMITH_WALK + 1,
   CITIZEN1_WALK = CITIZEN1_IDLE + 1,
@@ -992,6 +1030,7 @@ struct Projectile {
   float spin_speed_deg_per_s = 360.f;
   Entity shadow_entity = Entity::invalid();
   bool is_fireball = false;
+  bool is_poison_projectile = false;
   bool is_boomerang = false;
   bool is_returning = false;
   vec2 launch_position = {0.f, 0.f};

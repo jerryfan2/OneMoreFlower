@@ -2667,6 +2667,238 @@ namespace {
         return root;
     }
 
+    std::shared_ptr<DT::Node> initialize_treeent3_boss_dt(std::shared_ptr<DT::Node> basic_attack_dt, AISystem* ai_system) {
+        auto set_idle = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            (void)elapsed_ms;
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+            }
+            if (registry.motions.has(entity)) {
+                registry.motions.get(entity).velocity = {0.f, 0.f};
+            }
+            set_enemy_idle_anim(entity);
+        });
+
+        auto apply_enrage = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            (void)elapsed_ms;
+            if (!registry.treeEntBossStates.has(entity) || !registry.enemies.has(entity))
+                return;
+
+            TreeEntBossState& boss_state = registry.treeEntBossStates.get(entity);
+            Enemy& enemy = registry.enemies.get(entity);
+            if (boss_state.normal_move_speed <= 0.f) {
+                boss_state.normal_move_speed = enemy.move_speed;
+            }
+            if (!boss_state.enraged) {
+                boss_state.normal_color = enemy.color;
+            }
+
+            const bool should_be_enraged =
+                enemy.current_hp * 100 <= enemy.max_hp * 40;
+            if (should_be_enraged == boss_state.enraged)
+                return;
+
+            boss_state.enraged = should_be_enraged;
+            if (should_be_enraged) {
+                enemy.move_speed = boss_state.normal_move_speed * 1.1f;
+                enemy.color = vec3{0.35f, 0.15f, 0.08f};
+                if (registry.colors.has(entity))
+                    registry.colors.get(entity) = enemy.color;
+
+                if (registry.specialAbilities.has(entity)) {
+                    registry.specialAbilities.get(entity).current_cooldown_timer = 600.f;
+                }
+                if (registry.closeRangeAttacks.has(entity)) {
+                    CloseRangeAttack& attack = registry.closeRangeAttacks.get(entity);
+                    if (attack.current_cooldown_ms > 600.f) {
+                        attack.current_cooldown_ms = 600.f;
+                    }
+                }
+            } else {
+                enemy.move_speed = boss_state.normal_move_speed;
+                enemy.color = boss_state.normal_color;
+                if (registry.colors.has(entity))
+                    registry.colors.get(entity) = boss_state.normal_color;
+            }
+        });
+
+        auto transition_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            if (!registry.specialAbilities.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            ability.curr_phase_timer_ms -= elapsed_ms;
+
+            if (ability.curr_phase_timer_ms > 0.f)
+                return;
+
+            if (ability.current_phase == AbilityPhase::WINDUP) {
+                ability.current_phase = AbilityPhase::ACTIVE;
+                ability.curr_phase_timer_ms = ability.active_duration_ms;
+            } else if (ability.current_phase == AbilityPhase::ACTIVE) {
+                ability.current_phase = AbilityPhase::RECOVERY;
+                ability.curr_phase_timer_ms = ability.recovery_duration_ms;
+            } else if (ability.current_phase == AbilityPhase::RECOVERY) {
+                ability.current_phase = AbilityPhase::READY;
+                ability.current_type = AbilityType::NONE;
+                ability.curr_phase_timer_ms = 0.f;
+
+                float cooldown_low = ability.ability_cooldown_low_ms;
+                float cooldown_high = ability.ability_cooldown_high_ms;
+                if (registry.treeEntBossStates.has(entity) &&
+                    registry.treeEntBossStates.get(entity).enraged) {
+                    ability.current_cooldown_timer = cooldown_low * 0.6f;
+                } else {
+                    ability.current_cooldown_timer =
+                        cooldown_low + uniform_dist(rng) * (cooldown_high - cooldown_low);
+                }
+            }
+        });
+
+        auto execute_special_ability = std::make_shared<DT::Action>([ai_system](Entity entity, float elapsed_ms) {
+            if (!registry.specialAbilities.has(entity) || !registry.motions.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            Motion& motion = registry.motions.get(entity);
+            motion.velocity = {0.f, 0.f};
+            if (registry.aiStates.has(entity)) {
+                registry.aiStates.get(entity).target_velocity = {0.f, 0.f};
+            }
+
+            if (ability.current_phase == AbilityPhase::WINDUP) {
+                set_enemy_idle_anim(entity);
+                return;
+            }
+
+            if (ability.current_phase == AbilityPhase::ACTIVE) {
+                set_enemy_attack_anim(entity, {0.f, 1.f});
+
+                if (ability.current_type == AbilityType::VINE_BIND &&
+                    registry.vineBindAbilities.has(entity) &&
+                    !registry.players.entities.empty()) {
+                    VineBindAbility& vine = registry.vineBindAbilities.get(entity);
+                    if (!vine.spawned_hazard) {
+                        Entity player = registry.players.entities[0];
+                        const vec2 target = registry.motions.get(player).position;
+                        createVineHazard(target, 450.f, 600.f,
+                                         vine.bind_radius, vine.bind_duration_ms,
+                                         vine.damage);
+                        if (ai_system->renderer_system != nullptr) {
+                            ai_system->renderer_system->startScreenShake(120.f, 1.2f, 15.f);
+                        }
+                        vine.spawned_hazard = true;
+                    }
+                } else if (ability.current_type == AbilityType::SHOOT_POISON &&
+                           registry.shootPoisonAbilities.has(entity) &&
+                           !registry.players.entities.empty()) {
+                    ShootPoisonAbility& poison = registry.shootPoisonAbilities.get(entity);
+                    poison.next_fire_timer_ms -= elapsed_ms;
+                    if (poison.next_fire_timer_ms <= 0.f) {
+                        poison.next_fire_timer_ms = poison.fire_interval_ms;
+                        Entity player = registry.players.entities[0];
+                        const vec2 player_pos = registry.motions.get(player).position;
+                        vec2 to_player = player_pos - motion.position;
+                        float dist = glm::length(to_player);
+                        if (dist > 0.001f) {
+                            vec2 dir = to_player / dist;
+                            update_enemy_facing(entity, dir, EnemyAnimationState::ATTACK);
+
+                            float spread = 15.f * (float)M_PI / 180.f;
+                            float base_angle = std::atan2(dir.y, dir.x);
+                            float offsets[] = {0.f, spread, -spread};
+                            for (float offset : offsets) {
+                                float final_angle = base_angle + offset;
+                                vec2 final_dir = {std::cos(final_angle), std::sin(final_angle)};
+                                vec2 spawn_pos = motion.position + final_dir * 25.f;
+                                createPoisonProjectile(spawn_pos,
+                                                       final_dir * poison.poison_speed,
+                                                       poison.damage);
+                            }
+                        }
+                    }
+                }
+                return;
+            }
+
+            set_enemy_idle_anim(entity);
+        });
+
+        auto start_special_ability = std::make_shared<DT::Action>([](Entity entity, float elapsed_ms) {
+            (void)elapsed_ms;
+            if (!registry.specialAbilities.has(entity)) return;
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            ability.current_phase = AbilityPhase::WINDUP;
+
+            const bool enraged = registry.treeEntBossStates.has(entity) &&
+                                 registry.treeEntBossStates.get(entity).enraged;
+            const float roll = uniform_dist(rng);
+            AbilityType next_type;
+            if (enraged) {
+                next_type = roll < 0.55f ? AbilityType::VINE_BIND : AbilityType::SHOOT_POISON;
+            } else {
+                next_type = roll < 0.45f ? AbilityType::VINE_BIND : AbilityType::SHOOT_POISON;
+            }
+
+            ability.current_type = next_type;
+            if (next_type == AbilityType::VINE_BIND) {
+                if (registry.vineBindAbilities.has(entity)) {
+                    registry.vineBindAbilities.get(entity).spawned_hazard = false;
+                }
+                ability.active_duration_ms = 800.f;
+                ability.windup_duration_ms = 500.f;
+            } else {
+                if (registry.shootPoisonAbilities.has(entity)) {
+                    registry.shootPoisonAbilities.get(entity).next_fire_timer_ms = 0.f;
+                }
+                ability.active_duration_ms = 1400.f;
+                ability.windup_duration_ms = 450.f;
+            }
+            ability.curr_phase_timer_ms = ability.windup_duration_ms;
+        });
+
+        auto special_ability_sequence = std::make_shared<DT::Sequence>();
+        special_ability_sequence->add_node(transition_special_ability);
+        special_ability_sequence->add_node(execute_special_ability);
+
+        auto special_ability_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.specialAbilities.has(entity)) return false;
+            return registry.specialAbilities.get(entity).current_phase != AbilityPhase::READY;
+        }, special_ability_sequence, start_special_ability);
+
+        auto can_use_special_decision = std::make_shared<DT::Decision>([](Entity entity) {
+            if (!registry.specialAbilities.has(entity) || registry.players.entities.empty() ||
+                !registry.motions.has(entity)) {
+                return false;
+            }
+
+            SpecialAbility& ability = registry.specialAbilities.get(entity);
+            if (ability.current_phase != AbilityPhase::READY) return true;
+
+            if (registry.closeRangeAttacks.has(entity) &&
+                registry.closeRangeAttacks.get(entity).phase != CloseRangeAttackPhase::NONE) {
+                return false;
+            }
+
+            const Motion& motion = registry.motions.get(entity);
+            const Motion& player_motion = registry.motions.get(registry.players.entities[0]);
+            const float dist = glm::length(player_motion.position - motion.position);
+            return dist <= 160.f && ability.current_cooldown_timer <= 0.f;
+        }, special_ability_decision, basic_attack_dt);
+
+        auto root_sequence = std::make_shared<DT::Sequence>();
+        root_sequence->add_node(apply_enrage);
+        root_sequence->add_node(can_use_special_decision);
+
+        auto root = std::make_shared<DT::Decision>([](Entity entity) {
+            return registry.motions.has(entity) &&
+                   registry.enemies.has(entity) &&
+                   registry.aiStates.has(entity) &&
+                   registry.specialAbilities.has(entity) &&
+                   registry.vineBindAbilities.has(entity) &&
+                   registry.shootPoisonAbilities.has(entity) &&
+                   registry.treeEntBossStates.has(entity);
+        }, root_sequence, set_idle);
+
+        return root;
+    }
+
     std::shared_ptr<DT::Node> initialize_snow_golem_bossling_dt() {
 
         auto update_role = std::make_shared<DT::Action>([](Entity entity, float /*elapsed_ms*/) {
@@ -2960,6 +3192,7 @@ AISystem::AISystem() {
     std::shared_ptr<DT::Node> demon_boss_dt_root = initialize_demon_boss_dt(close_range_dt_root, this);
     std::shared_ptr<DT::Node> snow_golem_dt_root = initialize_snow_golem_dt(close_range_dt_root, this);
     std::shared_ptr<DT::Node> snow_golem_bossling_dt_root = initialize_snow_golem_bossling_dt();
+    std::shared_ptr<DT::Node> treeent3_boss_dt_root = initialize_treeent3_boss_dt(close_range_dt_root, this);
 
 	decision_trees[(int)EnemyType::BOAR] = close_range_dt_root;
     decision_trees[(int)EnemyType::FOX] = close_range_dt_root;
@@ -2971,7 +3204,7 @@ AISystem::AISystem() {
     decision_trees[(int)EnemyType::ORC3] = close_range_dt_root;
     decision_trees[(int)EnemyType::TREEENT1] = close_range_dt_root;
     decision_trees[(int)EnemyType::TREEENT2] = close_range_dt_root;
-    decision_trees[(int)EnemyType::TREEENT3] = close_range_dt_root;
+    decision_trees[(int)EnemyType::TREEENT3] = treeent3_boss_dt_root;
 
     decision_trees[(int)EnemyType::HARE] = initialize_hare_dt();
     decision_trees[(int)EnemyType::FARM_RABBIT] = farm_animal_dt_root;

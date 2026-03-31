@@ -904,6 +904,90 @@ Entity createFireProjectile(vec2 position, vec2 velocity, int damage) {
     return entity;
 }
 
+Entity createPoisonProjectile(vec2 position, vec2 velocity, int damage) {
+    Entity entity = Entity();
+
+    registry.renderRequests.insert(
+        entity,
+        { TEXTURE_ASSET_ID::POISON_PROJECTILE, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE });
+    registry.renderLayers.emplace(entity, RenderLayer::TOPMOST);
+
+    Motion& motion = registry.motions.emplace(entity);
+    motion.position = position;
+    motion.velocity = velocity;
+    motion.scale = { 12.f, 12.f };
+    motion.hitbox_scale = { 0.7f, 0.7f };
+    motion.angle = std::atan2(velocity.y, velocity.x) * 180.f / (float)M_PI;
+
+    Projectile& projectile = registry.projectiles.emplace(entity);
+    projectile.damage = damage;
+    projectile.knockback_force = 80.f;
+    projectile.from_player = false;
+    projectile.align_to_velocity = true;
+    projectile.spin_speed_deg_per_s = 0.f;
+    projectile.is_poison_projectile = true;
+
+    registry.colors.emplace(entity, vec3(0.3f, 0.9f, 0.2f));
+    registry.deathTimers.emplace(entity, DeathTimer{ 4000.f });
+
+    return entity;
+}
+
+Entity createVineHazard(vec2 target_pos, float telegraph_ms, float active_ms,
+                        float bind_radius, float bind_duration_ms, int damage) {
+    Entity entity = Entity();
+
+    registry.renderRequests.insert(
+        entity,
+        { TEXTURE_ASSET_ID::PLAYER_SHADOW, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE });
+    registry.renderLayers.emplace(entity, RenderLayer::SHADOW);
+    registry.colors.emplace(entity, vec3(0.2f, 0.7f, 0.1f));
+
+    VineHazard& hazard = registry.vineHazards.emplace(entity);
+    hazard.telegraph_timer_ms = telegraph_ms;
+    hazard.active_timer_ms = active_ms;
+    hazard.bind_radius = bind_radius;
+    hazard.bind_duration_ms = bind_duration_ms;
+    hazard.damage = damage;
+    hazard.bind_applied = false;
+
+    Motion& motion = registry.motions.emplace(entity);
+    motion.position = target_pos;
+    motion.velocity = { 0.f, 0.f };
+    motion.scale = { 6.f, 3.f };
+
+    Entity shadow = Entity();
+    registry.renderRequests.insert(
+        shadow,
+        { TEXTURE_ASSET_ID::PLAYER_SHADOW, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE });
+    registry.renderLayers.emplace(shadow, RenderLayer::SHADOW);
+    registry.colors.emplace(shadow, vec3(0.15f, 0.55f, 0.05f));
+    hazard.shadow_entity = shadow;
+
+    Motion& shadow_motion = registry.motions.emplace(shadow);
+    shadow_motion.position = target_pos;
+    shadow_motion.velocity = { 0.f, 0.f };
+    shadow_motion.scale = { 18.f, 6.f };
+
+    return entity;
+}
+
+Entity createTreeEntBoss(vec2 position, vec2 size, vec3 color,
+    const Enemy& enemy_data,
+    const std::string& spawn_source_name) {
+    Entity entity = createEnemy(position, size, color, enemy_data, spawn_source_name);
+    SpecialAbility& specialAbility = registry.specialAbilities.emplace(entity);
+    specialAbility.windup_duration_ms = 600.f;
+    specialAbility.active_duration_ms = 1200.f;
+    specialAbility.recovery_duration_ms = 600.f;
+    specialAbility.ability_cooldown_low_ms = 3000.f;
+    specialAbility.ability_cooldown_high_ms = 5500.f;
+    registry.vineBindAbilities.emplace(entity);
+    registry.shootPoisonAbilities.emplace(entity);
+    registry.treeEntBossStates.emplace(entity);
+    return entity;
+}
+
 Entity createDebugRect(vec2 position, vec2 size, vec3 color) {
 	Entity entity = createColoredRect(position, size, color);
     registry.debugComponents.emplace(entity);

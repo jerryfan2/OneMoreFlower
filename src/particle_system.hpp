@@ -26,6 +26,7 @@ public:
     void createMamaBoarChargeParticle(vec2 position, bool charging);
     void createShieldStunStars(vec2 position);
     void createShieldStunStatic(vec2 position);
+    void createVineParticle(vec2 position);
 
 private:
     void createParticle(vec2 pos, vec2 velocity, vec2 scale, vec3 color, float life_ms, int blob_index = -1);

@@ -1591,6 +1591,9 @@ void WorldSystem::start_dev_tutorial_skip() {
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.owned_projectile_weapons.clear();
   refresh_weapon_unlock_flags(saved_progression);
+  saved_progression.max_hp_bonus = 9900;
+  saved_progression.hp = 10000;
+  has_saved_progression = true;
 
   const int tutorial_biome_index = level_manager.tutorial_biome_index();
   if (tutorial_biome_index >= 0) {
@@ -4016,6 +4019,34 @@ void WorldSystem::update_player_state(float elapsed_ms) {
     }
   }
 
+  if (registry.vineBinds.has(player_entity)) {
+    VineBind& bind = registry.vineBinds.get(player_entity);
+    bind.remaining_ms = std::max(0.f, bind.remaining_ms - elapsed_ms);
+    if (registry.motions.has(player_entity)) {
+      registry.motions.get(player_entity).velocity = {0.f, 0.f};
+    }
+    if (registry.colors.has(player_entity) &&
+        !registry.dodgeRolls.has(player_entity) &&
+        !registry.hitInvincibilities.has(player_entity)) {
+      registry.colors.get(player_entity) =
+          bind.remaining_ms > 0.f ? vec3{0.3f, 0.75f, 0.2f} : PLAYER_COLOR;
+    }
+    bind.particle_timer_ms -= elapsed_ms;
+    if (bind.remaining_ms > 0.f && bind.particle_timer_ms <= 0.f) {
+      bind.particle_timer_ms = 80.f;
+      if (registry.motions.has(player_entity)) {
+        particle_system.createVineParticle(
+            registry.motions.get(player_entity).position);
+      }
+    }
+    if (bind.remaining_ms <= 0.f) {
+      registry.vineBinds.remove(player_entity);
+      if (registry.colors.has(player_entity)) {
+        registry.colors.get(player_entity) = PLAYER_COLOR;
+      }
+    }
+  }
+
   if (registry.bowAttacks.has(player_entity)) {
     BowAttack &bow = registry.bowAttacks.get(player_entity);
     bow.timer_ms += elapsed_ms;
@@ -5216,7 +5247,13 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
     return;
   }
 
-  // Don't override movement during dodge roll
+  if (registry.vineBinds.has(player_entity) &&
+      registry.vineBinds.get(player_entity).remaining_ms > 0.f) {
+    motion.velocity = {0.f, 0.f};
+    motion.is_receiving_input = false;
+    return;
+  }
+
   if (registry.dodgeRolls.has(player_entity)) {
     return;
   }
@@ -5728,7 +5765,9 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
             !registry.dodgeRolls.has(player_entity) &&
             !registry.dodgeRollCooldowns.has(player_entity) &&
             !(registry.blizzardSlows.has(player_entity) &&
-              registry.blizzardSlows.get(player_entity).remaining_ms > 0.f)) {
+              registry.blizzardSlows.get(player_entity).remaining_ms > 0.f) &&
+            !(registry.vineBinds.has(player_entity) &&
+              registry.vineBinds.get(player_entity).remaining_ms > 0.f)) {
           // Need at least one movement key held
           vec2 move_dir = {0.f, 0.f};
           if (movement_keys[0]) move_dir.y -= 1.f;  // W

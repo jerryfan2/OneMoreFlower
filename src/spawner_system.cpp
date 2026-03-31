@@ -84,7 +84,7 @@ void create_enemy_for_type(EnemyType type, vec2 position, vec2 size,
     createSnowGolemBoss(position, size, BOSS_COLOR, enemy_data, source_name);
   }
   else if (type == EnemyType::TREEENT3) {
-    createEnemy(position, size, BOSS_COLOR, enemy_data, source_name);
+    createTreeEntBoss(position, size, BOSS_COLOR, enemy_data, source_name);
   }
   else {
     createEnemy(position, size, ENEMY_COLOR, enemy_data, source_name);
