@@ -126,7 +126,7 @@
           "choices": [
             {
               "id": "three_flowers_response",
-              "text": "There are literally only 3 flowers in this region, and they belong to the three great beasts.",
+              "text": "There are literally only 4 flowers in this region, and they belong to the four great beasts.",
               "next_node_id": "house_intro_flowers_6"
             },
             {

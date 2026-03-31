@@ -8799,7 +8799,7 @@ void WorldSystem::update_hud_text() const {
   if (show_blacksmith_shop_prompt ) {
       const Motion& blacksmith_motion = registry.motions.get(tutorial.blacksmith_entity);
       const vec2 prompt_anchor =
-          renderer->worldToScreen(blacksmith_motion.position + vec2{ -20.f, -35.f });
+          renderer->worldToScreen(blacksmith_motion.position + vec2{ 0.f, -50.f });
       const vec3 key_fill_color = { 1.f, 0.95f, 0.55f };
       const vec3 key_text_color = { 0.12f, 0.1f, 0.05f };
       const float key_box_w = 18.f;
