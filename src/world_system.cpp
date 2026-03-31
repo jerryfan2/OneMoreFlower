@@ -2031,7 +2031,8 @@ bool WorldSystem::should_run_enemy_ai() const {
 
 bool WorldSystem::should_render_minimap() const {
   return game_state == GameState::PLAYING &&
-         !level_manager.current_biome().is_tutorial;
+         !level_manager.current_biome().is_tutorial &&
+         !hide_minimap;
 }
 
 bool WorldSystem::has_camera_override() const {
@@ -4479,6 +4480,7 @@ void WorldSystem::show_controls_page() {
   game_state = GameState::CONTROLS;
   movement_keys = {false, false, false, false};
   show_minimap_expanded = false;
+  hide_minimap = false;
 
   float title_scale = menu_screen_scale(0.9f);
   float title_w = renderer->getTextWidth("Controls", title_scale);
@@ -5539,8 +5541,22 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     if (tutorial_locks_meta_controls) {
       return;
     }
+    hide_minimap = false;
     const bool will_expand = !show_minimap_expanded;
     show_minimap_expanded = will_expand;
+    update_hud_text();
+    return;
+  }
+
+  if (key == GLFW_KEY_N && action == GLFW_PRESS &&
+      game_state == GameState::PLAYING) {
+    if (tutorial_locks_meta_controls) {
+      return;
+    }
+    hide_minimap = !hide_minimap;
+    if (hide_minimap) {
+      show_minimap_expanded = false;
+    }
     update_hud_text();
     return;
   }

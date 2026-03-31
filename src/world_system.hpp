@@ -356,6 +356,7 @@ private:
   float play_time_ms = 0.f;
   bool show_fps = false;
   bool show_minimap_expanded = false;
+  bool hide_minimap = false;
   bool show_controls_menu = false;
   float fps_display = 0.f;
   float fps_accum_ms = 0.f;

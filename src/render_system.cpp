@@ -1598,11 +1598,27 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
   const float inner_y = panel_y + padding;
   const float inner_w = panel_w - padding * 2.f;
   const float inner_h = panel_h - padding * 2.f;
+  const vec3 panel_shadow = {0.02f, 0.025f, 0.03f};
+  const vec3 panel_outer = {0.07f, 0.09f, 0.11f};
+  const vec3 panel_inner = {0.15f, 0.18f, 0.21f};
+  const vec3 map_shadow = {0.03f, 0.04f, 0.05f};
+  const vec3 map_frame = {0.22f, 0.25f, 0.19f};
+  const vec3 accent = winter_text ? vec3{0.25f, 0.28f, 0.32f}
+                                  : vec3{0.78f, 0.7f, 0.38f};
 
-  drawFilledRect(panel_x, panel_y, panel_w, panel_h, {0.08f, 0.1f, 0.13f},
-                 0.88f, proj);
+  drawFilledRect(panel_x + 3.f, panel_y + 3.f, panel_w, panel_h, panel_shadow,
+                 0.5f, proj);
+  drawFilledRect(panel_x + 1.f, panel_y + 1.f, panel_w, panel_h, panel_shadow,
+                 0.3f, proj);
+  drawFilledRect(panel_x, panel_y, panel_w, panel_h, panel_outer, 0.92f, proj);
   drawFilledRect(panel_x + 2.f, panel_y + 2.f, panel_w - 4.f, panel_h - 4.f,
-                 {0.17f, 0.2f, 0.24f}, 0.95f, proj);
+                 panel_inner, 0.97f, proj);
+  drawFilledRect(panel_x + 4.f, panel_y + 4.f, panel_w - 8.f,
+                 expanded ? 24.f : 18.f, accent, 0.2f, proj);
+  drawFilledRect(panel_x + 2.f, panel_y + 2.f, panel_w - 4.f, 1.f, accent,
+                 0.55f, proj);
+  drawFilledRect(panel_x + 2.f, panel_y + panel_h - 3.f, panel_w - 4.f, 1.f,
+                 {0.f, 0.f, 0.f}, 0.35f, proj);
 
   const float map_px_w = (float)(map.width * map.tile_width);
   const float map_px_h = (float)(map.height * map.tile_height);
@@ -1622,13 +1638,14 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
     return lower_name.find("object") != std::string::npos;
   };
 
+  drawFilledRect(map_x + 2.f, map_y + 2.f, scaled_w, scaled_h, map_shadow,
+                 0.42f, proj);
+  drawFilledRect(map_x - 1.f, map_y - 1.f, scaled_w + 2.f, scaled_h + 2.f,
+                 map_frame, 0.5f, proj);
   drawFilledRect(map_x, map_y, scaled_w, scaled_h, {0.1f, 0.14f, 0.1f}, 1.f,
                  proj);
 
-  for (const auto &layer : map.layers) {
-    if (!layer.visible || is_obstacle_layer(layer))
-      continue;
-
+  auto draw_layer_tiles = [&](const TileLayer& layer) {
     for (int row = 0; row < layer.height; ++row) {
       for (int col = 0; col < layer.width; ++col) {
         const int idx = row * layer.width + col;
@@ -1644,6 +1661,18 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
         drawMinimapTile(gid, x, y, tile_w, tile_h, proj);
       }
     }
+  };
+
+  for (const auto& layer : map.layers) {
+    if (!layer.visible || is_obstacle_layer(layer))
+      continue;
+    draw_layer_tiles(layer);
+  }
+
+  for (const auto& layer : map.layers) {
+    if (!layer.visible || !is_obstacle_layer(layer))
+      continue;
+    draw_layer_tiles(layer);
   }
 
   const float transition_marker_size = expanded ? 14.f : 10.f;
@@ -1686,6 +1715,9 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
   const float marker_x = map_x + player_pos.x * scale;
   const float marker_y = map_y + player_pos.y * scale;
   const float marker_size = expanded ? 6.f : 4.f;
+  drawFilledRect(marker_x - marker_size * 0.5f + 1.f,
+                 marker_y - marker_size * 0.5f + 1.f, marker_size, marker_size,
+                 {0.f, 0.f, 0.f}, 0.45f, proj);
   drawFilledRect(marker_x - marker_size * 0.5f, marker_y - marker_size * 0.5f,
                  marker_size, marker_size, {1.f, 0.2f, 0.2f}, 1.f, proj);
 
@@ -1705,12 +1737,34 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
   drawFilledRect(view_x + view_w - 1.f, view_y, 1.f, view_h, {1.f, 1.f, 1.f},
                  0.85f, proj);
 
-  const std::string hint =
-      expanded ? "Press M or ESC to close" : "Press M to expand";
-  const float hint_scale = expanded ? 0.2f : 0.1f;
-  renderText(hint, panel_x + 10.f, panel_y + panel_h - (expanded ? 18.f : 12.f),
-             hint_scale, winter_text ? vec3{0.05f, 0.05f, 0.05f}
-                                     : vec3{0.95f, 0.95f, 0.9f});
+  const float hint_y = panel_y + panel_h - (expanded ? 20.f : 14.f);
+  const float hint_scale = expanded ? 0.18f : 0.1f;
+  const float key_scale = expanded ? 0.16f : 0.095f;
+  const vec3 hint_color =
+      winter_text ? vec3{0.05f, 0.05f, 0.05f} : vec3{0.95f, 0.95f, 0.9f};
+  auto draw_key_prompt = [&](float x, const std::string& key,
+                             const std::string& label) {
+    const float key_w = std::max(expanded ? 22.f : 14.f,
+                                 getTextWidth(key, key_scale) + 8.f);
+    const float key_h = expanded ? 16.f : 11.f;
+    drawFilledRect(x + 1.f, hint_y + 1.f, key_w, key_h, {0.f, 0.f, 0.f}, 0.35f,
+                   proj);
+    drawFilledRect(x, hint_y, key_w, key_h, accent, 0.85f, proj);
+    drawFilledRect(x + 1.f, hint_y + 1.f, key_w - 2.f, key_h - 2.f, panel_outer,
+                   0.8f, proj);
+    const float key_text_x = x + (key_w - getTextWidth(key, key_scale)) * 0.5f;
+    const float key_text_y = hint_y + (expanded ? 2.f : 1.f);
+    renderText(key, key_text_x, key_text_y, key_scale, hint_color);
+    const float label_x = x + key_w + (expanded ? 6.f : 4.f);
+    renderText(label, label_x, hint_y + (expanded ? 1.f : 0.f), hint_scale,
+               hint_color);
+    return label_x + getTextWidth(label, hint_scale);
+  };
+
+  float hint_x = panel_x + 10.f;
+  hint_x = draw_key_prompt(hint_x, "M", expanded ? "Close" : "Expand") +
+           (expanded ? 16.f : 10.f);
+  draw_key_prompt(hint_x, "N", "Hide");
 }
 
 void RenderSystem::drawEnemyHealthBars(const mat3 &projection) {
