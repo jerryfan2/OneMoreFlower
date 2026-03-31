@@ -6645,7 +6645,7 @@ void WorldSystem::resumeGameplay() {
 }
 
 bool WorldSystem::has_overlay() const {
-    return show_controls_menu || shop_state.open;
+    return show_controls_menu || shop_state.open || merchant_shop_state.open;
 }
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
