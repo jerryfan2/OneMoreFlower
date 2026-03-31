@@ -95,10 +95,14 @@ constexpr vec2 MAMA_BOAR_BOSS_FLOWER_SIZE = {18.f, 18.f};
 constexpr float MAMA_BOAR_BOSS_FLOWER_ARC_MS = 1100.f;
 constexpr float MAMA_BOAR_BOSS_FLOWER_ARC_HEIGHT = 20.f;
 constexpr float MAMA_BOAR_BOSS_FLOWER_PICKUP_RADIUS = 18.f;
-constexpr float MAMA_BOAR_BOSS_FLOWER_HOVER_HEIGHT = 7.f;
-constexpr float MAMA_BOAR_BOSS_FLOWER_BOB_AMPLITUDE = 1.6f;
+constexpr float MAMA_BOAR_BOSS_FLOWER_HOVER_HEIGHT = 14.f;
+constexpr float MAMA_BOAR_BOSS_FLOWER_BOB_AMPLITUDE = 1.8f;
 constexpr float MAMA_BOAR_BOSS_FLOWER_BOB_FREQ = 0.0045f;
 constexpr float MAMA_BOAR_BOSS_FLOWER_PULSE_FREQ = 0.0058f;
+constexpr int GOD_MODE_STRENGTH_BONUS = 250;
+constexpr int GOD_MODE_DEFENSE_BONUS = 50;
+constexpr int GOD_MODE_SPEED_BONUS = 18;
+constexpr int GOD_MODE_MAX_HP_BONUS = 500;
 
 struct FarmAnimalSpawnSpec {
   TEXTURE_ASSET_ID texture;
@@ -106,6 +110,95 @@ struct FarmAnimalSpawnSpec {
   float weight;
   float move_speed;
 };
+
+struct BossDeathVisualConfig {
+  TEXTURE_ASSET_ID body_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
+  TEXTURE_ASSET_ID shadow_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
+  TEXTURE_ASSET_ID flower_texture = TEXTURE_ASSET_ID::FLOWER_REWARD;
+  const char* flower_name = "flower";
+  vec2 flower_size = MAMA_BOAR_BOSS_FLOWER_SIZE;
+  bool shadow_uses_sheet = false;
+  int shadow_sheet_rows = 1;
+  int shadow_sheet_cols = 1;
+  int shadow_sheet_row = 0;
+  int shadow_sheet_col = 0;
+  float shadow_x_offset = 0.f;
+  float shadow_width_multiplier = 1.f;
+  float shadow_height_to_width = 0.5f;
+  float shadow_y_offset_multiplier = 0.18f;
+  float shadow_min_scale_multiplier = 0.45f;
+};
+
+BossDeathVisualConfig get_boss_death_visual_config(EnemyType type) {
+  switch (type) {
+  case EnemyType::MAMA_BOAR:
+    return {TEXTURE_ASSET_ID::BOAR_DEATH,
+            TEXTURE_ASSET_ID::BOAR_SHADOW,
+            TEXTURE_ASSET_ID::FLOWER_REWARD,
+            "daffodil",
+            MAMA_BOAR_BOSS_FLOWER_SIZE,
+            true,
+            3,
+            3,
+            1,
+            1,
+            0.f,
+            0.98f,
+            0.5f,
+            0.18f,
+            0.45f};
+  case EnemyType::TREEENT3:
+    return {TEXTURE_ASSET_ID::TREEENT3_DEATH_NO_SHADOW,
+            TEXTURE_ASSET_ID::TREEENT3_SHADOW,
+            TEXTURE_ASSET_ID::FLOWER_REWARD_PANSY,
+            "pansy",
+            {18.f, 18.f},
+            false,
+            1,
+            1,
+            0,
+            0,
+            4.f,
+            0.52f,
+            32.f / 48.f,
+            0.2f,
+            0.42f};
+  case EnemyType::SNOW_GOLEM:
+    return {TEXTURE_ASSET_ID::SNOW_GOLEM_DEATH_NO_SHADOW,
+            TEXTURE_ASSET_ID::SNOW_GOLEM_SHADOW,
+            TEXTURE_ASSET_ID::FLOWER_REWARD_LILY,
+            "lily",
+            {20.f, 20.f},
+            false,
+            1,
+            1,
+            0,
+            0,
+            0.f,
+            0.55f,
+            48.f / 64.f,
+            0.2f,
+            0.48f};
+  case EnemyType::DEMON_BOSS:
+    return {TEXTURE_ASSET_ID::DEMON_BOSS_DEATH_NO_SHADOW,
+            TEXTURE_ASSET_ID::DEMON_BOSS_SHADOW,
+            TEXTURE_ASSET_ID::FLOWER_REWARD_ROSE,
+            "rose",
+            {18.f, 18.f},
+            false,
+            1,
+            1,
+            0,
+            0,
+            0.f,
+            0.34f,
+            1.f,
+            0.18f,
+            0.46f};
+  default:
+    return {};
+  }
+}
 
 const std::array<FarmAnimalSpawnSpec, 6> TOWN_FARM_ANIMAL_SPECS = {{
     {TEXTURE_ASSET_ID::FARM_RABBIT_SHEET, {24.f, 24.f}, 2.8f, 18.f},
@@ -1596,6 +1689,42 @@ void WorldSystem::reset_player_progression() {
   }
 }
 
+void WorldSystem::apply_god_mode_to_progress(Player& player) {
+  player.strength_bonus = GOD_MODE_STRENGTH_BONUS;
+  player.defense_bonus = GOD_MODE_DEFENSE_BONUS;
+  player.speed_bonus = GOD_MODE_SPEED_BONUS;
+  player.max_hp_bonus = GOD_MODE_MAX_HP_BONUS;
+  player.hp = ProgressionSystem::BASE_MAX_HP +
+              GOD_MODE_MAX_HP_BONUS * 20;
+}
+
+void WorldSystem::toggle_god_mode() {
+  god_mode_enabled = !god_mode_enabled;
+
+  if (god_mode_enabled) {
+    god_mode_progress_backup = saved_progression;
+    has_god_mode_progress_backup = true;
+    apply_god_mode_to_progress(saved_progression);
+    login_status_message = "God mode ON";
+  } else {
+    if (has_god_mode_progress_backup) {
+      saved_progression = god_mode_progress_backup;
+    }
+    has_god_mode_progress_backup = false;
+    login_status_message = "God mode OFF";
+  }
+
+  has_saved_progression = true;
+  if (registry.players.has(player_entity)) {
+    apply_saved_progress_to_player();
+  }
+  if (game_state == GameState::START_SCREEN) {
+    show_start_screen();
+  } else if (game_state == GameState::LOGIN_SCREEN) {
+    refresh_login_screen();
+  }
+}
+
 void WorldSystem::apply_saved_progress_to_player() {
   if (!has_saved_progression || !registry.players.has(player_entity)) {
     return;
@@ -1731,6 +1860,23 @@ void WorldSystem::start_dev_tutorial_skip() {
 }
 
 void WorldSystem::start_dev_first_boss_skip() {
+  start_dev_boss_skip("tutorialmap4", "Dev skip: starting at first boss");
+}
+
+void WorldSystem::start_dev_forest_boss_skip() {
+  start_dev_boss_skip("forest_map_boss", "Dev skip: starting at forest boss");
+}
+
+void WorldSystem::start_dev_winter_boss_skip() {
+  start_dev_boss_skip("winter_map_boss", "Dev skip: starting at winter boss");
+}
+
+void WorldSystem::start_dev_cave_boss_skip() {
+  start_dev_boss_skip("cave_map_boss", "Dev skip: starting at cave boss");
+}
+
+void WorldSystem::start_dev_boss_skip(const std::string& map_id,
+                                      const std::string& status_message) {
   reset_player_progression();
   current_player_id = "dev";
   pending_player_id = current_player_id;
@@ -1740,21 +1886,32 @@ void WorldSystem::start_dev_first_boss_skip() {
     std::sort(known_player_ids.begin(), known_player_ids.end());
   }
 
-  upsert_owned_melee_weapon(saved_progression, MeleeWeaponType::WOOD_SWORD,
+  const MeleeWeaponType dev_melee =
+      map_id == "tutorialmap4" ? MeleeWeaponType::WOOD_SWORD : MeleeWeaponType::STEEL_SWORD;
+  upsert_owned_melee_weapon(saved_progression, dev_melee,
                             WeaponEnchantmentType::NONE);
-  equip_owned_melee_weapon(saved_progression, MeleeWeaponType::WOOD_SWORD);
+  equip_owned_melee_weapon(saved_progression, dev_melee);
   upsert_owned_projectile_weapon(saved_progression, ProjectileWeaponType::SHIELD,
                                  WeaponEnchantmentType::NONE);
   upsert_owned_projectile_weapon(saved_progression, ProjectileWeaponType::BOOMERANG,
                                  WeaponEnchantmentType::NONE);
   saved_progression.projectile = ProjectileWeaponType::SHIELD;
   refresh_weapon_unlock_flags(saved_progression);
+  if (god_mode_enabled) {
+    apply_god_mode_to_progress(saved_progression);
+  }
   has_saved_progression = true;
 
-  const int tutorial_biome_index = level_manager.tutorial_biome_index();
-  if (tutorial_biome_index >= 0) {
-    level_manager.set_biome(tutorial_biome_index);
-    level_manager.set_current_map_id("tutorialmap4");
+  const BiomeConfig* biome = level_manager.biome_for_map_id(map_id);
+  if (biome != nullptr) {
+    const auto& biomes = level_manager.all_biomes();
+    for (int i = 0; i < (int)biomes.size(); ++i) {
+      if (biomes[i].id == biome->id) {
+        level_manager.set_biome(i);
+        break;
+      }
+    }
+    level_manager.set_current_map_id(map_id);
   }
 
   area_runtime_state["tutorial"].house_intro_seen = true;
@@ -1763,9 +1920,9 @@ void WorldSystem::start_dev_first_boss_skip() {
   area_runtime_state["tutorialmap2"].tutorial_intro_seen = true;
   area_runtime_state["tutorialmap3"].tutorial_intro_seen = true;
   area_runtime_state["tutorialmap4"].tutorial_intro_seen = true;
-  area_runtime_state["tutorialmap4"].boss_intro_seen = false;
+  area_runtime_state[map_id].boss_intro_seen = false;
 
-  login_status_message = "Dev skip: starting at first boss";
+  login_status_message = status_message;
   start_game();
 }
 
@@ -2225,30 +2382,30 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
   save_player_progression();
   persist_game_progress();
 
-  if (enemy_type == EnemyType::MAMA_BOAR) {
-    Entity boss_entity = Entity::invalid();
-    for (Entity enemy_entity : registry.enemies.entities) {
-      if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
-        continue;
-      }
-      const Enemy& enemy = registry.enemies.get(enemy_entity);
-      if (!enemy.is_boss || enemy.etype != EnemyType::MAMA_BOAR ||
-          enemy.current_hp > 0) {
-        continue;
-      }
-      boss_entity = enemy_entity;
-      break;
+  Entity boss_entity = Entity::invalid();
+  for (Entity enemy_entity : registry.enemies.entities) {
+    if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
+      continue;
     }
+    const Enemy& enemy = registry.enemies.get(enemy_entity);
+    if (!enemy.is_boss || enemy.etype != enemy_type || enemy.current_hp > 0) {
+      continue;
+    }
+    boss_entity = enemy_entity;
+    break;
+  }
 
-    if (!boss_entity.is_valid() && boss_intro.boss_entity.is_valid() &&
-        registry.enemies.has(boss_intro.boss_entity)) {
+  if (!boss_entity.is_valid() && boss_intro.boss_entity.is_valid() &&
+      registry.enemies.has(boss_intro.boss_entity)) {
+    const Enemy& intro_boss = registry.enemies.get(boss_intro.boss_entity);
+    if (intro_boss.is_boss && intro_boss.etype == enemy_type) {
       boss_entity = boss_intro.boss_entity;
     }
+  }
 
-    if (boss_entity.is_valid()) {
-      start_mama_boar_boss_death(boss_entity);
-      return;
-    }
+  if (boss_entity.is_valid()) {
+    start_boss_death(boss_entity);
+    return;
   }
 
   play_cutscene(BOSS_CLEAR_RETURN_CUTSCENE_ID);
@@ -2513,7 +2670,7 @@ void WorldSystem::update_boss_intro(float elapsed_ms) {
   }
 }
 
-void WorldSystem::start_mama_boar_boss_death(Entity boss_entity) {
+void WorldSystem::start_boss_death(Entity boss_entity) {
   if (!boss_entity.is_valid() || !registry.motions.has(boss_entity)) {
     play_cutscene(BOSS_CLEAR_RETURN_CUTSCENE_ID);
     return;
@@ -2523,6 +2680,28 @@ void WorldSystem::start_mama_boar_boss_death(Entity boss_entity) {
   boss_death.active = true;
   boss_death.boss_entity = boss_entity;
   boss_death.phase = BossDeathState::Phase::PAN_TO_BOSS;
+  boss_death.boss_type =
+      registry.enemies.has(boss_entity) ? registry.enemies.get(boss_entity).etype
+                                        : EnemyType::BOAR;
+  const BossDeathVisualConfig visual_cfg =
+      get_boss_death_visual_config(boss_death.boss_type);
+  boss_death.body_texture = visual_cfg.body_texture;
+  boss_death.shadow_texture = visual_cfg.shadow_texture;
+  boss_death.flower_texture = visual_cfg.flower_texture;
+  boss_death.flower_name = visual_cfg.flower_name;
+  boss_death.flower_base_scale = visual_cfg.flower_size;
+  boss_death.uses_detached_shadow =
+      boss_death.shadow_texture != TEXTURE_ASSET_ID::TEXTURE_COUNT;
+  boss_death.shadow_uses_sheet = visual_cfg.shadow_uses_sheet;
+  boss_death.shadow_sheet_rows = visual_cfg.shadow_sheet_rows;
+  boss_death.shadow_sheet_cols = visual_cfg.shadow_sheet_cols;
+  boss_death.shadow_sheet_row = visual_cfg.shadow_sheet_row;
+  boss_death.shadow_sheet_col = visual_cfg.shadow_sheet_col;
+  boss_death.shadow_x_offset = visual_cfg.shadow_x_offset;
+  boss_death.shadow_width_multiplier = visual_cfg.shadow_width_multiplier;
+  boss_death.shadow_height_to_width = visual_cfg.shadow_height_to_width;
+  boss_death.shadow_y_offset_multiplier = visual_cfg.shadow_y_offset_multiplier;
+  boss_death.shadow_min_scale_multiplier = visual_cfg.shadow_min_scale_multiplier;
   boss_death.override_camera =
       registry.motions.has(player_entity) ? registry.motions.get(player_entity).position
                                           : registry.motions.get(boss_entity).position;
@@ -2533,10 +2712,13 @@ void WorldSystem::start_mama_boar_boss_death(Entity boss_entity) {
   boss_death.boss_start_position = boss_motion.position;
   boss_death.boss_camera_target = boss_death.boss_start_position;
   boss_death.shadow_position =
-      boss_death.boss_start_position + vec2{0.f, boss_motion.scale.y * 0.18f};
+      boss_death.boss_start_position +
+      vec2{boss_death.shadow_x_offset,
+           boss_motion.scale.y * boss_death.shadow_y_offset_multiplier};
   const float boss_width = std::abs(boss_motion.scale.x);
-  const float shadow_width = boss_width * 0.98f;
-  boss_death.shadow_base_scale = {shadow_width, shadow_width * 0.5f};
+  const float shadow_width = boss_width * boss_death.shadow_width_multiplier;
+  boss_death.shadow_base_scale = {shadow_width,
+                                  shadow_width * boss_death.shadow_height_to_width};
 
   movement_keys.fill(false);
   if (registry.motions.has(player_entity)) {
@@ -2554,45 +2736,55 @@ void WorldSystem::start_mama_boar_boss_death(Entity boss_entity) {
   if (registry.motions.has(boss_entity)) {
     registry.motions.get(boss_entity).velocity = {0.f, 0.f};
   }
-  if (registry.renderRequests.has(boss_entity)) {
-    registry.renderRequests.get(boss_entity).used_texture = TEXTURE_ASSET_ID::BOAR_DEATH;
+  EnemyAnimationConfig death_cfg =
+      get_enemy_animation_config(boss_death.boss_type, EnemyAnimationState::DEATH);
+  if (boss_death.body_texture == TEXTURE_ASSET_ID::TEXTURE_COUNT) {
+    boss_death.body_texture = death_cfg.texture;
   }
-  if (registry.spriteSheets.has(boss_entity) && registry.enemies.has(boss_entity)) {
+  if (registry.renderRequests.has(boss_entity)) {
+    registry.renderRequests.get(boss_entity).used_texture = boss_death.body_texture;
+  }
+  if (registry.spriteSheets.has(boss_entity) && registry.enemies.has(boss_entity) &&
+      death_cfg.available) {
     SpriteSheet& ss = registry.spriteSheets.get(boss_entity);
     const int death_row = std::clamp(registry.enemies.get(boss_entity).facing_row, 0, 3);
-    ss.total_rows = 4;
-    ss.total_cols = 6;
+    ss.total_rows = death_cfg.total_rows;
+    ss.total_cols = death_cfg.total_cols;
     ss.row = death_row;
-    ss.col = 2;
-    ss.frame_count = 5;
-    ss.frame_time_ms = 100.f;
-    ss.loop = false;
+    ss.col = death_cfg.start_col;
+    ss.frame_count = death_cfg.frame_count;
+    ss.frame_time_ms = death_cfg.frame_time_ms;
+    ss.loop = death_cfg.loop;
     ss.is_finished = false;
     ss.elapsed_time_ms = 0.f;
   }
 
-  boss_death.shadow_entity = Entity();
-  registry.renderRequests.insert(
-      boss_death.shadow_entity,
-      {TEXTURE_ASSET_ID::BOAR_SHADOW, EFFECT_ASSET_ID::TEXTURED,
-       GEOMETRY_BUFFER_ID::SPRITE});
-  registry.renderLayers.emplace(boss_death.shadow_entity, RenderLayer::SHADOW);
-  registry.colors.emplace(boss_death.shadow_entity, vec3{0.24f, 0.18f, 0.14f});
-  Motion& shadow_motion = registry.motions.emplace(boss_death.shadow_entity);
-  shadow_motion.position = boss_death.shadow_position;
-  shadow_motion.velocity = {0.f, 0.f};
-  shadow_motion.scale = boss_death.shadow_base_scale;
-  SpriteSheet& shadow_sheet = registry.spriteSheets.emplace(boss_death.shadow_entity);
-  shadow_sheet.total_rows = 3;
-  shadow_sheet.total_cols = 3;
-  shadow_sheet.row = 1;
-  shadow_sheet.col = 1;
-  shadow_sheet.frame_count = 1;
-  shadow_sheet.frame_time_ms = 1000.f;
-  shadow_sheet.loop = false;
+  if (boss_death.uses_detached_shadow) {
+    boss_death.shadow_entity = Entity();
+    registry.renderRequests.insert(
+        boss_death.shadow_entity,
+        {boss_death.shadow_texture, EFFECT_ASSET_ID::TEXTURED,
+         GEOMETRY_BUFFER_ID::SPRITE});
+    registry.renderLayers.emplace(boss_death.shadow_entity, RenderLayer::SHADOW);
+    registry.colors.emplace(boss_death.shadow_entity, vec3{0.24f, 0.18f, 0.14f});
+    Motion& shadow_motion = registry.motions.emplace(boss_death.shadow_entity);
+    shadow_motion.position = boss_death.shadow_position;
+    shadow_motion.velocity = {0.f, 0.f};
+    shadow_motion.scale = boss_death.shadow_base_scale;
+    if (boss_death.shadow_uses_sheet) {
+      SpriteSheet& shadow_sheet = registry.spriteSheets.emplace(boss_death.shadow_entity);
+      shadow_sheet.total_rows = boss_death.shadow_sheet_rows;
+      shadow_sheet.total_cols = boss_death.shadow_sheet_cols;
+      shadow_sheet.row = boss_death.shadow_sheet_row;
+      shadow_sheet.col = boss_death.shadow_sheet_col;
+      shadow_sheet.frame_count = 1;
+      shadow_sheet.frame_time_ms = 1000.f;
+      shadow_sheet.loop = false;
+    }
+  }
 }
 
-void WorldSystem::trigger_mama_boar_boss_pop() {
+void WorldSystem::trigger_boss_pop() {
   if (!boss_death.boss_entity.is_valid() ||
       !registry.motions.has(boss_death.boss_entity)) {
     return;
@@ -2629,23 +2821,23 @@ void WorldSystem::trigger_mama_boar_boss_pop() {
   boss_death.flower_ground_position = boss_pos + vec2{0.f, 10.f};
   boss_death.flower_end_position =
       boss_death.flower_ground_position + vec2{0.f, -MAMA_BOAR_BOSS_FLOWER_HOVER_HEIGHT};
-  boss_death.flower_base_scale = MAMA_BOAR_BOSS_FLOWER_SIZE;
   boss_death.flower_shadow_scale = {12.f, 6.f};
   boss_death.flower_hover_elapsed_ms = 0.f;
+  boss_death.flower_sparkle_timer_ms = 0.f;
   boss_death.flower_entity = createFlower(boss_death.flower_start_position,
-                                          MAMA_BOAR_BOSS_FLOWER_SIZE,
-                                          TEXTURE_ASSET_ID::FLOWER_REWARD);
+                                          boss_death.flower_base_scale,
+                                          boss_death.flower_texture);
   boss_death.flower_shadow_entity = Entity();
   registry.renderRequests.insert(
       boss_death.flower_shadow_entity,
       {TEXTURE_ASSET_ID::PLAYER_SHADOW, EFFECT_ASSET_ID::TEXTURED,
        GEOMETRY_BUFFER_ID::SPRITE});
   registry.renderLayers.emplace(boss_death.flower_shadow_entity, RenderLayer::SHADOW);
-  registry.colors.emplace(boss_death.flower_shadow_entity, vec3{0.35f, 0.28f, 0.22f});
+  registry.colors.emplace(boss_death.flower_shadow_entity, vec3{0.52f, 0.46f, 0.38f});
   Motion& flower_shadow_motion = registry.motions.emplace(boss_death.flower_shadow_entity);
   flower_shadow_motion.position = boss_death.flower_ground_position;
   flower_shadow_motion.velocity = {0.f, 0.f};
-  flower_shadow_motion.scale = boss_death.flower_shadow_scale;
+  flower_shadow_motion.scale = {0.f, 0.f};
 
   if (boss_death.shadow_entity.is_valid()) {
     registry.remove_all_components_of(boss_death.shadow_entity);
@@ -2656,11 +2848,13 @@ void WorldSystem::trigger_mama_boar_boss_pop() {
 }
 
 void WorldSystem::update_boss_death(float elapsed_ms) {
-  if (!boss_death.active) {
+  if (!boss_death.active &&
+      boss_death.phase != BossDeathState::Phase::WAITING_FOR_PICKUP) {
     return;
   }
 
   boss_death.flower_hover_elapsed_ms += elapsed_ms;
+  boss_death.flower_sparkle_timer_ms += elapsed_ms;
 
   for (Entity enemy_entity : registry.enemies.entities) {
     if (enemy_entity == boss_death.boss_entity || !registry.motions.has(enemy_entity)) {
@@ -2703,7 +2897,7 @@ void WorldSystem::update_boss_death(float elapsed_ms) {
       boss_death.boss_camera_target = motion.position;
       if (registry.renderRequests.has(boss_death.boss_entity)) {
         registry.renderRequests.get(boss_death.boss_entity).used_texture =
-            TEXTURE_ASSET_ID::BOAR_DEATH;
+            boss_death.body_texture;
       }
       if (registry.deathTimers.has(boss_death.boss_entity)) {
         registry.deathTimers.get(boss_death.boss_entity).counter_ms = 7000.f;
@@ -2713,7 +2907,8 @@ void WorldSystem::update_boss_death(float elapsed_ms) {
         registry.motions.has(boss_death.shadow_entity)) {
       Motion& shadow_motion = registry.motions.get(boss_death.shadow_entity);
       shadow_motion.position = boss_death.shadow_position;
-      const float shrink = glm::mix(1.f, 0.45f, ease_in_out_cubic(t));
+      const float shrink =
+          glm::mix(1.f, boss_death.shadow_min_scale_multiplier, ease_in_out_cubic(t));
       shadow_motion.scale = boss_death.shadow_base_scale * shrink;
     }
     const float tremble_t = boss_death.phase_elapsed_ms;
@@ -2735,10 +2930,10 @@ void WorldSystem::update_boss_death(float elapsed_ms) {
     if (boss_death.boss_entity.is_valid() &&
         registry.renderRequests.has(boss_death.boss_entity)) {
       registry.renderRequests.get(boss_death.boss_entity).used_texture =
-          TEXTURE_ASSET_ID::BOAR_DEATH;
+          boss_death.body_texture;
     }
     if (!boss_death.pop_triggered) {
-      trigger_mama_boar_boss_pop();
+      trigger_boss_pop();
     }
     if (boss_death.flower_entity.is_valid() &&
         registry.motions.has(boss_death.flower_entity)) {
@@ -2751,14 +2946,28 @@ void WorldSystem::update_boss_death(float elapsed_ms) {
                                                  MAMA_BOAR_BOSS_FLOWER_PULSE_FREQ);
       flower_motion.scale = boss_death.flower_base_scale * pulse;
       flower_motion.angle = 0.04f * std::sin(boss_death.flower_hover_elapsed_ms * 0.0035f);
+      if (registry.colors.has(boss_death.flower_entity)) {
+        const float glow_t = 0.5f + 0.5f * std::sin(boss_death.flower_hover_elapsed_ms * 0.0042f);
+        registry.colors.get(boss_death.flower_entity) =
+            vec3{1.f, glm::mix(0.9f, 1.f, glow_t), glm::mix(0.84f, 1.f, glow_t)};
+      }
+      if (boss_death.flower_sparkle_timer_ms >= 70.f) {
+        boss_death.flower_sparkle_timer_ms = 0.f;
+        particle_system.createFlowerSparkleParticle(flower_motion.position + vec2{0.f, -4.f});
+      }
     }
     if (boss_death.flower_shadow_entity.is_valid() &&
         registry.motions.has(boss_death.flower_shadow_entity)) {
       const float t = std::min(1.f, boss_death.phase_elapsed_ms / MAMA_BOAR_BOSS_FLOWER_ARC_MS);
       Motion& shadow_motion = registry.motions.get(boss_death.flower_shadow_entity);
       shadow_motion.position = boss_death.flower_ground_position;
-      const float shadow_grow = glm::mix(0.72f, 1.f, t);
-      shadow_motion.scale = boss_death.flower_shadow_scale * shadow_grow;
+      if (t < 0.16f) {
+        shadow_motion.scale = {0.f, 0.f};
+      } else {
+        const float shadow_t = (t - 0.16f) / 0.84f;
+        const float shadow_grow = glm::mix(0.38f, 0.82f, shadow_t);
+        shadow_motion.scale = boss_death.flower_shadow_scale * shadow_grow;
+      }
     }
     if (boss_death.phase_elapsed_ms >= MAMA_BOAR_BOSS_DEATH_POP_HOLD_MS) {
       boss_death.phase = BossDeathState::Phase::PAN_BACK_TO_PLAYER;
@@ -2791,13 +3000,23 @@ void WorldSystem::update_boss_death(float elapsed_ms) {
       flower_motion.position = boss_death.flower_end_position + vec2{0.f, bob};
       flower_motion.scale = boss_death.flower_base_scale * pulse;
       flower_motion.angle = 0.05f * std::sin(boss_death.flower_hover_elapsed_ms * 0.0028f);
+      if (registry.colors.has(boss_death.flower_entity)) {
+        const float glow_t = 0.5f + 0.5f * std::sin(boss_death.flower_hover_elapsed_ms * 0.0042f);
+        registry.colors.get(boss_death.flower_entity) =
+            vec3{1.f, glm::mix(0.9f, 1.f, glow_t), glm::mix(0.84f, 1.f, glow_t)};
+      }
+      if (boss_death.flower_sparkle_timer_ms >= 90.f) {
+        boss_death.flower_sparkle_timer_ms = 0.f;
+        particle_system.createFlowerSparkleParticle(flower_motion.position + vec2{0.f, -5.f});
+      }
     }
     if (boss_death.flower_shadow_entity.is_valid() &&
         registry.motions.has(boss_death.flower_shadow_entity)) {
       Motion& shadow_motion = registry.motions.get(boss_death.flower_shadow_entity);
-      const float bob_norm =
-          0.9f + 0.1f * (1.f - std::sin(boss_death.flower_hover_elapsed_ms *
-                                        MAMA_BOAR_BOSS_FLOWER_BOB_FREQ));
+      const float bob_phase =
+          0.5f + 0.5f * std::sin(boss_death.flower_hover_elapsed_ms *
+                                 MAMA_BOAR_BOSS_FLOWER_BOB_FREQ);
+      const float bob_norm = glm::mix(0.42f, 0.9f, 1.f - bob_phase);
       shadow_motion.position = boss_death.flower_ground_position;
       shadow_motion.scale = boss_death.flower_shadow_scale * bob_norm;
     }
@@ -2827,7 +3046,7 @@ bool WorldSystem::try_pickup_boss_reward_flower() {
   }
   reward_popup.active = true;
   reward_popup.title = "Flower Collected";
-  reward_popup.text = "You picked up the daffodil.";
+  reward_popup.text = "You picked up the " + boss_death.flower_name + ".";
   reward_popup.timer_ms = 1050.f;
   return true;
 }
@@ -5358,6 +5577,13 @@ void WorldSystem::show_start_screen() {
   renderer->text_draw_calls.push_back(
       {"F9: dev skip to first boss", hint_x - 22.f, hint_y + 54.f,
        menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
+  renderer->text_draw_calls.push_back(
+      {"F10: forest  F7: winter  F12: cave", hint_x - 60.f, hint_y + 78.f,
+       menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
+  renderer->text_draw_calls.push_back(
+      {god_mode_enabled ? "F6: god mode ON" : "F6: god mode OFF",
+       hint_x - 12.f, hint_y + 102.f, menu_screen_scale(0.34f),
+       god_mode_enabled ? vec3{0.95f, 0.82f, 0.45f} : vec3{0.55f, 0.55f, 0.55f}});
 }
 
 void WorldSystem::refresh_login_screen() {
@@ -5412,6 +5638,16 @@ void WorldSystem::refresh_login_screen() {
       {"F9: dev skip to first boss", login_button_center.x - 106.f,
        login_button_center.y + login_button_size.y * 0.5f + 74.f,
        menu_screen_scale(0.32f), {0.1f, 0.1f, 0.1f}});
+  renderer->text_draw_calls.push_back(
+      {"F10: forest  F7: winter  F12: cave", login_button_center.x - 150.f,
+       login_button_center.y + login_button_size.y * 0.5f + 96.f,
+       menu_screen_scale(0.31f), {0.1f, 0.1f, 0.1f}});
+  renderer->text_draw_calls.push_back(
+      {god_mode_enabled ? "F6: god mode ON" : "F6: god mode OFF",
+       login_button_center.x - 92.f,
+       login_button_center.y + login_button_size.y * 0.5f + 118.f,
+       menu_screen_scale(0.31f),
+       god_mode_enabled ? vec3{0.7f, 0.55f, 0.1f} : vec3{0.1f, 0.1f, 0.1f}});
 }
 
 void WorldSystem::show_login_screen() {
@@ -6478,6 +6714,13 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     }
   }
 
+  if (action == GLFW_PRESS && key == GLFW_KEY_F6 &&
+      (game_state == GameState::START_SCREEN || game_state == GameState::LOGIN_SCREEN ||
+       game_state == GameState::PLAYING)) {
+    toggle_god_mode();
+    return;
+  }
+
   if ((game_state == GameState::START_SCREEN ||
        game_state == GameState::LOGIN_SCREEN) &&
       action == GLFW_PRESS && key == GLFW_KEY_F8) {
@@ -6489,6 +6732,27 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
        game_state == GameState::LOGIN_SCREEN) &&
       action == GLFW_PRESS && key == GLFW_KEY_F9) {
     start_dev_first_boss_skip();
+    return;
+  }
+
+  if ((game_state == GameState::START_SCREEN ||
+       game_state == GameState::LOGIN_SCREEN) &&
+      action == GLFW_PRESS && key == GLFW_KEY_F10) {
+    start_dev_forest_boss_skip();
+    return;
+  }
+
+  if ((game_state == GameState::START_SCREEN ||
+       game_state == GameState::LOGIN_SCREEN) &&
+      action == GLFW_PRESS && key == GLFW_KEY_F7) {
+    start_dev_winter_boss_skip();
+    return;
+  }
+
+  if ((game_state == GameState::START_SCREEN ||
+       game_state == GameState::LOGIN_SCREEN) &&
+      action == GLFW_PRESS && key == GLFW_KEY_F12) {
+    start_dev_cave_boss_skip();
     return;
   }
 

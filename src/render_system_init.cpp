@@ -1,8 +1,10 @@
 // stdlib
 #include <array>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <vector>
 
 // internal
 #include "../ext/stb_image/stb_image.h"
@@ -948,6 +950,48 @@ void RenderSystem::loadSwordTextures() {
               << height << ")" << std::endl;
   };
 
+  auto load_cropped_to_id = [&](const std::string& path, TEXTURE_ASSET_ID id,
+                                int crop_x, int crop_y, int crop_w,
+                                int crop_h) {
+    int width, height, channels;
+    unsigned char* data = stbi_load(path.c_str(), &width, &height, &channels, 4);
+    if (!data) {
+      std::cerr << "failed to load cropped misc texture: " << path << std::endl;
+      return;
+    }
+
+    if (crop_x < 0 || crop_y < 0 || crop_w <= 0 || crop_h <= 0 ||
+        crop_x + crop_w > width || crop_y + crop_h > height) {
+      std::cerr << "invalid crop for texture: " << path << std::endl;
+      stbi_image_free(data);
+      return;
+    }
+
+    std::vector<unsigned char> cropped((size_t)crop_w * (size_t)crop_h * 4);
+    for (int row = 0; row < crop_h; ++row) {
+      const unsigned char* src =
+          data + (((crop_y + row) * width) + crop_x) * 4;
+      unsigned char* dst = cropped.data() + ((size_t)row * (size_t)crop_w * 4);
+      std::memcpy(dst, src, (size_t)crop_w * 4);
+    }
+
+    GLuint& tex_id = texture_gl_handles[(int)id];
+    glBindTexture(GL_TEXTURE_2D, tex_id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, crop_w, crop_h, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, cropped.data());
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    texture_dimensions[(int)id] = {crop_w, crop_h};
+    stbi_image_free(data);
+    gl_has_errors();
+    std::cout << "loaded cropped misc texture: " << path << " (" << crop_w
+              << "x" << crop_h << ")" << std::endl;
+  };
+
   load_to_id(assets_path("textures/sprites/misc/sword.png"), TEXTURE_ASSET_ID::SWORD);
   load_to_id(assets_path("textures/sprites/misc/wood_sword.png"), TEXTURE_ASSET_ID::WOOD_SWORD);
   load_to_id(assets_path("textures/sprites/misc/sliceAnim.png"), TEXTURE_ASSET_ID::SLICE_ANIM);
@@ -960,6 +1004,24 @@ void RenderSystem::loadSwordTextures() {
   load_to_id(assets_path("textures/sprites/misc/coinIcon.png"), TEXTURE_ASSET_ID::COIN_ICON);
   load_to_id(assets_path("textures/sprites/Flowers/Flowers_Separated/Flowers_With_Ouline/DaffodilOUTLINED.png"),
              TEXTURE_ASSET_ID::FLOWER_REWARD);
+  load_to_id(assets_path("textures/sprites/Flowers/Flowers_Separated/Flowers_With_Ouline/PansyOUTLINED.png"),
+             TEXTURE_ASSET_ID::FLOWER_REWARD_PANSY);
+  load_to_id(assets_path("textures/sprites/Flowers/Flowers_Separated/Flowers_With_Ouline/LilyOUTLINED.png"),
+             TEXTURE_ASSET_ID::FLOWER_REWARD_LILY);
+  load_to_id(assets_path("textures/sprites/Flowers/Flowers_Separated/Flowers_With_Ouline/RoseOUTLINED.png"),
+             TEXTURE_ASSET_ID::FLOWER_REWARD_ROSE);
+  load_to_id(assets_path("textures/sprites/enemies/trees/PNG/Ent3/Without_shadow/Ent3_Death_without_shadow.png"),
+             TEXTURE_ASSET_ID::TREEENT3_DEATH_NO_SHADOW);
+  load_cropped_to_id(assets_path("textures/sprites/enemies/trees/PNG/Ent3/Without_shadow/shadow.png"),
+                     TEXTURE_ASSET_ID::TREEENT3_SHADOW, 0, 0, 48, 32);
+  load_to_id(assets_path("textures/sprites/enemies/golems/PNG/Golem2/Without_shadow/Golem2_Death_without_shadow.png"),
+             TEXTURE_ASSET_ID::SNOW_GOLEM_DEATH_NO_SHADOW);
+  load_to_id(assets_path("textures/sprites/enemies/golems/PNG/Golem2/Without_shadow/shadow.png"),
+             TEXTURE_ASSET_ID::SNOW_GOLEM_SHADOW);
+  load_to_id(assets_path("textures/sprites/enemies/demons/PNG/Demon3/Without_shadow/Demon3_Death_without_shadow.png"),
+             TEXTURE_ASSET_ID::DEMON_BOSS_DEATH_NO_SHADOW);
+  load_to_id(assets_path("textures/sprites/enemies/demons/PNG/Demon3/Without_shadow/Shadow.png"),
+             TEXTURE_ASSET_ID::DEMON_BOSS_SHADOW);
   
   // Load blob textures for hit particles
   load_to_id(assets_path("textures/sprites/misc/blob1.png"), TEXTURE_ASSET_ID::BLOB1);

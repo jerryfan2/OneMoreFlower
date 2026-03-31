@@ -272,6 +272,26 @@ void ParticleSystem::createMamaBoarChargeParticle(vec2 position, bool charging) 
     createParticle(pos, velocity, { s, s }, color, life);
 }
 
+void ParticleSystem::createFlowerSparkleParticle(vec2 position) {
+    std::uniform_real_distribution<float> offset_x(-8.f, 8.f);
+    std::uniform_real_distribution<float> offset_y(-10.f, 4.f);
+    std::uniform_real_distribution<float> vel_x(-8.f, 8.f);
+    std::uniform_real_distribution<float> vel_y(-26.f, -10.f);
+    std::uniform_real_distribution<float> scale_dist(3.4f, 6.2f);
+    std::uniform_real_distribution<float> life_dist(280.f, 520.f);
+    std::uniform_real_distribution<float> color_mix(0.f, 1.f);
+
+    for (int i = 0; i < 3; ++i) {
+        vec2 pos = position + vec2{offset_x(rng), offset_y(rng)};
+        vec2 velocity = {vel_x(rng), vel_y(rng)};
+        float s = scale_dist(rng);
+        float life = life_dist(rng);
+        float t = color_mix(rng);
+        vec3 color = glm::mix(vec3{1.f, 0.88f, 0.35f}, vec3{1.f, 1.f, 1.f}, t);
+        createParticle(pos, velocity, {s, s}, color, life);
+    }
+}
+
 void ParticleSystem::createShieldStunStars(vec2 position) {
     constexpr int STAR_COUNT = 5;
     constexpr float RING_RADIUS_X = 10.f;

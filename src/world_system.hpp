@@ -185,6 +185,16 @@ private:
     Entity shadow_entity = Entity::invalid();
     Entity flower_entity = Entity::invalid();
     Entity flower_shadow_entity = Entity::invalid();
+    EnemyType boss_type = EnemyType::BOAR;
+    TEXTURE_ASSET_ID body_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
+    TEXTURE_ASSET_ID shadow_texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
+    TEXTURE_ASSET_ID flower_texture = TEXTURE_ASSET_ID::FLOWER_REWARD;
+    bool uses_detached_shadow = false;
+    bool shadow_uses_sheet = false;
+    int shadow_sheet_rows = 1;
+    int shadow_sheet_cols = 1;
+    int shadow_sheet_row = 0;
+    int shadow_sheet_col = 0;
     vec2 override_camera = {0.f, 0.f};
     vec2 player_camera_target = {0.f, 0.f};
     vec2 boss_camera_target = {0.f, 0.f};
@@ -196,9 +206,16 @@ private:
     vec2 flower_ground_position = {0.f, 0.f};
     vec2 flower_base_scale = {0.f, 0.f};
     vec2 flower_shadow_scale = {0.f, 0.f};
+    float shadow_x_offset = 0.f;
+    float shadow_width_multiplier = 1.f;
+    float shadow_height_to_width = 0.5f;
+    float shadow_y_offset_multiplier = 0.18f;
+    float shadow_min_scale_multiplier = 0.45f;
     float phase_elapsed_ms = 0.f;
     float flower_hover_elapsed_ms = 0.f;
+    float flower_sparkle_timer_ms = 0.f;
     bool pop_triggered = false;
+    std::string flower_name = "flower";
   };
 
   struct TutorialPreludeMove {
@@ -361,6 +378,13 @@ private:
   void apply_melee_weapon_to_player(MeleeWeaponType type);
   void start_dev_tutorial_skip();
   void start_dev_first_boss_skip();
+  void start_dev_forest_boss_skip();
+  void start_dev_winter_boss_skip();
+  void start_dev_cave_boss_skip();
+  void start_dev_boss_skip(const std::string& map_id,
+                           const std::string& status_message);
+  void toggle_god_mode();
+  void apply_god_mode_to_progress(Player& player);
   void grant_tutorial_steel_sword();
   void save_resume_state_from_current_run();
   void load_game_progress();
@@ -379,9 +403,9 @@ private:
   void try_start_house_intro_cutscene();
   void try_start_tutorial_map_intro_cutscene();
   void update_boss_intro(float elapsed_ms);
-  void start_mama_boar_boss_death(Entity boss_entity);
+  void start_boss_death(Entity boss_entity);
   void update_boss_death(float elapsed_ms);
-  void trigger_mama_boar_boss_pop();
+  void trigger_boss_pop();
   bool try_pickup_boss_reward_flower();
   void try_start_tutorial_intro_cutscene();
   void update_tutorial_intro_prelude(float elapsed_ms);
@@ -472,7 +496,10 @@ private:
   float hitstop_timer_ms = 0.f;
 
   Player saved_progression;
+  Player god_mode_progress_backup;
   bool has_saved_progression = false;
+  bool has_god_mode_progress_backup = false;
+  bool god_mode_enabled = false;
   bool has_saved_resume_state = false;
   bool should_resume_saved_run = false;
   std::string saved_resume_map_id;
