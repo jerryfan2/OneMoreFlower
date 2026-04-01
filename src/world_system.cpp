@@ -10305,7 +10305,7 @@ void WorldSystem::draw_controls_menu_ui() const {
   row("L-Click", "Sword Attack");
   row("R-Click", "Bow (Hold to Aim)");
   row("SPACE", "Roll / Dodge");
-  row("U", "Upgrade Menu");
+  row("Q", "Rotate Secondary Weapon");
   row("E", "Interact");
   row("C", "Toggle Controls");
   row("F", "Toggle FPS");
