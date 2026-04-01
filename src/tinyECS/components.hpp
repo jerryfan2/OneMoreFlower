@@ -10,7 +10,6 @@ enum class ShopItemType {
     DEFENSE_SCROLL,
     MAX_HP_SCROLL,
     THORN_RING,
-    FURY_RING,
     GIANT_RING,
     FORTUNE_RING,
     VAMPIRISM_RING,
@@ -50,6 +49,9 @@ enum class WeaponEnchantmentType {
   POISON,
   KNOCKBACK,
   BLOOD,
+  PIERCER,
+  WIND,
+  RETURN,
 };
 
 struct WeaponEnchantmentStats {
@@ -85,6 +87,9 @@ inline WeaponEnchantmentStats get_weapon_enchantment_stats(
   case WeaponEnchantmentType::BLOOD:
     stats.lifesteal_ratio = 0.25f;
     break;
+  case WeaponEnchantmentType::PIERCER:
+  case WeaponEnchantmentType::WIND:
+  case WeaponEnchantmentType::RETURN:
   case WeaponEnchantmentType::NONE:
     break;
   }
@@ -125,7 +130,7 @@ struct BoomerangWeaponStats {
   float cooldown_ms = 650.f;
   float spawn_offset = 10.f;
   int gold_cost = 50;
-  int max_owned = 3;
+  int max_owned = 1;
 };
 
 inline MeleeWeaponStats get_melee_weapon_stats(MeleeWeaponType type) {
@@ -188,18 +193,17 @@ inline BoomerangWeaponStats get_boomerang_weapon_stats() {
 
 struct OwnedMeleeWeapon {
   MeleeWeaponType type = MeleeWeaponType::WOOD_SWORD;
-  WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+  std::vector<WeaponEnchantmentType> enchantments;
 };
 
 struct OwnedProjectileWeapon {
   ProjectileWeaponType type = ProjectileWeaponType::NONE;
-  WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+  std::vector<WeaponEnchantmentType> enchantments;
 };
 
 enum class RingType {
     NONE,
     THORNS,
-    FURY,
     GIANT,
     FORTUNE,
     VAMPIRISM
@@ -332,6 +336,7 @@ struct Weapon {
   float reach = 20.f;
   float knockback_force = 80.f;
   WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+  std::vector<WeaponEnchantmentType> enchantments;
 };
 
 struct Flower {};
@@ -1014,7 +1019,20 @@ enum class TEXTURE_ASSET_ID {
   BLACKSMITH_WALK = BLACKSMITH_IDLE + 1,
   CITIZEN1_IDLE = BLACKSMITH_WALK + 1,
   CITIZEN1_WALK = CITIZEN1_IDLE + 1,
-  TEXTURE_COUNT = CITIZEN1_WALK + 1
+  SHOP_RING_1 = CITIZEN1_WALK + 1,
+  SHOP_RING_2 = SHOP_RING_1 + 1,
+  SHOP_RING_4 = SHOP_RING_2 + 1,
+  SHOP_RING_5 = SHOP_RING_4 + 1,
+  SHOP_NECKLACE_1 = SHOP_RING_5 + 1,
+  SHOP_NECKLACE_2 = SHOP_NECKLACE_1 + 1,
+  SHOP_NECKLACE_3 = SHOP_NECKLACE_2 + 1,
+  SHOP_NECKLACE_4 = SHOP_NECKLACE_3 + 1,
+  SHOP_NECKLACE_5 = SHOP_NECKLACE_4 + 1,
+  SHOP_SCROLL_1 = SHOP_NECKLACE_5 + 1,
+  SHOP_SCROLL_2 = SHOP_SCROLL_1 + 1,
+  SHOP_SCROLL_3 = SHOP_SCROLL_2 + 1,
+  SHOP_SCROLL_4 = SHOP_SCROLL_3 + 1,
+  TEXTURE_COUNT = SHOP_SCROLL_4 + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -1056,6 +1074,7 @@ struct Projectile {
   int damage = 10;
   float knockback_force = 80.f;
   WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+  std::vector<WeaponEnchantmentType> enchantments;
   bool from_player = false;
   bool align_to_velocity = false;
   float spin_speed_deg_per_s = 360.f;

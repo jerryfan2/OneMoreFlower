@@ -105,6 +105,27 @@ constexpr int GOD_MODE_SPEED_BONUS = 18;
 constexpr int GOD_MODE_MAX_HP_BONUS = 500;
 constexpr int GOD_MODE_GOLD = 9999;
 
+bool has_equipped_accessory(const Player& player, ShopItemType item_type) {
+  return std::find(player.rings.begin(), player.rings.end(), item_type) !=
+         player.rings.end();
+}
+
+float accessory_gold_multiplier(const Player& player) {
+  float multiplier = 1.f;
+  if (has_equipped_accessory(player, ShopItemType::FORTUNE_RING)) {
+    multiplier += 0.35f;
+  }
+  return multiplier;
+}
+
+float accessory_regen_bonus(const Player& player) {
+  float bonus = 0.f;
+  if (has_equipped_accessory(player, ShopItemType::RENEWAL_AMULET)) {
+    bonus += 0.15f;
+  }
+  return bonus;
+}
+
 struct FarmAnimalSpawnSpec {
   TEXTURE_ASSET_ID texture;
   vec2 size;
@@ -435,63 +456,34 @@ ProjectileWeaponType cycle_unlocked_projectile_weapon(
 
 constexpr std::array<MeleeWeaponType, 7> SHOP_SWORD_TYPES = {
     MeleeWeaponType::WOOD_SWORD,   MeleeWeaponType::STEEL_SWORD,
-    MeleeWeaponType::WINDPIERCER,  MeleeWeaponType::STORMFORGED,
-    MeleeWeaponType::IRON_BAT,     MeleeWeaponType::NIGHTFALL,
+    MeleeWeaponType::IRON_BAT,     MeleeWeaponType::WINDPIERCER,
+    MeleeWeaponType::STORMFORGED,  MeleeWeaponType::NIGHTFALL,
     MeleeWeaponType::SKULLSPLITTER};
 
 struct ShopProjectileEntry {
   ProjectileWeaponType type = ProjectileWeaponType::NONE;
   const char* name = "";
   const char* stats_text = "";
+  const char* stats_text2 = "";
   int cost = 0;
   bool boomerang_only = false;
 };
 
-struct MerchantShopItem {
-  std::string name;
-  std::string effect;
-  int cost;
-  float bonus_value;
-};
-
-const std::array<MerchantShopItem, 4> SHOP_SCROLLS = {{
-    {"Strength Scroll", "+8% damage", 120, 0.08f},
-    {"Speed Scroll", "+6% movement speed", 110, 0.06f},
-    {"Defense Scroll", "+15% defense", 130, 0.15f},
-    {"Max HP Scroll", "+25% max HP", 140, 0.25f}
-}};
-
-const std::array<MerchantShopItem, 5> SHOP_RINGS = {{
-    {"Ring of Thorns", "Reflect 10% damage taken", 250, 0.10f},
-    {"Ring of Fury", "+25% damage below 40% HP", 280, 0.25f},
-    {"Ring of the Giant", "+35% max HP, -20% speed", 280, 0.35f},
-    {"Ring of Fortune", "+20% gold per mob", 120, 0.20f},
-    {"Ring of Vampirism", "Heal 4% of damage dealt", 320, 0.04f}
-}};
-
-const std::array<MerchantShopItem, 5> SHOP_NECKLACES = {{
-    {"Amulet of Renewal", "Regenerate 15% HP per tick", 300, 0.15f},
-    {"Amulet of Solidity", "+30% defense", 300, 0.30f},
-    {"Amulet of Vitality", "+50% max HP", 330, 0.50f},
-    {"Amulet of Aggression", "+20% all damage", 370, 0.20f},
-    {"Amulet of the Colossus", "+40% max HP, -10% speed", 400, 0.40f}
-}};
-
 constexpr std::array<ShopProjectileEntry, 7> SHOP_PROJECTILE_ENTRIES = {{
     {ProjectileWeaponType::BOOMERANG, "Boomerang",
-     "dmg 14, speed 26, kb 90, return 32", 50, true},
+     "dmg 14, speed 26", "kb 90, return 32", 50, true},
     {ProjectileWeaponType::WOOD_BOW, "Wood Bow",
-     "dmg 14, speed 20, kb 40, charge 1.0s", 50, false},
+     "dmg 14, speed 20", "kb 40, charge 1.0s", 50, false},
     {ProjectileWeaponType::HUNTERS_BOW, "Hunter's Bow",
-     "dmg 18, speed 24, kb 45, charge 0.8s", 180, false},
-    {ProjectileWeaponType::LONGBOW, "Longbow",
-     "dmg 22, speed 30, kb 50, charge 1.2s", 260, false},
-    {ProjectileWeaponType::WAR_BOW, "War Bow",
-     "dmg 30, speed 22, kb 70, charge 1.4s", 320, false},
+     "dmg 18, speed 24", "kb 45, charge 0.8s", 180, false},
     {ProjectileWeaponType::SWIFT_BOW, "Swift Bow",
-     "dmg 16, speed 28, kb 35, charge 0.6s", 240, false},
+     "dmg 16, speed 28", "kb 35, charge 0.6s", 240, false},
+    {ProjectileWeaponType::LONGBOW, "Longbow",
+     "dmg 22, speed 30", "kb 50, charge 1.2s", 260, false},
+    {ProjectileWeaponType::WAR_BOW, "War Bow",
+     "dmg 30, speed 22", "kb 70, charge 1.4s", 320, false},
     {ProjectileWeaponType::HEAVY_CROSSBOW, "Heavy Crossbow",
-     "dmg 40, speed 18, kb 80, charge 1.8s", 420, false},
+     "dmg 40, speed 18", "kb 80, charge 1.8s", 420, false},
 }};
 
 struct ShopEnchantmentEntry {
@@ -499,24 +491,22 @@ struct ShopEnchantmentEntry {
   const char* description = "";
   int cost = 100;
   bool boomerang_only = false;
+  WeaponEnchantmentType type = WeaponEnchantmentType::NONE;
 };
 
 constexpr std::array<ShopEnchantmentEntry, 5> SHOP_SWORD_ENCHANTMENTS = {{
-    {"Flame Scroll", "Hits apply burn", 100, false},
-    {"Frost Scroll", "Hits slow enemies by 25%", 100, false},
-    {"Poison Scroll", "Hits apply poison", 100, false},
-    {"Knockback Scroll", "+10% knockback", 100, false},
-    {"Blood Scroll", "Hits apply lifesteal", 100, false},
+    {"Flame Scroll", "Hits apply burn", 100, false, WeaponEnchantmentType::FLAME},
+    {"Frost Scroll", "Hits slow enemies by 25%", 100, false, WeaponEnchantmentType::FROST},
+    {"Poison Scroll", "Hits apply poison", 100, false, WeaponEnchantmentType::POISON},
+    {"Knockback Scroll", "+10% knockback", 100, false, WeaponEnchantmentType::KNOCKBACK},
+    {"Blood Scroll", "Hits apply lifesteal", 100, false, WeaponEnchantmentType::BLOOD},
 }};
 
-constexpr std::array<ShopEnchantmentEntry, 7> SHOP_PROJECTILE_ENCHANTMENTS = {{
-    {"Flame Scroll", "Hits apply burn", 100, false},
-    {"Frost Scroll", "Hits slow enemies by 25%", 100, false},
-    {"Poison Scroll", "Hits apply poison", 100, false},
-    {"Knockback Scroll", "+10% knockback", 100, false},
-    {"Piercer Scroll", "+10% damage", 100, false},
-    {"Wind Scroll", "+12% speed", 100, false},
-    {"Return Scroll", "+15% return speed (Boomerang)", 100, true},
+constexpr std::array<ShopEnchantmentEntry, 4> SHOP_PROJECTILE_ENCHANTMENTS = {{
+    {"Flame Scroll", "Hits apply burn", 100, false, WeaponEnchantmentType::FLAME},
+    {"Frost Scroll", "Hits slow enemies by 25%", 100, false, WeaponEnchantmentType::FROST},
+    {"Poison Scroll", "Hits apply poison", 100, false, WeaponEnchantmentType::POISON},
+    {"Knockback Scroll", "+10% knockback", 100, false, WeaponEnchantmentType::KNOCKBACK},
 }};
 
 bool point_in_rect(vec2 point, vec2 position, vec2 size,
@@ -566,6 +556,12 @@ std::string weapon_enchantment_type_to_string(WeaponEnchantmentType type) {
     return "knockback";
   case WeaponEnchantmentType::BLOOD:
     return "blood";
+  case WeaponEnchantmentType::PIERCER:
+    return "piercer";
+  case WeaponEnchantmentType::WIND:
+    return "wind";
+  case WeaponEnchantmentType::RETURN:
+    return "return";
   }
 
   return "none";
@@ -596,6 +592,15 @@ WeaponEnchantmentType weapon_enchantment_type_from_string(
   }
   if (normalized == "blood") {
     return WeaponEnchantmentType::BLOOD;
+  }
+  if (normalized == "piercer") {
+    return WeaponEnchantmentType::PIERCER;
+  }
+  if (normalized == "wind") {
+    return WeaponEnchantmentType::WIND;
+  }
+  if (normalized == "return") {
+    return WeaponEnchantmentType::RETURN;
   }
   return fallback;
 }
@@ -677,13 +682,50 @@ const OwnedProjectileWeapon* find_owned_projectile_weapon(
   return nullptr;
 }
 
+bool owns_melee_weapon_enchantment(const Player& player, MeleeWeaponType type,
+                                   WeaponEnchantmentType enchantment) {
+  for (const OwnedMeleeWeapon& owned : player.owned_melee_weapons) {
+    if (owned.type == type &&
+        std::find(owned.enchantments.begin(), owned.enchantments.end(), enchantment) !=
+            owned.enchantments.end()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool owns_projectile_weapon_enchantment(const Player& player,
+                                        ProjectileWeaponType type,
+                                        WeaponEnchantmentType enchantment) {
+  for (const OwnedProjectileWeapon& owned : player.owned_projectile_weapons) {
+    if (owned.type == type &&
+        std::find(owned.enchantments.begin(), owned.enchantments.end(), enchantment) !=
+            owned.enchantments.end()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void upsert_owned_melee_weapon(Player& player, MeleeWeaponType type,
                                WeaponEnchantmentType enchantment) {
   if (OwnedMeleeWeapon* owned = find_owned_melee_weapon(player, type)) {
-    owned->enchantment = enchantment;
+    if (enchantment == WeaponEnchantmentType::NONE) {
+      return;
+    }
+    if (std::find(owned->enchantments.begin(), owned->enchantments.end(), enchantment) ==
+        owned->enchantments.end()) {
+      owned->enchantments.push_back(enchantment);
+    }
     return;
   }
-  player.owned_melee_weapons.push_back({type, enchantment});
+
+  OwnedMeleeWeapon owned;
+  owned.type = type;
+  if (enchantment != WeaponEnchantmentType::NONE) {
+    owned.enchantments.push_back(enchantment);
+  }
+  player.owned_melee_weapons.push_back(std::move(owned));
 }
 
 void upsert_owned_projectile_weapon(Player& player, ProjectileWeaponType type,
@@ -692,24 +734,52 @@ void upsert_owned_projectile_weapon(Player& player, ProjectileWeaponType type,
     return;
   }
   if (OwnedProjectileWeapon* owned = find_owned_projectile_weapon(player, type)) {
-    owned->enchantment = enchantment;
+    if (enchantment == WeaponEnchantmentType::NONE) {
+      return;
+    }
+    if (std::find(owned->enchantments.begin(), owned->enchantments.end(), enchantment) ==
+        owned->enchantments.end()) {
+      owned->enchantments.push_back(enchantment);
+    }
     return;
   }
-  player.owned_projectile_weapons.push_back({type, enchantment});
+
+  OwnedProjectileWeapon owned;
+  owned.type = type;
+  if (enchantment != WeaponEnchantmentType::NONE) {
+    owned.enchantments.push_back(enchantment);
+  }
+  player.owned_projectile_weapons.push_back(std::move(owned));
 }
 
 WeaponEnchantmentType owned_melee_enchantment_for(
     const Player& player, MeleeWeaponType type,
     WeaponEnchantmentType fallback = WeaponEnchantmentType::NONE) {
-  const OwnedMeleeWeapon* owned = find_owned_melee_weapon(player, type);
-  return owned != nullptr ? owned->enchantment : fallback;
+  if (fallback != WeaponEnchantmentType::NONE &&
+      owns_melee_weapon_enchantment(player, type, fallback)) {
+    return fallback;
+  }
+  for (const OwnedMeleeWeapon& owned : player.owned_melee_weapons) {
+    if (owned.type == type && !owned.enchantments.empty()) {
+      return owned.enchantments.front();
+    }
+  }
+  return WeaponEnchantmentType::NONE;
 }
 
 WeaponEnchantmentType owned_projectile_enchantment_for(
     const Player& player, ProjectileWeaponType type,
     WeaponEnchantmentType fallback = WeaponEnchantmentType::NONE) {
-  const OwnedProjectileWeapon* owned = find_owned_projectile_weapon(player, type);
-  return owned != nullptr ? owned->enchantment : fallback;
+  if (fallback != WeaponEnchantmentType::NONE &&
+      owns_projectile_weapon_enchantment(player, type, fallback)) {
+    return fallback;
+  }
+  for (const OwnedProjectileWeapon& owned : player.owned_projectile_weapons) {
+    if (owned.type == type && !owned.enchantments.empty()) {
+      return owned.enchantments.front();
+    }
+  }
+  return WeaponEnchantmentType::NONE;
 }
 
 void refresh_weapon_unlock_flags(Player& player) {
@@ -1681,8 +1751,6 @@ void WorldSystem::reset_player_progression() {
   saved_progression.scroll_max_hp_count = 0;
   refresh_weapon_unlock_flags(saved_progression);
   saved_progression.projectile = ProjectileWeaponType::NONE;
-  saved_progression.melee_enchantment = WeaponEnchantmentType::NONE;
-  saved_progression.projectile_enchantment = WeaponEnchantmentType::NONE;
   saved_progression.rings.clear();
   displayed_gold = 0.f;
   has_saved_progression = false;
@@ -1756,15 +1824,10 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
   player.boomerang_owned = std::max(1, saved_progression.boomerang_owned);
   player.rings = saved_progression.rings;
-  player.owned_rings.clear();
-  for (const auto& ring : player.rings) {
-      if (ring == ShopItemType::THORN_RING) player.owned_rings.push_back(RingType::THORNS);
-      else if (ring == ShopItemType::FURY_RING) player.owned_rings.push_back(RingType::FURY);
-      else if (ring == ShopItemType::GIANT_RING) player.owned_rings.push_back(RingType::GIANT);
-      else if (ring == ShopItemType::FORTUNE_RING) player.owned_rings.push_back(RingType::FORTUNE);
-      else if (ring == ShopItemType::VAMPIRISM_RING) player.owned_rings.push_back(RingType::VAMPIRISM);
-  }
-  if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&      !player.owned_melee_weapons.empty()) {
+  player.owned_rings = saved_progression.owned_rings;
+  player.owned_necklaces = saved_progression.owned_necklaces;
+  if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&
+      !player.owned_melee_weapons.empty()) {
     equip_owned_melee_weapon(player, player.owned_melee_weapons.front().type);
   } else {
     equip_owned_melee_weapon(player, saved_progression.melee);
@@ -1803,10 +1866,10 @@ void WorldSystem::save_player_progression() {
   saved_progression.owned_melee_weapons = player.owned_melee_weapons;
   saved_progression.owned_projectile_weapons = player.owned_projectile_weapons;
   saved_progression.melee = player.melee;
-  saved_progression.melee_enchantment = player.melee_enchantment;
   saved_progression.projectile = player.projectile;
-  saved_progression.projectile_enchantment = player.projectile_enchantment;
   saved_progression.rings = player.rings;
+  saved_progression.owned_rings = player.owned_rings;
+  saved_progression.owned_necklaces = player.owned_necklaces;
   refresh_weapon_unlock_flags(saved_progression);
   has_saved_progression = true;
 }
@@ -2190,39 +2253,48 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         "scroll_defense_count", saved_progression.scroll_defense_count);
     saved_progression.scroll_max_hp_count = player.value(
         "scroll_max_hp_count", saved_progression.scroll_max_hp_count);
-    if (player.contains("melee_weapon") && player["melee_weapon"].is_string()) {
-    saved_progression.melee = melee_weapon_type_from_string(
-        player["melee_weapon"].get<std::string>(), saved_progression.melee);
+    if (player.contains("equipped_weapon") && player["equipped_weapon"].is_string()) {
+      saved_progression.melee = melee_weapon_type_from_string(
+          player["equipped_weapon"].get<std::string>(), saved_progression.melee);
+    } else if (player.contains("melee_weapon") && player["melee_weapon"].is_string()) {
+      saved_progression.melee = melee_weapon_type_from_string(
+          player["melee_weapon"].get<std::string>(), saved_progression.melee);
     }
-    if (player.contains("melee_enchantment") &&
-        player["melee_enchantment"].is_string()) {
-      saved_progression.melee_enchantment = weapon_enchantment_type_from_string(
-          player["melee_enchantment"].get<std::string>(),
-          saved_progression.melee_enchantment);
-    }
-    if (player.contains("projectile_weapon") &&
-        player["projectile_weapon"].is_string()) {
+    if (player.contains("equipped_projectile") &&
+        player["equipped_projectile"].is_string()) {
+      saved_progression.projectile = projectile_weapon_type_from_string(
+          player["equipped_projectile"].get<std::string>(),
+          saved_progression.projectile);
+    } else if (player.contains("projectile_weapon") &&
+               player["projectile_weapon"].is_string()) {
       saved_progression.projectile = projectile_weapon_type_from_string(
           player["projectile_weapon"].get<std::string>(),
           saved_progression.projectile);
-    }
-    if (player.contains("projectile_enchantment") &&
-        player["projectile_enchantment"].is_string()) {
-      saved_progression.projectile_enchantment =
-          weapon_enchantment_type_from_string(
-              player["projectile_enchantment"].get<std::string>(),
-              saved_progression.projectile_enchantment);
     }
     if (player.contains("owned_melee_weapons") &&
         player["owned_melee_weapons"].is_array()) {
       for (const auto& owned : player["owned_melee_weapons"]) {
         const MeleeWeaponType type = melee_weapon_type_from_string(
             owned.value("weapon", std::string()), MeleeWeaponType::WOOD_SWORD);
-        const WeaponEnchantmentType enchantment =
-            weapon_enchantment_type_from_string(
-                owned.value("enchantment", std::string("none")),
-                WeaponEnchantmentType::NONE);
-        upsert_owned_melee_weapon(saved_progression, type, enchantment);
+        upsert_owned_melee_weapon(saved_progression, type, WeaponEnchantmentType::NONE);
+        if (owned.contains("enchantments") && owned["enchantments"].is_array()) {
+          for (const auto& enchantment_value : owned["enchantments"]) {
+            if (!enchantment_value.is_string()) {
+              continue;
+            }
+            upsert_owned_melee_weapon(
+                saved_progression, type,
+                weapon_enchantment_type_from_string(
+                    enchantment_value.get<std::string>(),
+                    WeaponEnchantmentType::NONE));
+          }
+        } else {
+          upsert_owned_melee_weapon(
+              saved_progression, type,
+              weapon_enchantment_type_from_string(
+                  owned.value("enchantment", std::string("none")),
+                  WeaponEnchantmentType::NONE));
+        }
       }
     }
     if (player.contains("owned_projectile_weapons") &&
@@ -2230,22 +2302,36 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
       for (const auto& owned : player["owned_projectile_weapons"]) {
         const ProjectileWeaponType type = projectile_weapon_type_from_string(
             owned.value("weapon", std::string()), ProjectileWeaponType::NONE);
-        const WeaponEnchantmentType enchantment =
-            weapon_enchantment_type_from_string(
-                owned.value("enchantment", std::string("none")),
-                WeaponEnchantmentType::NONE);
-        upsert_owned_projectile_weapon(saved_progression, type, enchantment);
+        upsert_owned_projectile_weapon(saved_progression, type, WeaponEnchantmentType::NONE);
+        if (owned.contains("enchantments") && owned["enchantments"].is_array()) {
+          for (const auto& enchantment_value : owned["enchantments"]) {
+            if (!enchantment_value.is_string()) {
+              continue;
+            }
+            upsert_owned_projectile_weapon(
+                saved_progression, type,
+                weapon_enchantment_type_from_string(
+                    enchantment_value.get<std::string>(),
+                    WeaponEnchantmentType::NONE));
+          }
+        } else {
+          upsert_owned_projectile_weapon(
+              saved_progression, type,
+              weapon_enchantment_type_from_string(
+                  owned.value("enchantment", std::string("none")),
+                  WeaponEnchantmentType::NONE));
+        }
       }
     }
     if (saved_progression.owned_melee_weapons.empty()) {
       upsert_owned_melee_weapon(saved_progression, saved_progression.melee,
-                                saved_progression.melee_enchantment);
+                                WeaponEnchantmentType::NONE);
     }
     if (saved_progression.projectile != ProjectileWeaponType::NONE &&
         saved_progression.owned_projectile_weapons.empty()) {
       upsert_owned_projectile_weapon(saved_progression,
                                      saved_progression.projectile,
-                                     saved_progression.projectile_enchantment);
+                                     WeaponEnchantmentType::NONE);
     }
     if (player.value("shield_unlocked", false)) {
       upsert_owned_projectile_weapon(saved_progression,
@@ -2271,18 +2357,77 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
           const std::string ring_str = ring_val.get<std::string>();
           if (ring_str == "thorn_ring") {
             saved_progression.rings.push_back(ShopItemType::THORN_RING);
-          } else if (ring_str == "fury_ring") {
-            saved_progression.rings.push_back(ShopItemType::FURY_RING);
           } else if (ring_str == "giant_ring") {
             saved_progression.rings.push_back(ShopItemType::GIANT_RING);
           } else if (ring_str == "fortune_ring") {
             saved_progression.rings.push_back(ShopItemType::FORTUNE_RING);
           } else if (ring_str == "vampirism_ring") {
             saved_progression.rings.push_back(ShopItemType::VAMPIRISM_RING);
+          } else if (ring_str == "renewal_amulet") {
+            saved_progression.rings.push_back(ShopItemType::RENEWAL_AMULET);
+          } else if (ring_str == "solidity_amulet") {
+            saved_progression.rings.push_back(ShopItemType::SOLIDITY_AMULET);
+          } else if (ring_str == "vitality_amulet") {
+            saved_progression.rings.push_back(ShopItemType::VITALITY_AMULET);
+          } else if (ring_str == "aggression_amulet") {
+            saved_progression.rings.push_back(ShopItemType::AGGRESSION_AMULET);
+          } else if (ring_str == "colossus_amulet") {
+            saved_progression.rings.push_back(ShopItemType::COLOSSUS_AMULET);
           }
         }
       }
     }
+    // Load owned rings (inventory); if missing, derive from equipped for backward compat
+    saved_progression.owned_rings.clear();
+    saved_progression.owned_necklaces.clear();
+    if (player.contains("owned_rings") && player["owned_rings"].is_array()) {
+      for (const auto& v : player["owned_rings"]) {
+        if (!v.is_string()) continue;
+        const std::string s = v.get<std::string>();
+        if      (s == "thorns")    saved_progression.owned_rings.push_back(RingType::THORNS);
+        else if (s == "giant")     saved_progression.owned_rings.push_back(RingType::GIANT);
+        else if (s == "fortune")   saved_progression.owned_rings.push_back(RingType::FORTUNE);
+        else if (s == "vampirism") saved_progression.owned_rings.push_back(RingType::VAMPIRISM);
+      }
+    } else {
+      // Backward compat: anything equipped must have been owned
+      for (const ShopItemType t : saved_progression.rings) {
+        RingType rt = RingType::NONE;
+        if      (t == ShopItemType::THORN_RING)    rt = RingType::THORNS;
+        else if (t == ShopItemType::GIANT_RING)    rt = RingType::GIANT;
+        else if (t == ShopItemType::FORTUNE_RING)  rt = RingType::FORTUNE;
+        else if (t == ShopItemType::VAMPIRISM_RING) rt = RingType::VAMPIRISM;
+        if (rt != RingType::NONE) saved_progression.owned_rings.push_back(rt);
+      }
+    }
+    if (player.contains("owned_necklaces") && player["owned_necklaces"].is_array()) {
+      for (const auto& v : player["owned_necklaces"]) {
+        if (!v.is_string()) continue;
+        const std::string s = v.get<std::string>();
+        if      (s == "renewal")    saved_progression.owned_necklaces.push_back(NecklaceType::RENEWAL);
+        else if (s == "solidity")   saved_progression.owned_necklaces.push_back(NecklaceType::SOLIDITY);
+        else if (s == "vitality")   saved_progression.owned_necklaces.push_back(NecklaceType::VITALITY);
+        else if (s == "aggression") saved_progression.owned_necklaces.push_back(NecklaceType::AGGRESSION);
+        else if (s == "colussus")   saved_progression.owned_necklaces.push_back(NecklaceType::COLUSSUS);
+      }
+    }
+    // Also read equipped necklaces from old "rings" list (if they were ever saved there)
+    for (const ShopItemType t : saved_progression.rings) {
+      NecklaceType nt = NecklaceType::NONE;
+      if      (t == ShopItemType::RENEWAL_AMULET)    nt = NecklaceType::RENEWAL;
+      else if (t == ShopItemType::SOLIDITY_AMULET)   nt = NecklaceType::SOLIDITY;
+      else if (t == ShopItemType::VITALITY_AMULET)   nt = NecklaceType::VITALITY;
+      else if (t == ShopItemType::AGGRESSION_AMULET) nt = NecklaceType::AGGRESSION;
+      else if (t == ShopItemType::COLOSSUS_AMULET)   nt = NecklaceType::COLUSSUS;
+      if (nt != NecklaceType::NONE) {
+        if (std::find(saved_progression.owned_necklaces.begin(),
+                      saved_progression.owned_necklaces.end(), nt) ==
+            saved_progression.owned_necklaces.end()) {
+          saved_progression.owned_necklaces.push_back(nt);
+        }
+      }
+    }
+
     refresh_weapon_unlock_flags(saved_progression);
     has_saved_progression = true;
   }
@@ -2370,42 +2515,80 @@ void WorldSystem::persist_game_progress() const {
         {"scroll_speed_count", saved_progression.scroll_speed_count},
         {"scroll_defense_count", saved_progression.scroll_defense_count},
         {"scroll_max_hp_count", saved_progression.scroll_max_hp_count},
-        {"melee_weapon", melee_weapon_type_to_string(saved_progression.melee)},
-        {"melee_enchantment",
-         weapon_enchantment_type_to_string(saved_progression.melee_enchantment)},
-        {"projectile_weapon",
+        {"equipped_weapon", melee_weapon_type_to_string(saved_progression.melee)},
+        {"equipped_projectile",
          projectile_weapon_type_to_string(saved_progression.projectile)},
-        {"projectile_enchantment",
-         weapon_enchantment_type_to_string(
-             saved_progression.projectile_enchantment)},
         {"shield_unlocked", saved_progression.shield_unlocked},
         {"bow_unlocked", saved_progression.bow_unlocked},
         {"boomerang_unlocked", saved_progression.boomerang_unlocked},
         {"owned_melee_weapons", json::array()},
         {"owned_projectile_weapons", json::array()},
         {"rings", json::array()},
+        {"owned_rings", json::array()},
+        {"owned_necklaces", json::array()},
+    };
+    auto shop_item_to_str = [](ShopItemType t) -> std::string {
+      switch (t) {
+      case ShopItemType::THORN_RING:      return "thorn_ring";
+      case ShopItemType::GIANT_RING:      return "giant_ring";
+      case ShopItemType::FORTUNE_RING:    return "fortune_ring";
+      case ShopItemType::VAMPIRISM_RING:  return "vampirism_ring";
+      case ShopItemType::RENEWAL_AMULET:  return "renewal_amulet";
+      case ShopItemType::SOLIDITY_AMULET: return "solidity_amulet";
+      case ShopItemType::VITALITY_AMULET: return "vitality_amulet";
+      case ShopItemType::AGGRESSION_AMULET: return "aggression_amulet";
+      case ShopItemType::COLOSSUS_AMULET: return "colossus_amulet";
+      default: return "none";
+      }
+    };
+    auto ring_type_to_str = [](RingType t) -> std::string {
+      switch (t) {
+      case RingType::THORNS:    return "thorns";
+      case RingType::GIANT:     return "giant";
+      case RingType::FORTUNE:   return "fortune";
+      case RingType::VAMPIRISM: return "vampirism";
+      default: return "none";
+      }
+    };
+    auto necklace_type_to_str = [](NecklaceType t) -> std::string {
+      switch (t) {
+      case NecklaceType::RENEWAL:    return "renewal";
+      case NecklaceType::SOLIDITY:   return "solidity";
+      case NecklaceType::VITALITY:   return "vitality";
+      case NecklaceType::AGGRESSION: return "aggression";
+      case NecklaceType::COLUSSUS:   return "colussus";
+      default: return "none";
+      }
     };
     for (const auto& ring : saved_progression.rings) {
-      std::string ring_str = "none";
-      if (ring == ShopItemType::THORN_RING) ring_str = "thorn_ring";
-      else if (ring == ShopItemType::FURY_RING) ring_str = "fury_ring";
-      else if (ring == ShopItemType::GIANT_RING) ring_str = "giant_ring";
-      else if (ring == ShopItemType::FORTUNE_RING) ring_str = "fortune_ring";
-      else if (ring == ShopItemType::VAMPIRISM_RING) ring_str = "vampirism_ring";
-      profile["player"]["rings"].push_back(ring_str);
+      profile["player"]["rings"].push_back(shop_item_to_str(ring));
+    }
+    for (const RingType rt : saved_progression.owned_rings) {
+      const std::string s = ring_type_to_str(rt);
+      if (s != "none") profile["player"]["owned_rings"].push_back(s);
+    }
+    for (const NecklaceType nt : saved_progression.owned_necklaces) {
+      const std::string s = necklace_type_to_str(nt);
+      if (s != "none") profile["player"]["owned_necklaces"].push_back(s);
     }
     for (const OwnedMeleeWeapon& owned : saved_progression.owned_melee_weapons) {
       profile["player"]["owned_melee_weapons"].push_back(
           {{"weapon", melee_weapon_type_to_string(owned.type)},
-           {"enchantment",
-            weapon_enchantment_type_to_string(owned.enchantment)}});
+           {"enchantments", json::array()}});
+      for (const WeaponEnchantmentType enchantment : owned.enchantments) {
+        profile["player"]["owned_melee_weapons"].back()["enchantments"].push_back(
+            weapon_enchantment_type_to_string(enchantment));
+      }
     }
     for (const OwnedProjectileWeapon& owned :
          saved_progression.owned_projectile_weapons) {
       profile["player"]["owned_projectile_weapons"].push_back(
           {{"weapon", projectile_weapon_type_to_string(owned.type)},
-           {"enchantment",
-            weapon_enchantment_type_to_string(owned.enchantment)}});
+           {"enchantments", json::array()}});
+      for (const WeaponEnchantmentType enchantment : owned.enchantments) {
+        profile["player"]["owned_projectile_weapons"].back()["enchantments"].push_back(
+            weapon_enchantment_type_to_string(enchantment));
+      }
     }
   }
 
@@ -2460,7 +2643,9 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
   const int gold_reward = enemy_gold_reward(enemy_type);
   if (gold_reward > 0 && registry.players.has(player_entity)) {
     Player& player = registry.players.get(player_entity);
-    player.gold += gold_reward;
+    const int adjusted_gold_reward =
+        std::max(1, (int)std::round(gold_reward * accessory_gold_multiplier(player)));
+    player.gold += adjusted_gold_reward;
     save_player_progression();
   }
 
@@ -3353,10 +3538,7 @@ bool WorldSystem::is_player_in_blacksmith_shop_range() const {
 }
 
 bool WorldSystem::can_open_blacksmith_shop() const {
-  return game_state == GameState::PLAYING && !cutscene.active &&
-         !boss_intro.active && !tutorial.intro_prelude.active &&
-         !has_active_tutorial_hint_modal() && !exit_transition_active &&
-         is_player_in_blacksmith_shop_range() && registry.players.has(player_entity);
+  return can_open_shop(ShopKind::BLACKSMITH);
 }
 
 bool WorldSystem::is_player_in_merchant_shop_range() const {
@@ -3364,128 +3546,115 @@ bool WorldSystem::is_player_in_merchant_shop_range() const {
 }
 
 bool WorldSystem::can_open_merchant_shop() const {
+  return can_open_shop(ShopKind::MERCHANT);
+}
+
+bool WorldSystem::can_open_shop(ShopKind kind) const {
   return game_state == GameState::PLAYING && !cutscene.active &&
          !boss_intro.active && !tutorial.intro_prelude.active &&
          !has_active_tutorial_hint_modal() && !exit_transition_active &&
-         is_player_in_merchant_shop_range() && registry.players.has(player_entity);
+         registry.players.has(player_entity) &&
+         ((kind == ShopKind::BLACKSMITH && is_player_in_blacksmith_shop_range()) ||
+          (kind == ShopKind::MERCHANT && is_player_in_merchant_shop_range()));
 }
 
-void WorldSystem::sync_merchant_shop_state_from_player() const {
+void WorldSystem::sync_active_shop_state_from_player() const {
   if (!registry.players.has(player_entity)) {
     return;
   }
 
   Player& player = registry.players.get(player_entity);
-  merchant_shop_state.bought_rings.fill(false);
-  merchant_shop_state.bought_necklaces.fill(false);
+  if (active_shop_state.kind == ShopKind::BLACKSMITH) {
+    const ShopWeaponKind previous_target_kind =
+        active_shop_state.blacksmith.enchant_target_kind;
+    const int previous_target_index =
+        active_shop_state.blacksmith.enchant_target_index;
+    active_shop_state.blacksmith = BlacksmithShopState{};
+    active_shop_state.blacksmith.enchant_target_kind = previous_target_kind;
+    active_shop_state.blacksmith.enchant_target_index = previous_target_index;
 
-  for (size_t i = 0; i < SHOP_RINGS.size(); ++i) {
-    RingType type = static_cast<RingType>(i + 1);
-    bool owned = false;
-    for (RingType owned_ring : player.owned_rings) {
-      if (owned_ring == type) {
-        owned = true;
-        break;
-      }
-    }
-    merchant_shop_state.bought_rings[i] = owned;
-  }
-
-  for (size_t i = 0; i < SHOP_NECKLACES.size(); ++i) {
-    NecklaceType type = static_cast<NecklaceType>(i + 1);
-    bool owned = false;
-    for (NecklaceType owned_necklace : player.owned_necklaces) {
-      if (owned_necklace == type) {
-        owned = true;
-        break;
-      }
-    }
-    merchant_shop_state.bought_necklaces[i] = owned;
-  }
-}
-
-void WorldSystem::open_merchant_shop() {
-  if (!can_open_merchant_shop()) {
-    return;
-  }
-
-  merchant_shop_state.open = true;
-  merchant_shop_state.active_tab = MerchantShopTab::SCROLLS;
-  sync_merchant_shop_state_from_player();
-  pauseGameplay();
-  update_hud_text();
-}
-
-void WorldSystem::close_merchant_shop() {
-  if (!merchant_shop_state.open) {
-    return;
-  }
-  merchant_shop_state.open = false;
-  if (game_state == GameState::PAUSED) {
-    resumeGameplay();
-  }
-  update_hud_text();
-}
-
-void WorldSystem::sync_shop_state_from_player() const {
-  if (!registry.players.has(player_entity)) {
-    return;
-  }
-
-  Player& player = registry.players.get(player_entity);
-  shop_state.bought_swords.fill(false);
-  shop_state.bought_projectiles.fill(false);
-
-  for (size_t i = 0; i < SHOP_SWORD_TYPES.size(); ++i) {
-    shop_state.bought_swords[i] =
+    for (size_t i = 0; i < SHOP_SWORD_TYPES.size(); ++i) {
+      active_shop_state.blacksmith.bought_swords[i] =
         find_owned_melee_weapon(player, SHOP_SWORD_TYPES[i]) != nullptr;
-  }
-
-  for (size_t i = 0; i < SHOP_PROJECTILE_ENTRIES.size(); ++i) {
-    const ProjectileWeaponType type = SHOP_PROJECTILE_ENTRIES[i].type;
-    if (type == ProjectileWeaponType::BOOMERANG) {
-      const bool has_boomerang =
-          find_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG) != nullptr;
-      shop_state.boomerang_count =
-          has_boomerang
-              ? std::max(1, std::clamp(player.boomerang_owned, 0,
-                                       get_boomerang_weapon_stats().max_owned))
-              : 0;
-      shop_state.bought_projectiles[i] = shop_state.boomerang_count > 0;
-      continue;
+      for (size_t enchant_idx = 0; enchant_idx < SHOP_SWORD_ENCHANTMENTS.size();
+           ++enchant_idx) {
+        active_shop_state.blacksmith.sword_enchantments[i][enchant_idx] =
+            owns_melee_weapon_enchantment(player, SHOP_SWORD_TYPES[i],
+                                          SHOP_SWORD_ENCHANTMENTS[enchant_idx].type);
+      }
     }
-    shop_state.bought_projectiles[i] =
-        find_owned_projectile_weapon(player, type) != nullptr;
-  }
-}
 
-void WorldSystem::open_blacksmith_shop() {
-  if (!can_open_blacksmith_shop()) {
+    for (size_t i = 0; i < SHOP_PROJECTILE_ENTRIES.size(); ++i) {
+      const ProjectileWeaponType type = SHOP_PROJECTILE_ENTRIES[i].type;
+      if (type == ProjectileWeaponType::BOOMERANG) {
+        active_shop_state.blacksmith.bought_projectiles[i] =
+            find_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG) != nullptr;
+        continue;
+      }
+      active_shop_state.blacksmith.bought_projectiles[i] =
+          find_owned_projectile_weapon(player, type) != nullptr;
+      for (size_t enchant_idx = 0;
+           enchant_idx < SHOP_PROJECTILE_ENCHANTMENTS.size(); ++enchant_idx) {
+        active_shop_state.blacksmith.projectile_enchantments[i][enchant_idx] =
+            owns_projectile_weapon_enchantment(
+                player, type, SHOP_PROJECTILE_ENCHANTMENTS[enchant_idx].type);
+      }
+    }
     return;
   }
 
-  shop_state.open = true;
-  shop_state.active_tab = ShopTab::SWORDS;
-  shop_state.enchant_target_kind = ShopWeaponKind::SWORD;
-  shop_state.enchant_target_index = 0;
-  sync_shop_state_from_player();
+  const auto& ring_items = shop_system.get_ring_items();
+  const auto& necklace_items = shop_system.get_necklace_items();
+  active_shop_state.bought_rings.fill(false);
+  active_shop_state.equipped_rings.fill(false);
+  active_shop_state.bought_necklaces.fill(false);
+  active_shop_state.equipped_necklaces.fill(false);
+
+  for (size_t i = 0; i < ring_items.size(); ++i) {
+    active_shop_state.bought_rings[i] =
+        shop_system.owns_item(player_entity, ring_items[i].type);
+    active_shop_state.equipped_rings[i] =
+        shop_system.is_equipped(player_entity, ring_items[i].type);
+  }
+
+  for (size_t i = 0; i < necklace_items.size(); ++i) {
+    active_shop_state.bought_necklaces[i] =
+        shop_system.owns_item(player_entity, necklace_items[i].type);
+    active_shop_state.equipped_necklaces[i] =
+        shop_system.is_equipped(player_entity, necklace_items[i].type);
+  }
+}
+
+void WorldSystem::open_shop(ShopKind kind) {
+  if (!can_open_shop(kind)) {
+    return;
+  }
+
+  active_shop_state.open = true;
+  active_shop_state.kind = kind;
+  active_shop_state.active_tab = shop_system.default_tab(kind);
+  active_shop_state.accessory_swap_mode = false;
+  active_shop_state.blacksmith.enchant_target_kind = ShopWeaponKind::SWORD;
+  active_shop_state.blacksmith.enchant_target_index = 0;
+  sync_active_shop_state_from_player();
   pauseGameplay();
   update_hud_text();
 }
 
-void WorldSystem::close_blacksmith_shop() {
-  if (!shop_state.open) {
+void WorldSystem::close_active_shop() {
+  if (!active_shop_state.open) {
     return;
   }
-  shop_state.open = false;
+  active_shop_state.open = false;
+  active_shop_state.kind = ShopKind::NONE;
   if (game_state == GameState::PAUSED) {
     resumeGameplay();
   }
   update_hud_text();
 }
 
-bool WorldSystem::handle_shop_click(vec2 screen_point) {
-  if (!shop_state.open || !registry.players.has(player_entity)) {
+bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
+  if (!active_shop_state.open || !registry.players.has(player_entity)) {
     return false;
   }
 
@@ -3494,222 +3663,257 @@ bool WorldSystem::handle_shop_click(vec2 screen_point) {
   if (shop_close_hitbox.active &&
       point_in_rect(screen_point, shop_close_hitbox.position,
                     shop_close_hitbox.size, {4.f, 4.f})) {
-    close_blacksmith_shop();
+    close_active_shop();
     return true;
   }
 
-  for (size_t i = 0; i < shop_tab_hitboxes.size(); ++i) {
+  const auto& tabs = shop_system.get_tabs(active_shop_state.kind);
+  for (size_t i = 0; i < tabs.size(); ++i) {
     if (shop_tab_hitboxes[i].active &&
         point_in_rect(screen_point, shop_tab_hitboxes[i].position,
                       shop_tab_hitboxes[i].size, {2.f, 2.f})) {
-      shop_state.active_tab = static_cast<ShopTab>(i);
+      active_shop_state.active_tab = tabs[i].type;
       update_hud_text();
       return true;
     }
   }
 
-  for (const ShopButtonHitbox& hitbox : shop_open_enchant_hitboxes) {
-    if (!hitbox.active ||
-        !point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
-      continue;
+  if (active_shop_state.kind == ShopKind::BLACKSMITH) {
+    for (const ShopButtonHitbox& hitbox : shop_secondary_action_hitboxes) {
+      if (!point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
+        continue;
+      }
+      const bool weapon_owned = hitbox.item_index >= 100
+          ? active_shop_state.blacksmith.bought_projectiles[hitbox.item_index - 100]
+          : active_shop_state.blacksmith.bought_swords[hitbox.item_index];
+      if (!weapon_owned) {
+        return true;
+      }
+      active_shop_state.active_tab = ShopTabType::ENCHANTMENTS;
+      if (hitbox.item_index >= 100) {
+        active_shop_state.blacksmith.enchant_target_kind = ShopWeaponKind::PROJECTILE;
+        active_shop_state.blacksmith.enchant_target_index = hitbox.item_index - 100;
+      } else {
+        active_shop_state.blacksmith.enchant_target_kind = ShopWeaponKind::SWORD;
+        active_shop_state.blacksmith.enchant_target_index = hitbox.item_index;
+      }
+      update_hud_text();
+      return true;
     }
-    shop_state.active_tab = ShopTab::ENCHANTMENTS;
-    // Caller encodes whether source tab was sword or projectile
-	// projectile item index is offset by 100 to distinguish from sword indices
-    if (hitbox.item_index >= 100) {
-      shop_state.enchant_target_kind = ShopWeaponKind::PROJECTILE;
-      shop_state.enchant_target_index = hitbox.item_index - 100;
-    } else {
-      shop_state.enchant_target_kind = ShopWeaponKind::SWORD;
-      shop_state.enchant_target_index = hitbox.item_index;
+
+    for (const ShopButtonHitbox& hitbox : shop_primary_action_hitboxes) {
+      if (!hitbox.active ||
+          !point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
+        continue;
+      }
+
+      if (active_shop_state.active_tab == ShopTabType::SWORDS) {
+        if (hitbox.item_index < 0 || hitbox.item_index >= (int)SHOP_SWORD_TYPES.size()) {
+          return true;
+        }
+        const MeleeWeaponType type = SHOP_SWORD_TYPES[hitbox.item_index];
+        const MeleeWeaponStats stats = get_melee_weapon_stats(type);
+        if (!active_shop_state.blacksmith.bought_swords[hitbox.item_index]) {
+          if (player.gold < stats.gold_cost) {
+            return true;
+          }
+          player.gold -= stats.gold_cost;
+          upsert_owned_melee_weapon(player, type, WeaponEnchantmentType::NONE);
+          refresh_weapon_unlock_flags(player);
+        }
+        equip_owned_melee_weapon(player, type);
+        apply_melee_weapon_to_player(type);
+        save_player_progression();
+        sync_active_shop_state_from_player();
+        update_hud_text();
+        return true;
+      }
+
+      if (active_shop_state.active_tab == ShopTabType::PROJECTILES) {
+        if (hitbox.item_index < 0 ||
+            hitbox.item_index >= (int)SHOP_PROJECTILE_ENTRIES.size()) {
+          return true;
+        }
+        const ShopProjectileEntry& entry = SHOP_PROJECTILE_ENTRIES[hitbox.item_index];
+        if (!active_shop_state.blacksmith.bought_projectiles[hitbox.item_index]) {
+          if (player.gold < entry.cost) {
+            return true;
+          }
+          player.gold -= entry.cost;
+          upsert_owned_projectile_weapon(player, entry.type,
+                                         WeaponEnchantmentType::NONE);
+          refresh_weapon_unlock_flags(player);
+        }
+        equip_owned_projectile_weapon(player, entry.type);
+        save_player_progression();
+        sync_active_shop_state_from_player();
+        update_hud_text();
+        return true;
+      }
     }
+
+    for (const ShopButtonHitbox& hitbox : shop_tertiary_action_hitboxes) {
+      if (!hitbox.active ||
+          !point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
+        continue;
+      }
+      if (active_shop_state.blacksmith.enchant_target_kind == ShopWeaponKind::SWORD) {
+        if (active_shop_state.blacksmith.enchant_target_index >= 0 &&
+            active_shop_state.blacksmith.enchant_target_index <
+                (int)active_shop_state.blacksmith.sword_enchantments.size() &&
+            hitbox.item_index >= 0 &&
+            hitbox.item_index < (int)SHOP_SWORD_ENCHANTMENTS.size()) {
+          if (!active_shop_state.blacksmith
+                   .sword_enchantments[active_shop_state.blacksmith.enchant_target_index]
+                                     [hitbox.item_index] &&
+              player.gold >= SHOP_SWORD_ENCHANTMENTS[hitbox.item_index].cost) {
+            player.gold -= SHOP_SWORD_ENCHANTMENTS[hitbox.item_index].cost;
+            const MeleeWeaponType type =
+                SHOP_SWORD_TYPES[active_shop_state.blacksmith.enchant_target_index];
+            upsert_owned_melee_weapon(
+                player, type, SHOP_SWORD_ENCHANTMENTS[hitbox.item_index].type);
+            if (player.melee == type) {
+              player.melee_enchantment =
+                  SHOP_SWORD_ENCHANTMENTS[hitbox.item_index].type;
+              if (registry.weapons.has(player_entity)) {
+                registry.weapons.get(player_entity).enchantment =
+                    player.melee_enchantment;
+              }
+            }
+            save_player_progression();
+            sync_active_shop_state_from_player();
+          }
+        }
+        update_hud_text();
+        return true;
+      }
+      if (active_shop_state.blacksmith.enchant_target_kind ==
+          ShopWeaponKind::PROJECTILE) {
+        if (active_shop_state.blacksmith.enchant_target_index >= 0 &&
+            active_shop_state.blacksmith.enchant_target_index <
+                (int)active_shop_state.blacksmith.projectile_enchantments.size() &&
+            hitbox.item_index >= 0 &&
+            hitbox.item_index < (int)SHOP_PROJECTILE_ENCHANTMENTS.size()) {
+          const bool is_boomerang_target =
+              active_shop_state.blacksmith.enchant_target_index == 0;
+          const ShopEnchantmentEntry& entry =
+              SHOP_PROJECTILE_ENCHANTMENTS[hitbox.item_index];
+          if (!entry.boomerang_only || is_boomerang_target) {
+            if (!active_shop_state.blacksmith
+                     .projectile_enchantments[active_shop_state.blacksmith.enchant_target_index]
+                                             [hitbox.item_index] &&
+                player.gold >= entry.cost) {
+              player.gold -= entry.cost;
+              const ProjectileWeaponType type =
+                  SHOP_PROJECTILE_ENTRIES[active_shop_state.blacksmith.enchant_target_index]
+                      .type;
+              upsert_owned_projectile_weapon(player, type, entry.type);
+              if (player.projectile == type) {
+                player.projectile_enchantment = entry.type;
+              }
+              save_player_progression();
+              sync_active_shop_state_from_player();
+            }
+          }
+        }
+        update_hud_text();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  // In swap mode, primary hitboxes are the "Replace" buttons for equipped accessories
+  if (active_shop_state.accessory_swap_mode) {
+    for (const ShopButtonHitbox& hitbox : shop_primary_action_hitboxes) {
+      if (!hitbox.active ||
+          !point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
+        continue;
+      }
+      // hitbox.item_index encodes which equipped slot (index into player.rings) to replace
+      Player& player = registry.players.get(player_entity);
+      const int slot = hitbox.item_index;
+      if (slot >= 0 && slot < (int)player.rings.size()) {
+        const ShopItemType to_unequip = player.rings[slot];
+        const std::vector<ShopItem>* pending_list =
+            active_shop_state.pending_swap_tab == ShopTabType::RINGS
+                ? &shop_system.get_ring_items()
+                : &shop_system.get_necklace_items();
+        const int pidx = active_shop_state.pending_swap_item_idx;
+        if (pidx >= 0 && pidx < (int)pending_list->size()) {
+          const ShopItemType to_equip = (*pending_list)[pidx].type;
+          shop_system.unequip_accessory(player_entity, to_unequip);
+          shop_system.equip_accessory(player_entity, to_equip);
+        }
+      }
+      active_shop_state.accessory_swap_mode = false;
+      active_shop_state.pending_swap_item_idx = -1;
+      sync_active_shop_state_from_player();
+      save_player_progression();
+      update_hud_text();
+      return true;
+    }
+    // Anything else cancels swap mode
+    active_shop_state.accessory_swap_mode = false;
+    active_shop_state.pending_swap_item_idx = -1;
     update_hud_text();
     return true;
   }
 
-  for (const ShopButtonHitbox& hitbox : shop_buy_weapon_hitboxes) {
+  for (const ShopButtonHitbox& hitbox : shop_primary_action_hitboxes) {
     if (!hitbox.active ||
         !point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
       continue;
     }
+    const int idx = hitbox.item_index;
+    const std::vector<ShopItem>* active_items = nullptr;
+    if (active_shop_state.active_tab == ShopTabType::SCROLLS) {
+      active_items = &shop_system.get_scroll_items();
+    } else if (active_shop_state.active_tab == ShopTabType::RINGS) {
+      active_items = &shop_system.get_ring_items();
+    } else if (active_shop_state.active_tab == ShopTabType::NECKLACES) {
+      active_items = &shop_system.get_necklace_items();
+    }
 
-    if (shop_state.active_tab == ShopTab::SWORDS) {
-      if (hitbox.item_index < 0 || hitbox.item_index >= (int)SHOP_SWORD_TYPES.size()) {
-        return true;
-      }
-      const MeleeWeaponType type = SHOP_SWORD_TYPES[hitbox.item_index];
-      const MeleeWeaponStats stats = get_melee_weapon_stats(type);
-      if (!shop_state.bought_swords[hitbox.item_index] && player.gold >= stats.gold_cost) {
-        player.gold -= stats.gold_cost;
-        upsert_owned_melee_weapon(player, type, WeaponEnchantmentType::NONE);
-        refresh_weapon_unlock_flags(player);
+    if (active_items == nullptr || idx < 0 || idx >= (int)active_items->size()) {
+      return true;
+    }
+
+    const ShopItemType item_type = (*active_items)[idx].type;
+
+    if (active_shop_state.active_tab == ShopTabType::SCROLLS) {
+      if (shop_system.buy_item(player_entity, item_type)) {
+        sync_active_shop_state_from_player();
         save_player_progression();
+        update_hud_text();
       }
-      sync_shop_state_from_player();
-      update_hud_text();
-      return true;
-    }
-
-    if (shop_state.active_tab == ShopTab::PROJECTILES) {
-      if (hitbox.item_index < 0 ||
-          hitbox.item_index >= (int)SHOP_PROJECTILE_ENTRIES.size()) {
-        return true;
-      }
-      const ShopProjectileEntry& entry = SHOP_PROJECTILE_ENTRIES[hitbox.item_index];
-      if (entry.type == ProjectileWeaponType::BOOMERANG) {
-        const int max_owned = get_boomerang_weapon_stats().max_owned;
-        if (shop_state.boomerang_count < max_owned && player.gold >= entry.cost) {
-          player.gold -= entry.cost;
-          const bool already_owned =
-              find_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG) != nullptr;
-          player.boomerang_owned =
-              already_owned ? std::min(max_owned, player.boomerang_owned + 1) : 1;
-          upsert_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG,
-                                         WeaponEnchantmentType::NONE);
-          refresh_weapon_unlock_flags(player);
+    } else {
+      // Accessories: buy if not owned, equip if owned, swap if full
+      if (!shop_system.owns_item(player_entity, item_type)) {
+        if (shop_system.buy_item(player_entity, item_type)) {
+          sync_active_shop_state_from_player();
           save_player_progression();
+          update_hud_text();
         }
-      } else if (!shop_state.bought_projectiles[hitbox.item_index] &&
-                 player.gold >= entry.cost) {
-        player.gold -= entry.cost;
-        upsert_owned_projectile_weapon(player, entry.type,
-                                       WeaponEnchantmentType::NONE);
-        refresh_weapon_unlock_flags(player);
-        save_player_progression();
-      }
-      sync_shop_state_from_player();
-      update_hud_text();
-      return true;
-    }
-  }
-
-  for (const ShopButtonHitbox& hitbox : shop_buy_enchantment_hitboxes) {
-    if (!hitbox.active ||
-        !point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
-      continue;
-    }
-    if (shop_state.enchant_target_kind == ShopWeaponKind::SWORD) {
-      if (shop_state.enchant_target_index >= 0 &&
-          shop_state.enchant_target_index < (int)shop_state.sword_enchantments.size() &&
-          hitbox.item_index >= 0 &&
-          hitbox.item_index < (int)SHOP_SWORD_ENCHANTMENTS.size()) {
-        if (!shop_state.sword_enchantments[shop_state.enchant_target_index][hitbox.item_index] &&
-            player.gold >= SHOP_SWORD_ENCHANTMENTS[hitbox.item_index].cost) {
-          player.gold -= SHOP_SWORD_ENCHANTMENTS[hitbox.item_index].cost;
-          shop_state.sword_enchantments[shop_state.enchant_target_index][hitbox.item_index] = true;
+      } else if (!shop_system.is_equipped(player_entity, item_type)) {
+        if (shop_system.equipped_accessory_count(player_entity) < 4) {
+          shop_system.equip_accessory(player_entity, item_type);
+          sync_active_shop_state_from_player();
           save_player_progression();
+          update_hud_text();
+        } else {
+          active_shop_state.accessory_swap_mode = true;
+          active_shop_state.pending_swap_item_idx = idx;
+          active_shop_state.pending_swap_tab = active_shop_state.active_tab;
+          update_hud_text();
         }
       }
-      update_hud_text();
-      return true;
     }
-    if (shop_state.enchant_target_kind == ShopWeaponKind::PROJECTILE) {
-      if (shop_state.enchant_target_index >= 0 &&
-          shop_state.enchant_target_index < (int)shop_state.projectile_enchantments.size() &&
-          hitbox.item_index >= 0 &&
-          hitbox.item_index < (int)SHOP_PROJECTILE_ENCHANTMENTS.size()) {
-        const bool is_boomerang_target = shop_state.enchant_target_index == 0;
-        const ShopEnchantmentEntry& entry =
-            SHOP_PROJECTILE_ENCHANTMENTS[hitbox.item_index];
-        if (!entry.boomerang_only || is_boomerang_target) {
-          if (!shop_state.projectile_enchantments[shop_state.enchant_target_index][hitbox.item_index] &&
-              player.gold >= entry.cost) {
-            player.gold -= entry.cost;
-            shop_state.projectile_enchantments[shop_state.enchant_target_index][hitbox.item_index] = true;
-            save_player_progression();
-          }
-        }
-      }
-      update_hud_text();
-      return true;
-    }
+    return true;
   }
 
   return false;
-}
-
-bool WorldSystem::handle_merchant_shop_click(vec2 screen_point) {
-  if (!merchant_shop_state.open || !registry.players.has(player_entity)) {
-    return false;
-  }
-  Player& player = registry.players.get(player_entity);
-
-  if (merchant_shop_close_hitbox.active &&
-      point_in_rect(screen_point, merchant_shop_close_hitbox.position,
-                    merchant_shop_close_hitbox.size, {4.f, 4.f})) {
-    close_merchant_shop();
-    return true;
-  }
-
-  for (size_t i = 0; i < merchant_shop_tab_hitboxes.size(); ++i) {
-    if (merchant_shop_tab_hitboxes[i].active &&
-        point_in_rect(screen_point, merchant_shop_tab_hitboxes[i].position,
-                      merchant_shop_tab_hitboxes[i].size, {2.f, 2.f})) {
-      merchant_shop_state.active_tab = static_cast<MerchantShopTab>(i);
-      update_hud_text();
-      return true;
-    }
-  }
-
-  for (const ShopButtonHitbox& hitbox : merchant_shop_buy_hitboxes) {
-    if (!hitbox.active ||
-        !point_in_rect(screen_point, hitbox.position, hitbox.size, {2.f, 2.f})) {
-      continue;
-    }
-
-    const int idx = hitbox.item_index;
-    if (merchant_shop_state.active_tab == MerchantShopTab::SCROLLS) {
-      if (idx < 0 || idx >= (int)SHOP_SCROLLS.size()) return true;
-      const auto& item = SHOP_SCROLLS[idx];
-      if (player.gold >= item.cost) {
-        player.gold -= item.cost;
-        if (item.name == "Strength Scroll") player.scroll_strength_count++;
-        else if (item.name == "Speed Scroll") player.scroll_speed_count++;
-        else if (item.name == "Defense Scroll") player.scroll_defense_count++;
-        else if (item.name == "Max HP Scroll") player.scroll_max_hp_count++;
-        save_player_progression();
-        update_hud_text();
-      }
-    } else if (merchant_shop_state.active_tab == MerchantShopTab::RINGS) {
-      if (idx < 0 || idx >= (int)SHOP_RINGS.size()) return true;
-      const auto& item = SHOP_RINGS[idx];
-      const RingType type = static_cast<RingType>(idx + 1);
-      bool owned = false;
-      for (RingType r : player.owned_rings) { if (r == type) { owned = true; break; } }
-      if (!owned && player.gold >= item.cost) {
-        player.gold -= item.cost;
-        player.owned_rings.push_back(type);
-        
-        ShopItemType shop_item_type = ShopItemType::THORN_RING;
-        if (idx == 0) shop_item_type = ShopItemType::THORN_RING;
-        else if (idx == 1) shop_item_type = ShopItemType::FURY_RING;
-        else if (idx == 2) shop_item_type = ShopItemType::GIANT_RING;
-        else if (idx == 3) shop_item_type = ShopItemType::FORTUNE_RING;
-        else if (idx == 4) shop_item_type = ShopItemType::VAMPIRISM_RING;
-        player.rings.push_back(shop_item_type);
-
-        sync_merchant_shop_state_from_player();
-        save_player_progression();
-        update_hud_text();
-      }
-    } else if (merchant_shop_state.active_tab == MerchantShopTab::NECKLACES) {
-      if (idx < 0 || idx >= (int)SHOP_NECKLACES.size()) return true;
-      const auto& item = SHOP_NECKLACES[idx];
-      const NecklaceType type = static_cast<NecklaceType>(idx + 1);
-      bool owned = false;
-      for (NecklaceType n : player.owned_necklaces) { if (n == type) { owned = true; break; } }
-      if (!owned && player.gold >= item.cost) {
-        player.gold -= item.cost;
-        player.owned_necklaces.push_back(type);
-        sync_merchant_shop_state_from_player();
-        save_player_progression();
-        update_hud_text();
-      }
-    }
-    return true;
-  }
-
-  return true;
 }
 
 
@@ -5431,13 +5635,16 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   }
 
   if (player.hp < max_hp) {
+    const float regen_amount_percentage =
+        PASSIVE_REGEN_AMOUNT_PERCENTAGE + accessory_regen_bonus(player);
     player.time_since_damage_ms += elapsed_ms;
     if (player.time_since_damage_ms >= PASSIVE_REGEN_DELAY_MS) {
       player.passive_regen_tick_ms += elapsed_ms;
       while (player.passive_regen_tick_ms >= PASSIVE_REGEN_TICK_MS &&
              player.hp < max_hp) {
         player.passive_regen_tick_ms -= PASSIVE_REGEN_TICK_MS;
-        player.hp = std::min(max_hp, player.hp + int(float(max_hp) * PASSIVE_REGEN_AMOUNT_PERCENTAGE));
+        player.hp = std::min(
+            max_hp, player.hp + int(float(max_hp) * regen_amount_percentage));
         if (registry.motions.has(player_entity)) {
           particle_system.createRegenParticle(
               registry.motions.get(player_entity).position);
@@ -6988,7 +7195,7 @@ void WorldSystem::resumeGameplay() {
 }
 
 bool WorldSystem::has_overlay() const {
-    return show_controls_menu || shop_state.open || merchant_shop_state.open;
+    return show_controls_menu || active_shop_state.open;
 }
 
 void WorldSystem::on_key(int key, int, int action, int mod) {
@@ -7012,12 +7219,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       }
     }
     else if (game_state == GameState::PAUSED && has_overlay()) {
-      if (shop_state.open) {
-        close_blacksmith_shop();
-        return;
-      }
-      else if (merchant_shop_state.open) {
-        close_merchant_shop();
+      if (active_shop_state.open) {
+        close_active_shop();
         return;
       }
       show_controls_menu = false;
@@ -7152,23 +7355,18 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
-  if (key == GLFW_KEY_E && action == GLFW_PRESS && shop_state.open) {
-    close_blacksmith_shop();
-    return;
-  }
-
-  if (key == GLFW_KEY_E && action == GLFW_PRESS && merchant_shop_state.open) {
-    close_merchant_shop();
+  if (key == GLFW_KEY_E && action == GLFW_PRESS && active_shop_state.open) {
+    close_active_shop();
     return;
   }
 
   if (key == GLFW_KEY_E && action == GLFW_PRESS && can_open_blacksmith_shop()) {
-    open_blacksmith_shop();
+    open_shop(ShopKind::BLACKSMITH);
     return;
   }
 
   if (key == GLFW_KEY_E && action == GLFW_PRESS && can_open_merchant_shop()) {
-    open_merchant_shop();
+    open_shop(ShopKind::MERCHANT);
     return;
   }
 
@@ -7571,15 +7769,25 @@ bool WorldSystem::handle_projectile_weapon_press(Player& player,
   case ProjectileWeaponType::BOOMERANG:
     {
     BoomerangWeaponStats boomerang_stats = get_boomerang_weapon_stats();
-    const WeaponEnchantmentStats enchantment_stats =
-        get_weapon_enchantment_stats(player.projectile_enchantment);
+    std::vector<WeaponEnchantmentType> enchantments;
+    if (const OwnedProjectileWeapon* owned =
+            find_owned_projectile_weapon(player, ProjectileWeaponType::BOOMERANG)) {
+      enchantments = owned->enchantments;
+    }
+    if (enchantments.empty() && player.projectile_enchantment != WeaponEnchantmentType::NONE) {
+      enchantments.push_back(player.projectile_enchantment);
+    }
+    float knockback_mult = 1.f;
+    for (WeaponEnchantmentType e : enchantments) {
+      knockback_mult *= get_weapon_enchantment_stats(e).knockback_multiplier;
+    }
     prune_inactive_boomerangs(player);
     if (player.boomerang_cooldown_ms > 0.f ||
         (int)player.active_boomerangs.size() >= player.boomerang_owned) {
       return false;
     }
 
-    boomerang_stats.knockback_force *= enchantment_stats.knockback_multiplier;
+    boomerang_stats.knockback_force *= knockback_mult;
 
     apply_player_aim_pose(player, ss, aim);
     const Entity boomerang = createBoomerangProjectile(
@@ -7587,8 +7795,9 @@ bool WorldSystem::handle_projectile_weapon_press(Player& player,
         player_entity, boomerang_stats);
     player.active_boomerangs.push_back(boomerang);
     if (registry.projectiles.has(boomerang)) {
-      registry.projectiles.get(boomerang).enchantment =
-          player.projectile_enchantment;
+      Projectile& proj = registry.projectiles.get(boomerang);
+      proj.enchantment = enchantments.empty() ? WeaponEnchantmentType::NONE : enchantments.front();
+      proj.enchantments = enchantments;
     }
     player.boomerang_cooldown_ms = boomerang_stats.cooldown_ms;
     audioSystem.playSound("boomerang");
@@ -7669,18 +7878,9 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     return;
   }
 
-  if (shop_state.open) {
+  if (active_shop_state.open) {
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
-      if (handle_shop_click(screen_point)) {
-        return;
-      }
-    }
-    return;
-  }
-
-  if (merchant_shop_state.open) {
-    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
-      if (handle_merchant_shop_click(screen_point)) {
+      if (handle_active_shop_click(screen_point)) {
         return;
       }
     }
@@ -7785,7 +7985,7 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
   }
 }
 
-void WorldSystem::draw_shop_ui(const Player& player) const {
+void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
   const vec3 shadow_color = {0.f, 0.f, 0.f};
   const vec3 panel_border = {0.16f, 0.12f, 0.08f};
   const vec3 panel_fill = {0.09f, 0.07f, 0.05f};
@@ -7838,17 +8038,17 @@ void WorldSystem::draw_shop_ui(const Player& player) const {
   const float tab_w = 144.f;
   const float tab_h = 28.f;
   const float tab_gap = 10.f;
-  const std::array<const char*, 3> tab_labels = {"Swords", "Projectiles", "Enchantments"};
-  for (size_t i = 0; i < tab_labels.size(); ++i) {
+  const auto& tabs = shop_system.get_tabs(ShopKind::BLACKSMITH);
+  for (size_t i = 0; i < tabs.size(); ++i) {
     const float tab_x = panel_x + pad + i * (tab_w + tab_gap);
-    const bool active = static_cast<int>(shop_state.active_tab) == static_cast<int>(i);
+    const bool active = active_shop_state.active_tab == tabs[i].type;
     push_chamfered_rect_calls(renderer, tab_x - 1.f, tab_y - 1.f, tab_w + 2.f,
                               tab_h + 2.f, 4.f,
                               active ? button_border : vec3{0.35f, 0.31f, 0.22f});
     push_chamfered_rect_calls(renderer, tab_x, tab_y, tab_w, tab_h, 3.f,
                               active ? button_fill : vec3{0.11f, 0.1f, 0.08f});
-    const float text_w = renderer->getTextWidth(tab_labels[i], 0.27f);
-    append_shadowed_text(renderer, tab_labels[i],
+    const float text_w = renderer->getTextWidth(tabs[i].label, 0.27f);
+    append_shadowed_text(renderer, tabs[i].label,
                          tab_x + (tab_w - text_w) * 0.5f, tab_y + 4.f, 0.27f,
                          active ? button_text : vec3{0.78f, 0.75f, 0.69f},
                          shadow_color, {1.f, 1.f});
@@ -7882,21 +8082,21 @@ void WorldSystem::draw_shop_ui(const Player& player) const {
                          text, shadow_color, {1.f, 1.f});
   };
 
-  if (shop_state.active_tab == ShopTab::SWORDS ||
-      shop_state.active_tab == ShopTab::PROJECTILES) {
-    append_shadowed_text(renderer, "Weapon", col_1_x, header_y - 18.f, 0.25f,
+  if (active_shop_state.active_tab == ShopTabType::SWORDS ||
+      active_shop_state.active_tab == ShopTabType::PROJECTILES) {
+    append_shadowed_text(renderer, "Weapon", col_1_x, header_y - 8.f, 0.25f,
                          title_color, shadow_color, {1.f, 1.f});
-    append_shadowed_text(renderer, "Stats", col_2_x, header_y - 18.f, 0.25f,
+    append_shadowed_text(renderer, "Stats", col_2_x, header_y - 8.f, 0.25f,
                          title_color, shadow_color, {1.f, 1.f});
-    append_shadowed_text(renderer, "Enchant", col_3_x, header_y - 18.f, 0.25f,
+    append_shadowed_text(renderer, "Enchant", col_3_x, header_y - 8.f, 0.25f,
                          title_color, shadow_color, {1.f, 1.f});
-    append_shadowed_text(renderer, "Buy", col_4_x + 12.f, header_y - 18.f, 0.25f,
+    append_shadowed_text(renderer, "Buy", col_4_x + 12.f, header_y - 8.f, 0.25f,
                          title_color, shadow_color, {1.f, 1.f});
   }
 
-  if (shop_state.active_tab == ShopTab::SWORDS) {
+  if (active_shop_state.active_tab == ShopTabType::SWORDS) {
     for (size_t i = 0; i < SHOP_SWORD_TYPES.size(); ++i) {
-      const float row_y = header_y + i * (row_h + 6.f);
+      const float row_y = header_y + 15.f + i * (row_h + 6.f) + 15.f;
       const MeleeWeaponStats stats = get_melee_weapon_stats(SHOP_SWORD_TYPES[i]);
       push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
       push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
@@ -7917,56 +8117,59 @@ void WorldSystem::draw_shop_ui(const Player& player) const {
       const float enchant_w = 90.f;
       const float buy_w = 118.f;
       const float button_y = row_y + 10.f;
-      draw_button(col_3_x, button_y, enchant_w, 28.f, "Enchant", true, false);
-      shop_open_enchant_hitboxes.push_back(
-          {true, {col_3_x, button_y}, {enchant_w, 28.f}, (int)i});
+      const bool owned = active_shop_state.blacksmith.bought_swords[i];
+      draw_button(col_3_x, button_y, enchant_w, 28.f, "Enchant", owned, false);
+      shop_secondary_action_hitboxes.push_back(
+          {owned, {col_3_x, button_y}, {enchant_w, 28.f}, (int)i});
 
-      const bool owned = shop_state.bought_swords[i];
+      const bool equipped = player.melee == SHOP_SWORD_TYPES[i];
       const bool can_buy = !owned && player.gold >= stats.gold_cost;
-      const std::string label = owned ? "Owned" : ("Buy " + std::to_string(stats.gold_cost));
-      draw_button(col_4_x, button_y, buy_w, 28.f, label, owned || can_buy, !owned);
-      shop_buy_weapon_hitboxes.push_back(
+      const std::string label =
+          equipped ? "Equipped"
+                   : (owned ? "Equip"
+                            : ("Buy " + std::to_string(stats.gold_cost)));
+      draw_button(col_4_x, button_y, buy_w, 28.f, label,
+                  equipped || owned || can_buy, owned);
+      shop_primary_action_hitboxes.push_back(
           {true, {col_4_x, button_y}, {buy_w, 28.f}, (int)i});
     }
     return;
   }
 
-  if (shop_state.active_tab == ShopTab::PROJECTILES) {
+  if (active_shop_state.active_tab == ShopTabType::PROJECTILES) {
+    const float proj_row_h = 52.f;
     for (size_t i = 0; i < SHOP_PROJECTILE_ENTRIES.size(); ++i) {
-      const float row_y = header_y + i * (row_h + 6.f);
+      const float row_y = header_y + 10.f + i * (proj_row_h + 4.f) + 15.f;
       const ShopProjectileEntry& entry = SHOP_PROJECTILE_ENTRIES[i];
-      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
+      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, proj_row_h, 4.f, row_fill);
       push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
-                                row_h + 2.f, 5.f, row_border, 0.75f);
+                                proj_row_h + 2.f, 5.f, row_border, 0.75f);
       renderer->ui_sprite_draw_calls.push_back(
-          {col_1_x, row_y + (row_h - icon_size) * 0.5f, icon_size, icon_size,
+          {col_1_x, row_y + (proj_row_h - icon_size) * 0.5f, icon_size, icon_size,
            projectile_weapon_texture(entry.type), vec3{1.f, 1.f, 1.f}});
-      append_shadowed_text(renderer, entry.name, col_1_x + 30.f, row_y + 13.f, 0.27f,
+      append_shadowed_text(renderer, entry.name, col_1_x + 30.f, row_y + 7.f, 0.27f,
                            text_color, shadow_color, {1.f, 1.f});
-      append_shadowed_text(renderer, entry.stats_text, col_2_x, row_y + 13.f, 0.25f,
+      append_shadowed_text(renderer, entry.stats_text, col_2_x, row_y + 7.f, 0.25f,
                            text_color, shadow_color, {1.f, 1.f});
+      append_shadowed_text(renderer, entry.stats_text2, col_2_x, row_y + 24.f, 0.25f,
+                           muted_text, shadow_color, {1.f, 1.f});
 
       const float enchant_w = 90.f;
       const float buy_w = 118.f;
-      const float button_y = row_y + 10.f;
-      draw_button(col_3_x, button_y, enchant_w, 28.f, "Enchant", true, false);
-      shop_open_enchant_hitboxes.push_back(
-          {true, {col_3_x, button_y}, {enchant_w, 28.f}, (int)i + 100});
-
-      bool owned = shop_state.bought_projectiles[i];
-      bool can_buy = !owned && player.gold >= entry.cost;
-      std::string label = owned ? "Owned" : ("Buy " + std::to_string(entry.cost));
-      if (entry.type == ProjectileWeaponType::BOOMERANG) {
-        const int max_owned = get_boomerang_weapon_stats().max_owned;
-        const int count = std::clamp(shop_state.boomerang_count, 0, max_owned);
-        owned = count >= max_owned;
-        can_buy = !owned && player.gold >= entry.cost;
-        label = owned ? ("Max " + std::to_string(count) + "/" + std::to_string(max_owned))
-                      : ("Buy " + std::to_string(entry.cost) + " (" +
-                         std::to_string(count) + "/" + std::to_string(max_owned) + ")");
-      }
-      draw_button(col_4_x, button_y, buy_w, 28.f, label, owned || can_buy, !owned);
-      shop_buy_weapon_hitboxes.push_back(
+      const float button_y = row_y + (proj_row_h - 28.f) * 0.5f;
+      const bool owned = active_shop_state.blacksmith.bought_projectiles[i];
+      draw_button(col_3_x, button_y, enchant_w, 28.f, "Enchant", owned, false);
+      shop_secondary_action_hitboxes.push_back(
+          {owned, {col_3_x, button_y}, {enchant_w, 28.f}, (int)i + 100});
+      const bool equipped = player.projectile == entry.type;
+      const bool can_buy = !owned && player.gold >= entry.cost;
+      const std::string label =
+          equipped ? "Equipped"
+                   : (owned ? "Equip"
+                            : ("Buy " + std::to_string(entry.cost)));
+      draw_button(col_4_x, button_y, buy_w, 28.f, label,
+                  equipped || owned || can_buy, owned);
+      shop_primary_action_hitboxes.push_back(
           {true, {col_4_x, button_y}, {buy_w, 28.f}, (int)i});
     }
     return;
@@ -7982,23 +8185,23 @@ void WorldSystem::draw_shop_ui(const Player& player) const {
                        title_color, shadow_color, {1.f, 1.f});
 
   std::string target_label = "Weapon";
-  if (shop_state.enchant_target_kind == ShopWeaponKind::SWORD) {
-    const int idx = std::clamp(shop_state.enchant_target_index, 0,
+  if (active_shop_state.blacksmith.enchant_target_kind == ShopWeaponKind::SWORD) {
+    const int idx = std::clamp(active_shop_state.blacksmith.enchant_target_index, 0,
                                (int)SHOP_SWORD_TYPES.size() - 1);
     target_label = std::string("Target: ") + get_melee_weapon_stats(SHOP_SWORD_TYPES[idx]).name;
   } else {
-    const int idx = std::clamp(shop_state.enchant_target_index, 0,
+    const int idx = std::clamp(active_shop_state.blacksmith.enchant_target_index, 0,
                                (int)SHOP_PROJECTILE_ENTRIES.size() - 1);
     target_label = std::string("Target: ") + SHOP_PROJECTILE_ENTRIES[idx].name;
   }
   append_shadowed_text(renderer, target_label, table_x + 8.f, enchantments_header_y - 2 * 18.f, 0.26f,
                        title_color, shadow_color, {1.f, 1.f});
 
-  if (shop_state.enchant_target_kind == ShopWeaponKind::SWORD) {
-    const int target_idx = std::clamp(shop_state.enchant_target_index, 0,
-                                      (int)shop_state.sword_enchantments.size() - 1);
+  if (active_shop_state.blacksmith.enchant_target_kind == ShopWeaponKind::SWORD) {
+    const int target_idx = std::clamp(active_shop_state.blacksmith.enchant_target_index, 0,
+                                      (int)active_shop_state.blacksmith.sword_enchantments.size() - 1);
     for (size_t i = 0; i < SHOP_SWORD_ENCHANTMENTS.size(); ++i) {
-      const float row_y = enchantments_header_y + i * (row_h + 6.f);
+      const float row_y = enchantments_header_y + i * (row_h + 6.f) + 15.f;
       const ShopEnchantmentEntry& entry = SHOP_SWORD_ENCHANTMENTS[i];
       push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
       push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
@@ -8007,23 +8210,23 @@ void WorldSystem::draw_shop_ui(const Player& player) const {
                            text_color, shadow_color, {1.f, 1.f});
       append_shadowed_text(renderer, entry.description, table_x + 270.f, row_y + 13.f,
                            0.23f, text_color, shadow_color, {1.f, 1.f});
-      const bool owned = shop_state.sword_enchantments[target_idx][i];
+      const bool owned = active_shop_state.blacksmith.sword_enchantments[target_idx][i];
       const bool can_buy = !owned && player.gold >= entry.cost;
       const std::string label = owned ? "Owned" : ("Buy " + std::to_string(entry.cost));
       draw_button(col_4_x, row_y + 10.f, 92.f, 28.f, label, owned || can_buy, !owned);
-      shop_buy_enchantment_hitboxes.push_back(
+      shop_tertiary_action_hitboxes.push_back(
           {true, {col_4_x, row_y + 10.f}, {92.f, 28.f}, (int)i});
     }
     return;
   }
 
-  const int target_idx = std::clamp(shop_state.enchant_target_index, 0,
-                                    (int)shop_state.projectile_enchantments.size() - 1);
+  const int target_idx = std::clamp(active_shop_state.blacksmith.enchant_target_index, 0,
+                                    (int)active_shop_state.blacksmith.projectile_enchantments.size() - 1);
   const bool boomerang_target = target_idx == 0;
   for (size_t i = 0; i < SHOP_PROJECTILE_ENCHANTMENTS.size(); ++i) {
     const ShopEnchantmentEntry& entry = SHOP_PROJECTILE_ENCHANTMENTS[i];
     if (entry.boomerang_only && !boomerang_target) continue;
-    const float row_y = header_y + i * (row_h + 6.f);
+    const float row_y = header_y + i * (row_h + 6.f) + 30.f;
     push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
     push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
                               row_h + 2.f, 5.f, row_border, 0.75f);
@@ -8031,16 +8234,19 @@ void WorldSystem::draw_shop_ui(const Player& player) const {
                          text_color, shadow_color, {1.f, 1.f});
     append_shadowed_text(renderer, entry.description, table_x + 270.f, row_y + 13.f,
                          0.23f, text_color, shadow_color, {1.f, 1.f});
-    const bool owned = shop_state.projectile_enchantments[target_idx][i];
+    const bool owned = active_shop_state.blacksmith.projectile_enchantments[target_idx][i];
     const bool can_buy = !owned && player.gold >= entry.cost;
     std::string label = owned ? "Owned" : ("Buy " + std::to_string(entry.cost));
     draw_button(col_4_x, row_y + 10.f, 92.f, 28.f, label, owned || can_buy, !owned);
-    shop_buy_enchantment_hitboxes.push_back(
+    shop_tertiary_action_hitboxes.push_back(
         {true, {col_4_x, row_y + 10.f}, {92.f, 28.f}, (int)i});
   }
 }
 
 void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
+  const auto& scroll_items = shop_system.get_scroll_items();
+  const auto& ring_items = shop_system.get_ring_items();
+  const auto& necklace_items = shop_system.get_necklace_items();
   const vec3 shadow_color = {0.f, 0.f, 0.f};
   const vec3 panel_border = {0.16f, 0.12f, 0.08f};
   const vec3 panel_fill = {0.09f, 0.07f, 0.05f};
@@ -8087,27 +8293,27 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
                              {0.25f, 0.11f, 0.11f});
   append_shadowed_text(renderer, "X", close_x + 9.f, close_y + 3.f, 0.28f,
                         {1.f, 0.92f, 0.92f}, shadow_color, {1.f, 1.f});
-  merchant_shop_close_hitbox = {true, {close_x, close_y}, {close_w, close_h}, -1};
+  shop_close_hitbox = {true, {close_x, close_y}, {close_w, close_h}, -1};
 
   const float tab_y = panel_y + 72.f;
   const float tab_w = 164.f;
   const float tab_h = 28.f;
   const float tab_gap = 10.f;
-  const std::array<const char*, 3> tab_labels = {"Player Scrolls", "Rings", "Necklaces"};
-  for (size_t i = 0; i < tab_labels.size(); ++i) {
+  const auto& tabs = shop_system.get_tabs(ShopKind::MERCHANT);
+  for (size_t i = 0; i < tabs.size(); ++i) {
     const float tab_x = panel_x + pad + i * (tab_w + tab_gap);
-    const bool active = static_cast<int>(merchant_shop_state.active_tab) == static_cast<int>(i);
+    const bool active = active_shop_state.active_tab == tabs[i].type;
     push_chamfered_rect_calls(renderer, tab_x - 1.f, tab_y - 1.f, tab_w + 2.f,
                               tab_h + 2.f, 4.f,
                               active ? button_border : vec3{0.35f, 0.31f, 0.22f});
     push_chamfered_rect_calls(renderer, tab_x, tab_y, tab_w, tab_h, 3.f,
                               active ? button_fill : vec3{0.11f, 0.1f, 0.08f});
-    const float text_w = renderer->getTextWidth(tab_labels[i], 0.27f);
-    append_shadowed_text(renderer, tab_labels[i],
+    const float text_w = renderer->getTextWidth(tabs[i].label, 0.27f);
+    append_shadowed_text(renderer, tabs[i].label,
                          tab_x + (tab_w - text_w) * 0.5f, tab_y + 4.f, 0.27f,
                          active ? button_text : vec3{0.78f, 0.75f, 0.69f},
                          shadow_color, {1.f, 1.f});
-    merchant_shop_tab_hitboxes[i] = {true, {tab_x, tab_y}, {tab_w, tab_h}, (int)i};
+    shop_tab_hitboxes[i] = {true, {tab_x, tab_y}, {tab_w, tab_h}, (int)i};
   }
 
   append_shadowed_text(renderer, "Press E or ESC to close", panel_x + panel_w - 220.f,
@@ -8117,6 +8323,7 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
   const float table_w = panel_w - pad * 2.f;
   const float header_y = panel_y + 112.f;
   const float row_h = 48.f;
+  const float icon_size = 24.f;
   const float col_1_x = table_x + 8.f;
   const float col_2_x = table_x + 250.f;
   const float col_3_x = table_x + table_w - 125.f;
@@ -8135,73 +8342,195 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
                          text, shadow_color, {1.f, 1.f});
   };
 
-  append_shadowed_text(renderer, "Item", col_1_x, header_y - 18.f, 0.25f,
+  append_shadowed_text(renderer, "Item", col_1_x, header_y - 8.f, 0.25f,
                        title_color, shadow_color, {1.f, 1.f});
-  append_shadowed_text(renderer, "Effect", col_2_x, header_y - 18.f, 0.25f,
+  append_shadowed_text(renderer, "Effect", col_2_x, header_y - 8.f, 0.25f,
                        title_color, shadow_color, {1.f, 1.f});
-  append_shadowed_text(renderer, "Cost (Gold)", col_3_x + 12.f, header_y - 18.f, 0.25f,
+  append_shadowed_text(renderer, "Cost (Gold)", col_3_x + 12.f, header_y - 8.f, 0.25f,
                        title_color, shadow_color, {1.f, 1.f});
 
-  merchant_shop_buy_hitboxes.clear();
+  if (active_shop_state.active_tab == ShopTabType::RINGS ||
+      active_shop_state.active_tab == ShopTabType::NECKLACES) {
+    const int equipped_count = shop_system.equipped_accessory_count(player_entity);
+    const std::string slot_text = "Equipped: " + std::to_string(equipped_count) + " / 4  —  max 4 accessories";
+    append_shadowed_text(renderer, slot_text, col_1_x, panel_y + panel_h - 22.f, 0.22f,
+                         muted_text, shadow_color, {1.f, 1.f});
+  }
 
-  if (merchant_shop_state.active_tab == MerchantShopTab::SCROLLS) {
-    for (size_t i = 0; i < SHOP_SCROLLS.size(); ++i) {
-      const float row_y = header_y + i * (row_h + 6.f);
-      const auto& item = SHOP_SCROLLS[i];
+  shop_primary_action_hitboxes.clear();
+
+  // Accessory swap mode: show a "choose which to replace" panel
+  if (active_shop_state.accessory_swap_mode) {
+    const std::vector<ShopItem>* pending_list =
+        active_shop_state.pending_swap_tab == ShopTabType::RINGS
+            ? &ring_items
+            : &necklace_items;
+    const int pidx = active_shop_state.pending_swap_item_idx;
+    const std::string pending_name =
+        (pidx >= 0 && pidx < (int)pending_list->size())
+            ? (*pending_list)[pidx].name
+            : "item";
+
+    append_shadowed_text(renderer, "SELECT ACCESSORY TO REPLACE",
+                         col_1_x, header_y + 10.f, 0.3f, title_color, shadow_color, {1.f, 1.f});
+    append_shadowed_text(renderer, "Equipping: " + pending_name,
+                         col_1_x, header_y + 36.f, 0.24f, muted_text, shadow_color, {1.f, 1.f});
+    append_shadowed_text(renderer, "(Click an accessory to swap it out)",
+                         col_1_x, header_y + 54.f, 0.22f, muted_text, shadow_color, {1.f, 1.f});
+
+    const auto& equipped = player.rings;
+    const auto& all_items = shop_system.get_items();
+    for (size_t i = 0; i < equipped.size(); ++i) {
+      const float row_y = header_y + 82.f + i * (row_h + 6.f);
+      const ShopItemType slot_type = equipped[i];
+      auto it = std::find_if(all_items.begin(), all_items.end(),
+                             [slot_type](const ShopItem& s) { return s.type == slot_type; });
+      const std::string slot_name = it != all_items.end() ? it->name : "Unknown";
+      const std::string slot_effect = it != all_items.end() ? it->effect : "";
+
       push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
       push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
                                 row_h + 2.f, 5.f, row_border, 0.75f);
-      append_shadowed_text(renderer, item.name, col_1_x, row_y + 13.f, 0.27f,
+      append_shadowed_text(renderer, slot_name, col_1_x, row_y + 13.f, 0.27f,
+                           text_color, shadow_color, {1.f, 1.f});
+      append_shadowed_text(renderer, slot_effect, col_2_x, row_y + 13.f, 0.25f,
+                           text_color, shadow_color, {1.f, 1.f});
+
+      const float btn_w = 118.f;
+      const float btn_y = row_y + 10.f;
+      draw_button(col_3_x, btn_y, btn_w, 28.f, "Replace", true, true);
+      shop_primary_action_hitboxes.push_back({true, {col_3_x, btn_y}, {btn_w, 28.f}, (int)i});
+    }
+    return;
+  }
+
+  if (active_shop_state.active_tab == ShopTabType::SCROLLS) {
+    auto get_scroll_count = [&](ShopItemType t) {
+      if (t == ShopItemType::STRENGTH_SCROLL) return player.scroll_strength_count;
+      if (t == ShopItemType::SPEED_SCROLL)    return player.scroll_speed_count;
+      if (t == ShopItemType::DEFENSE_SCROLL)  return player.scroll_defense_count;
+      if (t == ShopItemType::MAX_HP_SCROLL)   return player.scroll_max_hp_count;
+      return 0;
+    };
+    static constexpr TEXTURE_ASSET_ID SCROLL_TEXTURES[4] = {
+        TEXTURE_ASSET_ID::SHOP_SCROLL_1, TEXTURE_ASSET_ID::SHOP_SCROLL_2,
+        TEXTURE_ASSET_ID::SHOP_SCROLL_3, TEXTURE_ASSET_ID::SHOP_SCROLL_4};
+    for (size_t i = 0; i < scroll_items.size(); ++i) {
+      const float row_y = header_y + i * (row_h + 6.f) + 15.f;
+      const auto& item = scroll_items[i];
+      const int count = get_scroll_count(item.type);
+      const int current_cost = ShopSystem::get_scroll_cost(item.cost, count);
+
+      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
+      push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
+                                row_h + 2.f, 5.f, row_border, 0.75f);
+      renderer->ui_sprite_draw_calls.push_back(
+          {col_1_x, row_y + (row_h - icon_size) * 0.5f, icon_size, icon_size,
+           SCROLL_TEXTURES[i], vec3{1.f, 1.f, 1.f}});
+      const std::string name_with_count = item.name + " (" + std::to_string(count) + ")";
+      append_shadowed_text(renderer, name_with_count, col_1_x + 30.f, row_y + 13.f, 0.27f,
                            text_color, shadow_color, {1.f, 1.f});
       append_shadowed_text(renderer, item.effect, col_2_x, row_y + 13.f, 0.25f,
                            text_color, shadow_color, {1.f, 1.f});
 
       const float buy_w = 118.f;
       const float button_y = row_y + 10.f;
-      const bool can_buy = player.gold >= item.cost;
-      draw_button(col_3_x, button_y, buy_w, 28.f, "Buy " + std::to_string(item.cost), can_buy, true);
-      merchant_shop_buy_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
+      const bool can_buy = player.gold >= current_cost;
+      draw_button(col_3_x, button_y, buy_w, 28.f, "Buy " + std::to_string(current_cost), can_buy, true);
+      shop_primary_action_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
     }
-  } else if (merchant_shop_state.active_tab == MerchantShopTab::RINGS) {
-    for (size_t i = 0; i < SHOP_RINGS.size(); ++i) {
-      const float row_y = header_y + i * (row_h + 6.f);
-      const auto& item = SHOP_RINGS[i];
+  } else if (active_shop_state.active_tab == ShopTabType::RINGS) {
+    static constexpr TEXTURE_ASSET_ID RING_TEXTURES[4] = {
+        TEXTURE_ASSET_ID::SHOP_RING_1, TEXTURE_ASSET_ID::SHOP_RING_2,
+        TEXTURE_ASSET_ID::SHOP_RING_4, TEXTURE_ASSET_ID::SHOP_RING_5};
+    for (size_t i = 0; i < ring_items.size(); ++i) {
+      const float row_y = header_y + i * (row_h + 6.f) + 15.f;
+      const auto& item = ring_items[i];
       push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
       push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
                                 row_h + 2.f, 5.f, row_border, 0.75f);
-      append_shadowed_text(renderer, item.name, col_1_x, row_y + 13.f, 0.27f,
+      renderer->ui_sprite_draw_calls.push_back(
+          {col_1_x, row_y + (row_h - icon_size) * 0.5f, icon_size, icon_size,
+           RING_TEXTURES[i], vec3{1.f, 1.f, 1.f}});
+      append_shadowed_text(renderer, item.name, col_1_x + 30.f, row_y + 13.f, 0.27f,
                            text_color, shadow_color, {1.f, 1.f});
       append_shadowed_text(renderer, item.effect, col_2_x, row_y + 13.f, 0.25f,
                            text_color, shadow_color, {1.f, 1.f});
 
       const float buy_w = 118.f;
       const float button_y = row_y + 10.f;
-      const bool owned = merchant_shop_state.bought_rings[i];
-      const bool can_buy = !owned && player.gold >= item.cost;
-      const std::string label = owned ? "Owned" : ("Buy " + std::to_string(item.cost));
-      draw_button(col_3_x, button_y, buy_w, 28.f, label, owned || can_buy, !owned);
-      merchant_shop_buy_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
+      const bool owned = active_shop_state.bought_rings[i];
+      const bool equipped = active_shop_state.equipped_rings[i];
+      std::string label;
+      bool enabled, highlight;
+      if (!owned) {
+        label = "Buy " + std::to_string(item.cost);
+        enabled = player.gold >= item.cost;
+        highlight = true;
+      } else if (equipped) {
+        label = "Equipped";
+        enabled = true;
+        highlight = false;
+      } else {
+        label = "Equip";
+        enabled = true;
+        highlight = true;
+      }
+      draw_button(col_3_x, button_y, buy_w, 28.f, label, enabled, highlight);
+      shop_primary_action_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
     }
-  } else if (merchant_shop_state.active_tab == MerchantShopTab::NECKLACES) {
-    for (size_t i = 0; i < SHOP_NECKLACES.size(); ++i) {
-      const float row_y = header_y + i * (row_h + 6.f);
-      const auto& item = SHOP_NECKLACES[i];
+  } else if (active_shop_state.active_tab == ShopTabType::NECKLACES) {
+    static constexpr TEXTURE_ASSET_ID NECKLACE_TEXTURES[5] = {
+        TEXTURE_ASSET_ID::SHOP_NECKLACE_1, TEXTURE_ASSET_ID::SHOP_NECKLACE_2,
+        TEXTURE_ASSET_ID::SHOP_NECKLACE_3, TEXTURE_ASSET_ID::SHOP_NECKLACE_4,
+        TEXTURE_ASSET_ID::SHOP_NECKLACE_5};
+    for (size_t i = 0; i < necklace_items.size(); ++i) {
+      const float row_y = header_y + i * (row_h + 6.f) + 15.f;
+      const auto& item = necklace_items[i];
       push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
       push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
                                 row_h + 2.f, 5.f, row_border, 0.75f);
-      append_shadowed_text(renderer, item.name, col_1_x, row_y + 13.f, 0.27f,
+      renderer->ui_sprite_draw_calls.push_back(
+          {col_1_x, row_y + (row_h - icon_size) * 0.5f, icon_size, icon_size,
+           NECKLACE_TEXTURES[i], vec3{1.f, 1.f, 1.f}});
+      append_shadowed_text(renderer, item.name, col_1_x + 30.f, row_y + 13.f, 0.27f,
                            text_color, shadow_color, {1.f, 1.f});
       append_shadowed_text(renderer, item.effect, col_2_x, row_y + 13.f, 0.25f,
                            text_color, shadow_color, {1.f, 1.f});
 
       const float buy_w = 118.f;
       const float button_y = row_y + 10.f;
-      const bool owned = merchant_shop_state.bought_necklaces[i];
-      const bool can_buy = !owned && player.gold >= item.cost;
-      const std::string label = owned ? "Owned" : ("Buy " + std::to_string(item.cost));
-      draw_button(col_3_x, button_y, buy_w, 28.f, label, owned || can_buy, !owned);
-      merchant_shop_buy_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
+      const bool owned = active_shop_state.bought_necklaces[i];
+      const bool equipped = active_shop_state.equipped_necklaces[i];
+      std::string label;
+      bool enabled, highlight;
+      if (!owned) {
+        label = "Buy " + std::to_string(item.cost);
+        enabled = player.gold >= item.cost;
+        highlight = true;
+      } else if (equipped) {
+        label = "Equipped";
+        enabled = true;
+        highlight = false;
+      } else {
+        label = "Equip";
+        enabled = true;
+        highlight = true;
+      }
+      draw_button(col_3_x, button_y, buy_w, 28.f, label, enabled, highlight);
+      shop_primary_action_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
     }
+  }
+}
+
+void WorldSystem::draw_active_shop_ui(const Player& player) const {
+  if (active_shop_state.kind == ShopKind::BLACKSMITH) {
+    draw_blacksmith_shop_ui(player);
+    return;
+  }
+
+  if (active_shop_state.kind == ShopKind::MERCHANT) {
+    draw_merchant_shop_ui(player);
   }
 }
 
@@ -8219,26 +8548,16 @@ void WorldSystem::update_hud_text() const {
   renderer->ui_triangle_draw_calls.clear();
   renderer->ui_sprite_draw_calls.clear();
   dialogue_choice_hitboxes.clear();
-  shop_buy_weapon_hitboxes.clear();
-  shop_open_enchant_hitboxes.clear();
-  shop_buy_enchantment_hitboxes.clear();
+  shop_primary_action_hitboxes.clear();
+  shop_secondary_action_hitboxes.clear();
+  shop_tertiary_action_hitboxes.clear();
   for (ShopButtonHitbox& tab_hitbox : shop_tab_hitboxes) {
     tab_hitbox = ShopButtonHitbox{};
   }
   shop_close_hitbox = ShopButtonHitbox{};
 
-  merchant_shop_buy_hitboxes.clear();
-  for (ShopButtonHitbox& tab_hitbox : merchant_shop_tab_hitboxes) {
-    tab_hitbox = ShopButtonHitbox{};
-  }
-  merchant_shop_close_hitbox = ShopButtonHitbox{};
-
-  if (shop_state.open) {
-    draw_shop_ui(player);
-    return;
-  }
-  if (merchant_shop_state.open) {
-    draw_merchant_shop_ui(player);
+  if (active_shop_state.open) {
+    draw_active_shop_ui(player);
     return;
   }
 
@@ -8457,8 +8776,8 @@ void WorldSystem::update_hud_text() const {
     return;
   }
 
-  if (shop_state.open) {
-    draw_shop_ui(player);
+  if (active_shop_state.open) {
+    draw_active_shop_ui(player);
     return;
   }
 
@@ -8804,6 +9123,36 @@ void WorldSystem::update_hud_text() const {
                      unlocked_offhand_count > 1);
   }
 
+  auto accessory_texture = [](ShopItemType t) -> TEXTURE_ASSET_ID {
+    switch (t) {
+    case ShopItemType::FORTUNE_RING:     return TEXTURE_ASSET_ID::SHOP_RING_1;
+    case ShopItemType::THORN_RING:       return TEXTURE_ASSET_ID::SHOP_RING_2;
+    case ShopItemType::GIANT_RING:       return TEXTURE_ASSET_ID::SHOP_RING_4;
+    case ShopItemType::VAMPIRISM_RING:   return TEXTURE_ASSET_ID::SHOP_RING_5;
+    case ShopItemType::RENEWAL_AMULET:   return TEXTURE_ASSET_ID::SHOP_NECKLACE_1;
+    case ShopItemType::SOLIDITY_AMULET:  return TEXTURE_ASSET_ID::SHOP_NECKLACE_2;
+    case ShopItemType::VITALITY_AMULET:  return TEXTURE_ASSET_ID::SHOP_NECKLACE_3;
+    case ShopItemType::AGGRESSION_AMULET:return TEXTURE_ASSET_ID::SHOP_NECKLACE_4;
+    case ShopItemType::COLOSSUS_AMULET:  return TEXTURE_ASSET_ID::SHOP_NECKLACE_5;
+    default:                             return TEXTURE_ASSET_ID::TEXTURE_COUNT;
+    }
+  };
+
+  {
+    const float acc_panel_x = weapon_panel_x + weapon_slot_size + 14.f;
+    for (int slot = 0; slot < 4; ++slot) {
+      const int col = slot % 2;
+      const int row = slot / 2;
+      const float x = acc_panel_x + col * (weapon_slot_size + weapon_slot_gap);
+      const float y = weapon_panel_y + row * (weapon_slot_size + weapon_slot_gap);
+      const TEXTURE_ASSET_ID tex =
+          slot < (int)player.rings.size()
+              ? accessory_texture(player.rings[slot])
+              : TEXTURE_ASSET_ID::TEXTURE_COUNT;
+      draw_weapon_slot(x, y, tex);
+    }
+  }
+
   const bool show_boat_talk_prompt =
       level_manager.current_map_id() == "town" &&
       is_player_in_named_zone("boat_speak_zone") &&
@@ -8901,7 +9250,7 @@ void WorldSystem::update_hud_text() const {
         level_manager.current_map_id() == "town" &&
                 is_player_in_named_zone("boat_speak_zone")
             ? "Press E to talk"
-            : (show_blacksmith_shop_prompt ? "Press E to open weaponeer shop" : 
+            : (show_blacksmith_shop_prompt ? "Press E to open weaponeer shop" :
               (is_player_in_merchant_shop_range() ? "Press E to open merchant shop" : ""));
     const float scale = 0.5f;
     const float width = renderer->getTextWidth(hint, scale);

@@ -15,6 +15,11 @@ constexpr float SCROLL_STRENGTH_BONUS = 0.08f;
 constexpr float SCROLL_SPEED_BONUS = 0.06f;
 constexpr float SCROLL_DEFENSE_BONUS = 0.15f;
 constexpr float SCROLL_MAX_HP_BONUS = 0.25f;
+
+bool has_equipped_accessory(const Player& player, ShopItemType item_type) {
+  return std::find(player.rings.begin(), player.rings.end(), item_type) !=
+         player.rings.end();
+}
 }
 
 void ProgressionSystem::step(Entity player_entity, float elapsed_ms) {
@@ -40,14 +45,15 @@ float ProgressionSystem::get_speed_multiplier(Entity player_entity) const {
   const Player& player = registry.players.get(player_entity);
   float multiplier = 1.f + get_stat_bonus(player_entity, PlayerStat::SPEED) *
                     SPEED_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::SPEED);
-  
-  for (auto ring : player.rings) {
-      if (ring == ShopItemType::GIANT_RING) {
-          multiplier -= 0.20f;
-      }
+
+  if (has_equipped_accessory(player, ShopItemType::VITALITY_AMULET)) {
+    multiplier -= 0.10f;
   }
-  
-  return multiplier;
+  if (has_equipped_accessory(player, ShopItemType::COLOSSUS_AMULET)) {
+    multiplier += 0.20f;
+  }
+
+  return std::max(0.1f, multiplier);
 }
 
 float ProgressionSystem::get_damage_multiplier(Entity player_entity) const {
@@ -55,26 +61,33 @@ float ProgressionSystem::get_damage_multiplier(Entity player_entity) const {
   const Player& player = registry.players.get(player_entity);
   float multiplier = 1.f + get_stat_bonus(player_entity, PlayerStat::STRENGTH) *
                     STRENGTH_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::STRENGTH);
-  
-  int fury_ring_count = 0;
-  for (auto ring : player.rings) {
-      if (ring == ShopItemType::FURY_RING) fury_ring_count++;
+
+  if (has_equipped_accessory(player, ShopItemType::AGGRESSION_AMULET)) {
+    multiplier += 0.25f;
   }
-  
-  if (fury_ring_count > 0) {
-      float hp_ratio = (float)player.hp / (float)get_max_hp(player_entity);
-      if (hp_ratio < 0.40f) {
-          multiplier += 0.25f * fury_ring_count;
-      }
+  if (has_equipped_accessory(player, ShopItemType::COLOSSUS_AMULET)) {
+    multiplier += 0.20f;
   }
-  
+
   return multiplier;
 }
 
 float ProgressionSystem::get_defense_multiplier(Entity player_entity) const {
   if (!registry.players.has(player_entity)) return 1.f;
-  return 1.f + get_stat_bonus(player_entity, PlayerStat::DEFENSE) *
-                    DEFENSE_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::DEFENSE);
+  const Player& player = registry.players.get(player_entity);
+  float multiplier =
+      1.f + get_stat_bonus(player_entity, PlayerStat::DEFENSE) *
+                DEFENSE_BONUS_PER_POINT +
+      get_scroll_bonus(player_entity, PlayerStat::DEFENSE);
+
+  if (has_equipped_accessory(player, ShopItemType::SOLIDITY_AMULET)) {
+    multiplier += 0.30f;
+  }
+  if (has_equipped_accessory(player, ShopItemType::COLOSSUS_AMULET)) {
+    multiplier += 0.20f;
+  }
+
+  return multiplier;
 }
 
 int ProgressionSystem::get_max_hp(Entity player_entity) const {
@@ -84,13 +97,17 @@ int ProgressionSystem::get_max_hp(Entity player_entity) const {
          get_stat_bonus(player_entity, PlayerStat::MAX_HP) *
              MAX_HP_BONUS_PER_POINT;
   float multiplier = 1.f + get_scroll_bonus(player_entity, PlayerStat::MAX_HP);
-  
-  for (auto ring : player.rings) {
-      if (ring == ShopItemType::GIANT_RING) {
-          multiplier += 0.35f;
-      }
+
+  if (has_equipped_accessory(player, ShopItemType::GIANT_RING)) {
+    multiplier += 0.35f;
   }
-  
+  if (has_equipped_accessory(player, ShopItemType::VITALITY_AMULET)) {
+    multiplier += 0.50f;
+  }
+  if (has_equipped_accessory(player, ShopItemType::COLOSSUS_AMULET)) {
+    multiplier += 0.20f;
+  }
+
   return (int)(base_with_points * multiplier);
 }
 

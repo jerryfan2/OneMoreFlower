@@ -14,6 +14,7 @@
 #include "level_manager.hpp"
 #include "progression_system.hpp"
 #include "render_system.hpp"
+#include "shop_system.hpp"
 #include "spawner_system.hpp"
 #include <string>
 #include <unordered_map>
@@ -295,39 +296,6 @@ private:
     TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
   };
 
-  enum class ShopWeaponKind { NONE, SWORD, PROJECTILE };
-  enum class ShopTab { SWORDS = 0, PROJECTILES = 1, ENCHANTMENTS = 2 };
-
-  struct ShopButtonHitbox {
-    bool active = false;
-    vec2 position = {0.f, 0.f};
-    vec2 size = {0.f, 0.f};
-    int item_index = -1;
-  };
-
-  struct ShopState {
-    bool open = false;
-    ShopTab active_tab = ShopTab::SWORDS;
-    ShopWeaponKind enchant_target_kind = ShopWeaponKind::SWORD;
-    int enchant_target_index = 0;
-    std::array<bool, 7> bought_swords = {false, false, false, false, false, false,
-                                         false};
-    std::array<bool, 7> bought_projectiles = {false, false, false, false,
-                                              false, false, false};
-    int boomerang_count = 0;
-    std::array<std::array<bool, 5>, 7> sword_enchantments = {};
-    std::array<std::array<bool, 7>, 7> projectile_enchantments = {};
-  };
-
-  enum class MerchantShopTab { SCROLLS = 0, RINGS = 1, NECKLACES = 2 };
-
-  struct MerchantShopState {
-    bool open = false;
-    MerchantShopTab active_tab = MerchantShopTab::SCROLLS;
-    std::array<bool, 5> bought_rings = {false, false, false, false, false};
-    std::array<bool, 5> bought_necklaces = {false, false, false, false, false};
-  };
-
   float mouse_pos_x = 0.0f;
   float mouse_pos_y = 0.0f;
 
@@ -361,20 +329,17 @@ private:
   bool has_active_tutorial_hint_modal() const;
   bool is_tutorial_hint_continue_enabled() const;
   void dismiss_active_tutorial_hint_modal();
+  bool can_open_shop(ShopKind kind) const;
+  void open_shop(ShopKind kind);
+  void close_active_shop();
+  void sync_active_shop_state_from_player() const;
+  bool handle_active_shop_click(vec2 screen_point);
+  void draw_active_shop_ui(const Player& player) const;
   bool is_player_in_blacksmith_shop_range() const;
   bool can_open_blacksmith_shop() const;
-  void open_blacksmith_shop();
-  void close_blacksmith_shop();
-  void sync_shop_state_from_player() const;
-  bool handle_shop_click(vec2 screen_point);
-  void draw_shop_ui(const Player& player) const;
-
   bool is_player_in_merchant_shop_range() const;
   bool can_open_merchant_shop() const;
-  void open_merchant_shop();
-  void close_merchant_shop();
-  void sync_merchant_shop_state_from_player() const;
-  bool handle_merchant_shop_click(vec2 screen_point);
+  void draw_blacksmith_shop_ui(const Player& player) const;
   void draw_merchant_shop_ui(const Player& player) const;
 
   void update_hud_text() const;
@@ -537,18 +502,14 @@ private:
   mutable TutorialHintButtonHitbox tutorial_hint_button_hitbox;
   mutable std::array<ShopButtonHitbox, 3> shop_tab_hitboxes;
   mutable ShopButtonHitbox shop_close_hitbox;
-  mutable std::vector<ShopButtonHitbox> shop_buy_weapon_hitboxes;
-  mutable std::vector<ShopButtonHitbox> shop_open_enchant_hitboxes;
-  mutable std::vector<ShopButtonHitbox> shop_buy_enchantment_hitboxes;
-  mutable ShopState shop_state;
-
-  mutable std::array<ShopButtonHitbox, 3> merchant_shop_tab_hitboxes;
-  mutable ShopButtonHitbox merchant_shop_close_hitbox;
-  mutable std::vector<ShopButtonHitbox> merchant_shop_buy_hitboxes;
-  mutable MerchantShopState merchant_shop_state;
+  mutable std::vector<ShopButtonHitbox> shop_primary_action_hitboxes;
+  mutable std::vector<ShopButtonHitbox> shop_secondary_action_hitboxes;
+  mutable std::vector<ShopButtonHitbox> shop_tertiary_action_hitboxes;
+  mutable ShopState active_shop_state;
 
   float displayed_gold = 0.f;
 
+  ShopSystem shop_system;
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;
 };

@@ -79,6 +79,64 @@ bool enemy_has_boar_attack_armor(Entity enemy_entity) {
     return false;
 }
 
+const std::vector<WeaponEnchantmentType>& equipped_melee_enchantments(
+    const Player& player) {
+    for (const OwnedMeleeWeapon& owned : player.owned_melee_weapons) {
+        if (owned.type == player.melee) {
+            return owned.enchantments;
+        }
+    }
+
+    static const std::vector<WeaponEnchantmentType> empty;
+    return empty;
+}
+
+const std::vector<WeaponEnchantmentType>& equipped_projectile_enchantments(
+    const Player& player) {
+    for (const OwnedProjectileWeapon& owned : player.owned_projectile_weapons) {
+        if (owned.type == player.projectile) {
+            return owned.enchantments;
+        }
+    }
+
+    static const std::vector<WeaponEnchantmentType> empty;
+    return empty;
+}
+
+std::vector<WeaponEnchantmentType> effective_enchantments(
+    const std::vector<WeaponEnchantmentType>& enchantments,
+    WeaponEnchantmentType fallback) {
+    if (!enchantments.empty()) {
+        return enchantments;
+    }
+    if (fallback != WeaponEnchantmentType::NONE) {
+        return {fallback};
+    }
+    return {};
+}
+
+WeaponEnchantmentStats combine_enchantment_stats(
+    const std::vector<WeaponEnchantmentType>& enchantments) {
+    WeaponEnchantmentStats combined;
+    combined.slow_speed_multiplier = 1.f;
+    combined.knockback_multiplier = 1.f;
+
+    for (WeaponEnchantmentType enchantment : enchantments) {
+        const WeaponEnchantmentStats stats =
+            get_weapon_enchantment_stats(enchantment);
+        combined.dot_total_damage_ratio += stats.dot_total_damage_ratio;
+        combined.effect_duration_ms =
+            std::max(combined.effect_duration_ms, stats.effect_duration_ms);
+        combined.tick_count = std::max(combined.tick_count, stats.tick_count);
+        combined.slow_speed_multiplier =
+            std::min(combined.slow_speed_multiplier, stats.slow_speed_multiplier);
+        combined.knockback_multiplier *= stats.knockback_multiplier;
+        combined.lifesteal_ratio += stats.lifesteal_ratio;
+    }
+
+    return combined;
+}
+
 bool enemy_is_in_stun_window(Entity enemy_entity) {
     if (!registry.knockbacks.has(enemy_entity)) {
         return false;
@@ -282,21 +340,24 @@ void apply_frost_to_enemy(Entity enemy_entity) {
     }
 }
 
-void apply_enchantment_to_enemy(Entity enemy_entity,
-                                WeaponEnchantmentType enchantment,
-                                int applied_damage) {
-    switch (enchantment) {
-    case WeaponEnchantmentType::FLAME:
-        apply_burn_to_enemy(enemy_entity, applied_damage);
-        break;
-    case WeaponEnchantmentType::FROST:
-        apply_frost_to_enemy(enemy_entity);
-        break;
-    case WeaponEnchantmentType::POISON:
-        apply_poison_to_enemy(enemy_entity, applied_damage);
-        break;
-    default:
-        break;
+void apply_enchantments_to_enemy(
+    Entity enemy_entity,
+    const std::vector<WeaponEnchantmentType>& enchantments,
+    int applied_damage) {
+    for (WeaponEnchantmentType enchantment : enchantments) {
+        switch (enchantment) {
+        case WeaponEnchantmentType::FLAME:
+            apply_burn_to_enemy(enemy_entity, applied_damage);
+            break;
+        case WeaponEnchantmentType::FROST:
+            apply_frost_to_enemy(enemy_entity);
+            break;
+        case WeaponEnchantmentType::POISON:
+            apply_poison_to_enemy(enemy_entity, applied_damage);
+            break;
+        default:
+            break;
+        }
     }
 }
 
@@ -313,6 +374,26 @@ void apply_lifesteal_to_player(Entity player_entity, int applied_damage) {
     const int heal_amount = std::max(
         1, (int)std::floor(applied_damage * enchantment_stats.lifesteal_ratio));
     player.hp = std::min(max_hp, player.hp + heal_amount);
+}
+
+void apply_vampirism_ring_to_player(Entity player_entity, int applied_damage) {
+    if (!registry.players.has(player_entity)) {
+        return;
+    }
+
+    const Player& player = registry.players.get(player_entity);
+    const int vampirism_count = (int)std::count(
+        player.rings.begin(), player.rings.end(), ShopItemType::VAMPIRISM_RING);
+    if (vampirism_count <= 0) {
+        return;
+    }
+
+    const ProgressionSystem progression_system;
+    const int max_hp = progression_system.get_max_hp(player_entity);
+    const int heal_amount = std::max(
+        1, (int)std::floor(applied_damage * 0.18f * vampirism_count));
+    registry.players.get(player_entity).hp = std::min(
+        max_hp, registry.players.get(player_entity).hp + heal_amount);
 }
 
 void apply_damage_over_time_tint(Entity enemy_entity, vec3 tint_color) {
@@ -461,7 +542,7 @@ void apply_thorn_reflection(Entity player_entity, Entity attacker_entity, int da
     }
     
     if (thorn_count > 0) {
-        int reflected_damage = (int)(damage_taken * 0.10f * thorn_count);
+        int reflected_damage = (int)(damage_taken * 0.12f * thorn_count);
         if (reflected_damage > 0) {
             Enemy& edata = registry.enemies.get(attacker_entity);
             Motion& enemy_motion = registry.motions.get(attacker_entity);
@@ -737,7 +818,7 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
                                float player_recoil_speed,
                                bool from_bow,
                                float kill_distance_px,
-                               WeaponEnchantmentType enchantment,
+                               const std::vector<WeaponEnchantmentType>& enchantments,
                                RenderSystem* render_system,
                                WorldSystem* world_system) {
     if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity)) {
@@ -753,7 +834,7 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     const bool ignore_knockback = enemy_has_boar_attack_armor(enemy_entity);
 
     const WeaponEnchantmentStats enchantment_stats =
-        get_weapon_enchantment_stats(enchantment);
+        combine_enchantment_stats(enchantments);
     knockback_force *= enchantment_stats.knockback_multiplier;
 
     const bool boss_is_healing =
@@ -783,7 +864,8 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     edata.hp_bar_visible_ms = 1500.f;
     create_damage_indicator(enemy_motion.position + vec2{0.f, -10.f},
                             applied_damage, {1.f, 0.95f, 0.8f});
-    apply_enchantment_to_enemy(enemy_entity, enchantment, applied_damage);
+    apply_vampirism_ring_to_player(player_entity, applied_damage);
+    apply_enchantments_to_enemy(enemy_entity, enchantments, applied_damage);
     if (enchantment_stats.lifesteal_ratio > 0.f && !from_bow) {
         apply_lifesteal_to_player(player_entity, applied_damage);
     }
@@ -1031,12 +1113,15 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
     const Motion& pm = registry.motions.get(player_entity);
     Weapon& wep = registry.weapons.get(player_entity);
     if (registry.players.has(player_entity)) {
+        const Player& player = registry.players.get(player_entity);
         const MeleeWeaponStats melee_stats =
-            get_melee_weapon_stats(registry.players.get(player_entity).melee);
+            get_melee_weapon_stats(player.melee);
         wep.damage = melee_stats.damage;
         wep.reach = melee_stats.reach;
         wep.knockback_force = melee_stats.knockback_force;
-        wep.enchantment = registry.players.get(player_entity).melee_enchantment;
+        wep.enchantment = player.melee_enchantment;
+        wep.enchantments = effective_enchantments(
+            equipped_melee_enchantments(player), player.melee_enchantment);
     }
 
     const float origin_offset = PLAYER_SWORD_SWING_ORIGIN_OFFSET;
@@ -1075,7 +1160,7 @@ void CombatSystem::on_attack(Entity player_entity, vec2 aim_dir) {
         vec2 kb_dir = (dist_to_center > 0.01f) ? to_enemy_center / dist_to_center : aim_dir;
         apply_player_hit_to_enemy(player_entity, enemy, damage, kb_dir,
                                   wep.knockback_force, true, 80.f,
-                                  false, 0.f, wep.enchantment,
+                                  false, 0.f, wep.enchantments,
                                   render_system, world_system);
     }
 }
@@ -1087,12 +1172,16 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
 
     const BowAttack& bow_attack = registry.bowAttacks.get(player_entity);
     const vec2 normalized_aim = normalized_or(aim_dir, {1.f, 0.f});
-    WeaponEnchantmentType enchantment = WeaponEnchantmentType::NONE;
+    WeaponEnchantmentType fallback_enchantment = WeaponEnchantmentType::NONE;
+    std::vector<WeaponEnchantmentType> enchantments;
     if (registry.players.has(player_entity)) {
-        enchantment = registry.players.get(player_entity).projectile_enchantment;
+        const Player& player = registry.players.get(player_entity);
+        fallback_enchantment = player.projectile_enchantment;
+        enchantments = effective_enchantments(
+            equipped_projectile_enchantments(player), player.projectile_enchantment);
     }
     const WeaponEnchantmentStats enchantment_stats =
-        get_weapon_enchantment_stats(enchantment);
+        combine_enchantment_stats(enchantments);
 
     float interpolated_damage = glm::mix((float)bow_attack.min_damage, (float)bow_attack.max_damage, bow_attack.charge_level);
     float interpolated_arrow_speed = glm::mix(bow_attack.min_arrow_speed, bow_attack.max_arrow_speed, bow_attack.charge_level);
@@ -1115,7 +1204,8 @@ void CombatSystem::fire_bow(Entity player_entity, vec2 aim_dir) {
         spawn_position, normalized_aim * interpolated_arrow_speed,
         damage, interpolated_knockback_force);
     if (registry.projectiles.has(arrow)) {
-        registry.projectiles.get(arrow).enchantment = enchantment;
+        registry.projectiles.get(arrow).enchantment = fallback_enchantment;
+        registry.projectiles.get(arrow).enchantments = std::move(enchantments);
     }
     audioSystem.playSound("arrow");
 
@@ -1991,7 +2081,7 @@ void CombatSystem::handle_projectile_collisions(Entity player_entity) {
                                           false, 0.f, true,
                                           glm::length(registry.motions.get(enemy).position -
                                                       pm.position),
-                                          projectile.enchantment,
+                                          projectile.enchantments,
                                           render_system, world_system);
                 if (projectile.is_boomerang) {
                     mark_projectile_hit_enemy(projectile, enemy);

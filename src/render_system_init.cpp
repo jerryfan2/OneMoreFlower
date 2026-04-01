@@ -852,6 +852,22 @@ void RenderSystem::loadNpcTextures() {
              TEXTURE_ASSET_ID::CITIZEN1_IDLE);
   load_to_id(assets_path("textures/sources/town_hall/PNG/Citizen1_Walk.png"),
              TEXTURE_ASSET_ID::CITIZEN1_WALK);
+
+  // Shop item icons
+  const std::string trinkets = "textures/sources/trinkets/PNG/Separately/";
+  load_to_id(assets_path(trinkets + "Ring1_2-1.png"), TEXTURE_ASSET_ID::SHOP_RING_1);
+  load_to_id(assets_path(trinkets + "Ring2_1.png"),   TEXTURE_ASSET_ID::SHOP_RING_2);
+  load_to_id(assets_path(trinkets + "Ring4_1.png"),   TEXTURE_ASSET_ID::SHOP_RING_4);
+  load_to_id(assets_path(trinkets + "Ring5_1.png"),   TEXTURE_ASSET_ID::SHOP_RING_5);
+  load_to_id(assets_path(trinkets + "Trinker1_1.png"), TEXTURE_ASSET_ID::SHOP_NECKLACE_1);
+  load_to_id(assets_path(trinkets + "Trinker2_1.png"), TEXTURE_ASSET_ID::SHOP_NECKLACE_2);
+  load_to_id(assets_path(trinkets + "Trinker3_1.png"), TEXTURE_ASSET_ID::SHOP_NECKLACE_3);
+  load_to_id(assets_path(trinkets + "Trinker4_1.png"), TEXTURE_ASSET_ID::SHOP_NECKLACE_4);
+  load_to_id(assets_path(trinkets + "Trinker5_1.png"), TEXTURE_ASSET_ID::SHOP_NECKLACE_5);
+  load_to_id(assets_path(trinkets + "Sewing6_1.png"), TEXTURE_ASSET_ID::SHOP_SCROLL_1);
+  load_to_id(assets_path(trinkets + "Sewing7_1.png"), TEXTURE_ASSET_ID::SHOP_SCROLL_2);
+  load_to_id(assets_path(trinkets + "Sewing8_1.png"), TEXTURE_ASSET_ID::SHOP_SCROLL_3);
+  load_to_id(assets_path(trinkets + "Sewing9_1.png"), TEXTURE_ASSET_ID::SHOP_SCROLL_4);
 }
 
 void RenderSystem::loadAmbientCritterTextures() {
@@ -1022,7 +1038,7 @@ void RenderSystem::loadSwordTextures() {
              TEXTURE_ASSET_ID::DEMON_BOSS_DEATH_NO_SHADOW);
   load_to_id(assets_path("textures/sprites/enemies/demons/PNG/Demon3/Without_shadow/Shadow.png"),
              TEXTURE_ASSET_ID::DEMON_BOSS_SHADOW);
-  
+
   // Load blob textures for hit particles
   load_to_id(assets_path("textures/sprites/misc/blob1.png"), TEXTURE_ASSET_ID::BLOB1);
   load_to_id(assets_path("textures/sprites/misc/blob2.png"), TEXTURE_ASSET_ID::BLOB2);
