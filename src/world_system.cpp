@@ -101,6 +101,18 @@ constexpr int GOD_MODE_DEFENSE_BONUS = 50;
 constexpr int GOD_MODE_SPEED_BONUS = 18;
 constexpr int GOD_MODE_MAX_HP_BONUS = 500;
 constexpr int GOD_MODE_GOLD = 9999;
+constexpr float ENEMY_GOLD_REWARD_MULTIPLIER = 0.5f;
+constexpr vec2 OTHER_BOY_HEAD_SIZE = {16.f, 14.f};
+constexpr const char* FINAL_HOUSE_INTRO_CUTSCENE_ID = "final_house_intro";
+constexpr const char* FINAL_HOUSE_KILL_CUTSCENE_ID = "final_house_kill";
+constexpr const char* FINAL_HOUSE_LEAVE_CUTSCENE_ID = "final_house_leave";
+constexpr const char* FINAL_HOUSE_CHOICE_SCENE_ID =
+    "final_house_confrontation_dialogue";
+constexpr const char* FINAL_ENDING_TEXT = "The End";
+
+bool is_final_flower_map_id(const std::string& map_id) {
+  return map_id == "winter_map_boss";
+}
 
 bool has_equipped_accessory(const Player& player, ShopItemType item_type) {
   return std::find(player.rings.begin(), player.rings.end(), item_type) !=
@@ -355,12 +367,17 @@ TEXTURE_ASSET_ID projectile_weapon_texture(ProjectileWeaponType type) {
   case ProjectileWeaponType::TOWER_SHIELD:
     return TEXTURE_ASSET_ID::SHIELD;
   case ProjectileWeaponType::WOOD_BOW:
-  case ProjectileWeaponType::HUNTERS_BOW:
-  case ProjectileWeaponType::LONGBOW:
-  case ProjectileWeaponType::WAR_BOW:
-  case ProjectileWeaponType::SWIFT_BOW:
-  case ProjectileWeaponType::HEAVY_CROSSBOW:
     return TEXTURE_ASSET_ID::BOW1;
+  case ProjectileWeaponType::HUNTERS_BOW:
+    return TEXTURE_ASSET_ID::BOW3;
+  case ProjectileWeaponType::LONGBOW:
+    return TEXTURE_ASSET_ID::BOW5;
+  case ProjectileWeaponType::WAR_BOW:
+    return TEXTURE_ASSET_ID::BOW7;
+  case ProjectileWeaponType::SWIFT_BOW:
+    return TEXTURE_ASSET_ID::BOW9;
+  case ProjectileWeaponType::HEAVY_CROSSBOW:
+    return TEXTURE_ASSET_ID::BOW5;
   case ProjectileWeaponType::BOOMERANG:
     return TEXTURE_ASSET_ID::BOOMERANG;
   }
@@ -910,70 +927,70 @@ int enemy_gold_reward(EnemyType type) {
   switch (type) {
   case EnemyType::HARE:
   case EnemyType::BAT:
-    return 28;
+    return 18;
   case EnemyType::BOAR:
-    return 30;
+    return 20;
   case EnemyType::FOX:
-    return 34;
+    return 24;
   case EnemyType::PLANT1:
-    return 34;
+    return 30;
   case EnemyType::PLANT2:
-    return 36;
+    return 34;
   case EnemyType::ORC1:
-    return 38;
-  case EnemyType::PLANT3:
     return 40;
+  case EnemyType::PLANT3:
+    return 46;
   default:
     break;
   }
 
   switch (type) {
   case EnemyType::ORC2:
-    return 42;
+    return 54;
   case EnemyType::DEMON1:
-    return 42;
+    return 72;
   case EnemyType::TREEENT1:
-    return 44;
+    return 60;
   case EnemyType::BEHOLDER1:
-    return 46;
+    return 82;
   case EnemyType::ORC3:
-    return 46;
+    return 64;
   case EnemyType::MAMA_BOAR:
     return 520;
   case EnemyType::DEMON2:
   case EnemyType::TREEENT2:
-    return 48;
+    return 96;
   case EnemyType::SLIME1:
-    return 50;
+    return 88;
   case EnemyType::GHOST1:
-    return 52;
+    return 94;
   case EnemyType::TREEENT3:
     return 1020;
   case EnemyType::DEMON3:
-    return 54;
+    return 118;
   case EnemyType::BEHOLDER2:
-    return 56;
+    return 132;
   case EnemyType::GOLEM1:
-    return 100;
+    return 156;
   case EnemyType::SNOW_GOLEM_BOSSLING:
   case EnemyType::SLIME2:
-    return 60;
+    return 110;
   case EnemyType::GHOST2:
-    return 62;
+    return 126;
   case EnemyType::BEHOLDER3:
-    return 62;
+    return 168;
   case EnemyType::SLIME3:
-    return 66;
+    return 138;
   case EnemyType::GHOST3:
-    return 70;
+    return 152;
   case EnemyType::GOLEM2:
-    return 200;
+    return 224;
   case EnemyType::GOLEM3:
-    return 300;
+    return 320;
   case EnemyType::DEMON_BOSS:
-    return 1020;
+    return 1520;
   case EnemyType::SNOW_GOLEM:
-    return 2020;
+    return 2520;
   case EnemyType::HEALING_BEACON:
     return 0;
   default:
@@ -1995,6 +2012,7 @@ void WorldSystem::grant_tutorial_steel_sword() {
     upsert_owned_melee_weapon(player, MeleeWeaponType::STEEL_SWORD,
                               WeaponEnchantmentType::NONE);
     refresh_weapon_unlock_flags(player);
+    equip_owned_melee_weapon(player, MeleeWeaponType::STEEL_SWORD);
   }
 }
 
@@ -2231,6 +2249,8 @@ bool WorldSystem::enter_dialogue_node(const std::string& node_id) {
       set_blacksmith_animation(false);
     } else if (node->speaker_actor == DialogueActor::GIRL) {
       set_house_girl_animation(false);
+    } else if (node->speaker_actor == DialogueActor::OTHER_BOY) {
+      set_other_boy_animation(false);
     }
   }
   return true;
@@ -2735,7 +2755,8 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
   if (base_gold > 0 && registry.players.has(player_entity)) {
     Player& player = registry.players.get(player_entity);
     const int adjusted_gold_reward =
-        std::max(1, (int)std::round(base_gold * accessory_gold_multiplier(player)));
+        std::max(1, (int)std::round(base_gold * ENEMY_GOLD_REWARD_MULTIPLIER *
+                                    accessory_gold_multiplier(player)));
     player.gold += adjusted_gold_reward;
     save_player_progression();
   }
@@ -2836,7 +2857,7 @@ float WorldSystem::camera_override_zoom() const {
 bool WorldSystem::has_active_tutorial_hint_modal() const {
   const bool lesson_lead_in_active =
       tutorial.lesson.hint_delay_ms > 0.f && !tutorial.lesson.speech_text.empty();
-  return game_state == GameState::PLAYING &&
+  return (game_state == GameState::PLAYING || game_state == GameState::PAUSED) &&
          (lesson_lead_in_active || !tutorial.context_hint_text.empty() ||
           !tutorial.lesson.hint_text.empty());
 }
@@ -3509,6 +3530,11 @@ bool WorldSystem::try_pickup_boss_reward_flower() {
   return true;
 }
 
+bool WorldSystem::should_render_player_bouquet() const {
+  return final_ending.show_bouquet && player_entity.is_valid() &&
+         registry.players.has(player_entity);
+}
+
 Entity WorldSystem::resolve_cutscene_actor(DialogueActor actor) const {
   switch (actor) {
   case DialogueActor::PLAYER:
@@ -3519,6 +3545,10 @@ Entity WorldSystem::resolve_cutscene_actor(DialogueActor actor) const {
     return tutorial.house_girl_entity;
   case DialogueActor::BOATMAN:
     return tutorial.boatman_anchor_entity;
+  case DialogueActor::OTHER_BOY:
+    return tutorial.other_boy_entity;
+  case DialogueActor::OTHER_BOY_HEAD:
+    return tutorial.other_boy_head_entity;
   case DialogueActor::NONE:
   default:
     return Entity::invalid();
@@ -3545,6 +3575,20 @@ vec2 WorldSystem::resolve_cutscene_target(const CutsceneTarget& target) const {
     if (tutorial.house_girl_entity.is_valid() &&
         registry.motions.has(tutorial.house_girl_entity)) {
       return registry.motions.get(tutorial.house_girl_entity).position +
+             target.offset;
+    }
+    break;
+  case CutsceneTargetType::OTHER_BOY:
+    if (tutorial.other_boy_entity.is_valid() &&
+        registry.motions.has(tutorial.other_boy_entity)) {
+      return registry.motions.get(tutorial.other_boy_entity).position +
+             target.offset;
+    }
+    break;
+  case CutsceneTargetType::OTHER_BOY_HEAD:
+    if (tutorial.other_boy_head_entity.is_valid() &&
+        registry.motions.has(tutorial.other_boy_head_entity)) {
+      return registry.motions.get(tutorial.other_boy_head_entity).position +
              target.offset;
     }
     break;
@@ -4171,6 +4215,163 @@ WorldSystem::build_house_intro_cutscene_steps() const {
   };
 }
 
+std::vector<WorldSystem::CutsceneStep>
+WorldSystem::build_final_house_intro_cutscene_steps() const {
+  const auto spawn_position = [&](const std::string& name, vec2 fallback) {
+    const SpawnPoint* spawn = find_spawn_point(name);
+    return spawn != nullptr ? spawn->position : fallback;
+  };
+
+  const vec2 player_door_target =
+      spawn_position("player_move_1", {127.f, 139.5f});
+  const vec2 player_step_back_target =
+      spawn_position("house_intro_player_step_back", {128.f, 168.f});
+  const vec2 boy_inside_target =
+      spawn_position("house_intro_girl_inside", {128.f, 112.f});
+  const vec2 boy_exit_target =
+      spawn_position("house_intro_girl_exit", {128.f, 136.f});
+  const vec2 boy_step_out_target =
+      boy_inside_target + (boy_exit_target - boy_inside_target) * 0.45f;
+
+  return {
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, player_door_target, {0.f, 0.f}}},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "final_house_player_prelude"},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, player_door_target, {0.f, 0.f}},
+       0.f,
+       42.f,
+       4.f},
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, boy_inside_target, {0.f, 0.f}}},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 360.f},
+      {CutsceneStepType::PLAY_SOUND,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "knock"},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 920.f},
+      {CutsceneStepType::PATCH_TILES,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "",
+       {{"object_house", 7, 6, 1504}, {"object_house", 8, 6, 1505},
+        {"object_house", 7, 7, 1521}, {"object_house", 8, 7, 1522}}},
+      {CutsceneStepType::SPAWN_ACTOR,
+       DialogueActor::OTHER_BOY,
+       {CutsceneTargetType::POSITION, boy_inside_target, {0.f, 0.f}}},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::OTHER_BOY,
+       {CutsceneTargetType::POSITION, boy_step_out_target, {0.f, 0.f}},
+       0.f,
+       40.f,
+       4.f},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, player_step_back_target, {0.f, 0.f}},
+       0.f,
+       36.f,
+       4.f},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::OTHER_BOY,
+       {CutsceneTargetType::POSITION, boy_exit_target, {0.f, 0.f}},
+       0.f,
+       40.f,
+       4.f},
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::OTHER_BOY, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::OTHER_BOY,
+       {CutsceneTargetType::PLAYER, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       FINAL_HOUSE_CHOICE_SCENE_ID},
+      {CutsceneStepType::END},
+  };
+}
+
+std::vector<WorldSystem::CutsceneStep>
+WorldSystem::build_final_house_kill_cutscene_steps() const {
+  vec2 impact_target = registry.motions.has(player_entity)
+                           ? registry.motions.get(player_entity).position
+                           : vec2{128.f, 160.f};
+  vec2 head_target = {144.f, 114.f};
+  if (tutorial.other_boy_entity.is_valid() &&
+      registry.motions.has(tutorial.other_boy_entity)) {
+    const vec2 boy_pos = registry.motions.get(tutorial.other_boy_entity).position;
+    impact_target = boy_pos + vec2{-4.f, 8.f};
+    head_target = boy_pos + vec2{16.f, -34.f};
+  }
+
+  return {
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::OTHER_BOY, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::OTHER_BOY,
+       {CutsceneTargetType::PLAYER, {0.f, 0.f}, {0.f, 0.f}}},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, impact_target, {0.f, 0.f}},
+       0.f,
+       52.f,
+       4.f},
+      {CutsceneStepType::FINAL_KILL_IMPACT},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::OTHER_BOY_HEAD,
+       {CutsceneTargetType::POSITION, head_target, {0.f, 0.f}},
+       0.f,
+       58.f,
+       2.f},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 620.f},
+      {CutsceneStepType::END},
+  };
+}
+
+std::vector<WorldSystem::CutsceneStep>
+WorldSystem::build_final_house_leave_cutscene_steps() const {
+  vec2 leave_target = registry.motions.has(player_entity)
+                          ? registry.motions.get(player_entity).position +
+                                vec2{0.f, 110.f}
+                          : vec2{128.f, 252.f};
+
+  return {
+      {CutsceneStepType::FACE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, leave_target, {0.f, 0.f}}},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 220.f},
+      {CutsceneStepType::MOVE_ACTOR,
+       DialogueActor::PLAYER,
+       {CutsceneTargetType::POSITION, leave_target, {0.f, 0.f}},
+       0.f,
+       44.f,
+       4.f},
+      {CutsceneStepType::END},
+  };
+}
+
 bool WorldSystem::begin_tutorial_intro_prelude() {
   const SpawnPoint* current = find_spawn_point("blacksmith_spawn_entrance");
   if (current == nullptr) {
@@ -4347,10 +4548,16 @@ WorldSystem::build_tutorial_boss_return_cutscene_steps() const {
   vec2 dock_focus = registry.motions.has(player_entity)
                         ? registry.motions.get(player_entity).position
                         : vec2{0.f, 0.f};
+  vec2 merchant_focus = dock_focus;
   if (tutorial.boatman_anchor_entity.is_valid() &&
       registry.motions.has(tutorial.boatman_anchor_entity)) {
     dock_focus = registry.motions.get(tutorial.boatman_anchor_entity).position +
                  vec2{0.f, -10.f};
+  }
+  if (tutorial.merchant_entity.is_valid() &&
+      registry.motions.has(tutorial.merchant_entity)) {
+    merchant_focus = registry.motions.get(tutorial.merchant_entity).position +
+                     vec2{0.f, -16.f};
   }
 
   return {
@@ -4388,6 +4595,23 @@ WorldSystem::build_tutorial_boss_return_cutscene_steps() const {
        4.f,
        "",
        "tutorial_boss_return_shop_dialogue"},
+      {CutsceneStepType::CAMERA_PAN,
+       DialogueActor::NONE,
+       {CutsceneTargetType::POSITION, merchant_focus, {0.f, 0.f}},
+       1200.f},
+      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 850.f},
+      {CutsceneStepType::CAMERA_PAN,
+       DialogueActor::NONE,
+       {CutsceneTargetType::PLAYER_BLACKSMITH_MIDPOINT, {0.f, 0.f}, {0.f, 0.f}},
+       1200.f},
+      {CutsceneStepType::DIALOGUE_SCENE,
+       DialogueActor::NONE,
+       {},
+       0.f,
+       0.f,
+       4.f,
+       "",
+       "tutorial_boss_return_enchant_dialogue"},
       {CutsceneStepType::END},
   };
 }
@@ -4734,6 +4958,26 @@ void WorldSystem::set_house_girl_animation(bool walking) {
   ss.is_finished = false;
 }
 
+void WorldSystem::set_other_boy_animation(bool walking) {
+  if (!tutorial.other_boy_entity.is_valid() ||
+      !registry.renderRequests.has(tutorial.other_boy_entity) ||
+      !registry.spriteSheets.has(tutorial.other_boy_entity)) {
+    return;
+  }
+
+  RenderRequest& rr = registry.renderRequests.get(tutorial.other_boy_entity);
+  SpriteSheet& ss = registry.spriteSheets.get(tutorial.other_boy_entity);
+  rr.used_texture = walking ? TEXTURE_ASSET_ID::CITIZEN4_WALK
+                            : TEXTURE_ASSET_ID::CITIZEN4_IDLE;
+  ss.total_rows = 4;
+  ss.total_cols = walking ? 6 : 12;
+  ss.frame_count = walking ? 6 : 12;
+  ss.frame_time_ms = walking ? 120.f : 180.f;
+  ss.col %= ss.frame_count;
+  ss.loop = true;
+  ss.is_finished = false;
+}
+
 void WorldSystem::face_cutscene_actor_toward(DialogueActor actor,
                                              const CutsceneTarget& target) {
   const Entity entity = resolve_cutscene_actor(actor);
@@ -4767,7 +5011,10 @@ void WorldSystem::start_cutscene(const std::string& id,
   cutscene.active = true;
   cutscene.id = id;
   cutscene.steps = std::move(steps);
-  if (id == "house_intro" && player_entity.is_valid()) {
+  if ((id == "house_intro" || id == FINAL_HOUSE_INTRO_CUTSCENE_ID ||
+       id == FINAL_HOUSE_KILL_CUTSCENE_ID ||
+       id == FINAL_HOUSE_LEAVE_CUTSCENE_ID) &&
+      player_entity.is_valid()) {
     if (!registry.renderLayers.has(player_entity)) {
       registry.renderLayers.emplace(player_entity,
                                     RenderLayer::ABOVE_OBSTACLES_SORTED);
@@ -4790,6 +5037,11 @@ void WorldSystem::start_cutscene(const std::string& id,
       registry.motions.has(tutorial.blacksmith_entity)) {
     registry.motions.get(tutorial.blacksmith_entity).velocity = {0.f, 0.f};
     set_blacksmith_animation(false);
+  }
+  if (tutorial.other_boy_entity.is_valid() &&
+      registry.motions.has(tutorial.other_boy_entity)) {
+    registry.motions.get(tutorial.other_boy_entity).velocity = {0.f, 0.f};
+    set_other_boy_animation(false);
   }
 }
 
@@ -4839,30 +5091,68 @@ bool WorldSystem::apply_cutscene_tile_patches(
 
 void WorldSystem::spawn_cutscene_actor(DialogueActor actor,
                                        const CutsceneTarget& target) {
-  if (actor != DialogueActor::GIRL) {
-    return;
-  }
-
-  if (tutorial.house_girl_entity.is_valid()) {
-    return;
-  }
-
   const vec2 spawn_pos = resolve_cutscene_target(target);
-  Entity girl = createHouseGirl(spawn_pos, CITIZEN1_SIZE);
-  tutorial.house_girl_entity = girl;
-  if (registry.spriteSheets.has(girl)) {
-    apply_npc_facing_pose(registry.spriteSheets.get(girl), vec2{0.f, 1.f});
+  switch (actor) {
+  case DialogueActor::GIRL: {
+    if (tutorial.house_girl_entity.is_valid()) {
+      return;
+    }
+    Entity girl = createHouseGirl(spawn_pos, CITIZEN1_SIZE);
+    tutorial.house_girl_entity = girl;
+    if (registry.spriteSheets.has(girl)) {
+      apply_npc_facing_pose(registry.spriteSheets.get(girl), vec2{0.f, 1.f});
+    }
+    set_house_girl_animation(false);
+    break;
   }
-  set_house_girl_animation(false);
+  case DialogueActor::OTHER_BOY: {
+    if (tutorial.other_boy_entity.is_valid()) {
+      return;
+    }
+    Entity boy = createOtherBoy(spawn_pos, CITIZEN1_SIZE);
+    tutorial.other_boy_entity = boy;
+    if (registry.spriteSheets.has(boy)) {
+      apply_npc_facing_pose(registry.spriteSheets.get(boy), vec2{0.f, 1.f});
+    }
+    set_other_boy_animation(false);
+    break;
+  }
+  case DialogueActor::OTHER_BOY_HEAD: {
+    if (tutorial.other_boy_head_entity.is_valid()) {
+      return;
+    }
+    tutorial.other_boy_head_entity =
+        createOtherBoyHead(spawn_pos, OTHER_BOY_HEAD_SIZE);
+    break;
+  }
+  default:
+    break;
+  }
 }
 
 void WorldSystem::despawn_cutscene_actor(DialogueActor actor) {
-  if (actor != DialogueActor::GIRL || !tutorial.house_girl_entity.is_valid()) {
-    return;
+  switch (actor) {
+  case DialogueActor::GIRL:
+    if (tutorial.house_girl_entity.is_valid()) {
+      registry.remove_all_components_of(tutorial.house_girl_entity);
+      tutorial.house_girl_entity = Entity::invalid();
+    }
+    break;
+  case DialogueActor::OTHER_BOY:
+    if (tutorial.other_boy_entity.is_valid()) {
+      registry.remove_all_components_of(tutorial.other_boy_entity);
+      tutorial.other_boy_entity = Entity::invalid();
+    }
+    break;
+  case DialogueActor::OTHER_BOY_HEAD:
+    if (tutorial.other_boy_head_entity.is_valid()) {
+      registry.remove_all_components_of(tutorial.other_boy_head_entity);
+      tutorial.other_boy_head_entity = Entity::invalid();
+    }
+    break;
+  default:
+    break;
   }
-
-  registry.remove_all_components_of(tutorial.house_girl_entity);
-  tutorial.house_girl_entity = Entity::invalid();
 }
 
 void WorldSystem::finish_cutscene() {
@@ -4880,8 +5170,13 @@ void WorldSystem::finish_cutscene() {
       registry.motions.has(tutorial.house_girl_entity)) {
     registry.motions.get(tutorial.house_girl_entity).velocity = {0.f, 0.f};
   }
+  if (tutorial.other_boy_entity.is_valid() &&
+      registry.motions.has(tutorial.other_boy_entity)) {
+    registry.motions.get(tutorial.other_boy_entity).velocity = {0.f, 0.f};
+  }
   set_blacksmith_animation(false);
   set_house_girl_animation(false);
+  set_other_boy_animation(false);
   dialogue_choice_hitboxes.clear();
   cutscene = CutsceneState{};
   dialogue_runner.reset();
@@ -4893,7 +5188,10 @@ void WorldSystem::finish_cutscene() {
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
   }
-  if (finished_cutscene_id == "house_intro" &&
+  if ((finished_cutscene_id == "house_intro" ||
+       finished_cutscene_id == FINAL_HOUSE_INTRO_CUTSCENE_ID ||
+       finished_cutscene_id == FINAL_HOUSE_KILL_CUTSCENE_ID ||
+       finished_cutscene_id == FINAL_HOUSE_LEAVE_CUTSCENE_ID) &&
       registry.renderLayers.has(player_entity)) {
     registry.renderLayers.remove(player_entity);
   }
@@ -4905,10 +5203,30 @@ void WorldSystem::finish_cutscene() {
     const std::string cleared_map_id = level_manager.current_map_id();
     const bool tutorial_boss_return =
         cleared_map_id == "tutorialmap4";
-    level_manager.set_biome(level_manager.crossroad_biome_index());
-    level_manager.set_current_map_id("town");
-    next_player_spawn_name = "player_spawn_after_flower";
+    const bool final_flower_return = is_final_flower_map_id(cleared_map_id);
+    level_manager.set_biome(final_flower_return
+                                ? level_manager.tutorial_biome_index()
+                                : level_manager.crossroad_biome_index());
+    level_manager.set_current_map_id(final_flower_return ? "house" : "town");
+    next_player_spawn_name =
+        final_flower_return ? "player_spawn_entrance" : "player_spawn_after_flower";
     start_game();
+    if (final_flower_return) {
+      final_ending = FinalEndingState{};
+      final_ending.active = true;
+      final_ending.show_bouquet = true;
+      if (tutorial.house_girl_entity.is_valid()) {
+        registry.remove_all_components_of(tutorial.house_girl_entity);
+        tutorial.house_girl_entity = Entity::invalid();
+      }
+      if (renderer != nullptr && registry.motions.has(player_entity)) {
+        renderer->camera_position = registry.motions.get(player_entity).position;
+        renderer->camera_initialized = true;
+      }
+      start_cutscene(FINAL_HOUSE_INTRO_CUTSCENE_ID,
+                     build_final_house_intro_cutscene_steps());
+      return;
+    }
     if (tutorial_boss_return && registry.players.has(player_entity) &&
         registry.spriteSheets.has(player_entity)) {
       Player& player = registry.players.get(player_entity);
@@ -4935,14 +5253,43 @@ void WorldSystem::finish_cutscene() {
     }
     return;
   }
+  if (finished_cutscene_id == FINAL_HOUSE_INTRO_CUTSCENE_ID) {
+    if (final_ending.selected_branch == FinalEndingBranch::KILL) {
+      start_cutscene(FINAL_HOUSE_KILL_CUTSCENE_ID,
+                     build_final_house_kill_cutscene_steps());
+    } else if (final_ending.selected_branch == FinalEndingBranch::LEAVE) {
+      start_cutscene(FINAL_HOUSE_LEAVE_CUTSCENE_ID,
+                     build_final_house_leave_cutscene_steps());
+    }
+    return;
+  }
+  if (finished_cutscene_id == FINAL_HOUSE_KILL_CUTSCENE_ID ||
+      finished_cutscene_id == FINAL_HOUSE_LEAVE_CUTSCENE_ID) {
+    const std::string ending_name =
+        final_ending.selected_branch == FinalEndingBranch::KILL
+            ? "Vengeful Ending"
+            : "Thorfinn Ending";
+    final_ending.show_bouquet = false;
+    final_ending.active = false;
+    show_end_screen(FINAL_ENDING_TEXT, ending_name);
+    return;
+  }
   if (finished_cutscene_id == "tutorial_boss_return_town") {
-    tutorial.context_hint_title = "Blacksmith";
+    tutorial.context_hint_title = "Enchanting";
     tutorial.context_hint_text =
-        "Come back to the blacksmith in town any time. Press E near the smithy "
-        "to open the weapon shop, buy stronger gear, and upgrade the weapons "
-        "you already own before heading into the forest.";
-    tutorial.context_hint_ms = 450.f;
+        "Pick a scroll on the right to enchant your Steel Sword. You can come "
+        "back later to buy weapons from the smithy and boosts from the merchant.";
+    tutorial.context_hint_ms = 0.f;
     tutorial.context_hint_modal = true;
+    active_shop_state.open = true;
+    active_shop_state.kind = ShopKind::BLACKSMITH;
+    active_shop_state.active_tab = ShopTabType::ENCHANTMENTS;
+    active_shop_state.accessory_swap_mode = false;
+    active_shop_state.blacksmith.enchant_target_kind = ShopWeaponKind::SWORD;
+    active_shop_state.blacksmith.enchant_target_index = 1;
+    sync_active_shop_state_from_player();
+    pauseGameplay();
+    update_hud_text();
   }
   if (finished_cutscene_id == "tutorial" &&
       level_manager.current_map_id() == "tutorialmap0") {
@@ -5105,6 +5452,17 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
           }
         }
         set_house_girl_animation(true);
+      } else if (step.actor == DialogueActor::OTHER_BOY) {
+        if (entity.is_valid()) {
+          if (!registry.renderLayers.has(entity)) {
+            registry.renderLayers.emplace(entity,
+                                          RenderLayer::ABOVE_OBSTACLES_SORTED);
+          } else {
+            registry.renderLayers.get(entity) =
+                RenderLayer::ABOVE_OBSTACLES_SORTED;
+          }
+        }
+        set_other_boy_animation(true);
       } else if (step.actor == DialogueActor::PLAYER && entity.is_valid() &&
                  registry.players.has(entity) &&
                  registry.spriteSheets.has(entity)) {
@@ -5137,6 +5495,62 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
     case CutsceneStepType::DESPAWN_ACTOR:
       despawn_cutscene_actor(step.actor);
       break;
+    case CutsceneStepType::FINAL_KILL_IMPACT: {
+      if (registry.motions.has(player_entity)) {
+        const vec2 player_pos = registry.motions.get(player_entity).position;
+        Entity slice = Entity();
+        registry.motions.emplace(slice);
+        Motion& slm = registry.motions.get(slice);
+        slm.position = player_pos + vec2{10.f, -4.f};
+        slm.angle = -18.f;
+        slm.scale = {18.f, 30.f};
+
+        registry.renderRequests.emplace(slice);
+        RenderRequest& slrr = registry.renderRequests.get(slice);
+        slrr.used_texture = TEXTURE_ASSET_ID::SLICE_ANIM;
+        slrr.used_effect = EFFECT_ASSET_ID::TEXTURED;
+        slrr.used_geometry = GEOMETRY_BUFFER_ID::SPRITE;
+
+        registry.spriteSheets.emplace(slice);
+        SpriteSheet& slss = registry.spriteSheets.get(slice);
+        slss.total_rows = 1;
+        slss.total_cols = 2;
+        slss.row = 0;
+        slss.col = 0;
+        slss.frame_count = 2;
+        slss.frame_time_ms = 60.f;
+        slss.loop = false;
+        slss.is_finished = false;
+
+        SliceEffect& se = registry.sliceEffects.emplace(slice);
+        se.timer_ms = 0.f;
+        se.total_duration_ms = 120.f;
+      }
+
+      vec2 head_pos = {128.f, 136.f};
+      if (tutorial.other_boy_entity.is_valid() &&
+          registry.motions.has(tutorial.other_boy_entity)) {
+        const Motion& boy_motion = registry.motions.get(tutorial.other_boy_entity);
+        head_pos = boy_motion.position + vec2{0.f, -10.f};
+      }
+
+      spawn_cutscene_actor(
+          DialogueActor::OTHER_BOY_HEAD,
+          {CutsceneTargetType::POSITION, head_pos, {0.f, 0.f}});
+      if (tutorial.other_boy_head_entity.is_valid() &&
+          registry.motions.has(tutorial.other_boy_head_entity)) {
+        Motion& head_motion = registry.motions.get(tutorial.other_boy_head_entity);
+        head_motion.angle = -18.f;
+      }
+
+      despawn_cutscene_actor(DialogueActor::OTHER_BOY);
+      audioSystem.playSound("whoosh");
+      audioSystem.playSound("hit");
+      if (renderer != nullptr) {
+        renderer->startScreenShake(240.f, 4.8f, 110.f, 0.55f);
+      }
+      break;
+    }
     case CutsceneStepType::DIALOGUE_SCENE:
       if (!begin_dialogue_scene(step.dialogue_scene_id)) {
         dialogue_runner.reset();
@@ -5175,6 +5589,9 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
   case CutsceneStepType::DESPAWN_ACTOR:
     completed_step = true;
     break;
+  case CutsceneStepType::FINAL_KILL_IMPACT:
+    completed_step = true;
+    break;
   case CutsceneStepType::MOVE_ACTOR: {
     const Entity entity = resolve_cutscene_actor(step.actor);
     if (!entity.is_valid() || !registry.motions.has(entity)) {
@@ -5193,6 +5610,8 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
         set_blacksmith_animation(false);
       } else if (step.actor == DialogueActor::GIRL) {
         set_house_girl_animation(false);
+      } else if (step.actor == DialogueActor::OTHER_BOY) {
+        set_other_boy_animation(false);
       }
       completed_step = true;
       break;
@@ -5385,6 +5804,13 @@ void WorldSystem::update_cutscene(float elapsed_ms) {
         dialogue.pending_choice_next_node_id = choice.next_node_id;
         dialogue.choice_post_confirm_pause_remaining_ms =
             DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS;
+        if (dialogue.active_dialogue_scene_id == FINAL_HOUSE_CHOICE_SCENE_ID) {
+          if (choice.id == "kill_him") {
+            final_ending.selected_branch = FinalEndingBranch::KILL;
+          } else if (choice.id == "leave") {
+            final_ending.selected_branch = FinalEndingBranch::LEAVE;
+          }
+        }
         break;
       }
 
@@ -6410,7 +6836,8 @@ void WorldSystem::show_controls_page() {
   renderer->text_draw_calls.push_back({"Press C to close", close_x, y + 18.f, close_scale, {0.55f, 0.55f, 0.55f}});
 }
 
-void WorldSystem::show_end_screen() {
+void WorldSystem::show_end_screen(const std::string& title,
+                                  const std::string& subtitle) {
   clear_world_entities();
   renderer->hp_bar_draw_calls.clear();
   renderer->text_draw_calls.clear();
@@ -6422,15 +6849,24 @@ void WorldSystem::show_end_screen() {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
   }
   game_state = GameState::END_SCREEN;
+  end_screen_title = title;
+  end_screen_subtitle = subtitle;
   movement_keys = {false, false, false, false};
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, END_BG_COLOR);
-  renderer->text_draw_calls.push_back({"Game Over",
+  renderer->text_draw_calls.push_back({end_screen_title,
                                        VIRTUAL_W * 0.5f,
                                        VIRTUAL_H * 0.5f,
                                        menu_screen_scale(0.7f),
                                        {0.7f, 0.7f, 0.7f}});
+  if (!end_screen_subtitle.empty()) {
+    renderer->text_draw_calls.push_back({end_screen_subtitle,
+                                         VIRTUAL_W * 0.5f,
+                                         VIRTUAL_H * 0.5f + 48.f,
+                                         menu_screen_scale(0.38f),
+                                         {0.78f, 0.78f, 0.78f}});
+  }
 }
 
 void WorldSystem::start_game() {
@@ -6454,6 +6890,9 @@ void WorldSystem::start_game() {
   exit_transition_target_level = -1;
   exit_transition_target_map_id.clear();
   tutorial = TutorialState{};
+  final_ending = FinalEndingState{};
+  end_screen_title = "Game Over";
+  end_screen_subtitle.clear();
   if (area_runtime_state["tutorial"].tutorial_intro_seen) {
       tutorial.lesson.escort_active = true;
   }
@@ -7454,7 +7893,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       return;
   }
 
-  if (game_state == GameState::PLAYING && has_active_tutorial_hint_modal() &&
+  if ((game_state == GameState::PLAYING || game_state == GameState::PAUSED) &&
+      has_active_tutorial_hint_modal() &&
       action == GLFW_PRESS &&
       (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER ||
        key == GLFW_KEY_SPACE || key == GLFW_KEY_E)) {
@@ -7465,7 +7905,8 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
-  if (game_state == GameState::PLAYING && has_active_tutorial_hint_modal() &&
+  if ((game_state == GameState::PLAYING || game_state == GameState::PAUSED) &&
+      has_active_tutorial_hint_modal() &&
       (key == GLFW_KEY_W || key == GLFW_KEY_A ||
        key == GLFW_KEY_S || key == GLFW_KEY_D)) {
     const bool pressed = action != GLFW_RELEASE;
@@ -8009,17 +8450,8 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
     return;
   }
 
-  if (active_shop_state.open) {
-    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
-      if (handle_active_shop_click(screen_point)) {
-        return;
-      }
-    }
-    return;
-  }
-
-
-  if (game_state == GameState::PLAYING && registry.players.has(player_entity)) {
+  if ((game_state == GameState::PLAYING || game_state == GameState::PAUSED) &&
+      registry.players.has(player_entity)) {
     if (has_active_tutorial_hint_modal()) {
       if (button == GLFW_MOUSE_BUTTON_LEFT &&
           action == GLFW_PRESS &&
@@ -8032,6 +8464,15 @@ void WorldSystem::on_mouse_button_pressed(int button, int action, int mods) {
             screen_point.y >= min.y && screen_point.y <= max.y) {
           dismiss_active_tutorial_hint_modal();
           update_hud_text();
+        }
+      }
+      return;
+    }
+
+    if (active_shop_state.open) {
+      if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+        if (handle_active_shop_click(screen_point)) {
+          return;
         }
       }
       return;
@@ -8736,11 +9177,6 @@ void WorldSystem::update_hud_text() const {
   }
   shop_close_hitbox = ShopButtonHitbox{};
 
-  if (active_shop_state.open) {
-    draw_active_shop_ui(player);
-    return;
-  }
-
   if (cutscene.active) {
     const DialogueRunnerState& dialogue = dialogue_runner.state();
     if (dialogue.dialogue_text.empty()) {
@@ -8956,12 +9392,14 @@ void WorldSystem::update_hud_text() const {
     return;
   }
 
-  if (active_shop_state.open) {
+  const bool tutorial_hint_overlay_active =
+      active_shop_state.open && has_active_tutorial_hint_modal();
+  const bool shop_open = active_shop_state.open;
+  if (shop_open && !tutorial_hint_overlay_active) {
     draw_active_shop_ui(player);
-    return;
   }
 
-  if (tutorial.intro_prelude.active && tutorial.intro_prelude.alert_remaining_ms > 0.f &&
+  if (!shop_open && tutorial.intro_prelude.active && tutorial.intro_prelude.alert_remaining_ms > 0.f &&
       tutorial.blacksmith_entity.is_valid() &&
       registry.motions.has(tutorial.blacksmith_entity)) {
     const Motion& motion = registry.motions.get(tutorial.blacksmith_entity);
@@ -8979,7 +9417,7 @@ void WorldSystem::update_hud_text() const {
         {"!", box_x + 6.f, box_y + 2.f, 0.26f, {0.1f, 0.1f, 0.1f}});
   }
 
-  if (!tutorial.lesson.speech_text.empty() && tutorial.blacksmith_entity.is_valid() &&
+  if (!shop_open && !tutorial.lesson.speech_text.empty() && tutorial.blacksmith_entity.is_valid() &&
       registry.motions.has(tutorial.blacksmith_entity)) {
     const vec3 shadow_color = {0.f, 0.f, 0.f};
     const vec3 bubble_border = {0.1f, 0.1f, 0.1f};
@@ -9091,6 +9529,10 @@ void WorldSystem::update_hud_text() const {
                          button_y + 5.f, button_scale, button_text,
                          shadow_color);
     tutorial_hint_button_hitbox = {true, {button_x, button_y}, {button_w, button_h}};
+  }
+
+  if (shop_open) {
+    return;
   }
 
   if (reward_popup.active) {

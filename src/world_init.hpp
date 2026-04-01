@@ -90,3 +90,5 @@ Entity createDebugRect(vec2 position, vec2 size, vec3 color);
 
 Entity createBlacksmith(vec2 position, vec2 size);
 Entity createHouseGirl(vec2 position, vec2 size);
+Entity createOtherBoy(vec2 position, vec2 size);
+Entity createOtherBoyHead(vec2 position, vec2 size);

@@ -379,6 +379,40 @@ void RenderSystem::drawPlayerHeldProjectileVisuals(Entity player_entity,
   const Player& player = registry.players.get(player_entity);
   constexpr float SHIELD_MAX_CHARGE_MS = 6000.f;
 
+  if (world != nullptr && world->should_render_player_bouquet()) {
+    vec2 aim_dir = player.attack_aim_dir;
+    if (glm::length(aim_dir) < 0.001f) {
+      aim_dir = {0.f, -1.f};
+    } else {
+      aim_dir = glm::normalize(aim_dir);
+    }
+
+    vec2 bouquet_pos = player_motion.position + vec2{6.f, -1.f};
+    float bouquet_angle_deg = -18.f;
+    bool bouquet_front_pass = false;
+
+    if (std::abs(aim_dir.y) >= std::abs(aim_dir.x)) {
+      if (aim_dir.y >= 0.f) {
+        bouquet_pos = player_motion.position + vec2{6.f, 4.f};
+        bouquet_angle_deg = 18.f;
+        bouquet_front_pass = true;
+      }
+    } else if (aim_dir.x > 0.f) {
+      bouquet_pos = player_motion.position + vec2{8.f, 0.f};
+      bouquet_angle_deg = 72.f;
+      bouquet_front_pass = true;
+    } else {
+      bouquet_pos = player_motion.position + vec2{-8.f, 0.f};
+      bouquet_angle_deg = -72.f;
+      bouquet_front_pass = false;
+    }
+
+    if (bouquet_front_pass == front_pass) {
+      drawWorldSprite(bouquet_pos, {12.f, 12.f}, bouquet_angle_deg,
+                      TEXTURE_ASSET_ID::FLOWER_BOUQUET, projection);
+    }
+  }
+
   if (player.projectile == ProjectileWeaponType::SHIELD && player.shield_raised) {
     vec2 aim_dir = player.attack_aim_dir;
     if (glm::length(aim_dir) < 0.001f) {
@@ -424,9 +458,28 @@ void RenderSystem::drawPlayerHeldProjectileVisuals(Entity player_entity,
   if (should_draw_front == front_pass) {
     const vec2 bow_pos =
         player_motion.position + bow.aim_dir * BowAttack::BOW_FORWARD_OFFSET;
+    const auto bow_textures = [&](ProjectileWeaponType type) {
+      switch (type) {
+      case ProjectileWeaponType::WOOD_BOW:
+        return std::pair{TEXTURE_ASSET_ID::BOW1, TEXTURE_ASSET_ID::BOW2};
+      case ProjectileWeaponType::HUNTERS_BOW:
+        return std::pair{TEXTURE_ASSET_ID::BOW3, TEXTURE_ASSET_ID::BOW4};
+      case ProjectileWeaponType::LONGBOW:
+        return std::pair{TEXTURE_ASSET_ID::BOW5, TEXTURE_ASSET_ID::BOW6};
+      case ProjectileWeaponType::WAR_BOW:
+        return std::pair{TEXTURE_ASSET_ID::BOW7, TEXTURE_ASSET_ID::BOW8};
+      case ProjectileWeaponType::SWIFT_BOW:
+        return std::pair{TEXTURE_ASSET_ID::BOW9, TEXTURE_ASSET_ID::BOW10};
+      case ProjectileWeaponType::HEAVY_CROSSBOW:
+        return std::pair{TEXTURE_ASSET_ID::BOW5, TEXTURE_ASSET_ID::BOW6};
+      default:
+        return std::pair{TEXTURE_ASSET_ID::BOW1, TEXTURE_ASSET_ID::BOW2};
+      }
+    };
+    const auto [ready_texture, recovery_texture] = bow_textures(player.projectile);
     const TEXTURE_ASSET_ID bow_texture =
-        bow.phase == BowAttackPhase::RECOVERY ? TEXTURE_ASSET_ID::BOW2
-                                              : TEXTURE_ASSET_ID::BOW1;
+        bow.phase == BowAttackPhase::RECOVERY ? recovery_texture
+                                              : ready_texture;
     drawWorldSprite(bow_pos, PLAYER_BOW_SCALE,
                     aim_angle_deg + BOW_ANGLE_OFFSET_DEG, bow_texture,
                     projection);

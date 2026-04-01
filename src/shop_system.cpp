@@ -26,7 +26,7 @@ void ShopSystem::init() {
     ring_items.push_back({ShopItemType::FORTUNE_RING, "Ring of Fortune", "+35% gold per mob", 120, 0.35f});
     ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 12% damage taken", 250, 0.12f});
     ring_items.push_back({ShopItemType::GIANT_RING, "Ring of the Giant", "+35% max HP", 300, 0.35f});
-    ring_items.push_back({ShopItemType::VAMPIRISM_RING, "Ring of Vampirism", "Heal 12% damage dealt", 320, 0.12f});
+    ring_items.push_back({ShopItemType::VAMPIRISM_RING, "Ring of Vampirism", "Heal 8% damage dealt", 320, 0.08f});
 
     necklace_items.push_back({ShopItemType::RENEWAL_AMULET, "Amulet of Renewal", "Regenerate 15% HP per tick", 300, 0.15f});
     necklace_items.push_back({ShopItemType::SOLIDITY_AMULET, "Amulet of Solidity", "+30% defense", 300, 0.30f});

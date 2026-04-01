@@ -391,7 +391,7 @@ void apply_vampirism_ring_to_player(Entity player_entity, int applied_damage) {
     const ProgressionSystem progression_system;
     const int max_hp = progression_system.get_max_hp(player_entity);
     const int heal_amount = std::max(
-        1, (int)std::floor(applied_damage * 0.18f * vampirism_count));
+        1, (int)std::floor(applied_damage * 0.08f * vampirism_count));
     registry.players.get(player_entity).hp = std::min(
         max_hp, registry.players.get(player_entity).hp + heal_amount);
 }

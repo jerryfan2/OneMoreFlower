@@ -510,7 +510,6 @@
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
           "text": "Here. Take this steel sword. You've earned something better than that training blade.",
-          "next_node_id": "tutorial_boss_return_reward_3",
           "chars_per_second": 34.0,
           "wait_for_input": true
         }
@@ -549,7 +548,7 @@
           "id": "tutorial_boss_return_shop_1",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "One more thing. Come back here any time you need to buy a better weapon or have me work on the one you're carrying.",
+          "text": "One more thing. Come back here any time you need a better weapon, or if you want me to work on the one you're carrying.",
           "next_node_id": "tutorial_boss_return_shop_2",
           "chars_per_second": 34.0,
           "wait_for_input": true
@@ -558,7 +557,31 @@
           "id": "tutorial_boss_return_shop_2",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "There are also a bunch of other shops around here, feel free to look around and see if there's anything that might help you.",
+          "text": "And that merchant over there sells scrolls, rings, and amulets. Buy from them too if you want to get stronger before the forest.",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "tutorial_boss_return_enchant_dialogue",
+      "map_id": "town",
+      "entry_node_id": "tutorial_boss_return_enchant_1",
+      "nodes": [
+        {
+          "id": "tutorial_boss_return_enchant_1",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "Why don't you enchant that steel sword with me this time.",
+          "next_node_id": "tutorial_boss_return_enchant_2",
+          "chars_per_second": 34.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "tutorial_boss_return_enchant_2",
+          "speaker_actor": "blacksmith",
+          "speaker_name": "Blacksmith",
+          "text": "I'll set up the workbench. Pick a scroll and I'll show you how it works.",
           "chars_per_second": 34.0,
           "wait_for_input": true
         }
@@ -609,6 +632,82 @@
           "text": "If you're still after flowers, the next one should await you in Cypress Mountain. The boatman at the dock can get you there.",
           "chars_per_second": 34.0,
           "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "final_house_player_prelude",
+      "map_id": "house",
+      "entry_node_id": "final_house_player_prelude_1",
+      "nodes": [
+        {
+          "id": "final_house_player_prelude_1",
+          "speaker_actor": "player",
+          "text": "I brought them.",
+          "next_node_id": "final_house_player_prelude_2",
+          "chars_per_second": 29.0,
+          "start_delay_ms": 420.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "final_house_player_prelude_2",
+          "speaker_actor": "player",
+          "text": "Every last one.",
+          "chars_per_second": 29.0,
+          "wait_for_input": true
+        }
+      ]
+    },
+    {
+      "scene_id": "final_house_confrontation_dialogue",
+      "map_id": "house",
+      "entry_node_id": "final_house_confrontation_1",
+      "nodes": [
+        {
+          "id": "final_house_confrontation_1",
+          "speaker_actor": "other_boy",
+          "speaker_name": "Other Boy",
+          "text": "Yeah?",
+          "next_node_id": "final_house_confrontation_2",
+          "chars_per_second": 28.0,
+          "start_delay_ms": 760.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "final_house_confrontation_2",
+          "speaker_actor": "player",
+          "text": "Where's Wendy?",
+          "next_node_id": "final_house_confrontation_3",
+          "chars_per_second": 28.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "final_house_confrontation_3",
+          "speaker_actor": "other_boy",
+          "speaker_name": "Other Boy",
+          "text": "Busy. We don't want company right now.",
+          "next_node_id": "final_house_confrontation_4",
+          "chars_per_second": 28.0,
+          "wait_for_input": true
+        },
+        {
+          "id": "final_house_confrontation_4",
+          "speaker_actor": "player",
+          "text": "...",
+          "chars_per_second": 28.0,
+          "wait_for_input": true,
+          "choices": [
+            {
+              "id": "kill_him",
+              "text": "Kill him",
+              "next_node_id": ""
+            },
+            {
+              "id": "leave",
+              "text": "Leave",
+              "next_node_id": ""
+            }
+          ]
         }
       ]
     }

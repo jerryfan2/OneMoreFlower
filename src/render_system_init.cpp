@@ -842,6 +842,46 @@ void RenderSystem::loadNpcTextures() {
               << height << ")" << std::endl;
   };
 
+  const auto load_cropped_to_id = [&](const std::string& path,
+                                      TEXTURE_ASSET_ID id, int crop_x,
+                                      int crop_y, int crop_w, int crop_h) {
+    int width, height, channels;
+    unsigned char* data = stbi_load(path.c_str(), &width, &height, &channels, 4);
+    if (!data) {
+      std::cerr << "failed to load cropped npc texture: " << path << std::endl;
+      return;
+    }
+
+    if (crop_x < 0 || crop_y < 0 || crop_x + crop_w > width ||
+        crop_y + crop_h > height) {
+      std::cerr << "invalid npc crop rect for texture: " << path << std::endl;
+      stbi_image_free(data);
+      return;
+    }
+
+    std::vector<unsigned char> cropped(crop_w * crop_h * 4);
+    for (int row = 0; row < crop_h; ++row) {
+      const unsigned char* src =
+          data + ((crop_y + row) * width + crop_x) * 4;
+      unsigned char* dst = cropped.data() + row * crop_w * 4;
+      std::memcpy(dst, src, static_cast<size_t>(crop_w) * 4);
+    }
+
+    GLuint& tex_id = texture_gl_handles[(int)id];
+    glBindTexture(GL_TEXTURE_2D, tex_id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, crop_w, crop_h, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, cropped.data());
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    texture_dimensions[(int)id] = {crop_w, crop_h};
+    stbi_image_free(data);
+    gl_has_errors();
+  };
+
   load_to_id(
       assets_path("textures/sources/blacksmith/Tiled_files/Smith_idle_with_shadow.png"),
       TEXTURE_ASSET_ID::BLACKSMITH_IDLE);
@@ -852,6 +892,14 @@ void RenderSystem::loadNpcTextures() {
              TEXTURE_ASSET_ID::CITIZEN1_IDLE);
   load_to_id(assets_path("textures/sources/town_hall/PNG/Citizen1_Walk.png"),
              TEXTURE_ASSET_ID::CITIZEN1_WALK);
+  load_to_id(
+      assets_path("textures/sources/town2/PNG/Characters/Character_citizens_animation/Citizen4_Idle_with_shadow.png"),
+      TEXTURE_ASSET_ID::CITIZEN4_IDLE);
+  load_to_id(assets_path("textures/sprites/other_boy/Citizen4_Walk_with_shadow.png"),
+             TEXTURE_ASSET_ID::CITIZEN4_WALK);
+  load_cropped_to_id(
+      assets_path("textures/sources/town2/PNG/Characters/Character_citizens_animation/Citizen4_Idle_with_shadow.png"),
+      TEXTURE_ASSET_ID::CITIZEN4_HEAD, 14, 5, 18, 16);
 
   // Shop item icons
   const std::string trinkets = "textures/sources/trinkets/PNG/Separately/";
@@ -1019,6 +1067,14 @@ void RenderSystem::loadSwordTextures() {
   load_to_id(assets_path("textures/sprites/misc/sliceAnim.png"),  TEXTURE_ASSET_ID::SLICE_ANIM);
   load_to_id(assets_path("textures/sprites/misc/bow1.png"), TEXTURE_ASSET_ID::BOW1);
   load_to_id(assets_path("textures/sprites/misc/bow2.png"), TEXTURE_ASSET_ID::BOW2);
+  load_to_id(assets_path("textures/sprites/misc/bow3.png"), TEXTURE_ASSET_ID::BOW3);
+  load_to_id(assets_path("textures/sprites/misc/bow4.png"), TEXTURE_ASSET_ID::BOW4);
+  load_to_id(assets_path("textures/sprites/misc/bow5.png"), TEXTURE_ASSET_ID::BOW5);
+  load_to_id(assets_path("textures/sprites/misc/bow6.png"), TEXTURE_ASSET_ID::BOW6);
+  load_to_id(assets_path("textures/sprites/misc/bow7.png"), TEXTURE_ASSET_ID::BOW7);
+  load_to_id(assets_path("textures/sprites/misc/bow8.png"), TEXTURE_ASSET_ID::BOW8);
+  load_to_id(assets_path("textures/sprites/misc/bow9.png"), TEXTURE_ASSET_ID::BOW9);
+  load_to_id(assets_path("textures/sprites/misc/bow10.png"), TEXTURE_ASSET_ID::BOW10);
   load_to_id(assets_path("textures/sprites/misc/arrow.png"), TEXTURE_ASSET_ID::ARROW);
   load_to_id(assets_path("textures/sprites/misc/arrowShadow.png"), TEXTURE_ASSET_ID::ARROW_SHADOW);
   load_to_id(assets_path("textures/sprites/player/boomerang.png"), TEXTURE_ASSET_ID::BOOMERANG);
@@ -1032,6 +1088,8 @@ void RenderSystem::loadSwordTextures() {
              TEXTURE_ASSET_ID::FLOWER_REWARD_LILY);
   load_to_id(assets_path("textures/sprites/Flowers/Flowers_Separated/Flowers_With_Ouline/RoseOUTLINED.png"),
              TEXTURE_ASSET_ID::FLOWER_REWARD_ROSE);
+  load_to_id(assets_path("textures/sprites/misc/flower_bouquet.png"),
+             TEXTURE_ASSET_ID::FLOWER_BOUQUET);
   load_to_id(assets_path("textures/sprites/enemies/trees/PNG/Ent3/Without_shadow/Ent3_Death_without_shadow.png"),
              TEXTURE_ASSET_ID::TREEENT3_DEATH_NO_SHADOW);
   load_cropped_to_id(assets_path("textures/sprites/enemies/trees/PNG/Ent3/Without_shadow/shadow.png"),

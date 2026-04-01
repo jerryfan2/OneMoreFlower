@@ -87,7 +87,7 @@ inline WeaponEnchantmentStats get_weapon_enchantment_stats(
     stats.knockback_multiplier = 1.10f;
     break;
   case WeaponEnchantmentType::BLOOD:
-    stats.lifesteal_ratio = 0.15f;
+    stats.lifesteal_ratio = 0.06f;
     break;
   case WeaponEnchantmentType::PIERCER:
   case WeaponEnchantmentType::WIND:
@@ -122,7 +122,7 @@ struct BowWeaponStats {
 struct BoomerangWeaponStats {
   const char* name = "Boomerang";
   int damage = 14;
-  float knockback_force = 90.f;
+  float knockback_force = 10.f;
   float max_distance = 80.f;
   float travel_speed = 260.f;
   float return_acceleration = 520.f;
@@ -140,17 +140,17 @@ inline MeleeWeaponStats get_melee_weapon_stats(MeleeWeaponType type) {
   case MeleeWeaponType::WOOD_SWORD:
     return {"Wood", 20, 15.f, 55.f, 0};
   case MeleeWeaponType::STEEL_SWORD:
-    return {"Steel", 25 , 17.f, 80.f, 180};
+    return {"Steel", 34, 17.f, 88.f, 260};
   case MeleeWeaponType::WINDPIERCER:
-    return {"Windpiercer", 23, 22.f, 60.f, 260};
+    return {"Windpiercer", 46, 22.f, 72.f, 520};
   case MeleeWeaponType::STORMFORGED:
-    return {"Stormforged", 28, 18.f, 80.f, 320};
+    return {"Stormforged", 72, 18.f, 95.f, 980};
   case MeleeWeaponType::IRON_BAT:
-    return {"Iron Bat", 20, 14.f, 95.f, 240};
+    return {"Iron Bat", 58, 14.f, 125.f, 680};
   case MeleeWeaponType::NIGHTFALL:
-    return {"Nightfall", 33, 16.f, 80.f, 420};
+    return {"Nightfall", 96, 16.f, 105.f, 1480};
   case MeleeWeaponType::SKULLSPLITTER:
-    return {"Skullsplitter", 38, 13.f, 65.f, 500};
+    return {"Skullsplitter", 128, 13.f, 90.f, 2400};
   }
 
   return {};
@@ -173,24 +173,25 @@ inline bool is_bow_weapon_type(ProjectileWeaponType type) {
 inline BowWeaponStats get_bow_weapon_stats(ProjectileWeaponType type) {
   switch (type) {
   case ProjectileWeaponType::WOOD_BOW:
-    return {"Wood Bow", 10, 15, 40.f, 40.f, 110.f, 220.f, 1000.f, 50};
+    return {"Wood Bow", 10, 18, 35.f, 45.f, 110.f, 220.f, 1000.f, 70};
   case ProjectileWeaponType::HUNTERS_BOW:
-    return {"Hunter's Bow", 13, 18, 45.f, 45.f, 150.f, 250.f, 800.f, 180};
+    return {"Hunter's Bow", 22, 34, 45.f, 58.f, 165.f, 290.f, 760.f, 260};
   case ProjectileWeaponType::LONGBOW:
-    return {"Longbow", 15, 20, 50.f, 50.f, 250.f, 350.f, 1200.f, 260};
+    return {"Longbow", 52, 70, 58.f, 78.f, 300.f, 440.f, 1180.f, 980};
   case ProjectileWeaponType::WAR_BOW:
-    return {"War Bow", 25, 30, 70.f, 70.f, 200.f, 300.f, 1400.f, 320};
+    return {"War Bow", 82, 104, 88.f, 110.f, 235.f, 355.f, 1420.f, 1780};
   case ProjectileWeaponType::SWIFT_BOW:
-    return {"Swift Bow", 16, 21, 35.f, 35.f, 200.f, 300.f, 600.f, 240};
+    return {"Swift Bow", 34, 50, 30.f, 44.f, 260.f, 390.f, 460.f, 620};
   case ProjectileWeaponType::HEAVY_CROSSBOW:
-    return {"Heavy Crossbow", 35, 40, 80.f, 80.f, 180.f, 280.f, 1800.f, 420};
+    return {"Heavy Crossbow", 124, 156, 105.f, 132.f, 195.f, 305.f, 1900.f, 2950};
   default:
     return {};
   }
 }
 
 inline BoomerangWeaponStats get_boomerang_weapon_stats() {
-  return {};
+  return {"Boomerang", 26, 0.f, 92.f, 300.f, 640.f, 380.f, 460.f, 980.f,
+          700.f, 12.f, 320, 1};
 }
 
 struct ShieldWeaponStats {
@@ -217,9 +218,9 @@ inline ShieldWeaponStats get_shield_weapon_stats(ProjectileWeaponType type) {
   case ProjectileWeaponType::SHIELD:
     return {"Buckler", 4000.f, 1000.f, 1500.f, 0};
   case ProjectileWeaponType::IRON_SHIELD:
-    return {"Iron Shield", 7000.f, 800.f, 2000.f, 220};
+    return {"Iron Shield", 7000.f, 800.f, 2000.f, 420};
   case ProjectileWeaponType::TOWER_SHIELD:
-    return {"Tower Shield", 11000.f, 600.f, 2500.f, 380};
+    return {"Tower Shield", 11000.f, 600.f, 2500.f, 900};
   default:
     return {};
   }
@@ -884,7 +885,15 @@ enum class TEXTURE_ASSET_ID {
   LIGHTBULB = COMPASS_ARROW + 1,
   BOW1 = LIGHTBULB + 1,
   BOW2 = BOW1 + 1,
-  ARROW = BOW2 + 1,
+  BOW3 = BOW2 + 1,
+  BOW4 = BOW3 + 1,
+  BOW5 = BOW4 + 1,
+  BOW6 = BOW5 + 1,
+  BOW7 = BOW6 + 1,
+  BOW8 = BOW7 + 1,
+  BOW9 = BOW8 + 1,
+  BOW10 = BOW9 + 1,
+  ARROW = BOW10 + 1,
   ARROW_SHADOW = ARROW + 1,
   BOOMERANG = ARROW_SHADOW + 1,
   SHIELD = BOOMERANG + 1,
@@ -893,7 +902,8 @@ enum class TEXTURE_ASSET_ID {
   FLOWER_REWARD_PANSY = FLOWER_REWARD + 1,
   FLOWER_REWARD_LILY = FLOWER_REWARD_PANSY + 1,
   FLOWER_REWARD_ROSE = FLOWER_REWARD_LILY + 1,
-  TREEENT3_DEATH_NO_SHADOW = FLOWER_REWARD_ROSE + 1,
+  FLOWER_BOUQUET = FLOWER_REWARD_ROSE + 1,
+  TREEENT3_DEATH_NO_SHADOW = FLOWER_BOUQUET + 1,
   TREEENT3_SHADOW = TREEENT3_DEATH_NO_SHADOW + 1,
   SNOW_GOLEM_DEATH_NO_SHADOW = TREEENT3_SHADOW + 1,
   SNOW_GOLEM_SHADOW = SNOW_GOLEM_DEATH_NO_SHADOW + 1,
@@ -905,7 +915,10 @@ enum class TEXTURE_ASSET_ID {
   FARM_GOATLING_SHEET = FARM_GOAT_SHEET + 1,
   FARM_GOOSE_SHEET = FARM_GOATLING_SHEET + 1,
   FARM_GOSLING_SHEET = FARM_GOOSE_SHEET + 1,
-  PLANT1_IDLE = FARM_GOSLING_SHEET + 1,
+  CITIZEN4_IDLE = FARM_GOSLING_SHEET + 1,
+  CITIZEN4_WALK = CITIZEN4_IDLE + 1,
+  CITIZEN4_HEAD = CITIZEN4_WALK + 1,
+  PLANT1_IDLE = CITIZEN4_HEAD + 1,
   PLANT1_WALK = PLANT1_IDLE + 1,
   PLANT1_RUN = PLANT1_WALK + 1,
   PLANT1_HURT = PLANT1_RUN + 1,

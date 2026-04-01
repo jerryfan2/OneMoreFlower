@@ -12,6 +12,8 @@ enum class DialogueActor {
   BLACKSMITH,
   GIRL,
   BOATMAN,
+  OTHER_BOY,
+  OTHER_BOY_HEAD,
 };
 
 struct DialogueChoice {

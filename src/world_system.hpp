@@ -70,6 +70,7 @@ public:
   bool should_use_custom_boss_death(EnemyType enemy_type) const;
   bool should_render_minimap() const;
   bool is_minimap_expanded() const { return show_minimap_expanded; }
+  bool should_render_player_bouquet() const;
   BiomePostProcessStyle current_biome_postprocess_style() const {
     if (game_state != GameState::PLAYING && game_state != GameState::PAUSED) {
       return BiomePostProcessStyle::NONE;
@@ -97,6 +98,8 @@ private:
     PLAYER,
     BLACKSMITH,
     GIRL,
+    OTHER_BOY,
+    OTHER_BOY_HEAD,
     PLAYER_BLACKSMITH_MIDPOINT,
   };
 
@@ -115,6 +118,7 @@ private:
     PATCH_TILES,
     SPAWN_ACTOR,
     DESPAWN_ACTOR,
+    FINAL_KILL_IMPACT,
     DIALOGUE_SCENE,
     END,
   };
@@ -275,10 +279,24 @@ private:
     bool context_hint_modal = false;
     Entity blacksmith_entity = Entity::invalid();
     Entity house_girl_entity = Entity::invalid();
+    Entity other_boy_entity = Entity::invalid();
+    Entity other_boy_head_entity = Entity::invalid();
     Entity boatman_anchor_entity = Entity::invalid();
     Entity merchant_entity = Entity::invalid();
     TutorialIntroPreludeState intro_prelude;
     TutorialLessonState lesson;
+  };
+
+  enum class FinalEndingBranch {
+    NONE,
+    KILL,
+    LEAVE,
+  };
+
+  struct FinalEndingState {
+    bool active = false;
+    bool show_bouquet = false;
+    FinalEndingBranch selected_branch = FinalEndingBranch::NONE;
   };
 
   struct TutorialHintButtonHitbox {
@@ -313,7 +331,8 @@ private:
   void start_game();
   void show_start_screen();
   void show_login_screen();
-  void show_end_screen();
+  void show_end_screen(const std::string& title = "Game Over",
+                       const std::string& subtitle = std::string());
   void show_controls_page();
   void pauseGameplay();
   void resumeGameplay();
@@ -394,6 +413,9 @@ private:
   vec2 resolve_cutscene_target(const CutsceneTarget& target) const;
   const SpawnPoint* find_spawn_point(const std::string& name) const;
   std::vector<CutsceneStep> build_house_intro_cutscene_steps() const;
+  std::vector<CutsceneStep> build_final_house_intro_cutscene_steps() const;
+  std::vector<CutsceneStep> build_final_house_kill_cutscene_steps() const;
+  std::vector<CutsceneStep> build_final_house_leave_cutscene_steps() const;
   std::vector<CutsceneStep> build_tutorial_map1_intro_steps(
       vec2 boar_focus) const;
   std::vector<CutsceneStep> build_tutorial_map2_intro_steps() const;
@@ -422,6 +444,7 @@ private:
                                   const CutsceneTarget& target);
   void set_blacksmith_animation(bool walking);
   void set_house_girl_animation(bool walking);
+  void set_other_boy_animation(bool walking);
   Entity find_boss_intro_target() const;
   void begin_level_transition(int target_level_index,
                               const std::string& target_map_id = std::string(),
@@ -496,6 +519,7 @@ private:
   BossIntroState boss_intro;
   BossDeathState boss_death;
   TutorialState tutorial;
+  FinalEndingState final_ending;
   RewardPopupState reward_popup;
   CutsceneState cutscene;
   mutable std::vector<DialogueChoiceHitbox> dialogue_choice_hitboxes;
@@ -510,6 +534,8 @@ private:
   float displayed_gold = 0.f;
 
   ShopSystem shop_system;
+  std::string end_screen_title = "Game Over";
+  std::string end_screen_subtitle;
   std::default_random_engine rng;
   std::uniform_real_distribution<float> uniform_dist;
 };

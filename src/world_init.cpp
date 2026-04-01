@@ -765,90 +765,90 @@ Enemy get_mob_default_stats(EnemyType etype) {
   case EnemyType::DEMON2:
   case EnemyType::DEMON3:
     if (etype == EnemyType::DEMON1)
-      return make_enemy(etype, 115, 16, 65.f, {0.2f, 0.2f}, 20.f, 1000.f,
+      return make_enemy(etype, 170, 24, 65.f, {0.2f, 0.2f}, 20.f, 1000.f,
                         BOAR_AGGRO_RADIUS, 400.f, 7, 45, false, 180.f, 420.f,
                         true, true, true, false, 0.35f);
     if (etype == EnemyType::DEMON2)
-      return make_enemy(etype, 145, 19, 65.f, {0.2f, 0.2f}, 22.f, 1000.f,
+      return make_enemy(etype, 215, 28, 65.f, {0.2f, 0.2f}, 22.f, 1000.f,
                         BOAR_AGGRO_RADIUS, 400.f, 8, 55, false, 180.f, 420.f,
                         true, true, true, false, 0.35f);
-    return make_enemy(etype, 175, 19, 65.f, {0.2f, 0.2f}, 22.f, 1000.f,
+    return make_enemy(etype, 270, 32, 65.f, {0.2f, 0.2f}, 22.f, 1000.f,
                       BOAR_AGGRO_RADIUS, 400.f, 9, 65, false, 180.f, 420.f,
                       true, true, true, false, 0.35f);
   case EnemyType::DEMON_BOSS:
-      return make_enemy(etype, 1090, 18, 45.f, { 0.2f, 0.2f }, 35.f, 1500.f,
+      return make_enemy(etype, 1320, 24, 45.f, { 0.2f, 0.2f }, 35.f, 1500.f,
                         BOSS_AGGRO_RADIUS, 400.f, 12, 90, true, 250.f, 450.f,
                         true, true, true, false, 0.4f);
   case EnemyType::GHOST1:
   case EnemyType::GHOST2:
   case EnemyType::GHOST3:
     if (etype == EnemyType::GHOST1)
-      return make_enemy(etype, 140, 24, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+      return make_enemy(etype, 200, 28, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
                         BOAR_AGGRO_RADIUS, 400.f, 10, 62, false, 160.f, 320.f,
                         true, true, true, false, 1.f);
     if (etype == EnemyType::GHOST2)
-      return make_enemy(etype, 200, 32, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+      return make_enemy(etype, 290, 38, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
                         BOAR_AGGRO_RADIUS, 400.f, 12, 82, false, 160.f, 320.f,
                         true, true, true, false, 1.f);
-    return make_enemy(etype, 250, 38, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
+    return make_enemy(etype, 380, 46, 55.f, {0.25f, 0.35f}, 22.f, 850.f,
                       BOAR_AGGRO_RADIUS, 400.f, 13, 98, false, 160.f, 320.f,
                       true, true, true, false, 1.f);
   case EnemyType::GOLEM1:
   case EnemyType::GOLEM2:
   case EnemyType::GOLEM3:
     if (etype == EnemyType::GOLEM1)
-      return make_enemy(etype, 320, 24, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
+      return make_enemy(etype, 420, 30, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
                         BOAR_AGGRO_RADIUS, 350.f, 12, 70, false, 220.f, 460.f,
                         true, true, true, false, 0.2f);
     if (etype == EnemyType::GOLEM2)
-      return make_enemy(etype, 450, 30, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
+      return make_enemy(etype, 600, 38, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
                         BOAR_AGGRO_RADIUS, 350.f, 14, 90, false, 220.f, 460.f,
                         true, true, true, false, 0.2f);
-    return make_enemy(etype, 450, 30, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
+    return make_enemy(etype, 760, 46, 20.f, {0.2f, 0.3f}, 40.f, 2000.f,
                       BOAR_AGGRO_RADIUS, 350.f, 14, 110, false, 220.f, 460.f,
                       true, true, true, false, 0.2f);
   case EnemyType::SNOW_GOLEM:
-    return make_enemy(etype, 1030, 24, 22.f, {0.2f, 0.3f}, 42.f, 1800.f,
+    return make_enemy(etype, 1280, 32, 22.f, {0.2f, 0.3f}, 42.f, 1800.f,
                       BOSS_AGGRO_RADIUS, 350.f, 15, 145, true, 220.f, 460.f,
                       true, true, true, false, 0.2f);
   case EnemyType::SNOW_GOLEM_BOSSLING:
-    return make_enemy(etype, 130, 14, 30.f, {0.25f, 0.32f}, 28.f, 1200.f,
+    return make_enemy(etype, 180, 20, 30.f, {0.25f, 0.32f}, 28.f, 1200.f,
                       0.f, 420.f, 9, 75, false, 180.f, 340.f, true, true,
                       true, false, 0.65f);
   case EnemyType::BEHOLDER1:
   case EnemyType::BEHOLDER2:
   case EnemyType::BEHOLDER3:
     if (etype == EnemyType::BEHOLDER1)
-      return make_enemy(etype, 135, 18, 70.f, {0.4f, 0.4f}, 20.f, 900.f,
+      return make_enemy(etype, 180, 22, 70.f, {0.4f, 0.4f}, 20.f, 900.f,
                         BOAR_AGGRO_RADIUS, 400.f, 8, 52, false, 170.f, 340.f,
                         true, true, true, false, 0.35f);
     if (etype == EnemyType::BEHOLDER2)
-      return make_enemy(etype, 200, 20, 70.f, {0.4f, 0.4f}, 22.f, 900.f,
+      return make_enemy(etype, 255, 28, 70.f, {0.4f, 0.4f}, 22.f, 900.f,
                         BOAR_AGGRO_RADIUS, 400.f, 10, 68, false, 170.f, 340.f,
                         true, true, true, false, 0.35f);
-    return make_enemy(etype, 240, 20, 70.f, {0.4f, 0.4f}, 22.f, 900.f,
+    return make_enemy(etype, 320, 34, 70.f, {0.4f, 0.4f}, 22.f, 900.f,
                       BOAR_AGGRO_RADIUS, 400.f, 11, 82, false, 170.f, 340.f,
                       true, true, true, false, 0.35f);
   case EnemyType::SLIME1:
   case EnemyType::SLIME2:
   case EnemyType::SLIME3:
     if (etype == EnemyType::SLIME1)
-      return make_enemy(etype, 170, 17, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+      return make_enemy(etype, 230, 24, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
                         BOAR_AGGRO_RADIUS, 400.f, 9, 58, false, 150.f, 300.f,
                         true, true, true, false, 1.f);
     if (etype == EnemyType::SLIME2)
-      return make_enemy(etype, 240, 23, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+      return make_enemy(etype, 320, 30, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
                         BOAR_AGGRO_RADIUS, 400.f, 11, 76, false, 150.f, 300.f,
                         true, true, true, false, 1.f);
-    return make_enemy(etype, 300, 28, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
+    return make_enemy(etype, 410, 36, 55.f, {0.2f, 0.2f}, 20.f, 950.f,
                       BOAR_AGGRO_RADIUS, 400.f, 12, 92, false, 150.f, 300.f,
                       true, true, true, false, 1.f);
   case EnemyType::BAT:
-    return make_enemy(etype, 30, 12, 135.f, {0.3f, 0.3f}, 16.f, 850.f,
+    return make_enemy(etype, 45, 16, 135.f, {0.3f, 0.3f}, 16.f, 850.f,
                       210.f, 620.f, 7, 30, false, 120.f, 260.f, true, false,
                       true, false, 1.f);
   case EnemyType::HEALING_BEACON:
-    return make_enemy(etype, 220, 0, 0.f, {1.f, 1.f}, 0.f, 0.f,
+    return make_enemy(etype, 320, 0, 0.f, {1.f, 1.f}, 0.f, 0.f,
                       0.f, 0.f, 10, 0, false, 0.f, 0.f, false, false,
                       false, true, 0.f);
   default:
@@ -1102,6 +1102,55 @@ Entity createHouseGirl(vec2 position, vec2 size) {
   ss.loop = true;
   ss.flip_x = false;
 
+  return entity;
+}
+
+Entity createOtherBoy(vec2 position, vec2 size) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::CITIZEN4_IDLE,
+                                          EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(entity, RenderLayer::ABOVE_OBSTACLES_SORTED);
+
+  Motion& motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0.f, 0.f};
+  motion.position = position;
+  motion.scale = size;
+  motion.hitbox_scale = {0.f, 0.f};
+
+  registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
+
+  SpriteSheet& ss = registry.spriteSheets.emplace(entity);
+  ss.total_rows = 4;
+  ss.total_cols = 12;
+  ss.row = 0;
+  ss.col = 0;
+  ss.frame_count = 12;
+  ss.frame_time_ms = 180.f;
+  ss.loop = true;
+  ss.flip_x = false;
+
+  return entity;
+}
+
+Entity createOtherBoyHead(vec2 position, vec2 size) {
+  Entity entity = Entity();
+
+  registry.renderRequests.insert(entity, {TEXTURE_ASSET_ID::CITIZEN4_HEAD,
+                                          EFFECT_ASSET_ID::TEXTURED,
+                                          GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.emplace(entity, RenderLayer::TOPMOST);
+
+  Motion& motion = registry.motions.emplace(entity);
+  motion.angle = 0.f;
+  motion.velocity = {0.f, 0.f};
+  motion.position = position;
+  motion.scale = size;
+  motion.hitbox_scale = {0.f, 0.f};
+
+  registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
   return entity;
 }
 

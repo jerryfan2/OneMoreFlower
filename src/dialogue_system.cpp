@@ -50,6 +50,9 @@ bool DialogueSystem::load_scenes(const std::string& file_path) {
     if (actor_name == "boatman") {
       return DialogueActor::BOATMAN;
     }
+    if (actor_name == "other_boy") {
+      return DialogueActor::OTHER_BOY;
+    }
     return DialogueActor::NONE;
   };
 
