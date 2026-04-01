@@ -319,30 +319,6 @@
                 }, 
                 {
                  "height":0,
-                 "id":58,
-                 "name":"spawn_boar",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":331.25216788068,
-                 "y":128.338536246965
-                }, 
-                {
-                 "height":0,
-                 "id":59,
-                 "name":"spawn_fox",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":257.544224765869,
-                 "y":188.172043010753
-                }, 
-                {
-                 "height":0,
                  "id":60,
                  "name":"spawn_boar",
                  "point":true,
@@ -350,8 +326,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":376.344086021505,
-                 "y":156.95456122095
+                 "x":355.201040101452,
+                 "y":158.276001590953
                 }, 
                 {
                  "height":0,
@@ -362,7 +338,7 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":340.790842872008,
+                 "x":268.111622521826,
                  "y":191.640652098508
                 }, 
                 {
