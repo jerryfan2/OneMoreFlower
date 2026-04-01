@@ -258,7 +258,11 @@ struct Player {
   int defense_bonus = 0;
   int speed_bonus = 0;
   int max_hp_bonus = 0;
+  int flat_damage_bonus = 0;
   int gold = 0;
+  bool health_buf_claimed = false;
+  bool damage_buf_claimed = false;
+  bool gold_buf_claimed = false;
   int scroll_strength_count = 0;
   int scroll_speed_count = 0;
   int scroll_defense_count = 0;

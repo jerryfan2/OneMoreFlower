@@ -356,8 +356,12 @@ private:
   void start_dev_cave_boss_skip();
   void start_dev_boss_skip(const std::string& map_id,
                            const std::string& status_message);
-  void toggle_god_mode();
-  void apply_god_mode_to_progress(Player& player);
+  void grant_health_buf();
+  void grant_damage_buf();
+  void grant_gold_buf();
+  void toggle_pending_health_buf();
+  void toggle_pending_damage_buf();
+  void toggle_pending_gold_buf();
   void grant_tutorial_steel_sword();
   void save_resume_state_from_current_run();
   void load_game_progress();
@@ -476,10 +480,7 @@ private:
   float hitstop_timer_ms = 0.f;
 
   Player saved_progression;
-  Player god_mode_progress_backup;
   bool has_saved_progression = false;
-  bool has_god_mode_progress_backup = false;
-  bool god_mode_enabled = false;
   bool has_saved_resume_state = false;
   bool should_resume_saved_run = false;
   std::string saved_resume_map_id;
@@ -487,6 +488,9 @@ private:
   std::string current_player_id;
   std::string pending_player_id;
   std::string login_status_message;
+  bool pending_health_buf = false;
+  bool pending_damage_buf = false;
+  bool pending_gold_buf = false;
   std::vector<std::string> known_player_ids;
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
   DialogueSystem dialogue_system;
