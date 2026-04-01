@@ -10194,7 +10194,7 @@
    <point/>
   </object>
   <object id="52" name="farm_animal_spawn_zone" x="5.33333" y="252.667" width="130.667" height="159.333"/>
-  <object id="83" name="player_spawn_after_tutorial" x="274.129" y="144.001">
+  <object id="83" name="player_spawn_after_flower" x="274.129" y="137.744">
    <point/>
   </object>
  </objectgroup>

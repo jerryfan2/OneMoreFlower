@@ -66,6 +66,7 @@ public:
   float camera_override_zoom() const;
   bool can_player_damage_enemy(Entity enemy_entity) const;
   bool should_render_enemy_hp_bar(Entity enemy_entity) const;
+  bool should_use_custom_boss_death(EnemyType enemy_type) const;
   bool should_render_minimap() const;
   bool is_minimap_expanded() const { return show_minimap_expanded; }
   BiomePostProcessStyle current_biome_postprocess_style() const {
@@ -290,6 +291,8 @@ private:
     std::string title;
     std::string text;
     float timer_ms = 0.f;
+    float total_duration_ms = 0.f;
+    TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
   };
 
   enum class ShopWeaponKind { NONE, SWORD, PROJECTILE };
@@ -432,9 +435,7 @@ private:
   std::vector<CutsceneStep> build_tutorial_map3_intro_steps() const;
   std::vector<CutsceneStep> build_tutorial_boss_return_cutscene_steps() const;
   std::vector<CutsceneStep> build_followup_boss_return_cutscene_steps(
-      const std::string& pointer_scene_id,
-      const std::string& wrapup_scene_id) const;
-  std::vector<CutsceneStep> build_final_boss_return_cutscene_steps() const;
+      const std::string& pointer_scene_id) const;
   bool begin_house_intro_prelude();
   bool begin_tutorial_intro_prelude();
   bool is_player_in_named_zone(const std::string& zone_name) const;

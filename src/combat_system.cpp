@@ -370,12 +370,14 @@ void handle_enemy_defeat(Entity enemy_entity, Entity player_entity, bool from_bo
         return;
     }
 
+    const bool uses_custom_boss_death =
+        edata.is_boss && world_system != nullptr &&
+        world_system->should_use_custom_boss_death(edata.etype);
+
     if (uses_pig_death_sound(edata.etype) &&
-        !(edata.etype == EnemyType::MAMA_BOAR && edata.is_boss)) {
+        !(edata.etype == EnemyType::MAMA_BOAR && uses_custom_boss_death)) {
         audioSystem.playSound("pigdeath");
     }
-
-    const bool uses_custom_boss_death = edata.is_boss;
 
     if (world_system) {
         world_system->on_enemy_killed(edata.etype, from_bow, kill_distance_px,

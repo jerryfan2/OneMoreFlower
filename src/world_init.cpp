@@ -683,7 +683,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
                       900.f, BOAR_AGGRO_RADIUS, 400.f, 2, 12, false, 180.f,
                       400.f, true, false, true, false, 1.f);
   case EnemyType::MAMA_BOAR:
-    return make_enemy(EnemyType::MAMA_BOAR, 180, 18, 30.f,
+    return make_enemy(EnemyType::MAMA_BOAR, 260, 13, 30.f,
                       MAMA_BOAR_HITBOX_SCALE, 30.f, 1500.f,
                       BOSS_AGGRO_RADIUS, 400.f, 6, 40, true, 220.f,
                       420.f, true, false, true, false, 0.25f);
@@ -758,7 +758,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
       return make_enemy(etype, 145, 16, 34.f, {0.25f, 0.25f}, 30.f, 1200.f,
                         BOAR_AGGRO_RADIUS, 360.f, 7, 58, false, 230.f, 430.f,
                         true, true, true, false, 0.5f);
-    return make_enemy(etype, 320, 22, 30.f, {0.25f, 0.25f}, 32.f, 1200.f,
+    return make_enemy(etype, 430, 16, 30.f, {0.25f, 0.25f}, 32.f, 1200.f,
                       BOSS_AGGRO_RADIUS, 360.f, 7, 70, true, 240.f, 440.f,
                       true, true, true, false, 0.45f);
   case EnemyType::DEMON1:
@@ -776,7 +776,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
                       BOAR_AGGRO_RADIUS, 400.f, 9, 65, false, 180.f, 420.f,
                       true, true, true, false, 0.35f);
   case EnemyType::DEMON_BOSS:
-      return make_enemy(etype, 900, 25, 35.f, { 0.2f, 0.2f }, 35.f, 1500.f,
+      return make_enemy(etype, 1090, 18, 35.f, { 0.2f, 0.2f }, 35.f, 1500.f,
                         BOSS_AGGRO_RADIUS, 400.f, 12, 90, true, 250.f, 450.f,
                         true, true, true, false, 0.4f);
   case EnemyType::GHOST1:
@@ -808,7 +808,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
                       BOAR_AGGRO_RADIUS, 350.f, 14, 110, false, 220.f, 460.f,
                       true, true, true, false, 0.2f);
   case EnemyType::SNOW_GOLEM:
-    return make_enemy(etype, 850, 34, 22.f, {0.2f, 0.3f}, 42.f, 1800.f,
+    return make_enemy(etype, 1030, 24, 22.f, {0.2f, 0.3f}, 42.f, 1800.f,
                       BOSS_AGGRO_RADIUS, 350.f, 15, 145, true, 220.f, 460.f,
                       true, true, true, false, 0.2f);
   case EnemyType::SNOW_GOLEM_BOSSLING:

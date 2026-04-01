@@ -1594,14 +1594,14 @@
                 {
                  "height":0,
                  "id":83,
-                 "name":"player_spawn_after_tutorial",
+                 "name":"player_spawn_after_flower",
                  "point":true,
                  "rotation":0,
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":276.954545454545,
-                 "y":150.863636363636
+                 "x":274.128717385999,
+                 "y":137.743720331099
                 }],
          "opacity":1,
          "type":"objectgroup",

@@ -103,6 +103,7 @@ constexpr int GOD_MODE_STRENGTH_BONUS = 250;
 constexpr int GOD_MODE_DEFENSE_BONUS = 50;
 constexpr int GOD_MODE_SPEED_BONUS = 18;
 constexpr int GOD_MODE_MAX_HP_BONUS = 500;
+constexpr int GOD_MODE_GOLD = 9999;
 
 struct FarmAnimalSpawnSpec {
   TEXTURE_ASSET_ID texture;
@@ -1647,6 +1648,8 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 void WorldSystem::init_sounds() {
   audioSystem.loadMusic("town_background", "town_background.mp3");
   audioSystem.loadMusic("forest_background", "forest_background.mp3");
+  audioSystem.loadMusic("cave_background", "cave_background.mp3");
+  audioSystem.loadMusic("winter_background", "winter_background.mp3");
   audioSystem.loadMusic("tutorial_background", "tutorial_background.mp3");
   audioSystem.setMusicVolume(9);
 
@@ -1699,6 +1702,7 @@ void WorldSystem::apply_god_mode_to_progress(Player& player) {
   player.defense_bonus = GOD_MODE_DEFENSE_BONUS;
   player.speed_bonus = GOD_MODE_SPEED_BONUS;
   player.max_hp_bonus = GOD_MODE_MAX_HP_BONUS;
+  player.gold = GOD_MODE_GOLD;
   player.hp = ProgressionSystem::BASE_MAX_HP +
               GOD_MODE_MAX_HP_BONUS * 20;
 }
@@ -2460,22 +2464,12 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
     save_player_progression();
   }
 
-  const std::string current_map_id = level_manager.current_map_id();
-  const bool supports_boss_death_sequence =
-      is_boss_map_id(current_map_id) || current_map_id == "tutorialmap4";
-  if (!was_boss || !supports_boss_death_sequence) {
+  if (!was_boss || !should_use_custom_boss_death(enemy_type)) {
     return;
   }
 
   const int biome_index = level_manager.current_biome_index();
   const BiomeConfig& biome = level_manager.current_biome();
-  const bool biome_already_completed =
-      biome_index < 0 || biome.completed ||
-      area_runtime_state[biome.id].completed;
-  if (biome_already_completed) {
-    return;
-  }
-
   level_manager.set_biome_completed(biome_index, true);
   area_runtime_state[biome.id].completed = true;
   save_player_progression();
@@ -2620,6 +2614,28 @@ bool WorldSystem::should_render_enemy_hp_bar(Entity enemy_entity) const {
   return enemy_entity != boss_intro.boss_entity || boss_intro.boss_revealed;
 }
 
+bool WorldSystem::should_use_custom_boss_death(EnemyType enemy_type) const {
+  (void)enemy_type;
+
+  const std::string current_map_id = level_manager.current_map_id();
+  const bool supports_boss_death_sequence =
+      is_boss_map_id(current_map_id) || current_map_id == "tutorialmap4";
+  if (!supports_boss_death_sequence) {
+    return false;
+  }
+
+  const int biome_index = level_manager.current_biome_index();
+  if (biome_index < 0) {
+    return false;
+  }
+
+  const BiomeConfig& biome = level_manager.current_biome();
+  const auto area_it = area_runtime_state.find(biome.id);
+  const bool area_completed =
+      area_it != area_runtime_state.end() && area_it->second.completed;
+  return !biome.completed && !area_completed;
+}
+
 Entity WorldSystem::find_boss_intro_target() const {
   for (Entity enemy_entity : registry.enemies.entities) {
     if (!registry.enemies.has(enemy_entity) || !registry.motions.has(enemy_entity) ||
@@ -2686,7 +2702,7 @@ void WorldSystem::try_start_boss_intro() {
       clamp_camera_target(registry.motions.get(player_entity).position, CAMERA_ZOOM);
   boss_intro.boss_camera_target =
       clamp_camera_target(registry.motions.get(boss_entity).position, 4.8f);
-  boss_intro.thunder_delay_remaining_ms = 620.f;
+  boss_intro.thunder_delay_remaining_ms = 1500.f;
   boss_intro.thunder_played = false;
   movement_keys.fill(false);
   update_player_movement();
@@ -3209,9 +3225,11 @@ bool WorldSystem::try_pickup_boss_reward_flower() {
     boss_death.flower_shadow_entity = Entity::invalid();
   }
   reward_popup.active = true;
-  reward_popup.title = "Flower Collected";
-  reward_popup.text = "You picked up the " + boss_death.flower_name + ".";
-  reward_popup.timer_ms = 1050.f;
+  reward_popup.title = "You Got the Flower!";
+  reward_popup.text = "You got the " + boss_death.flower_name + ".";
+  reward_popup.timer_ms = 2700.f;
+  reward_popup.total_duration_ms = reward_popup.timer_ms;
+  reward_popup.texture = boss_death.flower_texture;
   return true;
 }
 
@@ -4050,8 +4068,7 @@ WorldSystem::build_tutorial_boss_return_cutscene_steps() const {
 
 std::vector<WorldSystem::CutsceneStep>
 WorldSystem::build_followup_boss_return_cutscene_steps(
-    const std::string& pointer_scene_id,
-    const std::string& wrapup_scene_id) const {
+    const std::string& pointer_scene_id) const {
   vec2 dock_focus = registry.motions.has(player_entity)
                         ? registry.motions.get(player_entity).position
                         : vec2{0.f, 0.f};
@@ -4086,44 +4103,6 @@ WorldSystem::build_followup_boss_return_cutscene_steps(
        DialogueActor::NONE,
        {CutsceneTargetType::PLAYER_BLACKSMITH_MIDPOINT, {0.f, 0.f}, {0.f, 0.f}},
        1200.f},
-      {CutsceneStepType::DIALOGUE_SCENE,
-       DialogueActor::NONE,
-       {},
-       0.f,
-       0.f,
-       4.f,
-       "",
-       wrapup_scene_id},
-      {CutsceneStepType::END},
-  };
-}
-
-std::vector<WorldSystem::CutsceneStep>
-WorldSystem::build_final_boss_return_cutscene_steps() const {
-  return {
-      {CutsceneStepType::WAIT, DialogueActor::NONE, {}, 220.f},
-      {CutsceneStepType::FACE_ACTOR,
-       DialogueActor::PLAYER,
-       {CutsceneTargetType::BLACKSMITH, {0.f, 0.f}, {0.f, 0.f}}},
-      {CutsceneStepType::FACE_ACTOR,
-       DialogueActor::BLACKSMITH,
-       {CutsceneTargetType::PLAYER, {0.f, 0.f}, {0.f, 0.f}}},
-      {CutsceneStepType::DIALOGUE_SCENE,
-       DialogueActor::NONE,
-       {},
-       0.f,
-       0.f,
-       4.f,
-       "",
-       "cave_boss_return_dialogue"},
-      {CutsceneStepType::DIALOGUE_SCENE,
-       DialogueActor::NONE,
-       {},
-       0.f,
-       0.f,
-       4.f,
-       "",
-       "tutorial_boss_return_shop_dialogue"},
       {CutsceneStepType::END},
   };
 }
@@ -4602,9 +4581,7 @@ void WorldSystem::finish_cutscene() {
         cleared_map_id == "tutorialmap4";
     level_manager.set_biome(level_manager.crossroad_biome_index());
     level_manager.set_current_map_id("town");
-    next_player_spawn_name =
-        tutorial_boss_return ? "player_spawn_after_tutorial"
-                             : "player_spawn_entrance";
+    next_player_spawn_name = "player_spawn_after_flower";
     start_game();
     if (tutorial_boss_return && registry.players.has(player_entity) &&
         registry.spriteSheets.has(player_entity)) {
@@ -4623,17 +4600,12 @@ void WorldSystem::finish_cutscene() {
       start_cutscene(
           "forest_boss_return_town",
           build_followup_boss_return_cutscene_steps(
-              "forest_boss_return_pointer_dialogue",
-              "tutorial_boss_return_shop_dialogue"));
-    } else if (cleared_map_id == "winter_map_boss") {
-      start_cutscene(
-          "winter_boss_return_town",
-          build_followup_boss_return_cutscene_steps(
-              "winter_boss_return_pointer_dialogue",
-              "tutorial_boss_return_shop_dialogue"));
+              "forest_boss_return_pointer_dialogue"));
     } else if (cleared_map_id == "cave_map_boss") {
-      start_cutscene("cave_boss_return_town",
-                     build_final_boss_return_cutscene_steps());
+      start_cutscene(
+          "cave_boss_return_town",
+          build_followup_boss_return_cutscene_steps(
+              "cave_boss_return_pointer_dialogue"));
     }
     return;
   }
@@ -6222,7 +6194,7 @@ void WorldSystem::start_game() {
             Motion& anchor_motion =
                 registry.motions.emplace(tutorial.blacksmith_entity);
             anchor_motion.position =
-                get_shape_center(shape) + vec2{-24.f, 18.f};
+                get_shape_center(shape) + vec2{-24.f, -18.f};
             anchor_motion.velocity = { 0.f, 0.f };
             anchor_motion.scale = { 0.f, 0.f };
             anchor_motion.hitbox_scale = { 0.f, 0.f };
@@ -6644,12 +6616,16 @@ void WorldSystem::load_current_map() {
   }
 
   if (level_manager.current_map_id() == "town") {
-    audioSystem.playMusic("town_background");
+    audioSystem.playMusic("town_background", -1);
   } else if (level_manager.current_biome().is_tutorial &&
              level_manager.current_map_id() != "house") {
-    audioSystem.playMusic("tutorial_background");
+    audioSystem.playMusic("tutorial_background", -1);
   } else if (level_manager.current_biome().id == "forest") {
-    audioSystem.playMusic("forest_background");
+    audioSystem.playMusic("forest_background", -1);
+  } else if (level_manager.current_biome().id == "cave") {
+    audioSystem.playMusic("cave_background", -1);
+  } else if (level_manager.current_biome().id == "winter") {
+    audioSystem.playMusic("winter_background", -1);
   } else {
     audioSystem.stopMusic();
   }
@@ -8620,37 +8596,88 @@ void WorldSystem::update_hud_text() const {
 
   if (reward_popup.active) {
     const vec3 shadow_color = {0.f, 0.f, 0.f};
-    const vec3 panel_border = {0.1f, 0.1f, 0.1f};
-    const vec3 panel_fill = {0.02f, 0.02f, 0.02f};
-    const vec3 title_color = {1.f, 0.95f, 0.55f};
-    const vec3 text_color = {0.92f, 0.92f, 0.92f};
-    const float title_scale = 0.3f;
+    const vec3 panel_border = {0.16f, 0.14f, 0.08f};
+    const vec3 panel_fill = {0.03f, 0.03f, 0.03f};
+    const vec3 panel_inner_fill = {0.08f, 0.065f, 0.04f};
+    const vec3 title_color = {1.f, 0.96f, 0.62f};
+    const vec3 text_color = {0.95f, 0.93f, 0.88f};
+    const vec3 accent_color = {0.9f, 0.74f, 0.28f};
+    const float title_scale = 0.34f;
     const float text_scale = 0.28f;
-    const float padding_x = 16.f;
-    const float padding_y = 14.f;
-    const float panel_w = 320.f;
+    const float label_scale = 0.22f;
+    const float padding_x = 22.f;
+    const float padding_y = 18.f;
+    const float panel_w = 388.f;
     const float line_height = 20.f;
+    const float total_duration_ms =
+        reward_popup.total_duration_ms > 0.f ? reward_popup.total_duration_ms
+                                             : reward_popup.timer_ms;
+    const float shown_ms = total_duration_ms - reward_popup.timer_ms;
+    const float enter_t =
+        std::clamp(shown_ms / 180.f, 0.f, 1.f);
+    const float exit_t =
+        std::clamp(reward_popup.timer_ms / 220.f, 0.f, 1.f);
+    const float popup_opacity = std::min(ease_out_cubic(enter_t), exit_t);
+    const float popup_scale = glm::mix(0.94f, 1.f, ease_out_cubic(enter_t));
     const auto text_lines =
         wrap_text_lines(renderer, reward_popup.text, text_scale, panel_w - padding_x * 2.f);
-    const float panel_h = padding_y * 2.f + 20.f + line_height * text_lines.size() + 10.f;
-    const float panel_x = std::round((VIRTUAL_W - panel_w) * 0.5f);
-    const float panel_y = std::round((VIRTUAL_H - panel_h) * 0.28f);
+    const float icon_size = 44.f;
+    const float panel_h =
+        padding_y * 2.f + 26.f + icon_size + line_height * text_lines.size() + 26.f;
+    const float panel_x =
+        std::round((VIRTUAL_W - panel_w) * 0.5f - (panel_w * popup_scale - panel_w) * 0.5f);
+    const float panel_y =
+        std::round((VIRTUAL_H - panel_h) * 0.24f - (panel_h * popup_scale - panel_h) * 0.5f);
+    const float scaled_panel_w = panel_w * popup_scale;
+    const float scaled_panel_h = panel_h * popup_scale;
+    const float icon_pulse =
+        1.f + 0.06f * std::sin((total_duration_ms - reward_popup.timer_ms) * 0.012f);
+    const float icon_draw_size = icon_size * popup_scale * icon_pulse;
+    const float icon_x = std::round(panel_x + (scaled_panel_w - icon_draw_size) * 0.5f);
+    const float icon_y = std::round(panel_y + padding_y * popup_scale + 18.f);
 
     renderer->ui_rect_draw_calls.push_back(
-        {0.f, 0.f, (float)VIRTUAL_W, (float)VIRTUAL_H, {0.f, 0.f, 0.f}, 0.14f});
-    push_chamfered_rect_calls(renderer, panel_x + 1.f, panel_y + 2.f, panel_w + 2.f,
-                              panel_h + 2.f, 6.f, {0.f, 0.f, 0.f}, 0.18f);
-    push_chamfered_rect_calls(renderer, panel_x - 3.f, panel_y - 3.f, panel_w + 6.f,
-                              panel_h + 6.f, 5.f, panel_border);
-    push_chamfered_rect_calls(renderer, panel_x, panel_y, panel_w, panel_h, 4.f,
-                              panel_fill, 0.5f);
-    append_shadowed_text(renderer, reward_popup.title, panel_x + padding_x,
-                         panel_y + padding_y, title_scale, title_color, shadow_color);
-    float line_y = panel_y + padding_y + 18.f;
+        {0.f, 0.f, (float)VIRTUAL_W, (float)VIRTUAL_H, {0.f, 0.f, 0.f},
+         0.2f * popup_opacity});
+    push_chamfered_rect_calls(renderer, panel_x + 2.f, panel_y + 3.f,
+                              scaled_panel_w + 3.f, scaled_panel_h + 3.f, 7.f,
+                              {0.f, 0.f, 0.f}, 0.22f * popup_opacity);
+    push_chamfered_rect_calls(renderer, panel_x - 3.f, panel_y - 3.f,
+                              scaled_panel_w + 6.f, scaled_panel_h + 6.f, 6.f,
+                              panel_border, popup_opacity);
+    push_chamfered_rect_calls(renderer, panel_x, panel_y, scaled_panel_w,
+                              scaled_panel_h, 5.f, panel_fill,
+                              0.92f * popup_opacity);
+    push_chamfered_rect_calls(renderer, panel_x + 8.f, panel_y + 8.f,
+                              scaled_panel_w - 16.f, scaled_panel_h - 16.f, 4.f,
+                              panel_inner_fill, 0.78f * popup_opacity);
+    push_chamfered_rect_calls(renderer, panel_x + 14.f, panel_y + 14.f,
+                              112.f * popup_scale, 20.f * popup_scale, 4.f,
+                              accent_color, 0.95f * popup_opacity);
+    append_shadowed_text(renderer, "BOSS REWARD",
+                         panel_x + 24.f * popup_scale,
+                         panel_y + 16.f * popup_scale, label_scale * popup_scale,
+                         {0.12f, 0.09f, 0.04f}, shadow_color,
+                         {1.f, 1.f}, popup_opacity);
+    if (reward_popup.texture != TEXTURE_ASSET_ID::TEXTURE_COUNT) {
+      renderer->ui_sprite_draw_calls.push_back(
+          {icon_x, icon_y, icon_draw_size, icon_draw_size, reward_popup.texture,
+           vec3{1.f, 1.f, 1.f}});
+    }
+    const float title_w =
+        renderer->getTextWidth(reward_popup.title, title_scale * popup_scale);
+    append_shadowed_text(renderer, reward_popup.title,
+                         panel_x + (scaled_panel_w - title_w) * 0.5f,
+                         icon_y + icon_draw_size + 10.f, title_scale * popup_scale,
+                         title_color, shadow_color, {1.f, 1.f}, popup_opacity);
+    float line_y = icon_y + icon_draw_size + 36.f * popup_scale;
     for (const std::string& line : text_lines) {
-      append_shadowed_text(renderer, line, panel_x + padding_x, line_y, text_scale,
-                           text_color, shadow_color);
-      line_y += line_height;
+      const float line_w = renderer->getTextWidth(line, text_scale * popup_scale);
+      append_shadowed_text(renderer, line,
+                           panel_x + (scaled_panel_w - line_w) * 0.5f, line_y,
+                           text_scale * popup_scale, text_color, shadow_color,
+                           {1.f, 1.f}, popup_opacity);
+      line_y += line_height * popup_scale;
     }
   }
 
