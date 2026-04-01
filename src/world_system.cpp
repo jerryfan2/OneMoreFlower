@@ -910,70 +910,70 @@ int enemy_gold_reward(EnemyType type) {
   switch (type) {
   case EnemyType::HARE:
   case EnemyType::BAT:
-    return 8;
+    return 28;
   case EnemyType::BOAR:
-    return 10;
+    return 30;
   case EnemyType::FOX:
-    return 14;
+    return 34;
   case EnemyType::PLANT1:
-    return 14;
+    return 34;
   case EnemyType::PLANT2:
-    return 16;
+    return 36;
   case EnemyType::ORC1:
-    return 18;
+    return 38;
   case EnemyType::PLANT3:
-    return 20;
+    return 40;
   default:
     break;
   }
 
   switch (type) {
   case EnemyType::ORC2:
-    return 22;
+    return 42;
   case EnemyType::DEMON1:
-    return 22;
+    return 42;
   case EnemyType::TREEENT1:
-    return 24;
+    return 44;
   case EnemyType::BEHOLDER1:
-    return 26;
+    return 46;
   case EnemyType::ORC3:
-    return 26;
+    return 46;
   case EnemyType::MAMA_BOAR:
-    return 500;
+    return 520;
   case EnemyType::DEMON2:
   case EnemyType::TREEENT2:
-    return 28;
+    return 48;
   case EnemyType::SLIME1:
-    return 30;
+    return 50;
   case EnemyType::GHOST1:
-    return 32;
+    return 52;
   case EnemyType::TREEENT3:
-    return 1000;
+    return 1020;
   case EnemyType::DEMON3:
-    return 34;
+    return 54;
   case EnemyType::BEHOLDER2:
-    return 36;
+    return 56;
   case EnemyType::GOLEM1:
-    return 38;
+    return 58;
   case EnemyType::SNOW_GOLEM_BOSSLING:
   case EnemyType::SLIME2:
-    return 40;
-  case EnemyType::GHOST2:
-    return 42;
-  case EnemyType::BEHOLDER3:
-    return 42;
-  case EnemyType::SLIME3:
-    return 46;
-  case EnemyType::GHOST3:
-    return 50;
-  case EnemyType::GOLEM2:
-    return 54;
-  case EnemyType::GOLEM3:
     return 60;
+  case EnemyType::GHOST2:
+    return 62;
+  case EnemyType::BEHOLDER3:
+    return 62;
+  case EnemyType::SLIME3:
+    return 66;
+  case EnemyType::GHOST3:
+    return 70;
+  case EnemyType::GOLEM2:
+    return 74;
+  case EnemyType::GOLEM3:
+    return 80;
   case EnemyType::DEMON_BOSS:
-    return 1000;
+    return 1020;
   case EnemyType::SNOW_GOLEM:
-    return 2000;
+    return 2020;
   case EnemyType::HEALING_BEACON:
     return 0;
   default:
@@ -2732,11 +2732,10 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
   (void)kill_distance_px;
 
   const int base_gold = enemy_gold_reward(enemy_type);
-  const int gold_reward = base_gold > 0 ? base_gold + 15 : 0;
-  if (gold_reward > 0 && registry.players.has(player_entity)) {
+  if (base_gold > 0 && registry.players.has(player_entity)) {
     Player& player = registry.players.get(player_entity);
     const int adjusted_gold_reward =
-        std::max(1, (int)std::round(gold_reward * accessory_gold_multiplier(player)));
+        std::max(1, (int)std::round(base_gold * accessory_gold_multiplier(player)));
     player.gold += adjusted_gold_reward;
     save_player_progression();
   }

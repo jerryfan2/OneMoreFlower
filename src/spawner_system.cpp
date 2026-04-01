@@ -5,7 +5,7 @@
 #include "world_init.hpp"
 
 namespace {
-constexpr float ENEMY_RESPAWN_DELAY_MS = 5000.f;
+constexpr float ENEMY_RESPAWN_DELAY_MS = 7500.f;
 
 vec2 enemy_spawn_size(EnemyType type) {
   switch (type) {
