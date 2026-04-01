@@ -263,6 +263,8 @@ struct Player {
   bool health_buf_claimed = false;
   bool damage_buf_claimed = false;
   bool gold_buf_claimed = false;
+  bool bow_charge_hint_seen = false;
+  bool merchant_intro_seen = false;
   int scroll_strength_count = 0;
   int scroll_speed_count = 0;
   int scroll_defense_count = 0;

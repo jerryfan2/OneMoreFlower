@@ -1944,6 +1944,8 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.health_buf_claimed = saved_progression.health_buf_claimed;
   player.damage_buf_claimed = saved_progression.damage_buf_claimed;
   player.gold_buf_claimed = saved_progression.gold_buf_claimed;
+  player.bow_charge_hint_seen = saved_progression.bow_charge_hint_seen;
+  player.merchant_intro_seen = saved_progression.merchant_intro_seen;
   player.scroll_strength_count = saved_progression.scroll_strength_count;
   player.scroll_speed_count = saved_progression.scroll_speed_count;
   player.scroll_defense_count = saved_progression.scroll_defense_count;
@@ -1989,6 +1991,8 @@ void WorldSystem::save_player_progression() {
   saved_progression.health_buf_claimed = player.health_buf_claimed;
   saved_progression.damage_buf_claimed = player.damage_buf_claimed;
   saved_progression.gold_buf_claimed = player.gold_buf_claimed;
+  saved_progression.bow_charge_hint_seen = player.bow_charge_hint_seen;
+  saved_progression.merchant_intro_seen = player.merchant_intro_seen;
   saved_progression.boomerang_owned = std::max(1, player.boomerang_owned);
   saved_progression.scroll_strength_count = player.scroll_strength_count;
   saved_progression.scroll_speed_count = player.scroll_speed_count;
@@ -2379,6 +2383,10 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         player.value("damage_buf_claimed", saved_progression.damage_buf_claimed);
     saved_progression.gold_buf_claimed =
         player.value("gold_buf_claimed", saved_progression.gold_buf_claimed);
+    saved_progression.bow_charge_hint_seen =
+        player.value("bow_charge_hint_seen", saved_progression.bow_charge_hint_seen);
+    saved_progression.merchant_intro_seen =
+        player.value("merchant_intro_seen", saved_progression.merchant_intro_seen);
     saved_progression.boomerang_owned = std::max(
         1, player.value("boomerang_owned", saved_progression.boomerang_owned));
     saved_progression.scroll_strength_count = player.value(
@@ -2650,6 +2658,8 @@ void WorldSystem::persist_game_progress() const {
         {"health_buf_claimed", saved_progression.health_buf_claimed},
         {"damage_buf_claimed", saved_progression.damage_buf_claimed},
         {"gold_buf_claimed", saved_progression.gold_buf_claimed},
+        {"bow_charge_hint_seen", saved_progression.bow_charge_hint_seen},
+        {"merchant_intro_seen", saved_progression.merchant_intro_seen},
         {"boomerang_owned", saved_progression.boomerang_owned},
         {"scroll_strength_count", saved_progression.scroll_strength_count},
         {"scroll_speed_count", saved_progression.scroll_speed_count},
@@ -2922,6 +2932,10 @@ void WorldSystem::dismiss_active_tutorial_hint_modal() {
     tutorial.context_hint_ms = 0.f;
     std::fill(std::begin(movement_keys), std::end(movement_keys), false);
     update_player_movement();
+    if (open_merchant_shop_after_hint) {
+      open_merchant_shop_after_hint = false;
+      open_shop(ShopKind::MERCHANT);
+    }
     return;
   }
 
@@ -3891,6 +3905,9 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
         const ShopProjectileEntry& entry = SHOP_PROJECTILE_ENTRIES[hitbox.item_index];
         const bool newly_purchased =
             !active_shop_state.blacksmith.bought_projectiles[hitbox.item_index];
+        const bool show_bow_charge_hint =
+            newly_purchased && is_bow_weapon_type(entry.type) &&
+            !player.bow_charge_hint_seen;
         if (newly_purchased) {
           if (player.gold < entry.cost) {
             return true;
@@ -3901,6 +3918,15 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
           refresh_weapon_unlock_flags(player);
         }
         equip_owned_projectile_weapon(player, entry.type);
+        if (show_bow_charge_hint) {
+          player.bow_charge_hint_seen = true;
+          tutorial.context_hint_title = "Bow";
+          tutorial.context_hint_text =
+              "Hold Right Click to charge your bow. The longer you charge, "
+              "the more damage your shot does.";
+          tutorial.context_hint_ms = 600.f;
+          tutorial.context_hint_modal = true;
+        }
         save_player_progression();
         sync_active_shop_state_from_player();
         if (newly_purchased && entry.type != ProjectileWeaponType::BOOMERANG) {
@@ -7649,7 +7675,24 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
   if (key == GLFW_KEY_E && action == GLFW_PRESS && can_open_merchant_shop()) {
-    open_shop(ShopKind::MERCHANT);
+    if (registry.players.has(player_entity) &&
+        !registry.players.get(player_entity).merchant_intro_seen) {
+      Player& player = registry.players.get(player_entity);
+      player.merchant_intro_seen = true;
+      tutorial.context_hint_title = "Merchant";
+      tutorial.context_hint_text =
+          "Hi! Haven't seen you around. I sell scrolls that make you stronger "
+          "and accessories that will grant you extra powers. You can only "
+          "equip four accessories at a time though, but I'll keep them safe "
+          "for you if you buy more than that.";
+      tutorial.context_hint_ms = 600.f;
+      tutorial.context_hint_modal = true;
+      open_merchant_shop_after_hint = true;
+      save_player_progression();
+      update_hud_text();
+    } else {
+      open_shop(ShopKind::MERCHANT);
+    }
     return;
   }
 
@@ -9529,7 +9572,10 @@ void WorldSystem::update_hud_text() const {
          key_text_color});
   }
 
-  const bool show_blacksmith_shop_prompt = is_player_in_blacksmith_shop_range() &&
+  const bool hide_interaction_prompts = has_active_tutorial_hint_modal();
+
+  const bool show_blacksmith_shop_prompt = !hide_interaction_prompts &&
+      is_player_in_blacksmith_shop_range() &&
       tutorial.blacksmith_entity.is_valid() &&
       registry.motions.has(tutorial.blacksmith_entity);
   if (show_blacksmith_shop_prompt ) {
@@ -9559,7 +9605,8 @@ void WorldSystem::update_hud_text() const {
            key_text_color });
   }
 
-  const bool show_merchant_shop_prompt = is_player_in_merchant_shop_range() &&
+  const bool show_merchant_shop_prompt = !hide_interaction_prompts &&
+      is_player_in_merchant_shop_range() &&
       tutorial.merchant_entity.is_valid() &&
       registry.motions.has(tutorial.merchant_entity);
   if (show_merchant_shop_prompt) {
