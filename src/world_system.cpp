@@ -9388,7 +9388,7 @@ void WorldSystem::update_hud_text() const {
 
 void WorldSystem::draw_controls_menu_ui() const {
   const float panel_w = 500.f;
-  const float panel_h = 440.f;
+  const float panel_h = 400.f;
   const float panel_x = (VIRTUAL_W - panel_w) * 0.5f;
   const float panel_y = (VIRTUAL_H - panel_h) * 0.5f;
   const float pad = 24.f;
@@ -9420,7 +9420,7 @@ void WorldSystem::draw_controls_menu_ui() const {
   row("R-Click", "Bow (Hold to Aim)");
   row("SPACE", "Roll / Dodge");
   row("U", "Upgrade Menu");
-  row("1-4", "Quick Upgrade");
+  row("E", "Interact");
   row("C", "Toggle Controls");
   row("F", "Toggle FPS");
   row("P / ESC", "Pause / Back");
