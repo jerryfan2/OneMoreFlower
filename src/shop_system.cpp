@@ -17,6 +17,7 @@ void ShopSystem::init() {
     items.push_back({ShopItemType::MAX_HP_SCROLL, "Max HP Scroll", 140, 0.25f});
     items.push_back({ShopItemType::THORN_RING, "Thorn Ring", 250, 0.10f});
     items.push_back({ShopItemType::FURY_RING, "Fury Ring", 280, 0.25f});
+    items.push_back({ShopItemType::GIANT_RING, "Giant Ring", 280, 0.35f});
 }
 
 const std::vector<ShopItem>& ShopSystem::get_items() const {

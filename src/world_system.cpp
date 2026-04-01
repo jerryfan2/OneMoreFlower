@@ -463,7 +463,7 @@ const std::array<MerchantShopItem, 4> SHOP_SCROLLS = {{
 const std::array<MerchantShopItem, 5> SHOP_RINGS = {{
     {"Ring of Thorns", "Reflect 10% damage taken", 250, 0.10f},
     {"Ring of Fury", "+25% damage below 40% HP", 280, 0.25f},
-    {"Ring of the Giant", "+35% max HP, -20% speed", 300, 0.35f},
+    {"Ring of the Giant", "+35% max HP, -20% speed", 280, 0.35f},
     {"Ring of Fortune", "+20% gold per mob", 120, 0.20f},
     {"Ring of Vampirism", "Heal 4% of damage dealt", 320, 0.04f}
 }};
@@ -1752,8 +1752,15 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
   player.boomerang_owned = std::max(1, saved_progression.boomerang_owned);
   player.rings = saved_progression.rings;
-  if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&
-      !player.owned_melee_weapons.empty()) {
+  player.owned_rings.clear();
+  for (const auto& ring : player.rings) {
+      if (ring == ShopItemType::THORN_RING) player.owned_rings.push_back(RingType::THORNS);
+      else if (ring == ShopItemType::FURY_RING) player.owned_rings.push_back(RingType::FURY);
+      else if (ring == ShopItemType::GIANT_RING) player.owned_rings.push_back(RingType::GIANT);
+      else if (ring == ShopItemType::FORTUNE_RING) player.owned_rings.push_back(RingType::FORTUNE);
+      else if (ring == ShopItemType::VAMPIRISM_RING) player.owned_rings.push_back(RingType::VAMPIRISM);
+  }
+  if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&      !player.owned_melee_weapons.empty()) {
     equip_owned_melee_weapon(player, player.owned_melee_weapons.front().type);
   } else {
     equip_owned_melee_weapon(player, saved_progression.melee);
@@ -3654,6 +3661,15 @@ bool WorldSystem::handle_merchant_shop_click(vec2 screen_point) {
       if (!owned && player.gold >= item.cost) {
         player.gold -= item.cost;
         player.owned_rings.push_back(type);
+        
+        ShopItemType shop_item_type = ShopItemType::THORN_RING;
+        if (idx == 0) shop_item_type = ShopItemType::THORN_RING;
+        else if (idx == 1) shop_item_type = ShopItemType::FURY_RING;
+        else if (idx == 2) shop_item_type = ShopItemType::GIANT_RING;
+        else if (idx == 3) shop_item_type = ShopItemType::FORTUNE_RING;
+        else if (idx == 4) shop_item_type = ShopItemType::VAMPIRISM_RING;
+        player.rings.push_back(shop_item_type);
+
         sync_merchant_shop_state_from_player();
         save_player_progression();
         update_hud_text();
