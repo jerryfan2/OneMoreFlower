@@ -73,8 +73,8 @@ constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_MS = 260.f;
 constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_INTERVAL_MS = 45.f;
 constexpr float DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS = 260.f;
 constexpr float TUTORIAL_LESSON_INPUT_UNLOCK_MS = 850.f;
-constexpr float TUTORIAL_SWING_LESSON_MIN_MS = 0.f;
-constexpr float TUTORIAL_ROLL_LESSON_MIN_MS = 0.f;
+constexpr float TUTORIAL_SWING_LESSON_MIN_MS = 3000.f;
+constexpr float TUTORIAL_ROLL_LESSON_MIN_MS = 3000.f;
 constexpr int TUTORIAL_SWING_TARGET_COUNT = 1;
 constexpr int TUTORIAL_ROLL_TARGET_COUNT = 1;
 constexpr int TOWN_FARM_ANIMAL_CLUSTER_COUNT = 2;
@@ -113,6 +113,9 @@ constexpr const char* FINAL_ENDING_TEXT = "The End";
 bool is_final_flower_map_id(const std::string& map_id) {
   return map_id == "winter_map_boss";
 }
+constexpr int HEALTH_BUF_HP_BONUS = 500;
+constexpr int DAMAGE_BUF_BONUS = 75;
+constexpr int GOLD_BUF_BONUS = 15000;
 
 bool has_equipped_accessory(const Player& player, ShopItemType item_type) {
   return std::find(player.rings.begin(), player.rings.end(), item_type) !=
@@ -1873,41 +1876,75 @@ void WorldSystem::reset_player_progression() {
   }
 }
 
-void WorldSystem::apply_god_mode_to_progress(Player& player) {
-  player.strength_bonus = GOD_MODE_STRENGTH_BONUS;
-  player.defense_bonus = GOD_MODE_DEFENSE_BONUS;
-  player.speed_bonus = GOD_MODE_SPEED_BONUS;
-  player.max_hp_bonus = GOD_MODE_MAX_HP_BONUS;
-  player.gold = GOD_MODE_GOLD;
-  player.hp = ProgressionSystem::BASE_MAX_HP +
-              GOD_MODE_MAX_HP_BONUS * 20;
+void WorldSystem::grant_health_buf() {
+  if (saved_progression.health_buf_claimed) {
+    return;
+  }
+
+  saved_progression.health_buf_claimed = true;
+  saved_progression.max_hp_bonus += HEALTH_BUF_HP_BONUS / 20;
+  saved_progression.hp += HEALTH_BUF_HP_BONUS;
+  has_saved_progression = true;
+
+  if (registry.players.has(player_entity)) {
+    Player& player = registry.players.get(player_entity);
+    player.health_buf_claimed = true;
+    player.max_hp_bonus += HEALTH_BUF_HP_BONUS / 20;
+    player.hp = std::min(player.hp + HEALTH_BUF_HP_BONUS,
+                         progression_system.get_max_hp(player_entity));
+    save_player_progression();
+  }
 }
 
-void WorldSystem::toggle_god_mode() {
-  god_mode_enabled = !god_mode_enabled;
-
-  if (god_mode_enabled) {
-    god_mode_progress_backup = saved_progression;
-    has_god_mode_progress_backup = true;
-    apply_god_mode_to_progress(saved_progression);
-    login_status_message = "God mode ON";
-  } else {
-    if (has_god_mode_progress_backup) {
-      saved_progression = god_mode_progress_backup;
-    }
-    has_god_mode_progress_backup = false;
-    login_status_message = "God mode OFF";
+void WorldSystem::grant_damage_buf() {
+  if (saved_progression.damage_buf_claimed) {
+    return;
   }
 
+  saved_progression.damage_buf_claimed = true;
+  saved_progression.flat_damage_bonus += DAMAGE_BUF_BONUS;
   has_saved_progression = true;
+
   if (registry.players.has(player_entity)) {
-    apply_saved_progress_to_player();
+    Player& player = registry.players.get(player_entity);
+    player.damage_buf_claimed = true;
+    player.flat_damage_bonus += DAMAGE_BUF_BONUS;
+    apply_melee_weapon_to_player(player.melee);
+    save_player_progression();
   }
-  if (game_state == GameState::START_SCREEN) {
-    show_start_screen();
-  } else if (game_state == GameState::LOGIN_SCREEN) {
-    refresh_login_screen();
+}
+
+void WorldSystem::grant_gold_buf() {
+  if (saved_progression.gold_buf_claimed) {
+    return;
   }
+
+  saved_progression.gold_buf_claimed = true;
+  saved_progression.gold += GOLD_BUF_BONUS;
+  has_saved_progression = true;
+
+  if (registry.players.has(player_entity)) {
+    Player& player = registry.players.get(player_entity);
+    player.gold_buf_claimed = true;
+    player.gold += GOLD_BUF_BONUS;
+    displayed_gold = static_cast<float>(player.gold);
+    save_player_progression();
+  }
+}
+
+void WorldSystem::toggle_pending_health_buf() {
+  pending_health_buf = !pending_health_buf;
+  login_status_message = "Bufs enabled";
+}
+
+void WorldSystem::toggle_pending_damage_buf() {
+  pending_damage_buf = !pending_damage_buf;
+  login_status_message = "Bufs enabled";
+}
+
+void WorldSystem::toggle_pending_gold_buf() {
+  pending_gold_buf = !pending_gold_buf;
+  login_status_message = "Bufs enabled";
 }
 
 void WorldSystem::apply_saved_progress_to_player() {
@@ -1925,6 +1962,12 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.defense_bonus = saved_progression.defense_bonus;
   player.speed_bonus = saved_progression.speed_bonus;
   player.max_hp_bonus = saved_progression.max_hp_bonus;
+  player.flat_damage_bonus = saved_progression.flat_damage_bonus;
+  player.health_buf_claimed = saved_progression.health_buf_claimed;
+  player.damage_buf_claimed = saved_progression.damage_buf_claimed;
+  player.gold_buf_claimed = saved_progression.gold_buf_claimed;
+  player.bow_charge_hint_seen = saved_progression.bow_charge_hint_seen;
+  player.merchant_intro_seen = saved_progression.merchant_intro_seen;
   player.scroll_strength_count = saved_progression.scroll_strength_count;
   player.scroll_speed_count = saved_progression.scroll_speed_count;
   player.scroll_defense_count = saved_progression.scroll_defense_count;
@@ -1966,6 +2009,12 @@ void WorldSystem::save_player_progression() {
   saved_progression.defense_bonus = player.defense_bonus;
   saved_progression.speed_bonus = player.speed_bonus;
   saved_progression.max_hp_bonus = player.max_hp_bonus;
+  saved_progression.flat_damage_bonus = player.flat_damage_bonus;
+  saved_progression.health_buf_claimed = player.health_buf_claimed;
+  saved_progression.damage_buf_claimed = player.damage_buf_claimed;
+  saved_progression.gold_buf_claimed = player.gold_buf_claimed;
+  saved_progression.bow_charge_hint_seen = player.bow_charge_hint_seen;
+  saved_progression.merchant_intro_seen = player.merchant_intro_seen;
   saved_progression.boomerang_owned = std::max(1, player.boomerang_owned);
   saved_progression.scroll_strength_count = player.scroll_strength_count;
   saved_progression.scroll_speed_count = player.scroll_speed_count;
@@ -1993,7 +2042,7 @@ void WorldSystem::apply_melee_weapon_to_player(MeleeWeaponType type) {
   if (registry.weapons.has(player_entity)) {
     Weapon& weapon = registry.weapons.get(player_entity);
     const MeleeWeaponStats stats = get_melee_weapon_stats(type);
-    weapon.damage = stats.damage;
+    weapon.damage = stats.damage + player.flat_damage_bonus;
     weapon.reach = stats.reach;
     weapon.knockback_force = stats.knockback_force;
     weapon.enchantment = player.melee_enchantment;
@@ -2085,9 +2134,6 @@ void WorldSystem::start_dev_boss_skip(const std::string& map_id,
                                  WeaponEnchantmentType::NONE);
   saved_progression.projectile = ProjectileWeaponType::SHIELD;
   refresh_weapon_unlock_flags(saved_progression);
-  if (god_mode_enabled) {
-    apply_god_mode_to_progress(saved_progression);
-  }
   has_saved_progression = true;
 
   const BiomeConfig* biome = level_manager.biome_for_map_id(map_id);
@@ -2354,6 +2400,18 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         "speed_bonus", player.value("speed_points", saved_progression.speed_bonus));
     saved_progression.max_hp_bonus = player.value(
         "max_hp_bonus", player.value("max_hp_points", saved_progression.max_hp_bonus));
+    saved_progression.flat_damage_bonus =
+        player.value("flat_damage_bonus", saved_progression.flat_damage_bonus);
+    saved_progression.health_buf_claimed =
+        player.value("health_buf_claimed", saved_progression.health_buf_claimed);
+    saved_progression.damage_buf_claimed =
+        player.value("damage_buf_claimed", saved_progression.damage_buf_claimed);
+    saved_progression.gold_buf_claimed =
+        player.value("gold_buf_claimed", saved_progression.gold_buf_claimed);
+    saved_progression.bow_charge_hint_seen =
+        player.value("bow_charge_hint_seen", saved_progression.bow_charge_hint_seen);
+    saved_progression.merchant_intro_seen =
+        player.value("merchant_intro_seen", saved_progression.merchant_intro_seen);
     saved_progression.boomerang_owned = std::max(
         1, player.value("boomerang_owned", saved_progression.boomerang_owned));
     saved_progression.scroll_strength_count = player.value(
@@ -2621,6 +2679,12 @@ void WorldSystem::persist_game_progress() const {
         {"defense_bonus", saved_progression.defense_bonus},
         {"speed_bonus", saved_progression.speed_bonus},
         {"max_hp_bonus", saved_progression.max_hp_bonus},
+        {"flat_damage_bonus", saved_progression.flat_damage_bonus},
+        {"health_buf_claimed", saved_progression.health_buf_claimed},
+        {"damage_buf_claimed", saved_progression.damage_buf_claimed},
+        {"gold_buf_claimed", saved_progression.gold_buf_claimed},
+        {"bow_charge_hint_seen", saved_progression.bow_charge_hint_seen},
+        {"merchant_intro_seen", saved_progression.merchant_intro_seen},
         {"boomerang_owned", saved_progression.boomerang_owned},
         {"scroll_strength_count", saved_progression.scroll_strength_count},
         {"scroll_speed_count", saved_progression.scroll_speed_count},
@@ -2894,6 +2958,10 @@ void WorldSystem::dismiss_active_tutorial_hint_modal() {
     tutorial.context_hint_ms = 0.f;
     std::fill(std::begin(movement_keys), std::end(movement_keys), false);
     update_player_movement();
+    if (open_merchant_shop_after_hint) {
+      open_merchant_shop_after_hint = false;
+      open_shop(ShopKind::MERCHANT);
+    }
     return;
   }
 
@@ -3853,7 +3921,9 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
         }
         const MeleeWeaponType type = SHOP_SWORD_TYPES[hitbox.item_index];
         const MeleeWeaponStats stats = get_melee_weapon_stats(type);
-        if (!active_shop_state.blacksmith.bought_swords[hitbox.item_index]) {
+        const bool newly_purchased =
+            !active_shop_state.blacksmith.bought_swords[hitbox.item_index];
+        if (newly_purchased) {
           if (player.gold < stats.gold_cost) {
             return true;
           }
@@ -3865,6 +3935,12 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
         apply_melee_weapon_to_player(type);
         save_player_progression();
         sync_active_shop_state_from_player();
+        if (newly_purchased) {
+          active_shop_state.active_tab = ShopTabType::ENCHANTMENTS;
+          active_shop_state.blacksmith.enchant_target_kind =
+              ShopWeaponKind::SWORD;
+          active_shop_state.blacksmith.enchant_target_index = hitbox.item_index;
+        }
         update_hud_text();
         return true;
       }
@@ -3876,7 +3952,12 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
           return true;
         }
         const ShopProjectileEntry& entry = SHOP_PROJECTILE_ENTRIES[hitbox.item_index];
-        if (!active_shop_state.blacksmith.bought_projectiles[hitbox.item_index]) {
+        const bool newly_purchased =
+            !active_shop_state.blacksmith.bought_projectiles[hitbox.item_index];
+        const bool show_bow_charge_hint =
+            newly_purchased && is_bow_weapon_type(entry.type) &&
+            !player.bow_charge_hint_seen;
+        if (newly_purchased) {
           if (player.gold < entry.cost) {
             return true;
           }
@@ -3886,8 +3967,23 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
           refresh_weapon_unlock_flags(player);
         }
         equip_owned_projectile_weapon(player, entry.type);
+        if (show_bow_charge_hint) {
+          player.bow_charge_hint_seen = true;
+          tutorial.context_hint_title = "Bow";
+          tutorial.context_hint_text =
+              "Hold Right Click to charge your bow. The longer you charge, "
+              "the more damage your shot does.";
+          tutorial.context_hint_ms = 600.f;
+          tutorial.context_hint_modal = true;
+        }
         save_player_progression();
         sync_active_shop_state_from_player();
+        if (newly_purchased && entry.type != ProjectileWeaponType::BOOMERANG) {
+          active_shop_state.active_tab = ShopTabType::ENCHANTMENTS;
+          active_shop_state.blacksmith.enchant_target_kind =
+              ShopWeaponKind::PROJECTILE;
+          active_shop_state.blacksmith.enchant_target_index = hitbox.item_index;
+        }
         update_hud_text();
         return true;
       }
@@ -3898,7 +3994,9 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
           return true;
         }
         const ShopProjectileEntry& entry = SHOP_SHIELD_ENTRIES[hitbox.item_index];
-        if (!active_shop_state.blacksmith.bought_shields[hitbox.item_index]) {
+        const bool newly_purchased =
+            !active_shop_state.blacksmith.bought_shields[hitbox.item_index];
+        if (newly_purchased) {
           if (entry.cost > 0 && player.gold < entry.cost) {
             return true;
           }
@@ -6669,9 +6767,20 @@ void WorldSystem::show_start_screen() {
       {"F10: forest  F7: winter  F12: cave", hint_x - 60.f, hint_y + 78.f,
        menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
   renderer->text_draw_calls.push_back(
-      {god_mode_enabled ? "F6: god mode ON" : "F6: god mode OFF",
-       hint_x - 12.f, hint_y + 102.f, menu_screen_scale(0.34f),
-       god_mode_enabled ? vec3{0.95f, 0.82f, 0.45f} : vec3{0.55f, 0.55f, 0.55f}});
+      {std::string("Num7: Health Buf [") +
+           (pending_health_buf ? "ON" : "OFF") + "]",
+       hint_x - 18.f, hint_y + 102.f,
+       menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
+  renderer->text_draw_calls.push_back(
+      {std::string("Num8: Damage Buf [") +
+           (pending_damage_buf ? "ON" : "OFF") + "]",
+       hint_x - 20.f, hint_y + 126.f,
+       menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
+  renderer->text_draw_calls.push_back(
+      {std::string("Num9: Gold Buf [") +
+           (pending_gold_buf ? "ON" : "OFF") + "]",
+       hint_x - 10.f, hint_y + 150.f,
+       menu_screen_scale(0.34f), {0.55f, 0.55f, 0.55f}});
 }
 
 void WorldSystem::refresh_login_screen() {
@@ -6731,11 +6840,23 @@ void WorldSystem::refresh_login_screen() {
        login_button_center.y + login_button_size.y * 0.5f + 96.f,
        menu_screen_scale(0.31f), {0.1f, 0.1f, 0.1f}});
   renderer->text_draw_calls.push_back(
-      {god_mode_enabled ? "F6: god mode ON" : "F6: god mode OFF",
+      {std::string("Num7: Health Buf [") +
+           (pending_health_buf ? "ON" : "OFF") + "]",
        login_button_center.x - 92.f,
        login_button_center.y + login_button_size.y * 0.5f + 118.f,
-       menu_screen_scale(0.31f),
-       god_mode_enabled ? vec3{0.7f, 0.55f, 0.1f} : vec3{0.1f, 0.1f, 0.1f}});
+       menu_screen_scale(0.31f), {0.1f, 0.1f, 0.1f}});
+  renderer->text_draw_calls.push_back(
+      {std::string("Num8: Damage Buf [") +
+           (pending_damage_buf ? "ON" : "OFF") + "]",
+       login_button_center.x - 100.f,
+       login_button_center.y + login_button_size.y * 0.5f + 140.f,
+       menu_screen_scale(0.31f), {0.1f, 0.1f, 0.1f}});
+  renderer->text_draw_calls.push_back(
+      {std::string("Num9: Gold Buf [") +
+           (pending_gold_buf ? "ON" : "OFF") + "]",
+       login_button_center.x - 78.f,
+       login_button_center.y + login_button_size.y * 0.5f + 162.f,
+       menu_screen_scale(0.31f), {0.1f, 0.1f, 0.1f}});
 }
 
 void WorldSystem::show_login_screen() {
@@ -6781,6 +6902,60 @@ void WorldSystem::try_login_with_player_id() {
   } else {
     login_status_message = "Loaded " + current_player_id;
   }
+
+  std::vector<std::string> applied_bufs;
+  std::vector<std::string> already_claimed_bufs;
+  if (pending_health_buf) {
+    if (saved_progression.health_buf_claimed) {
+      already_claimed_bufs.push_back("Health Buf");
+    } else {
+      grant_health_buf();
+      applied_bufs.push_back("Health Buf");
+    }
+  }
+  if (pending_damage_buf) {
+    if (saved_progression.damage_buf_claimed) {
+      already_claimed_bufs.push_back("Damage Buf");
+    } else {
+      grant_damage_buf();
+      applied_bufs.push_back("Damage Buf");
+    }
+  }
+  if (pending_gold_buf) {
+    if (saved_progression.gold_buf_claimed) {
+      already_claimed_bufs.push_back("Gold Buf");
+    } else {
+      grant_gold_buf();
+      applied_bufs.push_back("Gold Buf");
+    }
+  }
+
+  if (!applied_bufs.empty() || !already_claimed_bufs.empty()) {
+    auto join_names = [](const std::vector<std::string>& names) {
+      std::string result;
+      for (size_t i = 0; i < names.size(); ++i) {
+        if (i > 0) {
+          result += i + 1 == names.size() ? " and " : ", ";
+        }
+        result += names[i];
+      }
+      return result;
+    };
+
+    std::string suffix;
+    if (!applied_bufs.empty()) {
+      suffix = " | Granted " + join_names(applied_bufs);
+    }
+    if (!already_claimed_bufs.empty()) {
+      suffix += " | Already claimed " + join_names(already_claimed_bufs);
+    }
+    login_status_message += suffix;
+  }
+
+  pending_health_buf = false;
+  pending_damage_buf = false;
+  pending_gold_buf = false;
+  persist_game_progress();
 
   const int tutorial_biome_index = level_manager.tutorial_biome_index();
   if (!existing && tutorial_biome_index >= 0) {
@@ -7825,10 +8000,23 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     }
   }
 
-  if (action == GLFW_PRESS && key == GLFW_KEY_F6 &&
-      (game_state == GameState::START_SCREEN || game_state == GameState::LOGIN_SCREEN ||
-       game_state == GameState::PLAYING)) {
-    toggle_god_mode();
+  if (action == GLFW_PRESS &&
+      (key == GLFW_KEY_7 || key == GLFW_KEY_8 || key == GLFW_KEY_9 ||
+       key == GLFW_KEY_KP_7 || key == GLFW_KEY_KP_8 || key == GLFW_KEY_KP_9) &&
+      (game_state == GameState::START_SCREEN ||
+       game_state == GameState::LOGIN_SCREEN)) {
+    if (key == GLFW_KEY_7 || key == GLFW_KEY_KP_7) {
+      toggle_pending_health_buf();
+    } else if (key == GLFW_KEY_8 || key == GLFW_KEY_KP_8) {
+      toggle_pending_damage_buf();
+    } else {
+      toggle_pending_gold_buf();
+    }
+    if (game_state == GameState::LOGIN_SCREEN) {
+      refresh_login_screen();
+    } else {
+      show_start_screen();
+    }
     return;
   }
 
@@ -7933,7 +8121,24 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
   }
 
   if (key == GLFW_KEY_E && action == GLFW_PRESS && can_open_merchant_shop()) {
-    open_shop(ShopKind::MERCHANT);
+    if (registry.players.has(player_entity) &&
+        !registry.players.get(player_entity).merchant_intro_seen) {
+      Player& player = registry.players.get(player_entity);
+      player.merchant_intro_seen = true;
+      tutorial.context_hint_title = "Merchant";
+      tutorial.context_hint_text =
+          "Hi! Haven't seen you around. I sell scrolls that make you stronger "
+          "and accessories that will grant you extra powers. You can only "
+          "equip four accessories at a time though, but I'll keep them safe "
+          "for you if you buy more than that.";
+      tutorial.context_hint_ms = 600.f;
+      tutorial.context_hint_modal = true;
+      open_merchant_shop_after_hint = true;
+      save_player_progression();
+      update_hud_text();
+    } else {
+      open_shop(ShopKind::MERCHANT);
+    }
     return;
   }
 
@@ -8662,9 +8867,15 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
                          title_color, shadow_color, {1.f, 1.f});
     append_shadowed_text(renderer, "Stats", col_2_x, header_y - 8.f, 0.25f,
                          title_color, shadow_color, {1.f, 1.f});
-    append_shadowed_text(renderer, "Enchant", col_3_x, header_y - 8.f, 0.25f,
-                         title_color, shadow_color, {1.f, 1.f});
-    append_shadowed_text(renderer, "Buy", col_4_x + 12.f, header_y - 8.f, 0.25f,
+    if (active_shop_state.active_tab != ShopTabType::BOOMERANGS) {
+      append_shadowed_text(renderer, "Enchant", col_3_x, header_y - 8.f, 0.25f,
+                           title_color, shadow_color, {1.f, 1.f});
+    }
+    append_shadowed_text(renderer, "Buy",
+                         active_shop_state.active_tab == ShopTabType::BOOMERANGS
+                             ? col_3_x
+                             : col_4_x + 12.f,
+                         header_y - 8.f, 0.25f,
                          title_color, shadow_color, {1.f, 1.f});
   }
 
@@ -8744,19 +8955,23 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
       const float buy_w = 118.f;
       const float button_y = adjusted_row_y + (proj_row_h - 28.f) * 0.5f;
       const bool owned = active_shop_state.blacksmith.bought_projectiles[i];
-      draw_button(col_3_x, button_y, enchant_w, 28.f, "Enchant", owned, false);
-      shop_secondary_action_hitboxes.push_back(
-          {owned, {col_3_x, button_y}, {enchant_w, 28.f}, (int)i + 100});
+      const bool allow_enchant = entry.type != ProjectileWeaponType::BOOMERANG;
+      if (allow_enchant) {
+        draw_button(col_3_x, button_y, enchant_w, 28.f, "Enchant", owned, false);
+        shop_secondary_action_hitboxes.push_back(
+            {owned, {col_3_x, button_y}, {enchant_w, 28.f}, (int)i + 100});
+      }
       const bool equipped = equipped_projectile_for_type(player, entry.type) == entry.type;
       const bool can_buy = !owned && player.gold >= entry.cost;
       const std::string label =
           equipped ? "Equipped"
                    : (owned ? "Equip"
                             : ("Buy " + std::to_string(entry.cost)));
-      draw_button(col_4_x, button_y, buy_w, 28.f, label,
+      const float buy_x = allow_enchant ? col_4_x : col_3_x;
+      draw_button(buy_x, button_y, buy_w, 28.f, label,
                   equipped || owned || can_buy, owned);
       shop_primary_action_hitboxes.push_back(
-          {true, {col_4_x, button_y}, {buy_w, 28.f}, (int)i});
+          {true, {buy_x, button_y}, {buy_w, 28.f}, (int)i});
     }
     return;
   }
@@ -8974,7 +9189,7 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
       active_shop_state.active_tab == ShopTabType::NECKLACES) {
     const int equipped_count = shop_system.equipped_accessory_count(player_entity);
     const std::string slot_text = "Equipped: " + std::to_string(equipped_count) + " / 4  —  max 4 accessories";
-    append_shadowed_text(renderer, slot_text, col_1_x, panel_y + panel_h - 22.f, 0.22f,
+    append_shadowed_text(renderer, slot_text, col_1_x, panel_y + panel_h - 30.f, 0.4f,
                          muted_text, shadow_color, {1.f, 1.f});
   }
 
@@ -9804,7 +10019,10 @@ void WorldSystem::update_hud_text() const {
          key_text_color});
   }
 
-  const bool show_blacksmith_shop_prompt = is_player_in_blacksmith_shop_range() &&
+  const bool hide_interaction_prompts = has_active_tutorial_hint_modal();
+
+  const bool show_blacksmith_shop_prompt = !hide_interaction_prompts &&
+      is_player_in_blacksmith_shop_range() &&
       tutorial.blacksmith_entity.is_valid() &&
       registry.motions.has(tutorial.blacksmith_entity);
   if (show_blacksmith_shop_prompt ) {
@@ -9834,7 +10052,8 @@ void WorldSystem::update_hud_text() const {
            key_text_color });
   }
 
-  const bool show_merchant_shop_prompt = is_player_in_merchant_shop_range() &&
+  const bool show_merchant_shop_prompt = !hide_interaction_prompts &&
+      is_player_in_merchant_shop_range() &&
       tutorial.merchant_entity.is_valid() &&
       registry.motions.has(tutorial.merchant_entity);
   if (show_merchant_shop_prompt) {

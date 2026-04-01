@@ -113,17 +113,17 @@ void LevelManager::init() {
     forest_map_1.map_path = maps_path("forest_map_1.tmj");
     forest_map_1.enemy_spawns.push_back({EnemyType::PLANT1, 2, 3, "spawn_zone_1"});
     forest_map_1.enemy_spawns.push_back({EnemyType::PLANT2, 2, 3, "spawn_zone_2"});
-    forest_map_1.enemy_spawns.push_back({EnemyType::PLANT3, 2, 5, "spawn_zone_3"});
-    forest_map_1.enemy_spawns.push_back({EnemyType::ORC1, 3, 5, "spawn_zone_4"});
-    forest_map_1.enemy_spawns.push_back({EnemyType::ORC3, 3, 5, "spawn_zone_5"});
+    forest_map_1.enemy_spawns.push_back({EnemyType::PLANT3, 2, 3, "spawn_zone_3"});
+    forest_map_1.enemy_spawns.push_back({EnemyType::ORC1, 2, 3, "spawn_zone_4"});
+    forest_map_1.enemy_spawns.push_back({EnemyType::ORC3, 2, 3, "spawn_zone_5"});
     forest.levels.push_back(forest_map_1);
 
     BiomeLevelConfig forest_map_boss;
     forest_map_boss.id = "forest_map_boss";
     forest_map_boss.display_name = "Forest Boss";
     forest_map_boss.map_path = maps_path("forest_map_boss.tmj");
-    forest_map_boss.enemy_spawns.push_back({EnemyType::PLANT3, 2, 5, "spawn_zone_1"});
-    forest_map_boss.enemy_spawns.push_back({EnemyType::ORC2, 3, 5, "spawn_zone_2"});
+    forest_map_boss.enemy_spawns.push_back({EnemyType::PLANT3, 2, 4, "spawn_zone_1"});
+    forest_map_boss.enemy_spawns.push_back({EnemyType::ORC2, 2, 4, "spawn_zone_2"});
     forest_map_boss.enemy_spawns.push_back({EnemyType::ORC3, 2, 4, "spawn_zone_3"});
     forest_map_boss.enemy_spawns.push_back({EnemyType::TREEENT3, 1, 1, "spawn_zone_4"});
     forest.levels.push_back(forest_map_boss);
