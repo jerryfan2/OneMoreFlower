@@ -1730,7 +1730,7 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
   }
 
   const float transition_marker_size = expanded ? 14.f : 10.f;
-  const float transition_label_scale = expanded ? 0.22f : 0.16f;
+  const float transition_label_scale = expanded ? 0.22f : 0.14f;
   for (const auto& transition : map.transitions) {
     const float center_x = transition.shape.x + transition.shape.width * 0.5f;
     const float center_y = transition.shape.y + transition.shape.height * 0.5f;
@@ -1753,12 +1753,14 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
     const float label_x_unclamped = arrow_pos.x + label_offset.x;
     const float label_y_unclamped = arrow_pos.y + label_offset.y;
     const float label_w = getTextWidth(label, transition_label_scale);
-    const float label_x = std::clamp(
-        label_x_unclamped, map_x + 2.f,
-        map_x + scaled_w - label_w - 2.f);
-    const float label_y = std::clamp(
-        label_y_unclamped, map_y + 2.f,
-        map_y + scaled_h - transition_marker_size - 2.f);
+
+    const float min_x = map_x + 2.f;
+    const float max_x = std::max(min_x, map_x + scaled_w - label_w - 2.f);
+    const float min_y = map_y + 2.f;
+    const float max_y = std::max(min_y, map_y + scaled_h - transition_marker_size - 2.f);
+
+    const float label_x = std::clamp(label_x_unclamped, min_x, max_x);
+    const float label_y = std::clamp(label_y_unclamped, min_y, max_y);
     drawWorldSprite(arrow_pos, {transition_marker_size, transition_marker_size},
                     angle_deg, TEXTURE_ASSET_ID::COMPASS_ARROW, proj);
     renderText(label, label_x, label_y,
