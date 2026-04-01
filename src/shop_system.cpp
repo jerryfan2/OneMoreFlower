@@ -23,16 +23,16 @@ void ShopSystem::init() {
     scroll_items.push_back({ShopItemType::DEFENSE_SCROLL, "Defense Scroll", "+15% defense", 130, 0.15f});
     scroll_items.push_back({ShopItemType::MAX_HP_SCROLL, "Max HP Scroll", "+25% max HP", 140, 0.25f});
 
-    ring_items.push_back({ShopItemType::FORTUNE_RING, "Ring of Fortune", "+35% gold per mob", 120, 0.35f});
-    ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 12% damage taken", 250, 0.12f});
-    ring_items.push_back({ShopItemType::GIANT_RING, "Ring of the Giant", "+35% max HP", 300, 0.35f});
-    ring_items.push_back({ShopItemType::VAMPIRISM_RING, "Ring of Vampirism", "Heal 8% damage dealt", 320, 0.08f});
+    ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 12% damage taken", 280, 0.12f});
+    ring_items.push_back({ShopItemType::FORTUNE_RING, "Ring of Fortune", "+35% gold per mob", 300, 0.35f});
+    ring_items.push_back({ShopItemType::GIANT_RING, "Ring of the Giant", "+35% max HP", 450, 0.35f});
+    ring_items.push_back({ShopItemType::VAMPIRISM_RING, "Ring of Vampirism", "Heal 8% damage dealt", 450, 0.08f});
 
-    necklace_items.push_back({ShopItemType::RENEWAL_AMULET, "Amulet of Renewal", "Regenerate 15% HP per tick", 300, 0.15f});
-    necklace_items.push_back({ShopItemType::SOLIDITY_AMULET, "Amulet of Solidity", "+30% defense", 300, 0.30f});
-    necklace_items.push_back({ShopItemType::VITALITY_AMULET, "Amulet of Vitality", "+50% max HP, -10% speed", 330, 0.50f});
-    necklace_items.push_back({ShopItemType::AGGRESSION_AMULET, "Amulet of Aggression", "+25% all damage", 370, 0.20f});
-    necklace_items.push_back({ShopItemType::COLOSSUS_AMULET, "Amulet of Colossus", "+20% All Stats", 400, 0.40f});
+    necklace_items.push_back({ShopItemType::RENEWAL_AMULET, "Amulet of Renewal", "Regenerate 15% HP per tick", 280, 0.15f});
+    necklace_items.push_back({ShopItemType::SOLIDITY_AMULET, "Amulet of Solidity", "+30% defense", 350, 0.30f});
+    necklace_items.push_back({ShopItemType::VITALITY_AMULET, "Amulet of Vitality", "+50% max HP, -10% speed", 400, 0.50f});
+    necklace_items.push_back({ShopItemType::AGGRESSION_AMULET, "Amulet of Aggression", "+25% all damage", 500, 0.20f});
+    necklace_items.push_back({ShopItemType::COLOSSUS_AMULET, "Amulet of Colossus", "+20% All Stats", 700, 0.40f});
 
     items.insert(items.end(), scroll_items.begin(), scroll_items.end());
     items.insert(items.end(), ring_items.begin(), ring_items.end());
