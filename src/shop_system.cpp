@@ -169,12 +169,12 @@ bool ShopSystem::buy_ring(Entity player_entity, ShopItemType item_type) {
         return false;
     }
 
-    if (player.gold < item->cost) {
-        std::cout << "Not enough gold!" << std::endl;
+    if (player.silver < item->cost) {
+        std::cout << "Not enough silver!" << std::endl;
         return false;
     }
 
-    player.gold -= item->cost;
+    player.silver -= item->cost;
     player.owned_rings.push_back(to_ring_type(item_type));
 
     std::cout << "Bought " << item->name << "!" << std::endl;
@@ -196,12 +196,12 @@ bool ShopSystem::buy_necklace(Entity player_entity, ShopItemType item_type) {
         return false;
     }
 
-    if (player.gold < item->cost) {
-        std::cout << "Not enough gold!" << std::endl;
+    if (player.silver < item->cost) {
+        std::cout << "Not enough silver!" << std::endl;
         return false;
     }
 
-    player.gold -= item->cost;
+    player.silver -= item->cost;
     player.owned_necklaces.push_back(to_necklace_type(item_type));
 
     std::cout << "Bought " << item->name << "!" << std::endl;
@@ -238,12 +238,12 @@ bool ShopSystem::buy_item(Entity player_entity, ShopItemType item_type) {
     }
 
     const int actual_cost = get_scroll_cost(item->cost, current_count);
-    if (player.gold < actual_cost) {
-        std::cout << "Not enough gold!" << std::endl;
+    if (player.silver < actual_cost) {
+        std::cout << "Not enough silver!" << std::endl;
         return false;
     }
 
-    player.gold -= actual_cost;
+    player.silver -= actual_cost;
 
     switch (item->type) {
     case ShopItemType::STRENGTH_SCROLL: player.scroll_strength_count++; break;

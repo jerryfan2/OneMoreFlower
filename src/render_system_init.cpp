@@ -1080,6 +1080,7 @@ void RenderSystem::loadSwordTextures() {
   load_to_id(assets_path("textures/sprites/player/boomerang.png"), TEXTURE_ASSET_ID::BOOMERANG);
   load_to_id(assets_path("textures/sprites/misc/shield.png"), TEXTURE_ASSET_ID::SHIELD);
   load_to_id(assets_path("textures/sprites/misc/coinIcon.png"), TEXTURE_ASSET_ID::COIN_ICON);
+  load_to_id(assets_path("textures/sprites/misc/silver.png"), TEXTURE_ASSET_ID::SILVER_ICON);
   load_to_id(assets_path("textures/sprites/Flowers/Flowers_Separated/Flowers_With_Ouline/DaffodilOUTLINED.png"),
              TEXTURE_ASSET_ID::FLOWER_REWARD);
   load_to_id(assets_path("textures/sprites/Flowers/Flowers_Separated/Flowers_With_Ouline/PansyOUTLINED.png"),

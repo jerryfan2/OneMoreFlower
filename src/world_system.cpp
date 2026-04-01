@@ -1864,6 +1864,7 @@ void WorldSystem::reset_player_progression() {
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.rings.clear();
   displayed_gold = 0.f;
+  displayed_silver = 0.f;
   has_saved_progression = false;
   has_saved_resume_state = false;
   should_resume_saved_run = false;
@@ -1957,7 +1958,9 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.owned_projectile_weapons = saved_progression.owned_projectile_weapons;
   refresh_weapon_unlock_flags(player);
   player.gold = saved_progression.gold;
+  player.silver = saved_progression.silver;
   displayed_gold = static_cast<float>(player.gold);
+  displayed_silver = static_cast<float>(player.silver);
   player.strength_bonus = saved_progression.strength_bonus;
   player.defense_bonus = saved_progression.defense_bonus;
   player.speed_bonus = saved_progression.speed_bonus;
@@ -2004,6 +2007,7 @@ void WorldSystem::save_player_progression() {
 
   const Player &player = registry.players.get(player_entity);
   saved_progression.gold = player.gold;
+  saved_progression.silver = player.silver;
   saved_progression.hp = player.hp;
   saved_progression.strength_bonus = player.strength_bonus;
   saved_progression.defense_bonus = player.defense_bonus;
@@ -2391,6 +2395,7 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
   if (profile.contains("player") && profile["player"].is_object()) {
     const json& player = profile["player"];
     saved_progression.gold = player.value("gold", saved_progression.gold);
+    saved_progression.silver = player.value("silver", saved_progression.silver);
     saved_progression.hp = player.value("hp", saved_progression.hp);
     saved_progression.strength_bonus = player.value(
         "strength_bonus", player.value("strength_points", saved_progression.strength_bonus));
@@ -2674,6 +2679,7 @@ void WorldSystem::persist_game_progress() const {
   if (has_saved_progression) {
     profile["player"] = {
         {"gold", saved_progression.gold},
+        {"silver", saved_progression.silver},
         {"hp", saved_progression.hp},
         {"strength_bonus", saved_progression.strength_bonus},
         {"defense_bonus", saved_progression.defense_bonus},
@@ -2822,6 +2828,7 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
         std::max(1, (int)std::round(base_gold * ENEMY_GOLD_REWARD_MULTIPLIER *
                                     accessory_gold_multiplier(player)));
     player.gold += adjusted_gold_reward;
+    player.silver += adjusted_gold_reward;
     save_player_progression();
   }
 
@@ -6194,6 +6201,8 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
   if (registry.players.has(player_entity)) {
     const float target_gold =
         static_cast<float>(registry.players.get(player_entity).gold);
+    const float target_silver =
+        static_cast<float>(registry.players.get(player_entity).silver);
     if (displayed_gold < target_gold) {
       const float dt_seconds = elapsed_ms_since_last_update / 1000.f;
       const float catch_up_rate = std::max(24.f, (target_gold - displayed_gold) * 8.f);
@@ -6201,8 +6210,18 @@ bool WorldSystem::step(float elapsed_ms_since_last_update) {
     } else if (displayed_gold > target_gold) {
       displayed_gold = target_gold;
     }
+    if (displayed_silver < target_silver) {
+      const float dt_seconds = elapsed_ms_since_last_update / 1000.f;
+      const float catch_up_rate =
+          std::max(24.f, (target_silver - displayed_silver) * 8.f);
+      displayed_silver =
+          std::min(target_silver, displayed_silver + catch_up_rate * dt_seconds);
+    } else if (displayed_silver > target_silver) {
+      displayed_silver = target_silver;
+    }
   } else {
     displayed_gold = 0.f;
+    displayed_silver = 0.f;
   }
 
   const bool tutorial_modal_active = has_active_tutorial_hint_modal();
@@ -9117,8 +9136,8 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
                         panel_x + pad, panel_y + 42.f, 0.28f, text_color,
                         shadow_color, {1.5f, 1.5f});
 
-  const std::string gold_text = "Gold: " + std::to_string(player.gold);
-  append_shadowed_text(renderer, gold_text, panel_x + panel_w - 136.f, panel_y + 14.f,
+  const std::string silver_text = "Silver: " + std::to_string(player.silver);
+  append_shadowed_text(renderer, silver_text, panel_x + panel_w - 156.f, panel_y + 14.f,
                         0.3f, title_color, shadow_color, {1.5f, 1.5f});
 
   const float close_w = 28.f;
@@ -9182,7 +9201,7 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
                        title_color, shadow_color, {1.f, 1.f});
   append_shadowed_text(renderer, "Effect", col_2_x, header_y - 8.f, 0.25f,
                        title_color, shadow_color, {1.f, 1.f});
-  append_shadowed_text(renderer, "Cost (Gold)", col_3_x + 12.f, header_y - 8.f, 0.25f,
+  append_shadowed_text(renderer, "Cost (Silver)", col_3_x + 12.f, header_y - 8.f, 0.25f,
                        title_color, shadow_color, {1.f, 1.f});
 
   if (active_shop_state.active_tab == ShopTabType::RINGS ||
@@ -9271,7 +9290,7 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
 
       const float buy_w = 118.f;
       const float button_y = row_y + 10.f;
-      const bool can_buy = player.gold >= current_cost;
+      const bool can_buy = player.silver >= current_cost;
       draw_button(col_3_x, button_y, buy_w, 28.f, "Buy " + std::to_string(current_cost), can_buy, true);
       shop_primary_action_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
     }
@@ -9301,7 +9320,7 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
       bool enabled, highlight;
       if (!owned) {
         label = "Buy " + std::to_string(item.cost);
-        enabled = player.gold >= item.cost;
+        enabled = player.silver >= item.cost;
         highlight = true;
       } else if (equipped) {
         label = "Equipped";
@@ -9342,7 +9361,7 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
       bool enabled, highlight;
       if (!owned) {
         label = "Buy " + std::to_string(item.cost);
-        enabled = player.gold >= item.cost;
+        enabled = player.silver >= item.cost;
         highlight = true;
       } else if (equipped) {
         label = "Equipped";
@@ -9882,8 +9901,29 @@ void WorldSystem::update_hud_text() const {
                        gold_y + 2.f, 0.31f, gold_text_color,
                        gold_shadow_color, {1.4f, 1.4f});
 
+  const float silver_x = gold_x + gold_icon_size + 14.f + gold_text_w + 22.f;
+  const float silver_y = gold_y;
+  const vec3 silver_text_color =
+      winter_ui_text ? vec3{0.88f, 0.92f, 0.98f} : vec3{0.84f, 0.88f, 0.94f};
+  const vec3 silver_shadow_color =
+      winter_ui_text ? vec3{0.08f, 0.12f, 0.16f} : vec3{0.10f, 0.12f, 0.15f};
+  renderer->ui_sprite_draw_calls.push_back(
+      {silver_x + 1.5f, silver_y + 1.5f, gold_icon_size, gold_icon_size,
+       TEXTURE_ASSET_ID::SILVER_ICON, vec3{0.f, 0.f, 0.f}});
+  renderer->ui_sprite_draw_calls.push_back(
+      {silver_x, silver_y, gold_icon_size, gold_icon_size,
+       TEXTURE_ASSET_ID::SILVER_ICON, vec3{1.f, 1.f, 1.f}});
+  const int shown_silver =
+      std::max(0, static_cast<int>(std::round(displayed_silver)));
+  const std::string silver_text = std::to_string(shown_silver);
+  const float silver_text_w = renderer->getTextWidth(silver_text, 0.31f);
+  append_shadowed_text(renderer, silver_text, silver_x + gold_icon_size + 6.f,
+                       silver_y + 2.f, 0.31f, silver_text_color,
+                       silver_shadow_color, {1.4f, 1.4f});
+
   const float weapon_slot_size = 30.f;
-  const float weapon_panel_x = gold_x + gold_icon_size + 14.f + gold_text_w + 22.f;
+  const float weapon_panel_x =
+      silver_x + gold_icon_size + 14.f + silver_text_w + 22.f;
   const float weapon_panel_y = hp_bar_y - 4.f;
   const float weapon_slot_gap = 8.f;
   const vec3 slot_border = winter_ui_text ? vec3{0.18f, 0.22f, 0.28f}

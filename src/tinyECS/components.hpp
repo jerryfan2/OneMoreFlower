@@ -261,6 +261,7 @@ struct Player {
   int max_hp_bonus = 0;
   int flat_damage_bonus = 0;
   int gold = 0;
+  int silver = 0;
   bool health_buf_claimed = false;
   bool damage_buf_claimed = false;
   bool gold_buf_claimed = false;
@@ -904,7 +905,8 @@ enum class TEXTURE_ASSET_ID {
   BOOMERANG = ARROW_SHADOW + 1,
   SHIELD = BOOMERANG + 1,
   COIN_ICON = SHIELD + 1,
-  FLOWER_REWARD = COIN_ICON + 1,
+  SILVER_ICON = COIN_ICON + 1,
+  FLOWER_REWARD = SILVER_ICON + 1,
   FLOWER_REWARD_PANSY = FLOWER_REWARD + 1,
   FLOWER_REWARD_LILY = FLOWER_REWARD_PANSY + 1,
   FLOWER_REWARD_ROSE = FLOWER_REWARD_LILY + 1,

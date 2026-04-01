@@ -537,6 +537,7 @@ private:
   mutable ShopState active_shop_state;
 
   float displayed_gold = 0.f;
+  float displayed_silver = 0.f;
 
   ShopSystem shop_system;
   std::string end_screen_title = "Game Over";
