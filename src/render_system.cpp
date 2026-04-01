@@ -1043,16 +1043,11 @@ void RenderSystem::draw() {
   std::vector<Entity> render_shadows;
   std::vector<Entity> render_front_of_player;
   std::vector<Entity> render_topmost;
-  std::vector<Entity> render_topmost_last;
 
   for (Entity entity : registry.renderRequests.entities) {
     const RenderLayer layer = entity_render_layer(entity);
     if (layer == RenderLayer::TOPMOST) {
-      if (registry.flowers.has(entity)) {
-        render_topmost_last.push_back(entity);
-      } else {
-        render_topmost.push_back(entity);
-      }
+      render_topmost.push_back(entity);
       continue;
     }
 
@@ -1198,12 +1193,6 @@ void RenderSystem::draw() {
   drawEnemyHealthBars(projection_2D);
 
   for (Entity entity : render_topmost) {
-    if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
-      continue;
-    drawTexturedMesh(entity, projection_2D);
-  }
-
-  for (Entity entity : render_topmost_last) {
     if (!registry.motions.has(entity) || !registry.renderRequests.has(entity))
       continue;
     drawTexturedMesh(entity, projection_2D);
