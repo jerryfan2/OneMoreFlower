@@ -37,14 +37,25 @@ void ProgressionSystem::step(Entity player_entity, float elapsed_ms) {
 
 float ProgressionSystem::get_speed_multiplier(Entity player_entity) const {
   if (!registry.players.has(player_entity)) return 1.f;
-  return 1.f + get_stat_bonus(player_entity, PlayerStat::SPEED) *
+  const Player& player = registry.players.get(player_entity);
+  float multiplier = 1.f + get_stat_bonus(player_entity, PlayerStat::SPEED) *
                     SPEED_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::SPEED);
+
+  for (auto ring : player.rings) {
+      if (ring == ShopItemType::GIANT_RING) {
+          multiplier -= 0.20f;
+      }
+  }
+
+  return multiplier;
 }
 
 float ProgressionSystem::get_damage_multiplier(Entity player_entity) const {
   if (!registry.players.has(player_entity)) return 1.f;
-  return 1.f + get_stat_bonus(player_entity, PlayerStat::STRENGTH) *
+  float multiplier = 1.f + get_stat_bonus(player_entity, PlayerStat::STRENGTH) *
                     STRENGTH_BONUS_PER_POINT + get_scroll_bonus(player_entity, PlayerStat::STRENGTH);
+
+  return multiplier;
 }
 
 float ProgressionSystem::get_defense_multiplier(Entity player_entity) const {
@@ -55,10 +66,19 @@ float ProgressionSystem::get_defense_multiplier(Entity player_entity) const {
 
 int ProgressionSystem::get_max_hp(Entity player_entity) const {
   if (!registry.players.has(player_entity)) return BASE_MAX_HP;
+  const Player& player = registry.players.get(player_entity);
   int base_with_points = BASE_MAX_HP +
          get_stat_bonus(player_entity, PlayerStat::MAX_HP) *
              MAX_HP_BONUS_PER_POINT;
-  return (int)(base_with_points * (1.f + get_scroll_bonus(player_entity, PlayerStat::MAX_HP)));
+  float multiplier = 1.f + get_scroll_bonus(player_entity, PlayerStat::MAX_HP);
+
+  for (auto ring : player.rings) {
+      if (ring == ShopItemType::GIANT_RING) {
+          multiplier += 0.35f;
+      }
+  }
+
+  return (int)(base_with_points * multiplier);
 }
 
 float ProgressionSystem::get_scroll_bonus(Entity player_entity, PlayerStat stat) const {

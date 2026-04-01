@@ -301,7 +301,7 @@ EnemyStateSpec get_custom_enemy_state_spec(EnemyType etype,
               variant == 2 ? "textures/sprites/enemies/trees/Tiled_files/Ent2_Hurt_with_shadow.png" :
                              "textures/sprites/enemies/trees/Tiled_files/Ent3_Hurt_with_shadow.png"};
     case EnemyAnimationState::DEATH:
-      return {texture_offset(TEXTURE_ASSET_ID::TREEENT1_DEATH, (variant - 1) * 6), 4, 6, 6, 115.f, false, 0,
+      return {texture_offset(TEXTURE_ASSET_ID::TREEENT1_DEATH, (variant - 1) * 6), 4, 12, 12, 115.f, false, 0,
               variant == 1 ? "textures/sprites/enemies/trees/Tiled_files/Ent1_Death_with_shadow.png" :
               variant == 2 ? "textures/sprites/enemies/trees/Tiled_files/Ent2_Death_with_shadow.png" :
                              "textures/sprites/enemies/trees/Tiled_files/Ent3_Death_with_shadow.png"};

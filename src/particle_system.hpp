@@ -24,6 +24,7 @@ public:
                                     float ppulse_strength = 0.f);
     void createRepairParticle(vec2 position);
     void createMamaBoarChargeParticle(vec2 position, bool charging);
+    void createFlowerSparkleParticle(vec2 position);
     void createShieldStunStars(vec2 position);
     void createShieldStunStatic(vec2 position);
     void createVineParticle(vec2 position);
