@@ -35,6 +35,23 @@ vec3 forest_grade(vec3 in_color)
     return mix(graded, fog_color, mist);
 }
 
+vec3 winter_grade(vec3 in_color)
+{
+    float luminance = dot(in_color, vec3(0.299, 0.587, 0.114));
+    vec3 desaturated = mix(vec3(luminance), in_color, 0.78);
+    vec3 winter_tint = vec3(0.78, 0.86, 0.94);
+    vec3 graded = mix(desaturated, winter_tint, 0.22);
+
+    float dist = distance(texcoord, vec2(0.5, 0.5));
+    float edge_frost = smoothstep(0.28, 0.98, dist) * 0.10;
+    float wind_wave =
+        sin(texcoord.y * 24.0 - time * 2.8 + texcoord.x * 9.0) * 0.5 + 0.5;
+    float wind_haze = smoothstep(0.18, 0.82, wind_wave) * 0.04;
+    graded = mix(graded, vec3(0.88, 0.92, 0.97), edge_frost + wind_haze);
+
+    return clamp(graded, 0.0, 1.0);
+}
+
 vec4 vignette(vec4 in_color) 
 {
 
@@ -73,6 +90,9 @@ vec3 apply_biome_postprocess(vec3 in_color)
 {
     if (biome_postprocess_mode == 1) {
         return forest_grade(in_color);
+    }
+    if (biome_postprocess_mode == 2) {
+        return winter_grade(in_color);
     }
 
     return in_color;
