@@ -500,7 +500,7 @@ private:
   CutsceneState cutscene;
   mutable std::vector<DialogueChoiceHitbox> dialogue_choice_hitboxes;
   mutable TutorialHintButtonHitbox tutorial_hint_button_hitbox;
-  mutable std::array<ShopButtonHitbox, 3> shop_tab_hitboxes;
+  mutable std::array<ShopButtonHitbox, 8> shop_tab_hitboxes;
   mutable ShopButtonHitbox shop_close_hitbox;
   mutable std::vector<ShopButtonHitbox> shop_primary_action_hitboxes;
   mutable std::vector<ShopButtonHitbox> shop_secondary_action_hitboxes;

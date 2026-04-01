@@ -20,7 +20,9 @@ enum class ShopWeaponKind {
 
 enum class ShopTabType {
     SWORDS,
-    PROJECTILES,
+    BOOMERANGS,
+    BOWS,
+    SHIELDS,
     ENCHANTMENTS,
     SCROLLS,
     RINGS,
@@ -52,7 +54,8 @@ struct BlacksmithShopState {
     int enchant_target_index = 0;
     std::array<bool, 7> bought_swords = {false, false, false, false, false, false, false};
     std::array<bool, 7> bought_projectiles = {false, false, false, false, false, false, false};
-std::array<std::array<bool, 5>, 7> sword_enchantments = {};
+    std::array<bool, 1> bought_shields = {};
+    std::array<std::array<bool, 5>, 7> sword_enchantments = {};
     std::array<std::array<bool, 7>, 7> projectile_enchantments = {};
 };
 

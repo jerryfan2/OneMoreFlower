@@ -54,9 +54,6 @@ constexpr float PLAYER_MIN_FRAME_TIME_MS = 90.f;
 constexpr float PLAYER_MAX_FRAME_TIME_MS = 260.f;
 constexpr float PLAYER_MIN_ANIM_SPEED = 4.f;
 constexpr float SHIELD_MOVE_SPEED_MULTIPLIER = 0.52f;
-constexpr float SHIELD_MAX_HOLD_MS = 6000.f;
-constexpr float SHIELD_RECHARGE_MS_PER_SECOND = 900.f;
-constexpr float SHIELD_EXHAUSTED_DURATION_MS = 2000.f;
 constexpr float SHIELD_EXHAUSTED_MOVE_SPEED_MULTIPLIER = 0.62f;
 // constexpr vec2 CHALLENGE_ICON_SIZE = {54.f, 54.f};
 // constexpr float CHALLENGE_ICON_MARGIN_RIGHT = 24.f;
@@ -334,15 +331,13 @@ MeleeWeaponType melee_weapon_type_from_string(const std::string& value,
 
 TEXTURE_ASSET_ID melee_weapon_texture(MeleeWeaponType type) {
   switch (type) {
-  case MeleeWeaponType::WOOD_SWORD:
-    return TEXTURE_ASSET_ID::WOOD_SWORD;
-  case MeleeWeaponType::STEEL_SWORD:
-  case MeleeWeaponType::WINDPIERCER:
-  case MeleeWeaponType::STORMFORGED:
-  case MeleeWeaponType::IRON_BAT:
-  case MeleeWeaponType::NIGHTFALL:
-  case MeleeWeaponType::SKULLSPLITTER:
-    return TEXTURE_ASSET_ID::SWORD;
+  case MeleeWeaponType::WOOD_SWORD:    return TEXTURE_ASSET_ID::WOOD_SWORD;
+  case MeleeWeaponType::STEEL_SWORD:   return TEXTURE_ASSET_ID::SWORD;
+  case MeleeWeaponType::IRON_BAT:      return TEXTURE_ASSET_ID::SWORD2;
+  case MeleeWeaponType::WINDPIERCER:   return TEXTURE_ASSET_ID::SWORD3;
+  case MeleeWeaponType::STORMFORGED:   return TEXTURE_ASSET_ID::SWORD4;
+  case MeleeWeaponType::NIGHTFALL:     return TEXTURE_ASSET_ID::SWORD5;
+  case MeleeWeaponType::SKULLSPLITTER: return TEXTURE_ASSET_ID::SWORD6;
   }
 
   return TEXTURE_ASSET_ID::WOOD_SWORD;
@@ -356,6 +351,8 @@ TEXTURE_ASSET_ID projectile_weapon_texture(ProjectileWeaponType type) {
   case ProjectileWeaponType::NONE:
     return TEXTURE_ASSET_ID::TEXTURE_COUNT;
   case ProjectileWeaponType::SHIELD:
+  case ProjectileWeaponType::IRON_SHIELD:
+  case ProjectileWeaponType::TOWER_SHIELD:
     return TEXTURE_ASSET_ID::SHIELD;
   case ProjectileWeaponType::WOOD_BOW:
   case ProjectileWeaponType::HUNTERS_BOW:
@@ -384,6 +381,8 @@ bool is_projectile_weapon_unlocked(const Player& player,
   case ProjectileWeaponType::NONE:
     return true;
   case ProjectileWeaponType::SHIELD:
+  case ProjectileWeaponType::IRON_SHIELD:
+  case ProjectileWeaponType::TOWER_SHIELD:
     return player.shield_unlocked;
   case ProjectileWeaponType::WOOD_BOW:
   case ProjectileWeaponType::HUNTERS_BOW:
@@ -399,16 +398,11 @@ bool is_projectile_weapon_unlocked(const Player& player,
   return false;
 }
 
-ProjectileWeaponType first_unlocked_projectile_weapon(const Player& player) {
-  constexpr std::array<ProjectileWeaponType, 8> order = {
-      ProjectileWeaponType::SHIELD,
-      ProjectileWeaponType::WOOD_BOW,
-      ProjectileWeaponType::HUNTERS_BOW,
-      ProjectileWeaponType::LONGBOW,
-      ProjectileWeaponType::WAR_BOW,
-      ProjectileWeaponType::SWIFT_BOW,
-      ProjectileWeaponType::HEAVY_CROSSBOW,
-      ProjectileWeaponType::BOOMERANG,
+ProjectileWeaponType first_unlocked_bow_weapon(const Player& player) {
+  constexpr std::array<ProjectileWeaponType, 6> order = {
+      ProjectileWeaponType::WOOD_BOW,      ProjectileWeaponType::HUNTERS_BOW,
+      ProjectileWeaponType::LONGBOW,       ProjectileWeaponType::WAR_BOW,
+      ProjectileWeaponType::SWIFT_BOW,     ProjectileWeaponType::HEAVY_CROSSBOW,
   };
   for (ProjectileWeaponType type : order) {
     if (is_projectile_weapon_unlocked(player, type)) {
@@ -418,23 +412,62 @@ ProjectileWeaponType first_unlocked_projectile_weapon(const Player& player) {
   return ProjectileWeaponType::NONE;
 }
 
-ProjectileWeaponType cycle_unlocked_projectile_weapon(
-    const Player& player, ProjectileWeaponType current) {
-  constexpr std::array<ProjectileWeaponType, 8> order = {
+ProjectileWeaponType equipped_projectile_for_type(const Player& player,
+                                                  ProjectileWeaponType type) {
+  if (is_shield_weapon_type(type)) {
+    if (is_projectile_weapon_unlocked(player, player.equipped_shield)) {
+      return player.equipped_shield;
+    }
+    for (ProjectileWeaponType t : {ProjectileWeaponType::SHIELD,
+                                   ProjectileWeaponType::IRON_SHIELD,
+                                   ProjectileWeaponType::TOWER_SHIELD}) {
+      if (is_projectile_weapon_unlocked(player, t)) {
+        return t;
+      }
+    }
+    return ProjectileWeaponType::NONE;
+  }
+  if (type == ProjectileWeaponType::BOOMERANG) {
+    return is_projectile_weapon_unlocked(player, player.equipped_boomerang)
+               ? player.equipped_boomerang
+               : (is_projectile_weapon_unlocked(player, ProjectileWeaponType::BOOMERANG)
+                      ? ProjectileWeaponType::BOOMERANG
+                      : ProjectileWeaponType::NONE);
+  }
+  if (is_bow_weapon_type(type)) {
+    if (is_projectile_weapon_unlocked(player, player.equipped_bow)) {
+      return player.equipped_bow;
+    }
+    return first_unlocked_bow_weapon(player);
+  }
+  return is_projectile_weapon_unlocked(player, type) ? type
+                                                     : ProjectileWeaponType::NONE;
+}
+
+ProjectileWeaponType first_unlocked_projectile_weapon(const Player& player) {
+  constexpr std::array<ProjectileWeaponType, 3> order = {
       ProjectileWeaponType::SHIELD,
       ProjectileWeaponType::WOOD_BOW,
-      ProjectileWeaponType::HUNTERS_BOW,
-      ProjectileWeaponType::LONGBOW,
-      ProjectileWeaponType::WAR_BOW,
-      ProjectileWeaponType::SWIFT_BOW,
-      ProjectileWeaponType::HEAVY_CROSSBOW,
       ProjectileWeaponType::BOOMERANG,
   };
-
-  std::vector<ProjectileWeaponType> unlocked;
   for (ProjectileWeaponType type : order) {
-    if (is_projectile_weapon_unlocked(player, type)) {
-      unlocked.push_back(type);
+    const ProjectileWeaponType equipped = equipped_projectile_for_type(player, type);
+    if (equipped != ProjectileWeaponType::NONE) {
+      return equipped;
+    }
+  }
+  return ProjectileWeaponType::NONE;
+}
+
+ProjectileWeaponType cycle_unlocked_projectile_weapon(
+    const Player& player, ProjectileWeaponType current) {
+  std::vector<ProjectileWeaponType> unlocked;
+  for (ProjectileWeaponType type : {ProjectileWeaponType::SHIELD,
+                                    ProjectileWeaponType::WOOD_BOW,
+                                    ProjectileWeaponType::BOOMERANG}) {
+    const ProjectileWeaponType equipped = equipped_projectile_for_type(player, type);
+    if (equipped != ProjectileWeaponType::NONE) {
+      unlocked.push_back(equipped);
     }
   }
 
@@ -502,6 +535,10 @@ constexpr std::array<ShopEnchantmentEntry, 5> SHOP_SWORD_ENCHANTMENTS = {{
     {"Blood Scroll", "Hits apply lifesteal", 100, false, WeaponEnchantmentType::BLOOD},
 }};
 
+constexpr std::array<ShopProjectileEntry, 1> SHOP_SHIELD_ENTRIES = {{
+    {ProjectileWeaponType::SHIELD, "Buckler", "hold 4s, rch 1.0s/s", "exh 1.5s", 0, false},
+}};
+
 constexpr std::array<ShopEnchantmentEntry, 4> SHOP_PROJECTILE_ENCHANTMENTS = {{
     {"Flame Scroll", "Hits apply burn", 100, false, WeaponEnchantmentType::FLAME},
     {"Frost Scroll", "Hits slow enemies by 25%", 100, false, WeaponEnchantmentType::FROST},
@@ -523,6 +560,10 @@ std::string projectile_weapon_type_to_string(ProjectileWeaponType type) {
     return "none";
   case ProjectileWeaponType::SHIELD:
     return "shield";
+  case ProjectileWeaponType::IRON_SHIELD:
+    return "iron_shield";
+  case ProjectileWeaponType::TOWER_SHIELD:
+    return "tower_shield";
   case ProjectileWeaponType::WOOD_BOW:
     return "wood_bow";
   case ProjectileWeaponType::HUNTERS_BOW:
@@ -618,6 +659,12 @@ ProjectileWeaponType projectile_weapon_type_from_string(
   }
   if (normalized == "shield") {
     return ProjectileWeaponType::SHIELD;
+  }
+  if (normalized == "iron_shield") {
+    return ProjectileWeaponType::IRON_SHIELD;
+  }
+  if (normalized == "tower_shield") {
+    return ProjectileWeaponType::TOWER_SHIELD;
   }
   if (normalized == "bow" || normalized == "wood_bow") {
     return ProjectileWeaponType::WOOD_BOW;
@@ -795,6 +842,26 @@ void refresh_weapon_unlock_flags(Player& player) {
       break;
     }
   }
+
+  if (player.shield_unlocked) {
+    if (player.equipped_shield == ProjectileWeaponType::NONE ||
+        !is_projectile_weapon_unlocked(player, player.equipped_shield)) {
+      for (ProjectileWeaponType t : {ProjectileWeaponType::SHIELD,
+                                     ProjectileWeaponType::IRON_SHIELD,
+                                     ProjectileWeaponType::TOWER_SHIELD}) {
+        if (is_projectile_weapon_unlocked(player, t)) {
+          player.equipped_shield = t;
+          break;
+        }
+      }
+    }
+  } else {
+    player.equipped_shield = ProjectileWeaponType::NONE;
+  }
+  player.equipped_boomerang =
+      player.boomerang_unlocked ? ProjectileWeaponType::BOOMERANG
+                                : ProjectileWeaponType::NONE;
+  player.equipped_bow = first_unlocked_bow_weapon(player);
 }
 
 void equip_owned_melee_weapon(Player& player, MeleeWeaponType type) {
@@ -804,9 +871,31 @@ void equip_owned_melee_weapon(Player& player, MeleeWeaponType type) {
 }
 
 void equip_owned_projectile_weapon(Player& player, ProjectileWeaponType type) {
-  player.projectile = type;
+  ProjectileWeaponType equipped_type = equipped_projectile_for_type(player, type);
+  if (is_bow_weapon_type(type) && is_projectile_weapon_unlocked(player, type)) {
+    equipped_type = type;
+  } else if (equipped_type == ProjectileWeaponType::NONE &&
+             is_projectile_weapon_unlocked(player, type)) {
+    equipped_type = type;
+  }
+
+  if (is_shield_weapon_type(type) && is_projectile_weapon_unlocked(player, type)) {
+    equipped_type = type;
+  }
+
+  if (is_shield_weapon_type(equipped_type)) {
+    player.equipped_shield = equipped_type;
+    const float new_max = get_shield_weapon_stats(equipped_type).hold_ms;
+    player.shield_charge_ms = std::min(player.shield_charge_ms, new_max);
+  } else if (equipped_type == ProjectileWeaponType::BOOMERANG) {
+    player.equipped_boomerang = ProjectileWeaponType::BOOMERANG;
+  } else if (is_bow_weapon_type(equipped_type)) {
+    player.equipped_bow = equipped_type;
+  }
+
+  player.projectile = equipped_type;
   player.projectile_enchantment = owned_projectile_enchantment_for(
-      player, type, WeaponEnchantmentType::NONE);
+      player, equipped_type, WeaponEnchantmentType::NONE);
 }
 
 void prune_inactive_boomerangs(Player& player) {
@@ -1842,7 +1931,7 @@ void WorldSystem::apply_saved_progress_to_player() {
     equip_owned_projectile_weapon(player, saved_progression.projectile);
   }
   player.shield_raised = false;
-  player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
+  player.shield_charge_ms = get_shield_weapon_stats(player.equipped_shield).hold_ms;
   player.shield_exhausted_ms = 0.f;
 }
 
@@ -3600,6 +3689,11 @@ void WorldSystem::sync_active_shop_state_from_player() const {
                 player, type, SHOP_PROJECTILE_ENCHANTMENTS[enchant_idx].type);
       }
     }
+
+    for (size_t i = 0; i < SHOP_SHIELD_ENTRIES.size(); ++i) {
+      active_shop_state.blacksmith.bought_shields[i] =
+          find_owned_projectile_weapon(player, SHOP_SHIELD_ENTRIES[i].type) != nullptr;
+    }
     return;
   }
 
@@ -3729,7 +3823,8 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
         return true;
       }
 
-      if (active_shop_state.active_tab == ShopTabType::PROJECTILES) {
+      if (active_shop_state.active_tab == ShopTabType::BOOMERANGS ||
+          active_shop_state.active_tab == ShopTabType::BOWS) {
         if (hitbox.item_index < 0 ||
             hitbox.item_index >= (int)SHOP_PROJECTILE_ENTRIES.size()) {
           return true;
@@ -3737,6 +3832,28 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
         const ShopProjectileEntry& entry = SHOP_PROJECTILE_ENTRIES[hitbox.item_index];
         if (!active_shop_state.blacksmith.bought_projectiles[hitbox.item_index]) {
           if (player.gold < entry.cost) {
+            return true;
+          }
+          player.gold -= entry.cost;
+          upsert_owned_projectile_weapon(player, entry.type,
+                                         WeaponEnchantmentType::NONE);
+          refresh_weapon_unlock_flags(player);
+        }
+        equip_owned_projectile_weapon(player, entry.type);
+        save_player_progression();
+        sync_active_shop_state_from_player();
+        update_hud_text();
+        return true;
+      }
+
+      if (active_shop_state.active_tab == ShopTabType::SHIELDS) {
+        if (hitbox.item_index < 0 ||
+            hitbox.item_index >= (int)SHOP_SHIELD_ENTRIES.size()) {
+          return true;
+        }
+        const ShopProjectileEntry& entry = SHOP_SHIELD_ENTRIES[hitbox.item_index];
+        if (!active_shop_state.blacksmith.bought_shields[hitbox.item_index]) {
+          if (entry.cost > 0 && player.gold < entry.cost) {
             return true;
           }
           player.gold -= entry.cost;
@@ -4842,7 +4959,7 @@ void WorldSystem::finish_cutscene() {
       refresh_weapon_unlock_flags(player);
       equip_owned_projectile_weapon(player, ProjectileWeaponType::SHIELD);
       player.shield_raised = false;
-      player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
+      player.shield_charge_ms = get_shield_weapon_stats(player.equipped_shield).hold_ms;
       player.shield_exhausted_ms = 0.f;
       save_player_progression();
     }
@@ -5586,7 +5703,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
 
   if (player.is_dying) {
     player.shield_raised = false;
-    player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
+    player.shield_charge_ms = get_shield_weapon_stats(player.equipped_shield).hold_ms;
     player.shield_exhausted_ms = 0.f;
     if (registry.bowAttacks.has(player_entity)) {
       registry.bowAttacks.remove(player_entity);
@@ -5620,18 +5737,20 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   player.shield_exhausted_ms =
       std::max(0.f, player.shield_exhausted_ms - elapsed_ms);
 
-  if (player.projectile == ProjectileWeaponType::SHIELD && player.shield_raised) {
+  if (is_shield_weapon_type(player.projectile) && player.shield_raised) {
+    const ShieldWeaponStats shield_stats = get_shield_weapon_stats(player.equipped_shield);
     player.shield_charge_ms = std::max(0.f, player.shield_charge_ms - elapsed_ms);
     if (player.shield_charge_ms <= 0.f) {
-      player.shield_charge_ms = SHIELD_MAX_HOLD_MS;
+      player.shield_charge_ms = shield_stats.hold_ms;
       player.shield_raised = false;
-      player.shield_exhausted_ms = SHIELD_EXHAUSTED_DURATION_MS;
+      player.shield_exhausted_ms = shield_stats.exhausted_ms;
       update_player_movement();
     }
   } else {
+    const ShieldWeaponStats shield_stats = get_shield_weapon_stats(player.equipped_shield);
     player.shield_charge_ms = std::min(
-        SHIELD_MAX_HOLD_MS,
-        player.shield_charge_ms + SHIELD_RECHARGE_MS_PER_SECOND * (elapsed_ms / 1000.f));
+        shield_stats.hold_ms,
+        player.shield_charge_ms + shield_stats.recharge_ms_per_sec * (elapsed_ms / 1000.f));
   }
 
   if (player.hp < max_hp) {
@@ -5758,7 +5877,7 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   }
 
   if (!registry.bowAttacks.has(player_entity) &&
-      player.projectile == ProjectileWeaponType::SHIELD &&
+      is_shield_weapon_type(player.projectile) &&
       player.shield_raised &&
       registry.motions.has(player_entity)) {
     const Motion& player_motion = registry.motions.get(player_entity);
@@ -6970,7 +7089,7 @@ void WorldSystem::update_player_movement(float elapsed_ms) {
       registry.bowAttacks.has(player_entity) &&
       registry.bowAttacks.get(player_entity).phase == BowAttackPhase::AIMING;
   const bool shield_raised =
-      player.projectile == ProjectileWeaponType::SHIELD && player.shield_raised;
+      is_shield_weapon_type(player.projectile) && player.shield_raised;
 
   if (player.is_dying) {
     motion.velocity = {0.f, 0.f};
@@ -7720,6 +7839,8 @@ bool WorldSystem::handle_projectile_weapon_press(Player& player,
   case ProjectileWeaponType::NONE:
     return false;
   case ProjectileWeaponType::SHIELD:
+  case ProjectileWeaponType::IRON_SHIELD:
+  case ProjectileWeaponType::TOWER_SHIELD:
     if (player.shield_exhausted_ms > 0.f || player.shield_charge_ms <= 0.f) {
       return false;
     }
@@ -7818,6 +7939,8 @@ bool WorldSystem::handle_projectile_weapon_release(Player& player,
   case ProjectileWeaponType::BOOMERANG:
     return false;
   case ProjectileWeaponType::SHIELD:
+  case ProjectileWeaponType::IRON_SHIELD:
+  case ProjectileWeaponType::TOWER_SHIELD:
     player.shield_raised = false;
     apply_player_aim_pose(player, ss, aim);
     update_player_movement();
@@ -8016,7 +8139,7 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
 
   append_shadowed_text(renderer, "WEAPONEER", panel_x + pad, panel_y + 12.f, 0.56f,
                        title_color, shadow_color);
-  append_shadowed_text(renderer, "Primary: sword   Secondary: projectile",
+  append_shadowed_text(renderer, "Primary: sword   Secondary: shield / bow / boomerang",
                        panel_x + pad, panel_y + 42.f, 0.28f, text_color,
                        shadow_color, {1.5f, 1.5f});
 
@@ -8035,10 +8158,10 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
   shop_close_hitbox = {true, {close_x, close_y}, {close_w, close_h}, -1};
 
   const float tab_y = panel_y + 72.f;
-  const float tab_w = 144.f;
-  const float tab_h = 28.f;
-  const float tab_gap = 10.f;
   const auto& tabs = shop_system.get_tabs(ShopKind::BLACKSMITH);
+  const float tab_gap = 8.f;
+  const float tab_w = (panel_w - 2.f * pad - (tabs.size() - 1) * tab_gap) / tabs.size();
+  const float tab_h = 28.f;
   for (size_t i = 0; i < tabs.size(); ++i) {
     const float tab_x = panel_x + pad + i * (tab_w + tab_gap);
     const bool active = active_shop_state.active_tab == tabs[i].type;
@@ -8055,8 +8178,8 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
     shop_tab_hitboxes[i] = {true, {tab_x, tab_y}, {tab_w, tab_h}, (int)i};
   }
 
-  append_shadowed_text(renderer, "Press E or ESC to close", panel_x + panel_w - 220.f,
-                       tab_y + 6.f, 0.22f, muted_text, shadow_color, {1.f, 1.f});
+  append_shadowed_text(renderer, "Press E or ESC to close", panel_x + panel_w - 210.f,
+                       panel_y + 42.f, 0.22f, muted_text, shadow_color, {1.f, 1.f});
 
   const float table_x = panel_x + pad;
   const float table_w = panel_w - pad * 2.f;
@@ -8083,7 +8206,9 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
   };
 
   if (active_shop_state.active_tab == ShopTabType::SWORDS ||
-      active_shop_state.active_tab == ShopTabType::PROJECTILES) {
+      active_shop_state.active_tab == ShopTabType::BOOMERANGS ||
+      active_shop_state.active_tab == ShopTabType::BOWS ||
+      active_shop_state.active_tab == ShopTabType::SHIELDS) {
     append_shadowed_text(renderer, "Weapon", col_1_x, header_y - 8.f, 0.25f,
                          title_color, shadow_color, {1.f, 1.f});
     append_shadowed_text(renderer, "Stats", col_2_x, header_y - 8.f, 0.25f,
@@ -8136,16 +8261,67 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
     return;
   }
 
-  if (active_shop_state.active_tab == ShopTabType::PROJECTILES) {
+  if (active_shop_state.active_tab == ShopTabType::BOOMERANGS ||
+      active_shop_state.active_tab == ShopTabType::BOWS) {
     const float proj_row_h = 52.f;
     for (size_t i = 0; i < SHOP_PROJECTILE_ENTRIES.size(); ++i) {
-      const float row_y = header_y + 10.f + i * (proj_row_h + 4.f) + 15.f;
       const ShopProjectileEntry& entry = SHOP_PROJECTILE_ENTRIES[i];
-      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, proj_row_h, 4.f, row_fill);
-      push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
+      const bool show_entry =
+          active_shop_state.active_tab == ShopTabType::BOOMERANGS
+              ? entry.type == ProjectileWeaponType::BOOMERANG
+              : is_bow_weapon_type(entry.type);
+      if (!show_entry) {
+        continue;
+      }
+      const int visible_index = active_shop_state.active_tab == ShopTabType::BOOMERANGS
+                                    ? 0
+                                    : (int)i - 1;
+      const float adjusted_row_y =
+          header_y + 10.f + visible_index * (proj_row_h + 4.f) + 15.f;
+      push_chamfered_rect_calls(renderer, table_x, adjusted_row_y, table_w, proj_row_h, 4.f, row_fill);
+      push_chamfered_rect_calls(renderer, table_x - 1.f, adjusted_row_y - 1.f, table_w + 2.f,
                                 proj_row_h + 2.f, 5.f, row_border, 0.75f);
       renderer->ui_sprite_draw_calls.push_back(
-          {col_1_x, row_y + (proj_row_h - icon_size) * 0.5f, icon_size, icon_size,
+          {col_1_x, adjusted_row_y + (proj_row_h - icon_size) * 0.5f, icon_size, icon_size,
+           projectile_weapon_texture(entry.type), vec3{1.f, 1.f, 1.f}});
+      append_shadowed_text(renderer, entry.name, col_1_x + 30.f, adjusted_row_y + 7.f, 0.27f,
+                           text_color, shadow_color, {1.f, 1.f});
+      append_shadowed_text(renderer, entry.stats_text, col_2_x, adjusted_row_y + 7.f, 0.25f,
+                           text_color, shadow_color, {1.f, 1.f});
+      append_shadowed_text(renderer, entry.stats_text2, col_2_x, adjusted_row_y + 24.f, 0.25f,
+                           muted_text, shadow_color, {1.f, 1.f});
+
+      const float enchant_w = 90.f;
+      const float buy_w = 118.f;
+      const float button_y = adjusted_row_y + (proj_row_h - 28.f) * 0.5f;
+      const bool owned = active_shop_state.blacksmith.bought_projectiles[i];
+      draw_button(col_3_x, button_y, enchant_w, 28.f, "Enchant", owned, false);
+      shop_secondary_action_hitboxes.push_back(
+          {owned, {col_3_x, button_y}, {enchant_w, 28.f}, (int)i + 100});
+      const bool equipped = equipped_projectile_for_type(player, entry.type) == entry.type;
+      const bool can_buy = !owned && player.gold >= entry.cost;
+      const std::string label =
+          equipped ? "Equipped"
+                   : (owned ? "Equip"
+                            : ("Buy " + std::to_string(entry.cost)));
+      draw_button(col_4_x, button_y, buy_w, 28.f, label,
+                  equipped || owned || can_buy, owned);
+      shop_primary_action_hitboxes.push_back(
+          {true, {col_4_x, button_y}, {buy_w, 28.f}, (int)i});
+    }
+    return;
+  }
+
+  if (active_shop_state.active_tab == ShopTabType::SHIELDS) {
+    const float shield_row_h = 52.f;
+    for (size_t i = 0; i < SHOP_SHIELD_ENTRIES.size(); ++i) {
+      const ShopProjectileEntry& entry = SHOP_SHIELD_ENTRIES[i];
+      const float row_y = header_y + 10.f + (int)i * (shield_row_h + 4.f) + 15.f;
+      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, shield_row_h, 4.f, row_fill);
+      push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
+                                shield_row_h + 2.f, 5.f, row_border, 0.75f);
+      renderer->ui_sprite_draw_calls.push_back(
+          {col_1_x, row_y + (shield_row_h - icon_size) * 0.5f, icon_size, icon_size,
            projectile_weapon_texture(entry.type), vec3{1.f, 1.f, 1.f}});
       append_shadowed_text(renderer, entry.name, col_1_x + 30.f, row_y + 7.f, 0.27f,
                            text_color, shadow_color, {1.f, 1.f});
@@ -8154,19 +8330,15 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
       append_shadowed_text(renderer, entry.stats_text2, col_2_x, row_y + 24.f, 0.25f,
                            muted_text, shadow_color, {1.f, 1.f});
 
-      const float enchant_w = 90.f;
       const float buy_w = 118.f;
-      const float button_y = row_y + (proj_row_h - 28.f) * 0.5f;
-      const bool owned = active_shop_state.blacksmith.bought_projectiles[i];
-      draw_button(col_3_x, button_y, enchant_w, 28.f, "Enchant", owned, false);
-      shop_secondary_action_hitboxes.push_back(
-          {owned, {col_3_x, button_y}, {enchant_w, 28.f}, (int)i + 100});
-      const bool equipped = player.projectile == entry.type;
-      const bool can_buy = !owned && player.gold >= entry.cost;
+      const float button_y = row_y + (shield_row_h - 28.f) * 0.5f;
+      const bool owned = active_shop_state.blacksmith.bought_shields[i];
+      const bool equipped = equipped_projectile_for_type(player, entry.type) == entry.type;
+      const bool can_buy = !owned && (entry.cost == 0 || player.gold >= entry.cost);
       const std::string label =
           equipped ? "Equipped"
                    : (owned ? "Equip"
-                            : ("Buy " + std::to_string(entry.cost)));
+                            : (entry.cost == 0 ? "Free" : "Buy " + std::to_string(entry.cost)));
       draw_button(col_4_x, button_y, buy_w, 28.f, label,
                   equipped || owned || can_buy, owned);
       shop_primary_action_hitboxes.push_back(

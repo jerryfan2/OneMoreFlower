@@ -33,6 +33,8 @@ enum class MeleeWeaponType {
 enum class ProjectileWeaponType {
   NONE,
   SHIELD,
+  IRON_SHIELD,
+  TOWER_SHIELD,
   WOOD_BOW,
   HUNTERS_BOW,
   LONGBOW,
@@ -85,7 +87,7 @@ inline WeaponEnchantmentStats get_weapon_enchantment_stats(
     stats.knockback_multiplier = 1.10f;
     break;
   case WeaponEnchantmentType::BLOOD:
-    stats.lifesteal_ratio = 0.25f;
+    stats.lifesteal_ratio = 0.15f;
     break;
   case WeaponEnchantmentType::PIERCER:
   case WeaponEnchantmentType::WIND:
@@ -191,6 +193,38 @@ inline BoomerangWeaponStats get_boomerang_weapon_stats() {
   return {};
 }
 
+struct ShieldWeaponStats {
+  const char* name = "Buckler";
+  float hold_ms = 4000.f;
+  float recharge_ms_per_sec = 1000.f;
+  float exhausted_ms = 1500.f;
+  int gold_cost = 0;
+};
+
+inline bool is_shield_weapon_type(ProjectileWeaponType type) {
+  switch (type) {
+  case ProjectileWeaponType::SHIELD:
+  case ProjectileWeaponType::IRON_SHIELD:
+  case ProjectileWeaponType::TOWER_SHIELD:
+    return true;
+  default:
+    return false;
+  }
+}
+
+inline ShieldWeaponStats get_shield_weapon_stats(ProjectileWeaponType type) {
+  switch (type) {
+  case ProjectileWeaponType::SHIELD:
+    return {"Buckler", 4000.f, 1000.f, 1500.f, 0};
+  case ProjectileWeaponType::IRON_SHIELD:
+    return {"Iron Shield", 7000.f, 800.f, 2000.f, 220};
+  case ProjectileWeaponType::TOWER_SHIELD:
+    return {"Tower Shield", 11000.f, 600.f, 2500.f, 380};
+  default:
+    return {};
+  }
+}
+
 struct OwnedMeleeWeapon {
   MeleeWeaponType type = MeleeWeaponType::WOOD_SWORD;
   std::vector<WeaponEnchantmentType> enchantments;
@@ -249,6 +283,9 @@ struct Player {
   std::vector<OwnedMeleeWeapon> owned_melee_weapons;
   bool melee_unlocked = false;
   ProjectileWeaponType projectile = ProjectileWeaponType::NONE;
+  ProjectileWeaponType equipped_shield = ProjectileWeaponType::NONE;
+  ProjectileWeaponType equipped_bow = ProjectileWeaponType::NONE;
+  ProjectileWeaponType equipped_boomerang = ProjectileWeaponType::NONE;
   WeaponEnchantmentType projectile_enchantment = WeaponEnchantmentType::NONE;
   std::vector<OwnedProjectileWeapon> owned_projectile_weapons;
   std::vector<RingType> owned_rings;
@@ -832,7 +869,12 @@ enum class TEXTURE_ASSET_ID {
   PLAYER_SHADOW = LOOT_MAMA_BOAR + 1,
   SWORD = PLAYER_SHADOW + 1,
   WOOD_SWORD = SWORD + 1,
-  SLICE_ANIM = WOOD_SWORD + 1,
+  SWORD2 = WOOD_SWORD + 1,
+  SWORD3 = SWORD2 + 1,
+  SWORD4 = SWORD3 + 1,
+  SWORD5 = SWORD4 + 1,
+  SWORD6 = SWORD5 + 1,
+  SLICE_ANIM = SWORD6 + 1,
   BLOB1 = SLICE_ANIM + 1,
   BLOB2 = BLOB1 + 1,
   BLOB3 = BLOB2 + 1,
