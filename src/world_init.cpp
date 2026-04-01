@@ -776,7 +776,7 @@ Enemy get_mob_default_stats(EnemyType etype) {
                       BOAR_AGGRO_RADIUS, 400.f, 9, 65, false, 180.f, 420.f,
                       true, true, true, false, 0.35f);
   case EnemyType::DEMON_BOSS:
-      return make_enemy(etype, 1090, 18, 35.f, { 0.2f, 0.2f }, 35.f, 1500.f,
+      return make_enemy(etype, 1090, 18, 45.f, { 0.2f, 0.2f }, 35.f, 1500.f,
                         BOSS_AGGRO_RADIUS, 400.f, 12, 90, true, 250.f, 450.f,
                         true, true, true, false, 0.4f);
   case EnemyType::GHOST1:
@@ -1162,9 +1162,11 @@ Entity createDemonBoss(vec2 position, vec2 size, vec3 color,
     specialAbility.windup_duration_ms = 200.f;
     specialAbility.active_duration_ms = 1200.f;
     specialAbility.recovery_duration_ms = 500.f;
+    specialAbility.ability_cooldown_low_ms = 3000.f;
+    specialAbility.ability_cooldown_high_ms = 5000.f;
     registry.lavaRainAbilities.emplace(entity);
     ShootFireAbility& shootFire = registry.shootFireAbilities.emplace(entity);
-    shootFire.fire_interval_ms = 400.f;
+    shootFire.fire_interval_ms = 330.f;
     shootFire.next_fire_timer_ms = 0.f;
     registry.demonBossStates.emplace(entity);
     return entity;

@@ -587,7 +587,7 @@
           "id": "forest_boss_return_pointer_2",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "If you're still after flowers, the next one should be out in Koerners Cave. The boatman at the dock can get you there.",
+          "text": "If you're still after flowers, the next one should be out in the Volcano. The boatman at the dock can get you there.",
           "chars_per_second": 34.0,
           "wait_for_input": true
         }
@@ -602,7 +602,7 @@
           "id": "cave_boss_return_pointer_1",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Heard you ended up getting the flower in Koerners Cave. Good work surviving all that heat.",
+          "text": "Heard you ended up getting the flower in the Volcano. Good work surviving all that heat.",
           "next_node_id": "cave_boss_return_pointer_2",
           "chars_per_second": 34.0,
           "wait_for_input": true

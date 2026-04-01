@@ -2126,6 +2126,7 @@ namespace {
                     ability.current_phase = AbilityPhase::ACTIVE;
                     ability.curr_phase_timer_ms = ability.active_duration_ms;
                     if (ability.current_type == AbilityType::LAVA_RAIN) {
+                        set_demon_boss_summon_lava_rain_anim(entity);
                         if (ai_system->renderer_system != nullptr) {
                             ai_system->renderer_system->startScreenShake(ability.active_duration_ms * 1.8f, 2.f, 50.f);
                         }
@@ -3248,11 +3249,12 @@ void AISystem::step(float elapsed_ms) {
             continue;
         }
         const Enemy& enemy = registry.enemies.get(entity);
-        const bool snow_golem_can_act_through_knockback =
-            enemy.etype == EnemyType::SNOW_GOLEM &&
+        const bool can_act_through_knockback =
+            (enemy.etype == EnemyType::SNOW_GOLEM ||
+             enemy.etype == EnemyType::DEMON_BOSS) &&
             registry.specialAbilities.has(entity);
         if (((registry.knockbacks.has(entity) &&
-              !snow_golem_can_act_through_knockback) ||
+              !can_act_through_knockback) ||
              registry.deathTimers.has(entity))) {
             continue;
         }

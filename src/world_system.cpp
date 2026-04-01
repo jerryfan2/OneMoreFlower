@@ -528,11 +528,11 @@ struct ShopEnchantmentEntry {
 };
 
 constexpr std::array<ShopEnchantmentEntry, 5> SHOP_SWORD_ENCHANTMENTS = {{
-    {"Flame Scroll", "Hits apply burn", 100, false, WeaponEnchantmentType::FLAME},
+    {"Flame Scroll", "Hits apply 7% burn damage bonus (3s)", 100, false, WeaponEnchantmentType::FLAME},
     {"Frost Scroll", "Hits slow enemies by 25%", 100, false, WeaponEnchantmentType::FROST},
-    {"Poison Scroll", "Hits apply poison", 100, false, WeaponEnchantmentType::POISON},
+    {"Poison Scroll", "Hits apply 3% poison damage bonus (5s)", 100, false, WeaponEnchantmentType::POISON},
     {"Knockback Scroll", "+10% knockback", 100, false, WeaponEnchantmentType::KNOCKBACK},
-    {"Blood Scroll", "Hits apply lifesteal", 100, false, WeaponEnchantmentType::BLOOD},
+    {"Blood Scroll", "Heal +15% of damage dealt", 100, false, WeaponEnchantmentType::BLOOD},
 }};
 
 constexpr std::array<ShopProjectileEntry, 1> SHOP_SHIELD_ENTRIES = {{
@@ -2729,7 +2729,8 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
   (void)from_bow;
   (void)kill_distance_px;
 
-  const int gold_reward = enemy_gold_reward(enemy_type);
+  const int base_gold = enemy_gold_reward(enemy_type);
+  const int gold_reward = base_gold > 0 ? base_gold + 15 : 0;
   if (gold_reward > 0 && registry.players.has(player_entity)) {
     Player& player = registry.players.get(player_entity);
     const int adjusted_gold_reward =

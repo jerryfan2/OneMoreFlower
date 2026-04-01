@@ -6,7 +6,7 @@ class ProgressionSystem {
 public:
   enum class PlayerStat { STRENGTH, DEFENSE, SPEED, MAX_HP };
 
-  static constexpr int BASE_MAX_HP = 300;
+  static constexpr int BASE_MAX_HP = 150;
 
   void step(Entity player_entity, float elapsed_ms);
   float get_speed_multiplier(Entity player_entity) const;

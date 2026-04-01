@@ -6,6 +6,7 @@
 #include <set>
 #include <functional>
 #include <typeindex>
+#include <cstdio>
 #include <assert.h>
 
 #include "entity.hpp"
@@ -43,8 +44,18 @@ public:
 	// Inserting a component c associated to entity e
 	inline Component& insert(Entity e, Component c, bool check_for_duplicates = true)
 	{
-		// Usually, every entity should only have one instance of each component type
-		assert(!(check_for_duplicates && has(e)) && "Entity already contained in ECS registry");
+		// Usually, every entity should only have one instance of each component type.
+		// Keep duplicate inserts from aborting the game by replacing the existing value.
+		if (check_for_duplicates && has(e)) {
+#ifndef NDEBUG
+			std::fprintf(stderr,
+				"Duplicate ECS insert for entity %u in component %s\n",
+				(unsigned int)e, typeid(Component).name());
+#endif
+			Component& existing = components[map_entity_componentID[e]];
+			existing = std::move(c);
+			return existing;
+		}
 
 		map_entity_componentID[e] = (unsigned int)components.size();
 		components.push_back(std::move(c)); // the move enforces move instead of copy constructor
