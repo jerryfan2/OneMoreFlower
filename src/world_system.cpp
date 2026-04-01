@@ -939,6 +939,7 @@ int enemy_gold_reward(EnemyType type) {
   case EnemyType::ORC3:
     return 26;
   case EnemyType::MAMA_BOAR:
+    return 500;
   case EnemyType::DEMON2:
   case EnemyType::TREEENT2:
     return 28;
@@ -947,6 +948,7 @@ int enemy_gold_reward(EnemyType type) {
   case EnemyType::GHOST1:
     return 32;
   case EnemyType::TREEENT3:
+    return 1000;
   case EnemyType::DEMON3:
     return 34;
   case EnemyType::BEHOLDER2:
@@ -969,9 +971,9 @@ int enemy_gold_reward(EnemyType type) {
   case EnemyType::GOLEM3:
     return 60;
   case EnemyType::DEMON_BOSS:
-    return 120;
+    return 1000;
   case EnemyType::SNOW_GOLEM:
-    return 140;
+    return 2000;
   case EnemyType::HEALING_BEACON:
     return 0;
   default:
@@ -1910,11 +1912,11 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.scroll_speed_count = saved_progression.scroll_speed_count;
   player.scroll_defense_count = saved_progression.scroll_defense_count;
   player.scroll_max_hp_count = saved_progression.scroll_max_hp_count;
-  player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
-  player.boomerang_owned = std::max(1, saved_progression.boomerang_owned);
   player.rings = saved_progression.rings;
   player.owned_rings = saved_progression.owned_rings;
   player.owned_necklaces = saved_progression.owned_necklaces;
+  player.hp = std::min(saved_progression.hp, progression_system.get_max_hp(player_entity));
+  player.boomerang_owned = std::max(1, saved_progression.boomerang_owned);
   if (find_owned_melee_weapon(player, saved_progression.melee) == nullptr &&
       !player.owned_melee_weapons.empty()) {
     equip_owned_melee_weapon(player, player.owned_melee_weapons.front().type);
@@ -5768,6 +5770,8 @@ void WorldSystem::update_player_state(float elapsed_ms) {
         player.passive_regen_tick_ms -= PASSIVE_REGEN_TICK_MS;
         player.hp = std::min(
             max_hp, player.hp + int(float(max_hp) * regen_amount_percentage));
+        saved_progression.hp = player.hp;
+        has_saved_progression = true;
         if (registry.motions.has(player_entity)) {
           particle_system.createRegenParticle(
               registry.motions.get(player_entity).position);
