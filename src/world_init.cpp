@@ -1235,6 +1235,7 @@ Entity createFlower(vec2 position, vec2 size, TEXTURE_ASSET_ID texture_id) {
 
   registry.renderRequests.insert(entity, {texture_id, EFFECT_ASSET_ID::TEXTURED,
                                           GEOMETRY_BUFFER_ID::SPRITE});
+  registry.renderLayers.insert(entity, RenderLayer::TOPMOST);
 
   Motion &motion = registry.motions.emplace(entity);
   motion.angle = 0.f;
