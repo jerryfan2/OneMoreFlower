@@ -138,17 +138,17 @@ struct BoomerangWeaponStats {
 inline MeleeWeaponStats get_melee_weapon_stats(MeleeWeaponType type) {
   switch (type) {
   case MeleeWeaponType::WOOD_SWORD:
-    return {"Wood", 14, 15.f, 55.f, 0};
+    return {"Wood", 20, 15.f, 55.f, 0};
   case MeleeWeaponType::STEEL_SWORD:
-    return {"Steel", 20, 17.f, 80.f, 180};
+    return {"Steel", 25 , 17.f, 80.f, 180};
   case MeleeWeaponType::WINDPIERCER:
     return {"Windpiercer", 23, 22.f, 60.f, 260};
   case MeleeWeaponType::STORMFORGED:
-    return {"Stormforged", 26, 18.f, 80.f, 320};
+    return {"Stormforged", 28, 18.f, 80.f, 320};
   case MeleeWeaponType::IRON_BAT:
-    return {"Iron Bat", 18, 14.f, 95.f, 240};
+    return {"Iron Bat", 20, 14.f, 95.f, 240};
   case MeleeWeaponType::NIGHTFALL:
-    return {"Nightfall", 34, 16.f, 80.f, 420};
+    return {"Nightfall", 33, 16.f, 80.f, 420};
   case MeleeWeaponType::SKULLSPLITTER:
     return {"Skullsplitter", 38, 13.f, 65.f, 500};
   }

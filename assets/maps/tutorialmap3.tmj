@@ -261,8 +261,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":120.412380177501,
-                 "y":155.424603162509
+                 "x":161.201853861712,
+                 "y":154.766708425667
                 }, 
                 {
                  "height":0,
@@ -275,66 +275,6 @@
                  "width":0,
                  "x":21.1670761061068,
                  "y":172.611429564009
-                }, 
-                {
-                 "height":0,
-                 "id":35,
-                 "name":"spawn_boar",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":199,
-                 "y":127.666666666667
-                }, 
-                {
-                 "height":0,
-                 "id":39,
-                 "name":"spawn_boar",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":146,
-                 "y":200
-                }, 
-                {
-                 "height":0,
-                 "id":40,
-                 "name":"spawn_boar",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":296.666666666667,
-                 "y":111.333333333334
-                }, 
-                {
-                 "height":0,
-                 "id":41,
-                 "name":"spawn_boar",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":382,
-                 "y":130
-                }, 
-                {
-                 "height":0,
-                 "id":42,
-                 "name":"spawn_boar",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":342,
-                 "y":206.666666666667
                 }, 
                 {
                  "height":30.4999666666667,
@@ -356,8 +296,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":251.333333333333,
-                 "y":174.666666666667
+                 "x":253.964912280701,
+                 "y":181.90350877193
                 }, 
                 {
                  "height":0,
@@ -368,8 +308,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":498.666666666667,
-                 "y":190.666666666667
+                 "x":481.561403508772,
+                 "y":191.324561403509
                 }, 
                 {
                  "height":0,
@@ -404,20 +344,8 @@
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":310.666666666667,
-                 "y":151.333333333333
-                }, 
-                {
-                 "height":0,
-                 "id":50,
-                 "name":"spawn_fox",
-                 "point":true,
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":0,
-                 "x":490.666666666667,
-                 "y":148
+                 "x":249.482456140351,
+                 "y":119.754385964912
                 }, 
                 {
                  "height":0,
@@ -430,6 +358,18 @@
                  "width":0,
                  "x":585.333333333333,
                  "y":177.333333333333
+                }, 
+                {
+                 "height":0,
+                 "id":55,
+                 "name":"spawn_fox",
+                 "point":true,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":317.763157894737,
+                 "y":154.605263157895
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -461,7 +401,7 @@
          "y":0
         }],
  "nextlayerid":9,
- "nextobjectid":55,
+ "nextobjectid":56,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.2",

@@ -72,11 +72,11 @@ constexpr float DIALOGUE_CHOICE_ENTRY_OFFSET_X = 28.f;
 constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_MS = 260.f;
 constexpr float DIALOGUE_CHOICE_CONFIRM_FLICKER_INTERVAL_MS = 45.f;
 constexpr float DIALOGUE_CHOICE_POST_CONFIRM_PAUSE_MS = 260.f;
-constexpr float TUTORIAL_LESSON_INPUT_UNLOCK_MS = 1350.f;
-constexpr float TUTORIAL_SWING_LESSON_MIN_MS = 8000.f;
-constexpr float TUTORIAL_ROLL_LESSON_MIN_MS = 8000.f;
-constexpr int TUTORIAL_SWING_TARGET_COUNT = 3;
-constexpr int TUTORIAL_ROLL_TARGET_COUNT = 3;
+constexpr float TUTORIAL_LESSON_INPUT_UNLOCK_MS = 850.f;
+constexpr float TUTORIAL_SWING_LESSON_MIN_MS = 0.f;
+constexpr float TUTORIAL_ROLL_LESSON_MIN_MS = 0.f;
+constexpr int TUTORIAL_SWING_TARGET_COUNT = 1;
+constexpr int TUTORIAL_ROLL_TARGET_COUNT = 1;
 constexpr int TOWN_FARM_ANIMAL_CLUSTER_COUNT = 2;
 constexpr int TOWN_FARM_ANIMAL_SCATTER_COUNT = 1;
 constexpr float TOWN_FARM_ANIMAL_MIN_SPACING = 18.f;
@@ -4437,7 +4437,7 @@ void WorldSystem::begin_tutorial_blacksmith_lesson() {
   tutorial.lesson = TutorialLessonState{};
   tutorial.lesson.stage = TutorialLessonStage::WAIT_SWING;
   tutorial.lesson.speech_text = "Try giving it a few swings.";
-  tutorial.lesson.hint_delay_ms = 1200.f;
+  tutorial.lesson.hint_delay_ms = 700.f;
   tutorial.lesson.input_unlock_ms = 0.f;
   tutorial.has_swung_sword = false;
   tutorial.has_rolled = false;
@@ -4494,7 +4494,7 @@ void WorldSystem::update_tutorial_blacksmith_lesson(float elapsed_ms) {
       tutorial.lesson.speech_text =
           "The boars will try to charge at you. Try rolling with the sword to avoid them.";
       tutorial.lesson.stage_elapsed_ms = 0.f;
-      tutorial.lesson.hint_delay_ms = 1400.f;
+      tutorial.lesson.hint_delay_ms = 900.f;
       tutorial.lesson.input_unlock_ms = 0.f;
       tutorial.lesson.hint_acknowledged = false;
       tutorial.lesson.roll_count = 0;
@@ -4941,7 +4941,7 @@ void WorldSystem::finish_cutscene() {
         "Come back to the blacksmith in town any time. Press E near the smithy "
         "to open the weapon shop, buy stronger gear, and upgrade the weapons "
         "you already own before heading into the forest.";
-    tutorial.context_hint_ms = 950.f;
+    tutorial.context_hint_ms = 450.f;
     tutorial.context_hint_modal = true;
   }
   if (finished_cutscene_id == "tutorial" &&
@@ -4973,7 +4973,7 @@ void WorldSystem::finish_cutscene() {
         "Hold Right Click to raise your shield. "
         "If a boar charge hits your shield, it'll bounce back stunned so you can punish it. "
         "Just don't keep it up forever or you'll tire yourself out.";
-    tutorial.context_hint_ms = 1100.f;
+    tutorial.context_hint_ms = 600.f;
     tutorial.context_hint_modal = true;
   }
   if (finished_cutscene_id == "tutorial_map3_intro") {
@@ -4994,7 +4994,7 @@ void WorldSystem::finish_cutscene() {
     tutorial.context_hint_title = "Boomerang";
     tutorial.context_hint_text =
         "Press Q to switch weapons. The boomerang is great when a bunch of enemies are packed together.";
-    tutorial.context_hint_ms = 900.f;
+    tutorial.context_hint_ms = 400.f;
     tutorial.context_hint_modal = true;
   }
   if (!pending_biome_travel_id.empty()) {
