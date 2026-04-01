@@ -131,7 +131,7 @@
             },
             {
               "id": "no_flowers_response",
-              "text": "Theres like no flowers in the region, and the ones that exists are guarded by beasts.",
+              "text": "You mean the ones guarded by monsters? Even Johnny The Hero couldn't get his hands on one.",
               "next_node_id": "house_intro_flowers_6"
             }
           ]
@@ -254,7 +254,7 @@
                 {
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
-                  "text": "Then listen. There's a beast flower down this road. Help me through and you'll be heading straight for it.",
+                  "text": "The wilderflower beast is down this road. Help me through and you'll be heading straight for it.",
                   "next_node_id": "blacksmith_sendoff"
                 }
               ]
@@ -281,11 +281,6 @@
                   "speaker_actor": "blacksmith",
                   "speaker_name": "Blacksmith",
                   "text": "Help me get through, and you'll be heading straight for it anyway."
-                },
-                {
-                  "speaker_actor": "player",
-                  "text": "...Fine. We go together.",
-                  "next_node_id": "blacksmith_sendoff"
                 }
               ]
             }
@@ -324,7 +319,7 @@
           "id": "tutorial_map1_boar_sendoff_1",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Take them out before they box us in.",
+          "text": "Take them out before more appear.",
           "chars_per_second": 34.0,
           "wait_for_input": true
         }
@@ -402,19 +397,19 @@
           "choices": [
             {
               "id": "boat_to_forest",
-              "text": "The forest.",
+              "text": "The Mystical Forest.",
               "travel_biome_id": "forest",
               "next_node_id": "boat_travel_confirm_forest"
             },
             {
               "id": "boat_to_cave",
-              "text": "The volcano.",
+              "text": "The Volcano.",
               "travel_biome_id": "cave",
               "next_node_id": "boat_travel_confirm_cave"
             },
             {
               "id": "boat_to_winter",
-              "text": "The mountains.",
+              "text": "Cypress Mountain",
               "travel_biome_id": "winter",
               "next_node_id": "boat_travel_confirm_winter"
             },
@@ -472,7 +467,7 @@
           "id": "tutorial_mama_boar_intro_1",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Easy now, kid. One of the great mythical beasts guards this road back to town.",
+          "text": "We've arrived. That big boar up ahead is the mama boar. She's the one you want to take out to get the flower.",
           "next_node_id": "tutorial_mama_boar_intro_2",
           "chars_per_second": 34.0,
           "wait_for_input": true
@@ -490,7 +485,7 @@
           "id": "tutorial_mama_boar_intro_3",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Worse, she patches up the other beasts around her. Put her down first or the whole pack gets harder to kill.",
+          "text": "Worse, she heals up the other beasts around her. Put her down first or the whole pack gets harder to kill.",
           "chars_per_second": 34.0,
           "wait_for_input": true
         }
@@ -530,7 +525,7 @@
           "id": "tutorial_boss_return_forest_1",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "If you're still after flowers, the next one waits in the mystical forest.",
+          "text": "If you're still after flowers, the next one waits in the Mystical Forest.",
           "next_node_id": "tutorial_boss_return_forest_2",
           "chars_per_second": 34.0,
           "wait_for_input": true
@@ -578,7 +573,7 @@
           "id": "forest_boss_return_pointer_1",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "Hey, I heard you managed to get the flower in the mystical forest region! Good work.",
+          "text": "Hey, I heard you managed to get the flower in the Mystical Forest! Good work.",
           "next_node_id": "forest_boss_return_pointer_2",
           "chars_per_second": 34.0,
           "wait_for_input": true
@@ -611,7 +606,7 @@
           "id": "cave_boss_return_pointer_2",
           "speaker_actor": "blacksmith",
           "speaker_name": "Blacksmith",
-          "text": "If you're still after flowers, the next one should await you in the snowy mountains. The boatman at the dock can get you there.",
+          "text": "If you're still after flowers, the next one should await you in Cypress Mountain. The boatman at the dock can get you there.",
           "chars_per_second": 34.0,
           "wait_for_input": true
         }

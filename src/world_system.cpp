@@ -3027,7 +3027,7 @@ void WorldSystem::try_start_boss_intro() {
       clamp_camera_target(registry.motions.get(player_entity).position, CAMERA_ZOOM);
   boss_intro.boss_camera_target =
       clamp_camera_target(registry.motions.get(boss_entity).position, 4.8f);
-  boss_intro.thunder_delay_remaining_ms = 1500.f;
+  boss_intro.thunder_delay_remaining_ms = 1460.f;
   boss_intro.thunder_played = false;
   movement_keys.fill(false);
   update_player_movement();
@@ -3046,7 +3046,7 @@ void WorldSystem::update_boss_intro(float elapsed_ms) {
 
   constexpr float BOSS_IMPACT_ZOOM = 5.45f;
   constexpr float PAN_TO_BOSS_DURATION_MS = 1580.f;
-  constexpr float PRE_IMPACT_PAUSE_MS = 400.f;
+  constexpr float PRE_IMPACT_PAUSE_MS = 600.f;
   constexpr float IMPACT_ZOOM_DURATION_MS = 170.f;
   constexpr float IMPACT_HOLD_DURATION_MS = 420.f;
   constexpr float PAN_BACK_DURATION_MS = 2150.f;
