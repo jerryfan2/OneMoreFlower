@@ -954,7 +954,7 @@ int enemy_gold_reward(EnemyType type) {
   case EnemyType::BEHOLDER2:
     return 56;
   case EnemyType::GOLEM1:
-    return 58;
+    return 100;
   case EnemyType::SNOW_GOLEM_BOSSLING:
   case EnemyType::SLIME2:
     return 60;
@@ -967,9 +967,9 @@ int enemy_gold_reward(EnemyType type) {
   case EnemyType::GHOST3:
     return 70;
   case EnemyType::GOLEM2:
-    return 74;
+    return 200;
   case EnemyType::GOLEM3:
-    return 80;
+    return 300;
   case EnemyType::DEMON_BOSS:
     return 1020;
   case EnemyType::SNOW_GOLEM:
