@@ -190,7 +190,7 @@ inline BowWeaponStats get_bow_weapon_stats(ProjectileWeaponType type) {
 }
 
 inline BoomerangWeaponStats get_boomerang_weapon_stats() {
-  return {"Boomerang", 26, 0.f, 92.f, 300.f, 640.f, 380.f, 460.f, 980.f,
+  return {"Boomerang", 14, 0.f, 92.f, 300.f, 640.f, 380.f, 460.f, 980.f,
           700.f, 12.f, 320, 1};
 }
 
@@ -254,7 +254,7 @@ enum class NecklaceType {
 };
 
 struct Player {
-  int hp = 150;
+  int hp = 225;
   int strength_bonus = 0;
   int defense_bonus = 0;
   int speed_bonus = 0;
