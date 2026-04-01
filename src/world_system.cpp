@@ -104,6 +104,27 @@ constexpr int GOD_MODE_DEFENSE_BONUS = 50;
 constexpr int GOD_MODE_SPEED_BONUS = 18;
 constexpr int GOD_MODE_MAX_HP_BONUS = 500;
 
+bool has_equipped_accessory(const Player& player, ShopItemType item_type) {
+  return std::find(player.rings.begin(), player.rings.end(), item_type) !=
+         player.rings.end();
+}
+
+float accessory_gold_multiplier(const Player& player) {
+  float multiplier = 1.f;
+  if (has_equipped_accessory(player, ShopItemType::FORTUNE_RING)) {
+    multiplier += 0.35f;
+  }
+  return multiplier;
+}
+
+float accessory_regen_bonus(const Player& player) {
+  float bonus = 0.f;
+  if (has_equipped_accessory(player, ShopItemType::RENEWAL_AMULET)) {
+    bonus += 0.15f;
+  }
+  return bonus;
+}
+
 struct FarmAnimalSpawnSpec {
   TEXTURE_ASSET_ID texture;
   vec2 size;
@@ -2618,7 +2639,9 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
   const int gold_reward = enemy_gold_reward(enemy_type);
   if (gold_reward > 0 && registry.players.has(player_entity)) {
     Player& player = registry.players.get(player_entity);
-    player.gold += gold_reward;
+    const int adjusted_gold_reward =
+        std::max(1, (int)std::round(gold_reward * accessory_gold_multiplier(player)));
+    player.gold += adjusted_gold_reward;
     save_player_progression();
   }
 
@@ -5640,13 +5663,16 @@ void WorldSystem::update_player_state(float elapsed_ms) {
   }
 
   if (player.hp < max_hp) {
+    const float regen_amount_percentage =
+        PASSIVE_REGEN_AMOUNT_PERCENTAGE + accessory_regen_bonus(player);
     player.time_since_damage_ms += elapsed_ms;
     if (player.time_since_damage_ms >= PASSIVE_REGEN_DELAY_MS) {
       player.passive_regen_tick_ms += elapsed_ms;
       while (player.passive_regen_tick_ms >= PASSIVE_REGEN_TICK_MS &&
              player.hp < max_hp) {
         player.passive_regen_tick_ms -= PASSIVE_REGEN_TICK_MS;
-        player.hp = std::min(max_hp, player.hp + int(float(max_hp) * PASSIVE_REGEN_AMOUNT_PERCENTAGE));
+        player.hp = std::min(
+            max_hp, player.hp + int(float(max_hp) * regen_amount_percentage));
         if (registry.motions.has(player_entity)) {
           particle_system.createRegenParticle(
               registry.motions.get(player_entity).position);

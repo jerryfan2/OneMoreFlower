@@ -376,6 +376,26 @@ void apply_lifesteal_to_player(Entity player_entity, int applied_damage) {
     player.hp = std::min(max_hp, player.hp + heal_amount);
 }
 
+void apply_vampirism_ring_to_player(Entity player_entity, int applied_damage) {
+    if (!registry.players.has(player_entity)) {
+        return;
+    }
+
+    const Player& player = registry.players.get(player_entity);
+    const int vampirism_count = (int)std::count(
+        player.rings.begin(), player.rings.end(), ShopItemType::VAMPIRISM_RING);
+    if (vampirism_count <= 0) {
+        return;
+    }
+
+    const ProgressionSystem progression_system;
+    const int max_hp = progression_system.get_max_hp(player_entity);
+    const int heal_amount = std::max(
+        1, (int)std::floor(applied_damage * 0.18f * vampirism_count));
+    registry.players.get(player_entity).hp = std::min(
+        max_hp, registry.players.get(player_entity).hp + heal_amount);
+}
+
 void apply_damage_over_time_tint(Entity enemy_entity, vec3 tint_color) {
     if (!registry.enemies.has(enemy_entity) || !registry.colors.has(enemy_entity)) {
         return;
@@ -842,6 +862,7 @@ void apply_player_hit_to_enemy(Entity player_entity, Entity enemy_entity, int da
     edata.hp_bar_visible_ms = 1500.f;
     create_damage_indicator(enemy_motion.position + vec2{0.f, -10.f},
                             applied_damage, {1.f, 0.95f, 0.8f});
+    apply_vampirism_ring_to_player(player_entity, applied_damage);
     apply_enchantments_to_enemy(enemy_entity, enchantments, applied_damage);
     if (enchantment_stats.lifesteal_ratio > 0.f && !from_bow) {
         apply_lifesteal_to_player(player_entity, applied_damage);
