@@ -4,22 +4,152 @@
 #include "progression_system.hpp"
 #include <iostream>
 #include <algorithm>
+#include <cmath>
 
 ShopSystem::ShopSystem() {
+    init();
 }
 
 void ShopSystem::init() {
     items.clear();
-    
-    items.push_back({ShopItemType::STRENGTH_SCROLL, "Strength Scroll", 120, 0.08f});
-    items.push_back({ShopItemType::SPEED_SCROLL, "Speed Scroll", 110, 0.06f});
-    items.push_back({ShopItemType::DEFENSE_SCROLL, "Defense Scroll", 130, 0.15f});
-    items.push_back({ShopItemType::MAX_HP_SCROLL, "Max HP Scroll", 140, 0.25f});
-    items.push_back({ShopItemType::THORN_RING, "Thorn Ring", 250, 0.10f});
+    scroll_items.clear();
+    ring_items.clear();
+    necklace_items.clear();
+    blacksmith_tabs.clear();
+    merchant_tabs.clear();
+
+    scroll_items.push_back({ShopItemType::SPEED_SCROLL, "Speed Scroll", "+6% movement speed", 110, 0.06f});
+    scroll_items.push_back({ShopItemType::STRENGTH_SCROLL, "Strength Scroll", "+8% damage", 120, 0.08f});
+    scroll_items.push_back({ShopItemType::DEFENSE_SCROLL, "Defense Scroll", "+15% defense", 130, 0.15f});
+    scroll_items.push_back({ShopItemType::MAX_HP_SCROLL, "Max HP Scroll", "+25% max HP", 140, 0.25f});
+
+    ring_items.push_back({ShopItemType::FORTUNE_RING, "Ring of Fortune", "+35% gold per mob", 120, 0.35f});
+    ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 12% damage taken", 250, 0.12f});
+    ring_items.push_back({ShopItemType::GIANT_RING, "Ring of the Giant", "+35% max HP", 300, 0.35f});
+    ring_items.push_back({ShopItemType::VAMPIRISM_RING, "Ring of Vampirism", "Heal 18% damage dealt", 320, 0.15f});
+
+    necklace_items.push_back({ShopItemType::RENEWAL_AMULET, "Amulet of Renewal", "Regenerate 15% HP per tick", 300, 0.15f});
+    necklace_items.push_back({ShopItemType::SOLIDITY_AMULET, "Amulet of Solidity", "+30% defense", 300, 0.30f});
+    necklace_items.push_back({ShopItemType::VITALITY_AMULET, "Amulet of Vitality", "+50% max HP, -10% speed", 330, 0.50f});
+    necklace_items.push_back({ShopItemType::AGGRESSION_AMULET, "Amulet of Aggression", "+25% all damage", 370, 0.20f});
+    necklace_items.push_back({ShopItemType::COLOSSUS_AMULET, "Amulet of Colossus", "+20% All Stats", 400, 0.40f});
+
+    items.insert(items.end(), scroll_items.begin(), scroll_items.end());
+    items.insert(items.end(), ring_items.begin(), ring_items.end());
+    items.insert(items.end(), necklace_items.begin(), necklace_items.end());
+
+    blacksmith_tabs.push_back({ShopTabType::SWORDS, "Swords"});
+    blacksmith_tabs.push_back({ShopTabType::PROJECTILES, "Projectiles"});
+
+    merchant_tabs.push_back({ShopTabType::SCROLLS, "Player Scrolls"});
+    merchant_tabs.push_back({ShopTabType::RINGS, "Rings"});
+    merchant_tabs.push_back({ShopTabType::NECKLACES, "Necklaces"});
 }
 
 const std::vector<ShopItem>& ShopSystem::get_items() const {
     return items;
+}
+
+const std::vector<ShopItem>& ShopSystem::get_scroll_items() const {
+    return scroll_items;
+}
+
+const std::vector<ShopItem>& ShopSystem::get_ring_items() const {
+    return ring_items;
+}
+
+const std::vector<ShopItem>& ShopSystem::get_necklace_items() const {
+    return necklace_items;
+}
+
+const std::vector<ShopTabDefinition>& ShopSystem::get_tabs(ShopKind kind) const {
+    if (kind == ShopKind::BLACKSMITH) {
+        return blacksmith_tabs;
+    }
+    return merchant_tabs;
+}
+
+ShopTabType ShopSystem::default_tab(ShopKind kind) const {
+    return kind == ShopKind::BLACKSMITH ? ShopTabType::SWORDS : ShopTabType::SCROLLS;
+}
+
+const ShopItem* ShopSystem::find_item(ShopItemType item_type) const {
+    auto it = std::find_if(items.begin(), items.end(), [item_type](const ShopItem& item) {
+        return item.type == item_type;
+    });
+    return it == items.end() ? nullptr : &(*it);
+}
+
+bool ShopSystem::is_ring(ShopItemType item_type) {
+    return item_type == ShopItemType::THORN_RING ||
+           item_type == ShopItemType::GIANT_RING ||
+           item_type == ShopItemType::FORTUNE_RING ||
+           item_type == ShopItemType::VAMPIRISM_RING;
+}
+
+bool ShopSystem::is_necklace(ShopItemType item_type) {
+    return item_type == ShopItemType::RENEWAL_AMULET ||
+           item_type == ShopItemType::SOLIDITY_AMULET ||
+           item_type == ShopItemType::VITALITY_AMULET ||
+           item_type == ShopItemType::AGGRESSION_AMULET ||
+           item_type == ShopItemType::COLOSSUS_AMULET;
+}
+
+RingType ShopSystem::to_ring_type(ShopItemType item_type) {
+    switch (item_type) {
+    case ShopItemType::THORN_RING:
+        return RingType::THORNS;
+    case ShopItemType::GIANT_RING:
+        return RingType::GIANT;
+    case ShopItemType::FORTUNE_RING:
+        return RingType::FORTUNE;
+    case ShopItemType::VAMPIRISM_RING:
+        return RingType::VAMPIRISM;
+    default:
+        return RingType::NONE;
+    }
+}
+
+NecklaceType ShopSystem::to_necklace_type(ShopItemType item_type) {
+    switch (item_type) {
+    case ShopItemType::RENEWAL_AMULET:
+        return NecklaceType::RENEWAL;
+    case ShopItemType::SOLIDITY_AMULET:
+        return NecklaceType::SOLIDITY;
+    case ShopItemType::VITALITY_AMULET:
+        return NecklaceType::VITALITY;
+    case ShopItemType::AGGRESSION_AMULET:
+        return NecklaceType::AGGRESSION;
+    case ShopItemType::COLOSSUS_AMULET:
+        return NecklaceType::COLUSSUS;
+    default:
+        return NecklaceType::NONE;
+    }
+}
+
+int ShopSystem::get_scroll_cost(int base_cost, int current_count) {
+    return (int)std::round(base_cost * std::pow(1.3f, (float)current_count));
+}
+
+bool ShopSystem::owns_item(Entity player_entity, ShopItemType item_type) const {
+    if (!registry.players.has(player_entity)) {
+        return false;
+    }
+
+    const Player& player = registry.players.get(player_entity);
+    if (is_ring(item_type)) {
+        const RingType ring_type = to_ring_type(item_type);
+        return std::find(player.owned_rings.begin(), player.owned_rings.end(), ring_type) !=
+               player.owned_rings.end();
+    }
+
+    if (is_necklace(item_type)) {
+        const NecklaceType necklace_type = to_necklace_type(item_type);
+        return std::find(player.owned_necklaces.begin(), player.owned_necklaces.end(),
+                         necklace_type) != player.owned_necklaces.end();
+    }
+
+    return false;
 }
 
 bool ShopSystem::buy_ring(Entity player_entity, ShopItemType item_type) {
@@ -27,81 +157,143 @@ bool ShopSystem::buy_ring(Entity player_entity, ShopItemType item_type) {
         return false;
     }
 
-    auto it = std::find_if(items.begin(), items.end(), [item_type](const ShopItem& item) {
-        return item.type == item_type;
-    });
-
-    if (it == items.end()) {
+    const ShopItem* item = find_item(item_type);
+    if (item == nullptr) {
         return false;
     }
 
     Player& player = registry.players.get(player_entity);
-    const ShopItem& item = *it;
+    if (owns_item(player_entity, item_type)) {
+        return false;
+    }
 
-    if (player.gold < item.cost) {
+    if (player.gold < item->cost) {
         std::cout << "Not enough gold!" << std::endl;
         return false;
     }
 
-    if (player.rings.size() >= 4) {
-        std::cout << "You can only have a maximum of 4 rings!" << std::endl;
+    player.gold -= item->cost;
+    player.owned_rings.push_back(to_ring_type(item_type));
+
+    std::cout << "Bought " << item->name << "!" << std::endl;
+    return true;
+}
+
+bool ShopSystem::buy_necklace(Entity player_entity, ShopItemType item_type) {
+    if (!registry.players.has(player_entity)) {
         return false;
     }
 
-    player.gold -= item.cost;
-    player.rings.push_back(item_type);
+    const ShopItem* item = find_item(item_type);
+    if (item == nullptr) {
+        return false;
+    }
 
-    std::cout << "Bought " << item.name << "!" << std::endl;
+    Player& player = registry.players.get(player_entity);
+    if (owns_item(player_entity, item_type)) {
+        return false;
+    }
+
+    if (player.gold < item->cost) {
+        std::cout << "Not enough gold!" << std::endl;
+        return false;
+    }
+
+    player.gold -= item->cost;
+    player.owned_necklaces.push_back(to_necklace_type(item_type));
+
+    std::cout << "Bought " << item->name << "!" << std::endl;
     return true;
 }
 
 bool ShopSystem::buy_item(Entity player_entity, ShopItemType item_type) {
-    if (item_type == ShopItemType::THORN_RING || 
-        item_type == ShopItemType::FURY_RING ||
-        item_type == ShopItemType::GIANT_RING ||
-        item_type == ShopItemType::FORTUNE_RING ||
-        item_type == ShopItemType::VAMPIRISM_RING) {
+    if (is_ring(item_type)) {
         return buy_ring(player_entity, item_type);
+    }
+
+    if (is_necklace(item_type)) {
+        return buy_necklace(player_entity, item_type);
     }
 
     if (!registry.players.has(player_entity)) {
         return false;
     }
 
-    auto it = std::find_if(items.begin(), items.end(), [item_type](const ShopItem& item) {
-        return item.type == item_type;
-    });
-
-    if (it == items.end()) {
+    const ShopItem* item = find_item(item_type);
+    if (item == nullptr) {
         return false;
     }
 
     Player& player = registry.players.get(player_entity);
-    const ShopItem& item = *it;
 
-    if (player.gold < item.cost) {
+    int current_count = 0;
+    switch (item->type) {
+    case ShopItemType::STRENGTH_SCROLL: current_count = player.scroll_strength_count; break;
+    case ShopItemType::SPEED_SCROLL:    current_count = player.scroll_speed_count;    break;
+    case ShopItemType::DEFENSE_SCROLL:  current_count = player.scroll_defense_count;  break;
+    case ShopItemType::MAX_HP_SCROLL:   current_count = player.scroll_max_hp_count;   break;
+    default: return false;
+    }
+
+    const int actual_cost = get_scroll_cost(item->cost, current_count);
+    if (player.gold < actual_cost) {
         std::cout << "Not enough gold!" << std::endl;
         return false;
     }
 
-    player.gold -= item.cost;
+    player.gold -= actual_cost;
 
-    switch (item.type) {
-    case ShopItemType::STRENGTH_SCROLL:
-        player.scroll_strength_count++;
-        break;
-    case ShopItemType::SPEED_SCROLL:
-        player.scroll_speed_count++;
-        break;
-    case ShopItemType::DEFENSE_SCROLL:
-        player.scroll_defense_count++;
-        break;
-    case ShopItemType::MAX_HP_SCROLL: {
-        player.scroll_max_hp_count++;
-        break;
-    }
+    switch (item->type) {
+    case ShopItemType::STRENGTH_SCROLL: player.scroll_strength_count++; break;
+    case ShopItemType::SPEED_SCROLL:    player.scroll_speed_count++;    break;
+    case ShopItemType::DEFENSE_SCROLL:  player.scroll_defense_count++;  break;
+    case ShopItemType::MAX_HP_SCROLL:   player.scroll_max_hp_count++;   break;
+    default: break;
     }
 
-    std::cout << "Bought " << item.name << "!" << std::endl;
+    std::cout << "Bought " << item->name << "!" << std::endl;
     return true;
+}
+
+bool ShopSystem::is_equipped(Entity player_entity, ShopItemType item_type) const {
+    if (!registry.players.has(player_entity)) {
+        return false;
+    }
+    const Player& player = registry.players.get(player_entity);
+    return std::find(player.rings.begin(), player.rings.end(), item_type) != player.rings.end();
+}
+
+bool ShopSystem::equip_accessory(Entity player_entity, ShopItemType item_type) {
+    if (!registry.players.has(player_entity)) {
+        return false;
+    }
+    Player& player = registry.players.get(player_entity);
+    if (is_equipped(player_entity, item_type)) {
+        return false;
+    }
+    if ((int)player.rings.size() >= 4) {
+        return false;
+    }
+    player.rings.push_back(item_type);
+    return true;
+}
+
+bool ShopSystem::unequip_accessory(Entity player_entity, ShopItemType item_type) {
+    if (!registry.players.has(player_entity)) {
+        return false;
+    }
+    Player& player = registry.players.get(player_entity);
+    auto it = std::find(player.rings.begin(), player.rings.end(), item_type);
+    if (it == player.rings.end()) {
+        return false;
+    }
+    player.rings.erase(it);
+    return true;
+}
+
+int ShopSystem::equipped_accessory_count(Entity player_entity) const {
+    if (!registry.players.has(player_entity)) {
+        return 0;
+    }
+    return (int)registry.players.get(player_entity).rings.size();
 }
