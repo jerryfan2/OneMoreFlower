@@ -16,6 +16,7 @@ enum class BiomePostProcessStyle {
     NONE = 0,
     FOREST = 1,
     WINTER = 2,
+    CAVE = 3,
 };
 
 struct BiomeLevelConfig {

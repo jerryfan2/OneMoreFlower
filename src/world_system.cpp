@@ -333,10 +333,10 @@ TEXTURE_ASSET_ID melee_weapon_texture(MeleeWeaponType type) {
   switch (type) {
   case MeleeWeaponType::WOOD_SWORD:    return TEXTURE_ASSET_ID::WOOD_SWORD;
   case MeleeWeaponType::STEEL_SWORD:   return TEXTURE_ASSET_ID::SWORD;
-  case MeleeWeaponType::IRON_BAT:      return TEXTURE_ASSET_ID::SWORD2;
-  case MeleeWeaponType::WINDPIERCER:   return TEXTURE_ASSET_ID::SWORD3;
+  case MeleeWeaponType::IRON_BAT:      return TEXTURE_ASSET_ID::IRONBAT;
+  case MeleeWeaponType::WINDPIERCER:   return TEXTURE_ASSET_ID::SWORD2;
   case MeleeWeaponType::STORMFORGED:   return TEXTURE_ASSET_ID::SWORD4;
-  case MeleeWeaponType::NIGHTFALL:     return TEXTURE_ASSET_ID::SWORD5;
+  case MeleeWeaponType::NIGHTFALL:     return TEXTURE_ASSET_ID::SWORD3;
   case MeleeWeaponType::SKULLSPLITTER: return TEXTURE_ASSET_ID::SWORD6;
   }
 
@@ -4009,6 +4009,9 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
       // Accessories: buy if not owned, equip if owned, swap if full
       if (!shop_system.owns_item(player_entity, item_type)) {
         if (shop_system.buy_item(player_entity, item_type)) {
+          if (shop_system.equipped_accessory_count(player_entity) < 4) {
+            shop_system.equip_accessory(player_entity, item_type);
+          }
           sync_active_shop_state_from_player();
           save_player_progression();
           update_hud_text();
@@ -9310,17 +9313,14 @@ void WorldSystem::update_hud_text() const {
     }
   };
 
-  {
+  if (!player.rings.empty()) {
     const float acc_panel_x = weapon_panel_x + weapon_slot_size + 14.f;
-    for (int slot = 0; slot < 4; ++slot) {
+    for (int slot = 0; slot < (int)player.rings.size(); ++slot) {
       const int col = slot % 2;
       const int row = slot / 2;
       const float x = acc_panel_x + col * (weapon_slot_size + weapon_slot_gap);
       const float y = weapon_panel_y + row * (weapon_slot_size + weapon_slot_gap);
-      const TEXTURE_ASSET_ID tex =
-          slot < (int)player.rings.size()
-              ? accessory_texture(player.rings[slot])
-              : TEXTURE_ASSET_ID::TEXTURE_COUNT;
+      const TEXTURE_ASSET_ID tex = accessory_texture(player.rings[slot]);
       draw_weapon_slot(x, y, tex);
     }
   }
@@ -9363,7 +9363,7 @@ void WorldSystem::update_hud_text() const {
   if (show_blacksmith_shop_prompt ) {
       const Motion& blacksmith_motion = registry.motions.get(tutorial.blacksmith_entity);
       const vec2 prompt_anchor =
-          renderer->worldToScreen(blacksmith_motion.position + vec2{ 0.f, -50.f });
+          renderer->worldToScreen(blacksmith_motion.position + vec2{ 0.f, -15.f });
       const vec3 key_fill_color = { 1.f, 0.95f, 0.55f };
       const vec3 key_text_color = { 0.12f, 0.1f, 0.05f };
       const float key_box_w = 18.f;
@@ -9555,7 +9555,7 @@ void WorldSystem::update_hud_text() const {
 
 void WorldSystem::draw_controls_menu_ui() const {
   const float panel_w = 500.f;
-  const float panel_h = 440.f;
+  const float panel_h = 400.f;
   const float panel_x = (VIRTUAL_W - panel_w) * 0.5f;
   const float panel_y = (VIRTUAL_H - panel_h) * 0.5f;
   const float pad = 24.f;
@@ -9587,7 +9587,7 @@ void WorldSystem::draw_controls_menu_ui() const {
   row("R-Click", "Bow (Hold to Aim)");
   row("SPACE", "Roll / Dodge");
   row("U", "Upgrade Menu");
-  row("1-4", "Quick Upgrade");
+  row("E", "Interact");
   row("C", "Toggle Controls");
   row("F", "Toggle FPS");
   row("P / ESC", "Pause / Back");

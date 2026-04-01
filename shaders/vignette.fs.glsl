@@ -5,6 +5,12 @@ uniform float time;
 uniform float darken_screen_factor;
 uniform float vignette_trigger_time;
 uniform int biome_postprocess_mode = 0;
+uniform int player_vision_enabled = 0;
+uniform vec2 player_vision_center = vec2(0.5, 0.5);
+uniform float player_vision_radius = 0.24;
+uniform float player_vision_softness = 0.2;
+uniform float player_vision_strength = 0.72;
+uniform float player_vision_glow_strength = 0.18;
 
 in vec2 texcoord;
 
@@ -72,10 +78,33 @@ vec3 apply_biome_postprocess(vec3 in_color)
     return in_color;
 }
 
+vec4 apply_player_vision(vec4 in_color)
+{
+    if (player_vision_enabled == 0) {
+        return in_color;
+    }
+
+    float dist = distance(texcoord, player_vision_center);
+    float darkness = smoothstep(player_vision_radius,
+                                player_vision_radius + player_vision_softness,
+                                dist);
+    vec3 shadow_tint = vec3(0.05, 0.06, 0.09);
+    vec3 lit_color = mix(in_color.rgb, shadow_tint,
+                         darkness * player_vision_strength);
+
+    float visible = 1.0 - darkness;
+    float glow = pow(clamp(visible, 0.0, 1.0), 1.7);
+    vec3 glow_color = vec3(0.95, 0.9, 0.72);
+    lit_color += glow_color * glow * player_vision_glow_strength;
+
+    return vec4(clamp(lit_color, 0.0, 1.0), in_color.a);
+}
+
 void main()
 {
     vec4 in_color = texture(screen_texture, texcoord);
     in_color.rgb = apply_biome_postprocess(in_color.rgb);
+    in_color = apply_player_vision(in_color);
     color = vignette(in_color);
     color = fade_color(color);
 }

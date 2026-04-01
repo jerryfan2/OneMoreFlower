@@ -844,6 +844,18 @@ void RenderSystem::drawToScreen() {
       glGetUniformLocation(vignette_program, "vignette_trigger_time");
   GLuint biome_postprocess_uloc =
       glGetUniformLocation(vignette_program, "biome_postprocess_mode");
+  GLuint player_vision_enabled_uloc =
+      glGetUniformLocation(vignette_program, "player_vision_enabled");
+  GLuint player_vision_center_uloc =
+      glGetUniformLocation(vignette_program, "player_vision_center");
+  GLuint player_vision_radius_uloc =
+      glGetUniformLocation(vignette_program, "player_vision_radius");
+  GLuint player_vision_softness_uloc =
+      glGetUniformLocation(vignette_program, "player_vision_softness");
+  GLuint player_vision_strength_uloc =
+      glGetUniformLocation(vignette_program, "player_vision_strength");
+  GLuint player_vision_glow_uloc =
+      glGetUniformLocation(vignette_program, "player_vision_glow_strength");
 
   glUniform1f(time_uloc, (float)(glfwGetTime()));
 
@@ -859,6 +871,48 @@ void RenderSystem::drawToScreen() {
             ? static_cast<int>(world->current_biome_postprocess_style())
             : static_cast<int>(BiomePostProcessStyle::NONE);
     glUniform1i(biome_postprocess_uloc, biome_postprocess_mode);
+  }
+
+  const bool cave_vision_active =
+      world != nullptr &&
+      world->current_biome_postprocess_style() == BiomePostProcessStyle::CAVE;
+  bool enable_player_vision = false;
+  vec2 player_vision_center = {0.5f, 0.5f};
+  if (cave_vision_active && !registry.players.entities.empty()) {
+    const Entity player_entity = registry.players.entities.front();
+    if (world != nullptr && world->has_camera_override()) {
+      enable_player_vision = true;
+      player_vision_center = {0.5f, 0.5f};
+    } else if (registry.motions.has(player_entity)) {
+      const vec2 player_focus =
+          registry.motions.get(player_entity).position + vec2{0.f, -10.f};
+      const vec2 screen_pos = worldToScreen(player_focus);
+      player_vision_center = {
+          glm::clamp(screen_pos.x / static_cast<float>(VIRTUAL_W), 0.f, 1.f),
+          glm::clamp(1.f - screen_pos.y / static_cast<float>(VIRTUAL_H), 0.f,
+                     1.f)};
+      enable_player_vision = true;
+    }
+  }
+
+  if (player_vision_enabled_uloc >= 0) {
+    glUniform1i(player_vision_enabled_uloc, enable_player_vision ? 1 : 0);
+  }
+  if (player_vision_center_uloc >= 0) {
+    glUniform2f(player_vision_center_uloc, player_vision_center.x,
+                player_vision_center.y);
+  }
+  if (player_vision_radius_uloc >= 0) {
+    glUniform1f(player_vision_radius_uloc, 0.24f);
+  }
+  if (player_vision_softness_uloc >= 0) {
+    glUniform1f(player_vision_softness_uloc, 0.2f);
+  }
+  if (player_vision_strength_uloc >= 0) {
+    glUniform1f(player_vision_strength_uloc, 0.72f);
+  }
+  if (player_vision_glow_uloc >= 0) {
+    glUniform1f(player_vision_glow_uloc, 0.18f);
   }
   gl_has_errors();
 
@@ -1676,7 +1730,7 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
   }
 
   const float transition_marker_size = expanded ? 14.f : 10.f;
-  const float transition_label_scale = expanded ? 0.22f : 0.16f;
+  const float transition_label_scale = expanded ? 0.22f : 0.14f;
   for (const auto& transition : map.transitions) {
     const float center_x = transition.shape.x + transition.shape.width * 0.5f;
     const float center_y = transition.shape.y + transition.shape.height * 0.5f;
@@ -1699,12 +1753,14 @@ void RenderSystem::drawMinimap(const mat3 &proj) {
     const float label_x_unclamped = arrow_pos.x + label_offset.x;
     const float label_y_unclamped = arrow_pos.y + label_offset.y;
     const float label_w = getTextWidth(label, transition_label_scale);
-    const float label_x = std::clamp(
-        label_x_unclamped, map_x + 2.f,
-        map_x + scaled_w - label_w - 2.f);
-    const float label_y = std::clamp(
-        label_y_unclamped, map_y + 2.f,
-        map_y + scaled_h - transition_marker_size - 2.f);
+
+    const float min_x = map_x + 2.f;
+    const float max_x = std::max(min_x, map_x + scaled_w - label_w - 2.f);
+    const float min_y = map_y + 2.f;
+    const float max_y = std::max(min_y, map_y + scaled_h - transition_marker_size - 2.f);
+
+    const float label_x = std::clamp(label_x_unclamped, min_x, max_x);
+    const float label_y = std::clamp(label_y_unclamped, min_y, max_y);
     drawWorldSprite(arrow_pos, {transition_marker_size, transition_marker_size},
                     angle_deg, TEXTURE_ASSET_ID::COMPASS_ARROW, proj);
     renderText(label, label_x, label_y,
