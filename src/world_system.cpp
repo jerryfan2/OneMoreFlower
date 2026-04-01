@@ -337,12 +337,17 @@ TEXTURE_ASSET_ID melee_weapon_texture(MeleeWeaponType type) {
   case MeleeWeaponType::WOOD_SWORD:
     return TEXTURE_ASSET_ID::WOOD_SWORD;
   case MeleeWeaponType::STEEL_SWORD:
-  case MeleeWeaponType::WINDPIERCER:
-  case MeleeWeaponType::STORMFORGED:
-  case MeleeWeaponType::IRON_BAT:
-  case MeleeWeaponType::NIGHTFALL:
-  case MeleeWeaponType::SKULLSPLITTER:
     return TEXTURE_ASSET_ID::SWORD;
+  case MeleeWeaponType::WINDPIERCER:
+    return TEXTURE_ASSET_ID::SWORD2;
+  case MeleeWeaponType::STORMFORGED:
+    return TEXTURE_ASSET_ID::SWORD4;
+  case MeleeWeaponType::IRON_BAT:
+    return TEXTURE_ASSET_ID::IRONBAT;
+  case MeleeWeaponType::NIGHTFALL:
+    return TEXTURE_ASSET_ID::SWORD3;
+  case MeleeWeaponType::SKULLSPLITTER:
+    return TEXTURE_ASSET_ID::SWORD6;
   }
 
   return TEXTURE_ASSET_ID::WOOD_SWORD;
@@ -3892,6 +3897,9 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
       // Accessories: buy if not owned, equip if owned, swap if full
       if (!shop_system.owns_item(player_entity, item_type)) {
         if (shop_system.buy_item(player_entity, item_type)) {
+          if (shop_system.equipped_accessory_count(player_entity) < 4) {
+            shop_system.equip_accessory(player_entity, item_type);
+          }
           sync_active_shop_state_from_player();
           save_player_progression();
           update_hud_text();
@@ -9138,17 +9146,14 @@ void WorldSystem::update_hud_text() const {
     }
   };
 
-  {
+  if (!player.rings.empty()) {
     const float acc_panel_x = weapon_panel_x + weapon_slot_size + 14.f;
-    for (int slot = 0; slot < 4; ++slot) {
+    for (int slot = 0; slot < (int)player.rings.size(); ++slot) {
       const int col = slot % 2;
       const int row = slot / 2;
       const float x = acc_panel_x + col * (weapon_slot_size + weapon_slot_gap);
       const float y = weapon_panel_y + row * (weapon_slot_size + weapon_slot_gap);
-      const TEXTURE_ASSET_ID tex =
-          slot < (int)player.rings.size()
-              ? accessory_texture(player.rings[slot])
-              : TEXTURE_ASSET_ID::TEXTURE_COUNT;
+      const TEXTURE_ASSET_ID tex = accessory_texture(player.rings[slot]);
       draw_weapon_slot(x, y, tex);
     }
   }

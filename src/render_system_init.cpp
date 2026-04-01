@@ -1010,6 +1010,12 @@ void RenderSystem::loadSwordTextures() {
 
   load_to_id(assets_path("textures/sprites/misc/sword.png"), TEXTURE_ASSET_ID::SWORD);
   load_to_id(assets_path("textures/sprites/misc/wood_sword.png"), TEXTURE_ASSET_ID::WOOD_SWORD);
+  load_to_id(assets_path("textures/sprites/misc/sword2.png"), TEXTURE_ASSET_ID::SWORD2);
+  load_to_id(assets_path("textures/sprites/misc/sword3.png"), TEXTURE_ASSET_ID::SWORD3);
+  load_to_id(assets_path("textures/sprites/misc/sword4.png"), TEXTURE_ASSET_ID::SWORD4);
+  load_to_id(assets_path("textures/sprites/misc/sword5.png"), TEXTURE_ASSET_ID::SWORD5);
+  load_to_id(assets_path("textures/sprites/misc/sword6.png"), TEXTURE_ASSET_ID::SWORD6);
+  load_to_id(assets_path("textures/sprites/misc/ironbat.png"), TEXTURE_ASSET_ID::IRONBAT);
   load_to_id(assets_path("textures/sprites/misc/sliceAnim.png"), TEXTURE_ASSET_ID::SLICE_ANIM);
   load_to_id(assets_path("textures/sprites/misc/bow1.png"), TEXTURE_ASSET_ID::BOW1);
   load_to_id(assets_path("textures/sprites/misc/bow2.png"), TEXTURE_ASSET_ID::BOW2);

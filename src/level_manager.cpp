@@ -200,6 +200,7 @@ void LevelManager::init() {
     cave.unlock_prerequisite_biome_id = "forest";
     cave.crossroad_entrance_name = "area_3_entrance";
     cave.completed = false;
+    cave.post_process_style = BiomePostProcessStyle::CAVE;
 
     BiomeLevelConfig cave_map_1;
     cave_map_1.id = "cave_map_1";
