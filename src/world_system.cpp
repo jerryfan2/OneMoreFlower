@@ -3860,10 +3860,29 @@ void WorldSystem::close_active_shop() {
   if (!active_shop_state.open) {
     return;
   }
+  const bool was_blacksmith_shop = active_shop_state.kind == ShopKind::BLACKSMITH;
   active_shop_state.open = false;
   active_shop_state.kind = ShopKind::NONE;
   if (game_state == GameState::PAUSED) {
     resumeGameplay();
+  }
+  const bool should_show_bow_hint =
+      registry.players.has(player_entity) &&
+      was_blacksmith_shop &&
+      !registry.players.get(player_entity).bow_charge_hint_seen &&
+      registry.players.get(player_entity).bow_unlocked;
+  if (open_bow_hint_after_shop_close || should_show_bow_hint) {
+    open_bow_hint_after_shop_close = false;
+    if (registry.players.has(player_entity)) {
+      registry.players.get(player_entity).bow_charge_hint_seen = true;
+      save_player_progression();
+    }
+    tutorial.context_hint_title = "Bow";
+    tutorial.context_hint_text =
+        "Hold Right Click to charge your bow. The longer you charge, "
+        "the more damage your shot does.";
+    tutorial.context_hint_ms = 0.f;
+    tutorial.context_hint_modal = true;
   }
   update_hud_text();
 }
@@ -3975,13 +3994,7 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
         }
         equip_owned_projectile_weapon(player, entry.type);
         if (show_bow_charge_hint) {
-          player.bow_charge_hint_seen = true;
-          tutorial.context_hint_title = "Bow";
-          tutorial.context_hint_text =
-              "Hold Right Click to charge your bow. The longer you charge, "
-              "the more damage your shot does.";
-          tutorial.context_hint_ms = 600.f;
-          tutorial.context_hint_modal = true;
+          open_bow_hint_after_shop_close = true;
         }
         save_player_progression();
         sync_active_shop_state_from_player();

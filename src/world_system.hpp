@@ -515,6 +515,7 @@ private:
   bool pending_damage_buf = false;
   bool pending_gold_buf = false;
   bool open_merchant_shop_after_hint = false;
+  bool open_bow_hint_after_shop_close = false;
   std::vector<std::string> known_player_ids;
   std::unordered_map<std::string, AreaRuntimeState> area_runtime_state;
   DialogueSystem dialogue_system;
