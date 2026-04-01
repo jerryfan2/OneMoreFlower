@@ -548,11 +548,11 @@ struct ShopEnchantmentEntry {
 };
 
 constexpr std::array<ShopEnchantmentEntry, 5> SHOP_SWORD_ENCHANTMENTS = {{
-    {"Flame Scroll", "Hits apply 7% burn damage bonus (3s)", 100, false, WeaponEnchantmentType::FLAME},
-    {"Frost Scroll", "Hits slow enemies by 25%", 100, false, WeaponEnchantmentType::FROST},
-    {"Poison Scroll", "Hits apply 3% poison damage bonus (5s)", 100, false, WeaponEnchantmentType::POISON},
-    {"Knockback Scroll", "+10% knockback", 100, false, WeaponEnchantmentType::KNOCKBACK},
-    {"Blood Scroll", "Heal +15% of damage dealt", 100, false, WeaponEnchantmentType::BLOOD},
+    {"Frost Scroll", "Hits slow enemies by 25%", 200, false, WeaponEnchantmentType::FROST},
+    {"Knockback Scroll", "+10% knockback", 200, false, WeaponEnchantmentType::KNOCKBACK},
+    {"Flame Scroll", "Hits apply 7% burn damage bonus (3s)", 250, false, WeaponEnchantmentType::FLAME},
+    {"Poison Scroll", "Hits apply 3% poison damage bonus (5s)", 250, false, WeaponEnchantmentType::POISON},
+    {"Blood Scroll", "Heal +15% of damage dealt", 500, false, WeaponEnchantmentType::BLOOD},
 }};
 
 constexpr std::array<ShopProjectileEntry, 1> SHOP_SHIELD_ENTRIES = {{
@@ -560,10 +560,10 @@ constexpr std::array<ShopProjectileEntry, 1> SHOP_SHIELD_ENTRIES = {{
 }};
 
 constexpr std::array<ShopEnchantmentEntry, 4> SHOP_PROJECTILE_ENCHANTMENTS = {{
-    {"Flame Scroll", "Hits apply burn", 100, false, WeaponEnchantmentType::FLAME},
-    {"Frost Scroll", "Hits slow enemies by 25%", 100, false, WeaponEnchantmentType::FROST},
-    {"Poison Scroll", "Hits apply poison", 100, false, WeaponEnchantmentType::POISON},
-    {"Knockback Scroll", "+10% knockback", 100, false, WeaponEnchantmentType::KNOCKBACK},
+    {"Frost Scroll", "Hits slow enemies by 25%", 200, false, WeaponEnchantmentType::FROST},
+    {"Knockback Scroll", "+10% knockback", 200, false, WeaponEnchantmentType::KNOCKBACK},
+    {"Flame Scroll", "Hits apply 7% burn damage bonus (3s)", 250, false, WeaponEnchantmentType::FLAME},
+    {"Poison Scroll", "Hits apply 3% poison damage bonus (5s)", 250, false, WeaponEnchantmentType::POISON},
 }};
 
 bool point_in_rect(vec2 point, vec2 position, vec2 size,
