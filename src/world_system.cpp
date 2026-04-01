@@ -7824,6 +7824,7 @@ bool WorldSystem::try_start_melee_attack(Player& player, Motion& player_motion,
   ss.frame_time_ms = 60.f;
   apply_player_aim_pose(player, ss, aim);
 
+  if (registry.swordAttacks.has(player_entity)) return false;
   SwordAttack& attack = registry.swordAttacks.emplace(player_entity);
   attack.phase = AttackPhase::WINDUP;
   attack.phase_timer_ms = 0.f;
