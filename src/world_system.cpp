@@ -4633,7 +4633,17 @@ WorldSystem::build_final_house_leave_cutscene_steps() const {
   vec2 leave_target = registry.motions.has(player_entity)
                           ? registry.motions.get(player_entity).position +
                                 vec2{0.f, 110.f}
-                          : vec2{128.f, 252.f};
+                          : vec2{128.f, 228.f};
+  const TileMap& map = tilemap_system.get_map();
+  const float map_width = map.width * map.tile_width;
+  const float map_height = map.height * map.tile_height;
+  if (map_width > 0.f && map_height > 0.f) {
+    constexpr float edge_margin = 12.f;
+    leave_target.x =
+        glm::clamp(leave_target.x, edge_margin, map_width - edge_margin);
+    leave_target.y =
+        glm::clamp(leave_target.y, edge_margin, map_height - edge_margin);
+  }
 
   return {
       {CutsceneStepType::FACE_ACTOR,
