@@ -144,17 +144,17 @@ inline MeleeWeaponStats get_melee_weapon_stats(MeleeWeaponType type) {
   case MeleeWeaponType::WOOD_SWORD:
     return {"Wood", 20, 15.f, 55.f, 0};
   case MeleeWeaponType::STEEL_SWORD:
-    return {"Steel", 34, 17.f, 88.f, 260};
+    return {"Steel", 25, 17.f, 88.f, 260};
   case MeleeWeaponType::WINDPIERCER:
-    return {"Windpiercer", 46, 22.f, 72.f, 520};
+    return {"Windpiercer", 30, 22.f, 72.f, 520};
   case MeleeWeaponType::STORMFORGED:
-    return {"Stormforged", 72, 18.f, 95.f, 980};
+    return {"Stormforged", 40, 18.f, 95.f, 980};
   case MeleeWeaponType::IRON_BAT:
-    return {"Iron Bat", 58, 14.f, 125.f, 680};
+    return {"Iron Bat", 36, 14.f, 125.f, 680};
   case MeleeWeaponType::NIGHTFALL:
-    return {"Nightfall", 96, 16.f, 105.f, 1480};
+    return {"Nightfall", 50, 16.f, 105.f, 1480};
   case MeleeWeaponType::SKULLSPLITTER:
-    return {"Skullsplitter", 128, 13.f, 90.f, 2400};
+    return {"Skullsplitter", 65, 13.f, 90.f, 2400};
   }
 
   return {};
@@ -179,22 +179,22 @@ inline BowWeaponStats get_bow_weapon_stats(ProjectileWeaponType type) {
   case ProjectileWeaponType::WOOD_BOW:
     return {"Wood Bow", 10, 18, 35.f, 45.f, 110.f, 220.f, 1000.f, 70};
   case ProjectileWeaponType::HUNTERS_BOW:
-    return {"Hunter's Bow", 22, 34, 45.f, 58.f, 165.f, 290.f, 760.f, 260};
+    return {"Hunter's Bow", 18, 25, 45.f, 58.f, 165.f, 290.f, 760.f, 260};
   case ProjectileWeaponType::LONGBOW:
-    return {"Longbow", 52, 70, 58.f, 78.f, 300.f, 440.f, 1180.f, 980};
+    return {"Longbow", 25, 32, 58.f, 78.f, 300.f, 440.f, 1180.f, 980};
   case ProjectileWeaponType::WAR_BOW:
-    return {"War Bow", 82, 104, 88.f, 110.f, 235.f, 355.f, 1420.f, 1780};
+    return {"War Bow", 32, 40, 88.f, 110.f, 235.f, 355.f, 1420.f, 1780};
   case ProjectileWeaponType::SWIFT_BOW:
-    return {"Swift Bow", 34, 50, 30.f, 44.f, 260.f, 390.f, 460.f, 620};
+    return {"Swift Bow", 30, 37, 30.f, 44.f, 260.f, 390.f, 460.f, 620};
   case ProjectileWeaponType::HEAVY_CROSSBOW:
-    return {"Heavy Crossbow", 124, 156, 105.f, 132.f, 195.f, 305.f, 1900.f, 2950};
+    return {"Heavy Crossbow", 40, 50, 105.f, 132.f, 195.f, 305.f, 1900.f, 2950};
   default:
     return {};
   }
 }
 
 inline BoomerangWeaponStats get_boomerang_weapon_stats() {
-  return {"Boomerang", 14, 0.f, 92.f, 300.f, 640.f, 380.f, 460.f, 980.f,
+  return {"Boomerang", 9, 0.f, 92.f, 300.f, 640.f, 380.f, 460.f, 980.f,
           700.f, 12.f, 320, 1};
 }
 
