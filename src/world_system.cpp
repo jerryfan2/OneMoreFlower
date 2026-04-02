@@ -3940,14 +3940,19 @@ bool WorldSystem::try_feed_nearby_town_farm_animal() {
     return false;
   }
 
-  if (player.apple_count > 0) {
-    player.apple_count--;
-  } else if (player.carrot_count > 0) {
-    player.carrot_count--;
+  float tame_chance = 0.25f;
+  if (player.strawberry_count > 0) {
+    player.strawberry_count--;
+    tame_chance = 1.0f;
   } else if (player.corn_count > 0) {
     player.corn_count--;
+    tame_chance = 0.75f;
+  } else if (player.carrot_count > 0) {
+    player.carrot_count--;
+    tame_chance = 0.50f;
   } else {
-    player.strawberry_count--;
+    player.apple_count--;
+    tame_chance = 0.25f;
   }
 
   bool tamed_success = false;
@@ -3955,7 +3960,7 @@ bool WorldSystem::try_feed_nearby_town_farm_animal() {
     AmbientCritter& critter = registry.ambientCritters.get(animal);
     if (critter.tamed) {
       tamed_success = true;
-    } else if (uniform_dist(rng) <= 0.25f) {
+    } else if (uniform_dist(rng) <= tame_chance) {
       critter.tamed = true;
       tamed_success = true;
       player.tamed_pet_count = std::max(0, player.tamed_pet_count) + 1;
@@ -7808,6 +7813,7 @@ void WorldSystem::update_ambient_critters(float elapsed_ms) {
   constexpr float TAME_FOLLOW_OUTER_MARGIN = 10.f;
   constexpr int TAME_FOLLOW_SLOTS_PER_RING = 6;
   constexpr float TAME_FOLLOW_ANCHOR_DEADZONE = 5.f;
+  constexpr int AMBIENT_MAX_PATH_RECALCS_PER_FRAME = 2;
 
   vec2 player_pos = {0.f, 0.f};
   float player_follow_speed = PLAYER_SPEED * 0.82f;
@@ -7817,6 +7823,8 @@ void WorldSystem::update_ambient_critters(float elapsed_ms) {
     player_follow_speed = std::max(PLAYER_SPEED * 0.82f,
                      glm::length(player_motion.velocity) * 0.82f);
   }
+
+  int path_recalc_budget = AMBIENT_MAX_PATH_RECALCS_PER_FRAME;
 
   for (Entity entity : registry.ambientCritters.entities) {
     if (!registry.ambientCritters.has(entity) || !registry.motions.has(entity) ||
@@ -7875,16 +7883,22 @@ void WorldSystem::update_ambient_critters(float elapsed_ms) {
         } else {
           critter.path_recalc_timer_ms -= elapsed_ms;
           const ivec2 target_tile = tilemap_system.world_to_tile(anchor.x, anchor.y);
-          if (critter.path_recalc_timer_ms <= 0.f || critter.force_pathfinding ||
-              critter.path_target_tile != target_tile ||
-              critter.path_tiles.empty()) {
+          if ((critter.path_recalc_timer_ms <= 0.f || critter.force_pathfinding ||
+               critter.path_target_tile != target_tile ||
+               critter.path_tiles.empty()) &&
+              path_recalc_budget > 0) {
             const ivec2 critter_tile =
                 tilemap_system.world_to_tile(motion.position.x, motion.position.y);
             critter.path_tiles =
                 ambient_astar_path(critter_tile, target_tile, critter_half_extents);
             critter.path_target_tile = target_tile;
-            critter.path_recalc_timer_ms = 350.f + (uniform_dist(rng) * 250.f);
+            if (critter.path_tiles.empty()) {
+              critter.path_recalc_timer_ms = 900.f + (uniform_dist(rng) * 500.f);
+            } else {
+              critter.path_recalc_timer_ms = 350.f + (uniform_dist(rng) * 250.f);
+            }
             critter.force_pathfinding = false;
+            path_recalc_budget--;
           }
 
           if (!critter.path_tiles.empty()) {

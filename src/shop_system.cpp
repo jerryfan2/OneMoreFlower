@@ -24,10 +24,10 @@ void ShopSystem::init() {
     scroll_items.push_back({ShopItemType::STRENGTH_SCROLL, "Strength Scroll", "+8% damage", 120, 0.08f});
     scroll_items.push_back({ShopItemType::DEFENSE_SCROLL, "Defense Scroll", "+15% defense", 130, 0.15f});
     scroll_items.push_back({ShopItemType::MAX_HP_SCROLL, "Max HP Scroll", "+25% max HP", 140, 0.25f});
-    fruit_items.push_back({ShopItemType::APPLE, "Apple", "Feed to town animals", 18, 0.f});
-    fruit_items.push_back({ShopItemType::CARROT, "Carrot", "Feed to town animals", 24, 0.f});
-    fruit_items.push_back({ShopItemType::CORN, "Corn", "Feed to town animals", 22, 0.f});
-    fruit_items.push_back({ShopItemType::STRAWBERRY, "Strawberry", "Feed to town animals", 26, 0.f});
+    fruit_items.push_back({ShopItemType::APPLE, "Apple", "Feed to town animals, 25% tame chance", 30, 0.f});
+    fruit_items.push_back({ShopItemType::CARROT, "Carrot", "Feed to town animals, 50% tame chance", 50, 0.f});
+    fruit_items.push_back({ShopItemType::CORN, "Corn", "Feed to town animals, 75% tame chance", 70, 0.f});
+    fruit_items.push_back({ShopItemType::STRAWBERRY, "Strawberry", "Feed to town animals, 100% tame chance", 90, 0.f});
 
     ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 12% damage taken", 280, 0.12f});
     ring_items.push_back({ShopItemType::FORTUNE_RING, "Ring of Fortune", "+35% gold per mob", 300, 0.35f});
