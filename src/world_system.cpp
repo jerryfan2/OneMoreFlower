@@ -6924,11 +6924,10 @@ void WorldSystem::show_start_screen() {
   play_time_ms = 0.f;
   movement_keys = {false, false, false, false};
   show_controls_menu = false;
+  button_entity = Entity::invalid();
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
-  button_entity =
-      createButton(start_button_center, start_button_size, BUTTON_COLOR);
 
   renderer->text_draw_calls.clear();
   renderer->hp_bar_draw_calls.clear();
@@ -6939,6 +6938,11 @@ void WorldSystem::show_start_screen() {
   if (registry.screenStates.has(screen_state)) {
     registry.screenStates.get(screen_state).darken_screen_factor = 0.f;
   }
+
+  renderer->ui_rect_draw_calls.push_back(
+      {start_button_center.x - start_button_size.x * 0.5f,
+       start_button_center.y - start_button_size.y * 0.5f,
+       start_button_size.x, start_button_size.y, BUTTON_COLOR, 1.f});
 
   float title_scale = menu_screen_scale(1.2f);
   float title_w = renderer->getTextWidth("One More Flower", title_scale);
@@ -6991,6 +6995,11 @@ void WorldSystem::refresh_login_screen() {
   renderer->ui_rect_draw_calls.clear();
   renderer->ui_triangle_draw_calls.clear();
   renderer->ui_sprite_draw_calls.clear();
+
+  renderer->ui_rect_draw_calls.push_back(
+      {login_button_center.x - login_button_size.x * 0.5f,
+       login_button_center.y - login_button_size.y * 0.5f,
+       login_button_size.x, login_button_size.y, BUTTON_COLOR, 1.f});
 
   float title_scale = menu_screen_scale(0.95f);
   float title_w = renderer->getTextWidth("Player Login", title_scale);
@@ -7066,11 +7075,10 @@ void WorldSystem::show_login_screen() {
   game_state = GameState::LOGIN_SCREEN;
   movement_keys = {false, false, false, false};
   show_controls_menu = false;
+  button_entity = Entity::invalid();
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, START_BG_COLOR);
-  button_entity =
-      createButton(login_button_center, login_button_size, BUTTON_COLOR);
 
   Entity screen_state = renderer->get_screen_state_entity();
   if (registry.screenStates.has(screen_state)) {
@@ -7227,23 +7235,32 @@ void WorldSystem::show_end_screen(const std::string& title,
   }
   game_state = GameState::END_SCREEN;
   end_screen_title = title;
-  end_screen_subtitle = subtitle;
+  end_screen_subtitle.clear();
   movement_keys = {false, false, false, false};
+  show_controls_menu = false;
+  button_entity = Entity::invalid();
 
   createMap({VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f},
             {(float)VIRTUAL_W, (float)VIRTUAL_H}, END_BG_COLOR);
-  renderer->text_draw_calls.push_back({end_screen_title,
-                                       VIRTUAL_W * 0.5f,
-                                       VIRTUAL_H * 0.5f,
-                                       menu_screen_scale(0.7f),
-                                       {0.7f, 0.7f, 0.7f}});
-  if (!end_screen_subtitle.empty()) {
-    renderer->text_draw_calls.push_back({end_screen_subtitle,
-                                         VIRTUAL_W * 0.5f,
-                                         VIRTUAL_H * 0.5f + 48.f,
-                                         menu_screen_scale(0.38f),
-                                         {0.78f, 0.78f, 0.78f}});
-  }
+  renderer->ui_rect_draw_calls.push_back(
+      {start_button_center.x - start_button_size.x * 0.5f,
+       start_button_center.y - start_button_size.y * 0.5f,
+       start_button_size.x, start_button_size.y, BUTTON_COLOR, 1.f});
+
+  const float title_scale = menu_screen_scale(0.95f);
+  const float title_w = renderer->getTextWidth(end_screen_title, title_scale);
+  renderer->text_draw_calls.push_back(
+      {end_screen_title, (VIRTUAL_W - title_w) * 0.5f, 210.f, title_scale,
+       {0.92f, 0.92f, 0.92f}});
+
+  const std::string button_label = "Exit";
+  const float button_scale = menu_screen_scale(0.62f);
+  const float button_w = renderer->getTextWidth(button_label, button_scale);
+  renderer->text_draw_calls.push_back(
+      {button_label, start_button_center.x - button_w * 0.5f,
+       start_button_center.y - 10.f, button_scale, {0.1f, 0.1f, 0.1f}});
+
+  (void)subtitle;
 }
 
 void WorldSystem::start_game() {
