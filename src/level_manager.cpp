@@ -94,19 +94,6 @@ void LevelManager::init() {
     forest.completed = false;
     forest.post_process_style = BiomePostProcessStyle::FOREST;
 
-    // removed
-    // BiomeLevelConfig forest_map_1;
-    // forest_map_1.id = "forest_map_1";
-    // forest_map_1.display_name = "Forest 1";
-    // forest_map_1.map_path = maps_path("forest_map_1.tmj");
-    // forest_map_1.enemy_spawns.push_back({EnemyType::BOAR, 1, 1, "spawn_zone_1"});
-    // forest_map_1.enemy_spawns.push_back({EnemyType::FOX, 2, 3, "spawn_zone_1"});
-    // forest_map_1.enemy_spawns.push_back({EnemyType::PLANT1, 2, 4, "spawn_zone_2"});
-    // forest_map_1.enemy_spawns.push_back({EnemyType::PLANT2, 2, 5, "spawn_zone_3"});
-    // forest_map_1.enemy_spawns.push_back({EnemyType::PLANT2, 2, 3, "spawn_zone_4"});
-    // forest_map_1.enemy_spawns.push_back({EnemyType::PLANT3, 2, 5, "spawn_zone_5"});
-    // forest.levels.push_back(forest_map_1);
-
     BiomeLevelConfig forest_map_1;
     forest_map_1.id = "forest_map_1";
     forest_map_1.display_name = "Forest 1";

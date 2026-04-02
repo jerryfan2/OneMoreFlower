@@ -97,12 +97,8 @@ constexpr float MAMA_BOAR_BOSS_FLOWER_HOVER_HEIGHT = 14.f;
 constexpr float MAMA_BOAR_BOSS_FLOWER_BOB_AMPLITUDE = 1.1f;
 constexpr float MAMA_BOAR_BOSS_FLOWER_BOB_FREQ = 0.0021f;
 constexpr float MAMA_BOAR_BOSS_FLOWER_PULSE_FREQ = 0.0058f;
-constexpr int GOD_MODE_STRENGTH_BONUS = 250;
-constexpr int GOD_MODE_DEFENSE_BONUS = 50;
-constexpr int GOD_MODE_SPEED_BONUS = 18;
-constexpr int GOD_MODE_MAX_HP_BONUS = 500;
-constexpr int GOD_MODE_GOLD = 9999;
 constexpr float ENEMY_GOLD_REWARD_MULTIPLIER = 0.5f;
+constexpr float SILVER_REDUCTION_MULTIPLIER = 0.7f;
 constexpr vec2 OTHER_BOY_HEAD_SIZE = {16.f, 14.f};
 constexpr const char* FINAL_HOUSE_INTRO_CUTSCENE_ID = "final_house_intro";
 constexpr const char* FINAL_HOUSE_KILL_CUTSCENE_ID = "final_house_kill";
@@ -2877,7 +2873,7 @@ void WorldSystem::on_enemy_killed(EnemyType enemy_type, bool from_bow,
         std::max(1, (int)std::round(base_gold * ENEMY_GOLD_REWARD_MULTIPLIER *
                                     accessory_gold_multiplier(player)));
     player.gold += adjusted_gold_reward;
-    player.silver += adjusted_gold_reward;
+    player.silver += adjusted_gold_reward * SILVER_REDUCTION_MULTIPLIER;
     save_player_progression();
   }
 
