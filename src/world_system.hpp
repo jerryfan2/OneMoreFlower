@@ -283,6 +283,7 @@ private:
     Entity other_boy_head_entity = Entity::invalid();
     Entity boatman_anchor_entity = Entity::invalid();
     Entity merchant_entity = Entity::invalid();
+    Entity fruit_stand_entity = Entity::invalid();
     TutorialIntroPreludeState intro_prelude;
     TutorialLessonState lesson;
   };
@@ -358,6 +359,10 @@ private:
   bool can_open_blacksmith_shop() const;
   bool is_player_in_merchant_shop_range() const;
   bool can_open_merchant_shop() const;
+  bool is_player_in_fruit_stand_shop_range() const;
+  bool can_open_fruit_stand_shop() const;
+  Entity find_nearby_town_farm_animal(float radius) const;
+  bool try_feed_nearby_town_farm_animal();
   void draw_blacksmith_shop_ui(const Player& player) const;
   void draw_merchant_shop_ui(const Player& player) const;
 

@@ -9,6 +9,8 @@ enum class ShopItemType {
     SPEED_SCROLL,
     DEFENSE_SCROLL,
     MAX_HP_SCROLL,
+    APPLE,
+    CARROT,
     THORN_RING,
     GIANT_RING,
     FORTUNE_RING,
@@ -271,6 +273,8 @@ struct Player {
   int scroll_speed_count = 0;
   int scroll_defense_count = 0;
   int scroll_max_hp_count = 0;
+  int apple_count = 0;
+  int carrot_count = 0;
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
@@ -1096,7 +1100,8 @@ enum class TEXTURE_ASSET_ID {
   SHOP_SCROLL_2 = SHOP_SCROLL_1 + 1,
   SHOP_SCROLL_3 = SHOP_SCROLL_2 + 1,
   SHOP_SCROLL_4 = SHOP_SCROLL_3 + 1,
-  TEXTURE_COUNT = SHOP_SCROLL_4 + 1
+  SHOP_FROOTS_N_VEGGIES = SHOP_SCROLL_4 + 1,
+  TEXTURE_COUNT = SHOP_FROOTS_N_VEGGIES + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 

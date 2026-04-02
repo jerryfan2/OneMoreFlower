@@ -80,6 +80,7 @@ constexpr int TUTORIAL_ROLL_TARGET_COUNT = 1;
 constexpr int TOWN_FARM_ANIMAL_CLUSTER_COUNT = 2;
 constexpr int TOWN_FARM_ANIMAL_SCATTER_COUNT = 1;
 constexpr float TOWN_FARM_ANIMAL_MIN_SPACING = 18.f;
+constexpr float TOWN_FARM_ANIMAL_FEED_RADIUS = 26.f;
 constexpr float MAMA_BOAR_BOSS_DEATH_PAN_MS = 800.f;
 constexpr float MAMA_BOAR_BOSS_DEATH_RISE_MS = 2600.f;
 constexpr float MAMA_BOAR_BOSS_DEATH_POP_HOLD_MS = 1200.f;
@@ -1860,6 +1861,8 @@ void WorldSystem::reset_player_progression() {
   saved_progression.scroll_speed_count = 0;
   saved_progression.scroll_defense_count = 0;
   saved_progression.scroll_max_hp_count = 0;
+  saved_progression.apple_count = 0;
+  saved_progression.carrot_count = 0;
   refresh_weapon_unlock_flags(saved_progression);
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.rings.clear();
@@ -1975,6 +1978,8 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.scroll_speed_count = saved_progression.scroll_speed_count;
   player.scroll_defense_count = saved_progression.scroll_defense_count;
   player.scroll_max_hp_count = saved_progression.scroll_max_hp_count;
+  player.apple_count = saved_progression.apple_count;
+  player.carrot_count = saved_progression.carrot_count;
   player.rings = saved_progression.rings;
   player.owned_rings = saved_progression.owned_rings;
   player.owned_necklaces = saved_progression.owned_necklaces;
@@ -2024,6 +2029,8 @@ void WorldSystem::save_player_progression() {
   saved_progression.scroll_speed_count = player.scroll_speed_count;
   saved_progression.scroll_defense_count = player.scroll_defense_count;
   saved_progression.scroll_max_hp_count = player.scroll_max_hp_count;
+  saved_progression.apple_count = player.apple_count;
+  saved_progression.carrot_count = player.carrot_count;
   saved_progression.owned_melee_weapons = player.owned_melee_weapons;
   saved_progression.owned_projectile_weapons = player.owned_projectile_weapons;
   saved_progression.melee = player.melee;
@@ -2427,6 +2434,10 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
         "scroll_defense_count", saved_progression.scroll_defense_count);
     saved_progression.scroll_max_hp_count = player.value(
         "scroll_max_hp_count", saved_progression.scroll_max_hp_count);
+    saved_progression.apple_count = player.value(
+      "apple_count", saved_progression.apple_count);
+    saved_progression.carrot_count = player.value(
+      "carrot_count", saved_progression.carrot_count);
     if (player.contains("equipped_weapon") && player["equipped_weapon"].is_string()) {
       saved_progression.melee = melee_weapon_type_from_string(
           player["equipped_weapon"].get<std::string>(), saved_progression.melee);
@@ -2696,6 +2707,8 @@ void WorldSystem::persist_game_progress() const {
         {"scroll_speed_count", saved_progression.scroll_speed_count},
         {"scroll_defense_count", saved_progression.scroll_defense_count},
         {"scroll_max_hp_count", saved_progression.scroll_max_hp_count},
+        {"apple_count", saved_progression.apple_count},
+        {"carrot_count", saved_progression.carrot_count},
         {"equipped_weapon", melee_weapon_type_to_string(saved_progression.melee)},
         {"equipped_projectile",
          projectile_weapon_type_to_string(saved_progression.projectile)},
@@ -3759,13 +3772,78 @@ bool WorldSystem::can_open_merchant_shop() const {
   return can_open_shop(ShopKind::MERCHANT);
 }
 
+bool WorldSystem::is_player_in_fruit_stand_shop_range() const {
+  return level_manager.current_map_id() == "town" &&
+         is_player_in_named_zone("fruit_stand_interact_range");
+}
+
+bool WorldSystem::can_open_fruit_stand_shop() const {
+  return can_open_shop(ShopKind::FRUIT_STAND);
+}
+
+Entity WorldSystem::find_nearby_town_farm_animal(float radius) const {
+  if (level_manager.current_map_id() != "town" ||
+      !registry.motions.has(player_entity)) {
+    return Entity::invalid();
+  }
+
+  const vec2 player_pos = registry.motions.get(player_entity).position;
+  const float radius_sq = radius * radius;
+  Entity nearest = Entity::invalid();
+  float nearest_dist_sq = std::numeric_limits<float>::max();
+
+  for (Entity entity : registry.ambientCritters.entities) {
+    if (!registry.ambientCritters.has(entity) || !registry.motions.has(entity)) {
+      continue;
+    }
+
+    const vec2 delta = registry.motions.get(entity).position - player_pos;
+    const float dist_sq = glm::dot(delta, delta);
+    if (dist_sq > radius_sq || dist_sq >= nearest_dist_sq) {
+      continue;
+    }
+
+    nearest = entity;
+    nearest_dist_sq = dist_sq;
+  }
+
+  return nearest;
+}
+
+bool WorldSystem::try_feed_nearby_town_farm_animal() {
+  if (!registry.players.has(player_entity)) {
+    return false;
+  }
+
+  Entity animal = find_nearby_town_farm_animal(TOWN_FARM_ANIMAL_FEED_RADIUS);
+  if (!animal.is_valid()) {
+    return false;
+  }
+
+  Player& player = registry.players.get(player_entity);
+  if (player.apple_count <= 0 && player.carrot_count <= 0) {
+    return false;
+  }
+
+  if (player.apple_count > 0) {
+    player.apple_count--;
+  } else {
+    player.carrot_count--;
+  }
+
+  save_player_progression();
+  update_hud_text();
+  return true;
+}
+
 bool WorldSystem::can_open_shop(ShopKind kind) const {
   return game_state == GameState::PLAYING && !cutscene.active &&
          !boss_intro.active && !tutorial.intro_prelude.active &&
          !has_active_tutorial_hint_modal() && !exit_transition_active &&
          registry.players.has(player_entity) &&
          ((kind == ShopKind::BLACKSMITH && is_player_in_blacksmith_shop_range()) ||
-          (kind == ShopKind::MERCHANT && is_player_in_merchant_shop_range()));
+          (kind == ShopKind::MERCHANT && is_player_in_merchant_shop_range()) ||
+          (kind == ShopKind::FRUIT_STAND && is_player_in_fruit_stand_shop_range()));
 }
 
 void WorldSystem::sync_active_shop_state_from_player() const {
@@ -4151,6 +4229,8 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
     const std::vector<ShopItem>* active_items = nullptr;
     if (active_shop_state.active_tab == ShopTabType::SCROLLS) {
       active_items = &shop_system.get_scroll_items();
+    } else if (active_shop_state.active_tab == ShopTabType::PRODUCE) {
+      active_items = &shop_system.get_fruit_items();
     } else if (active_shop_state.active_tab == ShopTabType::RINGS) {
       active_items = &shop_system.get_ring_items();
     } else if (active_shop_state.active_tab == ShopTabType::NECKLACES) {
@@ -4163,7 +4243,8 @@ bool WorldSystem::handle_active_shop_click(vec2 screen_point) {
 
     const ShopItemType item_type = (*active_items)[idx].type;
 
-    if (active_shop_state.active_tab == ShopTabType::SCROLLS) {
+    if (active_shop_state.active_tab == ShopTabType::SCROLLS ||
+        active_shop_state.active_tab == ShopTabType::PRODUCE) {
       if (shop_system.buy_item(player_entity, item_type)) {
         sync_active_shop_state_from_player();
         save_player_progression();
@@ -7208,6 +7289,29 @@ void WorldSystem::start_game() {
         create_merchant_anchor(active_map.dialogue_zones) ||
         create_merchant_anchor(active_map.entrances) ||
         create_merchant_anchor(active_map.exits);
+
+    const auto create_fruit_stand_anchor =
+      [&](const std::vector<CollisionShape>& shapes) {
+      for (const CollisionShape& shape : shapes) {
+        if (shape.name != "fruit_stand_interact_range") {
+          continue;
+        }
+
+        tutorial.fruit_stand_entity = Entity();
+        Motion& anchor_motion =
+          registry.motions.emplace(tutorial.fruit_stand_entity);
+        anchor_motion.position = get_shape_center(shape);
+        anchor_motion.velocity = { 0.f, 0.f };
+        anchor_motion.scale = { 0.f, 0.f };
+        anchor_motion.hitbox_scale = { 0.f, 0.f };
+        return true;
+      }
+      return false;
+      };
+    create_fruit_stand_anchor(active_map.collisions) ||
+      create_fruit_stand_anchor(active_map.dialogue_zones) ||
+      create_fruit_stand_anchor(active_map.entrances) ||
+      create_fruit_stand_anchor(active_map.exits);
   }
 
   vec2 spawn_pos = {0.f, 0.f};
@@ -8174,6 +8278,11 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
     return;
   }
 
+  if (key == GLFW_KEY_E && action == GLFW_PRESS && can_open_fruit_stand_shop()) {
+    open_shop(ShopKind::FRUIT_STAND);
+    return;
+  }
+
   if (key == GLFW_KEY_E && action == GLFW_PRESS && try_start_boat_dialogue()) {
     update_hud_text();
     return;
@@ -8229,6 +8338,16 @@ void WorldSystem::on_key(int key, int, int action, int mod) {
       return;
     }
     show_fps = !show_fps;
+    return;
+  }
+
+  if (key == GLFW_KEY_G && action == GLFW_PRESS && game_state == GameState::PLAYING) {
+    if (tutorial_locks_meta_controls) {
+      return;
+    }
+    if (try_feed_nearby_town_farm_animal()) {
+      audioSystem.playSound("pickup");
+    }
     return;
   }
 
@@ -9113,8 +9232,11 @@ void WorldSystem::draw_blacksmith_shop_ui(const Player& player) const {
 
 void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
   const auto& scroll_items = shop_system.get_scroll_items();
+  const auto& fruit_items = shop_system.get_fruit_items();
   const auto& ring_items = shop_system.get_ring_items();
   const auto& necklace_items = shop_system.get_necklace_items();
+  const bool is_fruit_stand = active_shop_state.kind == ShopKind::FRUIT_STAND;
+  const auto& tabs = shop_system.get_tabs(active_shop_state.kind);
   const vec3 shadow_color = {0.f, 0.f, 0.f};
   const vec3 panel_border = {0.16f, 0.12f, 0.08f};
   const vec3 panel_fill = {0.09f, 0.07f, 0.05f};
@@ -9143,9 +9265,11 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
   push_chamfered_rect_calls(renderer, panel_x, panel_y, panel_w, panel_h, 6.f,
                              panel_fill, 0.98f);
 
-  append_shadowed_text(renderer, "MERCHANT", panel_x + pad, panel_y + 12.f, 0.56f,
+  append_shadowed_text(renderer, is_fruit_stand ? "FRUIT STAND" : "MERCHANT",
+                        panel_x + pad, panel_y + 12.f, 0.56f,
                         title_color, shadow_color);
-  append_shadowed_text(renderer, "Items & Accessories",
+  append_shadowed_text(renderer,
+                        is_fruit_stand ? "Food for Town Animals" : "Items & Accessories",
                         panel_x + pad, panel_y + 42.f, 0.28f, text_color,
                         shadow_color, {1.5f, 1.5f});
 
@@ -9167,7 +9291,6 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
   const float tab_w = 164.f;
   const float tab_h = 28.f;
   const float tab_gap = 10.f;
-  const auto& tabs = shop_system.get_tabs(ShopKind::MERCHANT);
   for (size_t i = 0; i < tabs.size(); ++i) {
     const float tab_x = panel_x + pad + i * (tab_w + tab_gap);
     const bool active = active_shop_state.active_tab == tabs[i].type;
@@ -9212,7 +9335,9 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
 
   append_shadowed_text(renderer, "Item", col_1_x, header_y - 8.f, 0.25f,
                        title_color, shadow_color, {1.f, 1.f});
-  append_shadowed_text(renderer, "Effect", col_2_x, header_y - 8.f, 0.25f,
+  append_shadowed_text(renderer,
+                       is_fruit_stand ? "Use" : "Effect",
+                       col_2_x, header_y - 8.f, 0.25f,
                        title_color, shadow_color, {1.f, 1.f});
   append_shadowed_text(renderer, "Cost (Silver)", col_3_x + 12.f, header_y - 8.f, 0.25f,
                        title_color, shadow_color, {1.f, 1.f});
@@ -9307,6 +9432,58 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
       draw_button(col_3_x, button_y, buy_w, 28.f, "Buy " + std::to_string(current_cost), can_buy, true);
       shop_primary_action_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
     }
+  } else if (active_shop_state.active_tab == ShopTabType::PRODUCE) {
+    constexpr float produce_cols = 8.f;
+    constexpr float produce_rows = 7.f;
+    const vec2 produce_cell_uv = {1.f / produce_cols, 1.f / produce_rows};
+
+    auto uv_for_item = [&](ShopItemType t) {
+      if (t == ShopItemType::APPLE) {
+        return vec2{0.f, 0.f};
+      }
+      if (t == ShopItemType::CARROT) {
+        return vec2{3.f * produce_cell_uv.x, 4.f * produce_cell_uv.y};
+      }
+      return vec2{0.f, 0.f};
+    };
+
+    auto owned_count = [&](ShopItemType t) {
+      if (t == ShopItemType::APPLE) {
+        return player.apple_count;
+      }
+      if (t == ShopItemType::CARROT) {
+        return player.carrot_count;
+      }
+      return 0;
+    };
+
+    for (size_t i = 0; i < fruit_items.size(); ++i) {
+      const float row_y = header_y + i * (row_h + 6.f) + 15.f;
+      const auto& item = fruit_items[i];
+
+      push_chamfered_rect_calls(renderer, table_x, row_y, table_w, row_h, 4.f, row_fill);
+      push_chamfered_rect_calls(renderer, table_x - 1.f, row_y - 1.f, table_w + 2.f,
+                                row_h + 2.f, 5.f, row_border, 0.75f);
+      renderer->ui_sprite_draw_calls.push_back(
+          {col_1_x, row_y + (row_h - icon_size) * 0.5f, icon_size, icon_size,
+           TEXTURE_ASSET_ID::SHOP_FROOTS_N_VEGGIES, vec3{1.f, 1.f, 1.f},
+           uv_for_item(item.type), produce_cell_uv});
+
+      const std::string name_with_count =
+          item.name + " (" + std::to_string(owned_count(item.type)) + ")";
+      append_shadowed_text(renderer, name_with_count, col_1_x + 30.f, row_y + 13.f,
+                           0.27f, text_color, shadow_color, {1.f, 1.f});
+      append_shadowed_text(renderer, item.effect, col_2_x, row_y + 13.f, 0.25f,
+                           text_color, shadow_color, {1.f, 1.f});
+
+      const float buy_w = 118.f;
+      const float button_y = row_y + 10.f;
+      const bool can_buy = player.silver >= item.cost;
+      draw_button(col_3_x, button_y, buy_w, 28.f,
+                  "Buy " + std::to_string(item.cost), can_buy, true);
+      shop_primary_action_hitboxes.push_back(
+          {true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
+    }
   } else if (active_shop_state.active_tab == ShopTabType::RINGS) {
     static constexpr TEXTURE_ASSET_ID RING_TEXTURES[4] = {
         TEXTURE_ASSET_ID::SHOP_RING_1, TEXTURE_ASSET_ID::SHOP_RING_2,
@@ -9397,7 +9574,8 @@ void WorldSystem::draw_active_shop_ui(const Player& player) const {
     return;
   }
 
-  if (active_shop_state.kind == ShopKind::MERCHANT) {
+  if (active_shop_state.kind == ShopKind::MERCHANT ||
+      active_shop_state.kind == ShopKind::FRUIT_STAND) {
     draw_merchant_shop_ui(player);
   }
 }
@@ -10136,13 +10314,52 @@ void WorldSystem::update_hud_text() const {
            key_text_color });
   }
 
+      const bool show_fruit_shop_prompt = !hide_interaction_prompts &&
+        is_player_in_fruit_stand_shop_range() &&
+        tutorial.fruit_stand_entity.is_valid() &&
+        registry.motions.has(tutorial.fruit_stand_entity);
+      if (show_fruit_shop_prompt) {
+        const Motion& fruit_motion = registry.motions.get(tutorial.fruit_stand_entity);
+        const vec2 prompt_anchor =
+          renderer->worldToScreen(fruit_motion.position + vec2{ 0.f, -18.f });
+        const vec3 key_fill_color = { 1.f, 0.95f, 0.55f };
+        const vec3 key_text_color = { 0.12f, 0.1f, 0.05f };
+        const float key_box_w = 18.f;
+        const float key_box_h = 18.f;
+        const float key_text_scale = 0.22f;
+        const float prompt_x = std::round(prompt_anchor.x - key_box_w * 0.5f);
+        const float prompt_y = std::round(prompt_anchor.y - key_box_h * 0.5f);
+
+        push_chamfered_rect_calls(renderer, prompt_x, prompt_y, key_box_w, key_box_h,
+          4.f, key_fill_color, 1.f);
+
+        const float key_text_w = renderer->getTextWidth("E", key_text_scale);
+        const float key_text_x =
+          std::round(prompt_x + (key_box_w - key_text_w) * 0.5f + 1.0f);
+        const float key_text_y = std::round(prompt_y - 0.5f);
+        renderer->text_draw_calls.push_back(
+          { "E",
+           key_text_x,
+           key_text_y,
+           key_text_scale,
+           key_text_color });
+      }
+
+      const bool can_feed_town_animal =
+        !hide_interaction_prompts &&
+        level_manager.current_map_id() == "town" &&
+        find_nearby_town_farm_animal(TOWN_FARM_ANIMAL_FEED_RADIUS).is_valid() &&
+        (player.apple_count > 0 || player.carrot_count > 0);
+
   if (level_manager.current_biome().is_crossroad) {
     const std::string hint =
         level_manager.current_map_id() == "town" &&
                 is_player_in_named_zone("boat_speak_zone")
             ? "Press E to talk"
             : (show_blacksmith_shop_prompt ? "Press E to open weaponeer shop" :
-              (is_player_in_merchant_shop_range() ? "Press E to open merchant shop" : ""));
+            (show_merchant_shop_prompt ? "Press E to open merchant shop" :
+             (show_fruit_shop_prompt ? "Press E to open fruit stand" :
+            (can_feed_town_animal ? "Press G to feed an animal" : ""))));
     const float scale = 0.5f;
     const float width = renderer->getTextWidth(hint, scale);
     renderer->text_draw_calls.push_back(

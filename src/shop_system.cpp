@@ -13,15 +13,19 @@ ShopSystem::ShopSystem() {
 void ShopSystem::init() {
     items.clear();
     scroll_items.clear();
+    fruit_items.clear();
     ring_items.clear();
     necklace_items.clear();
     blacksmith_tabs.clear();
     merchant_tabs.clear();
+    fruit_stand_tabs.clear();
 
     scroll_items.push_back({ShopItemType::SPEED_SCROLL, "Speed Scroll", "+6% movement speed", 110, 0.06f});
     scroll_items.push_back({ShopItemType::STRENGTH_SCROLL, "Strength Scroll", "+8% damage", 120, 0.08f});
     scroll_items.push_back({ShopItemType::DEFENSE_SCROLL, "Defense Scroll", "+15% defense", 130, 0.15f});
     scroll_items.push_back({ShopItemType::MAX_HP_SCROLL, "Max HP Scroll", "+25% max HP", 140, 0.25f});
+    fruit_items.push_back({ShopItemType::APPLE, "Apple", "Feed to town animals", 18, 0.f});
+    fruit_items.push_back({ShopItemType::CARROT, "Carrot", "Feed to town animals", 24, 0.f});
 
     ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 12% damage taken", 280, 0.12f});
     ring_items.push_back({ShopItemType::FORTUNE_RING, "Ring of Fortune", "+35% gold per mob", 300, 0.35f});
@@ -35,6 +39,7 @@ void ShopSystem::init() {
     necklace_items.push_back({ShopItemType::COLOSSUS_AMULET, "Amulet of Colossus", "+20% All Stats", 700, 0.40f});
 
     items.insert(items.end(), scroll_items.begin(), scroll_items.end());
+    items.insert(items.end(), fruit_items.begin(), fruit_items.end());
     items.insert(items.end(), ring_items.begin(), ring_items.end());
     items.insert(items.end(), necklace_items.begin(), necklace_items.end());
 
@@ -46,6 +51,8 @@ void ShopSystem::init() {
     merchant_tabs.push_back({ShopTabType::SCROLLS, "Player Scrolls"});
     merchant_tabs.push_back({ShopTabType::RINGS, "Rings"});
     merchant_tabs.push_back({ShopTabType::NECKLACES, "Necklaces"});
+
+    fruit_stand_tabs.push_back({ShopTabType::PRODUCE, "Fresh Produce"});
 }
 
 const std::vector<ShopItem>& ShopSystem::get_items() const {
@@ -54,6 +61,10 @@ const std::vector<ShopItem>& ShopSystem::get_items() const {
 
 const std::vector<ShopItem>& ShopSystem::get_scroll_items() const {
     return scroll_items;
+}
+
+const std::vector<ShopItem>& ShopSystem::get_fruit_items() const {
+    return fruit_items;
 }
 
 const std::vector<ShopItem>& ShopSystem::get_ring_items() const {
@@ -68,11 +79,20 @@ const std::vector<ShopTabDefinition>& ShopSystem::get_tabs(ShopKind kind) const 
     if (kind == ShopKind::BLACKSMITH) {
         return blacksmith_tabs;
     }
+    if (kind == ShopKind::FRUIT_STAND) {
+        return fruit_stand_tabs;
+    }
     return merchant_tabs;
 }
 
 ShopTabType ShopSystem::default_tab(ShopKind kind) const {
-    return kind == ShopKind::BLACKSMITH ? ShopTabType::SWORDS : ShopTabType::SCROLLS;
+    if (kind == ShopKind::BLACKSMITH) {
+        return ShopTabType::SWORDS;
+    }
+    if (kind == ShopKind::FRUIT_STAND) {
+        return ShopTabType::PRODUCE;
+    }
+    return ShopTabType::SCROLLS;
 }
 
 const ShopItem* ShopSystem::find_item(ShopItemType item_type) const {
@@ -229,15 +249,18 @@ bool ShopSystem::buy_item(Entity player_entity, ShopItemType item_type) {
     Player& player = registry.players.get(player_entity);
 
     int current_count = 0;
+    bool fixed_cost = false;
     switch (item->type) {
     case ShopItemType::STRENGTH_SCROLL: current_count = player.scroll_strength_count; break;
     case ShopItemType::SPEED_SCROLL:    current_count = player.scroll_speed_count;    break;
     case ShopItemType::DEFENSE_SCROLL:  current_count = player.scroll_defense_count;  break;
     case ShopItemType::MAX_HP_SCROLL:   current_count = player.scroll_max_hp_count;   break;
+    case ShopItemType::APPLE:           fixed_cost = true;                             break;
+    case ShopItemType::CARROT:          fixed_cost = true;                             break;
     default: return false;
     }
 
-    const int actual_cost = get_scroll_cost(item->cost, current_count);
+    const int actual_cost = fixed_cost ? item->cost : get_scroll_cost(item->cost, current_count);
     if (player.silver < actual_cost) {
         std::cout << "Not enough silver!" << std::endl;
         return false;
@@ -250,6 +273,8 @@ bool ShopSystem::buy_item(Entity player_entity, ShopItemType item_type) {
     case ShopItemType::SPEED_SCROLL:    player.scroll_speed_count++;    break;
     case ShopItemType::DEFENSE_SCROLL:  player.scroll_defense_count++;  break;
     case ShopItemType::MAX_HP_SCROLL:   player.scroll_max_hp_count++;   break;
+    case ShopItemType::APPLE:           player.apple_count++;           break;
+    case ShopItemType::CARROT:          player.carrot_count++;          break;
     default: break;
     }
 

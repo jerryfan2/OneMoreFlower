@@ -153,6 +153,8 @@ public:
     float x, y, w, h;
     TEXTURE_ASSET_ID texture = TEXTURE_ASSET_ID::TEXTURE_COUNT;
     vec3 tint = {1.f, 1.f, 1.f};
+    vec2 uv_offset = {0.f, 0.f};
+    vec2 uv_scale = {1.f, 1.f};
   };
   std::vector<UISpriteDrawCall> ui_sprite_draw_calls;
 
@@ -199,7 +201,8 @@ private:
   void drawFilledTriangle(vec2 p0, vec2 p1, vec2 p2, vec3 color,
                           float opacity, const mat3 &proj);
   void drawUISprite(float x, float y, float w, float h,
-                    TEXTURE_ASSET_ID texture, vec3 tint, const mat3 &proj);
+                    TEXTURE_ASSET_ID texture, vec3 tint, const mat3 &proj,
+                    vec2 uv_offset = {0.f, 0.f}, vec2 uv_scale = {1.f, 1.f});
   void drawMinimap(const mat3 &proj);
   void drawMinimapTile(int gid, float x, float y, float w, float h,
                        const mat3 &proj);

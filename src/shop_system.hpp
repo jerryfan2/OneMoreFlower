@@ -10,6 +10,7 @@ enum class ShopKind {
     NONE,
     BLACKSMITH,
     MERCHANT,
+    FRUIT_STAND,
 };
 
 enum class ShopWeaponKind {
@@ -25,6 +26,7 @@ enum class ShopTabType {
     SHIELDS,
     ENCHANTMENTS,
     SCROLLS,
+    PRODUCE,
     RINGS,
     NECKLACES,
 };
@@ -82,6 +84,7 @@ public:
 
     const std::vector<ShopItem>& get_items() const;
     const std::vector<ShopItem>& get_scroll_items() const;
+    const std::vector<ShopItem>& get_fruit_items() const;
     const std::vector<ShopItem>& get_ring_items() const;
     const std::vector<ShopItem>& get_necklace_items() const;
     const std::vector<ShopTabDefinition>& get_tabs(ShopKind kind) const;
@@ -106,8 +109,10 @@ private:
 
     std::vector<ShopItem> items;
     std::vector<ShopItem> scroll_items;
+    std::vector<ShopItem> fruit_items;
     std::vector<ShopItem> ring_items;
     std::vector<ShopItem> necklace_items;
     std::vector<ShopTabDefinition> blacksmith_tabs;
     std::vector<ShopTabDefinition> merchant_tabs;
+    std::vector<ShopTabDefinition> fruit_stand_tabs;
 };

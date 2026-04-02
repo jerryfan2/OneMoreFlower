@@ -1331,7 +1331,8 @@ void RenderSystem::draw() {
         vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
     for (const auto &sprite : ui_sprite_draw_calls) {
       drawUISprite(sprite.x, sprite.y, sprite.w, sprite.h, sprite.texture,
-                   sprite.tint, screen_proj);
+                   sprite.tint, screen_proj, sprite.uv_offset,
+                   sprite.uv_scale);
     }
   }
 
@@ -1549,7 +1550,8 @@ void RenderSystem::drawFilledTriangle(vec2 p0, vec2 p1, vec2 p2, vec3 color,
 
 void RenderSystem::drawUISprite(float x, float y, float w, float h,
                                 TEXTURE_ASSET_ID texture, vec3 tint,
-                                const mat3& proj) {
+                                const mat3& proj, vec2 uv_offset,
+                                vec2 uv_scale) {
   const GLuint program = (GLuint)effects[(GLuint)EFFECT_ASSET_ID::TEXTURED];
   glUseProgram(program);
   gl_has_errors();
@@ -1573,8 +1575,6 @@ void RenderSystem::drawUISprite(float x, float y, float w, float h,
   glBindTexture(GL_TEXTURE_2D, texture_gl_handles[(GLuint)texture]);
   gl_has_errors();
 
-  const vec2 uv_offset = {0.f, 0.f};
-  const vec2 uv_scale = {1.f, 1.f};
   GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
   GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
   if (uv_offset_loc >= 0)
