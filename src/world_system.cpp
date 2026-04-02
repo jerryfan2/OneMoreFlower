@@ -1827,11 +1827,11 @@ void WorldSystem::init(RenderSystem *renderer_arg) {
 }
 
 void WorldSystem::init_sounds() {
-  audioSystem.loadMusic("town_background", "town_background.mp3");
-  audioSystem.loadMusic("forest_background", "forest_background.mp3");
-  audioSystem.loadMusic("cave_background", "cave_background.mp3");
-  audioSystem.loadMusic("winter_background", "winter_background.mp3");
-  audioSystem.loadMusic("tutorial_background", "tutorial_background.mp3");
+  audioSystem.loadMusic("town_background", "town_background.wav");
+  audioSystem.loadMusic("forest_background", "forest_background.wav");
+  audioSystem.loadMusic("cave_background", "cave_background.wav");
+  audioSystem.loadMusic("winter_background", "winter_background.wav");
+  audioSystem.loadMusic("tutorial_background", "tutorial_background.wav");
   audioSystem.setMusicVolume(9);
 
   audioSystem.loadSound("hit", "hit.wav");
