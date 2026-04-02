@@ -26,6 +26,8 @@ void ShopSystem::init() {
     scroll_items.push_back({ShopItemType::MAX_HP_SCROLL, "Max HP Scroll", "+25% max HP", 140, 0.25f});
     fruit_items.push_back({ShopItemType::APPLE, "Apple", "Feed to town animals", 18, 0.f});
     fruit_items.push_back({ShopItemType::CARROT, "Carrot", "Feed to town animals", 24, 0.f});
+    fruit_items.push_back({ShopItemType::CORN, "Corn", "Feed to town animals", 22, 0.f});
+    fruit_items.push_back({ShopItemType::STRAWBERRY, "Strawberry", "Feed to town animals", 26, 0.f});
 
     ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 12% damage taken", 280, 0.12f});
     ring_items.push_back({ShopItemType::FORTUNE_RING, "Ring of Fortune", "+35% gold per mob", 300, 0.35f});
@@ -257,6 +259,8 @@ bool ShopSystem::buy_item(Entity player_entity, ShopItemType item_type) {
     case ShopItemType::MAX_HP_SCROLL:   current_count = player.scroll_max_hp_count;   break;
     case ShopItemType::APPLE:           fixed_cost = true;                             break;
     case ShopItemType::CARROT:          fixed_cost = true;                             break;
+    case ShopItemType::CORN:            fixed_cost = true;                             break;
+    case ShopItemType::STRAWBERRY:      fixed_cost = true;                             break;
     default: return false;
     }
 
@@ -275,6 +279,8 @@ bool ShopSystem::buy_item(Entity player_entity, ShopItemType item_type) {
     case ShopItemType::MAX_HP_SCROLL:   player.scroll_max_hp_count++;   break;
     case ShopItemType::APPLE:           player.apple_count++;           break;
     case ShopItemType::CARROT:          player.carrot_count++;          break;
+    case ShopItemType::CORN:            player.corn_count++;            break;
+    case ShopItemType::STRAWBERRY:      player.strawberry_count++;      break;
     default: break;
     }
 

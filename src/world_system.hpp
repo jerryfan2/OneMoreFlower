@@ -397,6 +397,7 @@ private:
   bool is_point_in_start_button(vec2 point) const;
   void load_current_map();
   void spawn_town_farm_animals();
+  void spawn_persisted_companion_pets();
   void update_ambient_critters(float elapsed_ms);
   void set_custom_cursor();
   void update_exit_compass();

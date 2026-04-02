@@ -11,6 +11,8 @@ enum class ShopItemType {
     MAX_HP_SCROLL,
     APPLE,
     CARROT,
+    CORN,
+    STRAWBERRY,
     THORN_RING,
     GIANT_RING,
     FORTUNE_RING,
@@ -275,6 +277,9 @@ struct Player {
   int scroll_max_hp_count = 0;
   int apple_count = 0;
   int carrot_count = 0;
+  int corn_count = 0;
+  int strawberry_count = 0;
+  int tamed_pet_count = 0;
   bool is_attacking = false;
   bool is_dying = false;
   int facing_row = 0;
@@ -1100,8 +1105,11 @@ enum class TEXTURE_ASSET_ID {
   SHOP_SCROLL_2 = SHOP_SCROLL_1 + 1,
   SHOP_SCROLL_3 = SHOP_SCROLL_2 + 1,
   SHOP_SCROLL_4 = SHOP_SCROLL_3 + 1,
-  SHOP_FROOTS_N_VEGGIES = SHOP_SCROLL_4 + 1,
-  TEXTURE_COUNT = SHOP_FROOTS_N_VEGGIES + 1
+  SHOP_PRODUCE_APPLE = SHOP_SCROLL_4 + 1,
+  SHOP_PRODUCE_CARROT = SHOP_PRODUCE_APPLE + 1,
+  SHOP_PRODUCE_CORN = SHOP_PRODUCE_CARROT + 1,
+  SHOP_PRODUCE_STRAWBERRY = SHOP_PRODUCE_CORN + 1,
+  TEXTURE_COUNT = SHOP_PRODUCE_STRAWBERRY + 1
 };
 const int texture_count = (int)TEXTURE_ASSET_ID::TEXTURE_COUNT;
 
@@ -1264,6 +1272,12 @@ struct AmbientCritter {
   bool uses_interleaved_columns = true;
   bool use_alt_strip = false;
   bool moving = false;
+  bool tamed = false;
+  int tamed_follow_slot = -1;
+  std::vector<ivec2> path_tiles;
+  ivec2 path_target_tile = {-1, -1};
+  float path_recalc_timer_ms = 0.f;
+  bool force_pathfinding = false;
 };
 
 struct Particle {

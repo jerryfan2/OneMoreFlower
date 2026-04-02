@@ -341,3 +341,24 @@ void ParticleSystem::createShieldStunStatic(vec2 position) {
         createParticle(pos, velocity, {s, s}, {1.f, 1.f, 1.f}, life);
     }
 }
+
+void ParticleSystem::createTameAttemptParticles(vec2 position, bool success) {
+    std::uniform_real_distribution<float> angle_dist(0.f, 2.f * M_PI);
+    std::uniform_real_distribution<float> speed_dist(30.f, 90.f);
+    std::uniform_real_distribution<float> life_dist(240.f, 460.f);
+    std::uniform_real_distribution<float> scale_dist(2.f, 4.f);
+    std::uniform_real_distribution<float> offset_dist(-8.f, 8.f);
+
+    const vec3 color = success ? vec3{0.2f, 0.95f, 0.25f}
+                               : vec3{0.06f, 0.06f, 0.06f};
+
+    for (int i = 0; i < 12; ++i) {
+        const float angle = angle_dist(rng);
+        const float speed = speed_dist(rng);
+        const vec2 velocity = {std::cos(angle) * speed, std::sin(angle) * speed};
+        const vec2 pos = position + vec2{offset_dist(rng), offset_dist(rng)};
+        const float life = life_dist(rng);
+        const float s = scale_dist(rng);
+        createParticle(pos, velocity, {s, s}, color, life);
+    }
+}

@@ -916,8 +916,14 @@ void RenderSystem::loadNpcTextures() {
   load_to_id(assets_path(trinkets + "Sewing7_1.png"), TEXTURE_ASSET_ID::SHOP_SCROLL_2);
   load_to_id(assets_path(trinkets + "Sewing8_1.png"), TEXTURE_ASSET_ID::SHOP_SCROLL_3);
   load_to_id(assets_path(trinkets + "Sewing9_1.png"), TEXTURE_ASSET_ID::SHOP_SCROLL_4);
-  load_to_id(assets_path("textures/sprites/items/Froots N Veggies.png"),
-             TEXTURE_ASSET_ID::SHOP_FROOTS_N_VEGGIES);
+  load_to_id(assets_path("textures/sprites/items/apple.png"),
+             TEXTURE_ASSET_ID::SHOP_PRODUCE_APPLE);
+  load_to_id(assets_path("textures/sprites/items/carrot.png"),
+             TEXTURE_ASSET_ID::SHOP_PRODUCE_CARROT);
+  load_to_id(assets_path("textures/sprites/items/corn.png"),
+             TEXTURE_ASSET_ID::SHOP_PRODUCE_CORN);
+  load_to_id(assets_path("textures/sprites/items/strawberry.png"),
+             TEXTURE_ASSET_ID::SHOP_PRODUCE_STRAWBERRY);
 }
 
 void RenderSystem::loadAmbientCritterTextures() {

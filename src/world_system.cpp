@@ -18,7 +18,9 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <queue>
 #include <sstream>
+#include <unordered_set>
 
 using json = nlohmann::json;
 
@@ -81,6 +83,7 @@ constexpr int TOWN_FARM_ANIMAL_CLUSTER_COUNT = 2;
 constexpr int TOWN_FARM_ANIMAL_SCATTER_COUNT = 1;
 constexpr float TOWN_FARM_ANIMAL_MIN_SPACING = 18.f;
 constexpr float TOWN_FARM_ANIMAL_FEED_RADIUS = 26.f;
+constexpr float AMBIENT_PATH_WAYPOINT_RADIUS = 12.f;
 constexpr float MAMA_BOAR_BOSS_DEATH_PAN_MS = 800.f;
 constexpr float MAMA_BOAR_BOSS_DEATH_RISE_MS = 2600.f;
 constexpr float MAMA_BOAR_BOSS_DEATH_POP_HOLD_MS = 1200.f;
@@ -113,6 +116,99 @@ constexpr const char* FINAL_ENDING_TEXT = "The End";
 
 bool is_final_flower_map_id(const std::string& map_id) {
   return map_id == "winter_map_boss";
+}
+
+int octile_dist(int ax, int ay, int bx, int by) {
+  int dx = std::abs(ax - bx);
+  int dy = std::abs(ay - by);
+  return 10 * (dx + dy) + (14 - 2 * 10) * std::min(dx, dy);
+}
+
+std::vector<ivec2> ambient_astar_path(ivec2 start_tile, ivec2 goal_tile,
+                                      vec2 half_extents) {
+  const TileMap& map = tilemap_system.get_map();
+  if (!tilemap_system.in_bounds(start_tile.x, start_tile.y) ||
+      !tilemap_system.in_bounds(goal_tile.x, goal_tile.y)) {
+    return {};
+  }
+
+  if (start_tile.x == goal_tile.x && start_tile.y == goal_tile.y) {
+    return {};
+  }
+
+  struct Node {
+    int x, y, g, f, p;
+    bool operator>(const Node& other) const { return f > other.f; }
+  };
+
+  auto key = [&map](int x, int y) { return y * (map.width + 1) + x; };
+  std::priority_queue<Node, std::vector<Node>, std::greater<Node>> open;
+  std::unordered_set<int> closed;
+  std::vector<int> parent_map((map.width + 1) * (map.height + 1), -1);
+
+  open.push({start_tile.x, start_tile.y, 0,
+             octile_dist(start_tile.x, start_tile.y, goal_tile.x, goal_tile.y),
+             -1});
+
+  static const int dx[] = {1, -1, 0, 0, 1, -1, 1, -1};
+  static const int dy[] = {0, 0, 1, -1, 1, -1, -1, 1};
+
+  while (!open.empty()) {
+    Node cur = open.top();
+    open.pop();
+
+    const int ck = key(cur.x, cur.y);
+    if (closed.count(ck)) {
+      continue;
+    }
+    closed.insert(ck);
+    parent_map[ck] = cur.p;
+
+    if (cur.x == goal_tile.x && cur.y == goal_tile.y) {
+      std::vector<ivec2> path;
+      int current = ck;
+      while (current != -1) {
+        int px = current % (map.width + 1);
+        int py = current / (map.width + 1);
+        path.push_back({px, py});
+        current = parent_map[current];
+      }
+
+      if (!path.empty() && path.back().x == start_tile.x &&
+          path.back().y == start_tile.y) {
+        path.pop_back();
+      }
+      return path;
+    }
+
+    for (int i = 0; i < 8; ++i) {
+      int nx = cur.x + dx[i];
+      int ny = cur.y + dy[i];
+      bool is_goal = (nx == goal_tile.x && ny == goal_tile.y);
+
+      if (!tilemap_system.in_bounds(nx, ny) ||
+          (!tilemap_system.is_tile_walkable(nx, ny, half_extents) && !is_goal)) {
+        continue;
+      }
+
+      if (i >= 4 &&
+          (!tilemap_system.is_tile_walkable(nx, cur.y, half_extents) ||
+           !tilemap_system.is_tile_walkable(cur.x, ny, half_extents))) {
+        continue;
+      }
+
+      const int nk = key(nx, ny);
+      if (closed.count(nk)) {
+        continue;
+      }
+
+      const int ng = (i < 4) ? cur.g + 10 : cur.g + 14;
+      const int nf = ng + octile_dist(nx, ny, goal_tile.x, goal_tile.y);
+      open.push({nx, ny, ng, nf, ck});
+    }
+  }
+
+  return {};
 }
 constexpr int HEALTH_BUF_HP_BONUS = 500;
 constexpr int DAMAGE_BUF_BONUS = 75;
@@ -1863,6 +1959,9 @@ void WorldSystem::reset_player_progression() {
   saved_progression.scroll_max_hp_count = 0;
   saved_progression.apple_count = 0;
   saved_progression.carrot_count = 0;
+  saved_progression.corn_count = 0;
+  saved_progression.strawberry_count = 0;
+  saved_progression.tamed_pet_count = 0;
   refresh_weapon_unlock_flags(saved_progression);
   saved_progression.projectile = ProjectileWeaponType::NONE;
   saved_progression.rings.clear();
@@ -1980,6 +2079,9 @@ void WorldSystem::apply_saved_progress_to_player() {
   player.scroll_max_hp_count = saved_progression.scroll_max_hp_count;
   player.apple_count = saved_progression.apple_count;
   player.carrot_count = saved_progression.carrot_count;
+  player.corn_count = saved_progression.corn_count;
+  player.strawberry_count = saved_progression.strawberry_count;
+  player.tamed_pet_count = saved_progression.tamed_pet_count;
   player.rings = saved_progression.rings;
   player.owned_rings = saved_progression.owned_rings;
   player.owned_necklaces = saved_progression.owned_necklaces;
@@ -2031,6 +2133,9 @@ void WorldSystem::save_player_progression() {
   saved_progression.scroll_max_hp_count = player.scroll_max_hp_count;
   saved_progression.apple_count = player.apple_count;
   saved_progression.carrot_count = player.carrot_count;
+  saved_progression.corn_count = player.corn_count;
+  saved_progression.strawberry_count = player.strawberry_count;
+  saved_progression.tamed_pet_count = player.tamed_pet_count;
   saved_progression.owned_melee_weapons = player.owned_melee_weapons;
   saved_progression.owned_projectile_weapons = player.owned_projectile_weapons;
   saved_progression.melee = player.melee;
@@ -2438,6 +2543,12 @@ bool WorldSystem::load_player_profile(const std::string& player_id) {
       "apple_count", saved_progression.apple_count);
     saved_progression.carrot_count = player.value(
       "carrot_count", saved_progression.carrot_count);
+    saved_progression.corn_count = player.value(
+      "corn_count", saved_progression.corn_count);
+    saved_progression.strawberry_count = player.value(
+      "strawberry_count", saved_progression.strawberry_count);
+    saved_progression.tamed_pet_count = player.value(
+      "tamed_pet_count", saved_progression.tamed_pet_count);
     if (player.contains("equipped_weapon") && player["equipped_weapon"].is_string()) {
       saved_progression.melee = melee_weapon_type_from_string(
           player["equipped_weapon"].get<std::string>(), saved_progression.melee);
@@ -2709,6 +2820,9 @@ void WorldSystem::persist_game_progress() const {
         {"scroll_max_hp_count", saved_progression.scroll_max_hp_count},
         {"apple_count", saved_progression.apple_count},
         {"carrot_count", saved_progression.carrot_count},
+        {"corn_count", saved_progression.corn_count},
+        {"strawberry_count", saved_progression.strawberry_count},
+        {"tamed_pet_count", saved_progression.tamed_pet_count},
         {"equipped_weapon", melee_weapon_type_to_string(saved_progression.melee)},
         {"equipped_projectile",
          projectile_weapon_type_to_string(saved_progression.projectile)},
@@ -3821,14 +3935,49 @@ bool WorldSystem::try_feed_nearby_town_farm_animal() {
   }
 
   Player& player = registry.players.get(player_entity);
-  if (player.apple_count <= 0 && player.carrot_count <= 0) {
+  if (player.apple_count <= 0 && player.carrot_count <= 0 &&
+      player.corn_count <= 0 && player.strawberry_count <= 0) {
     return false;
   }
 
   if (player.apple_count > 0) {
     player.apple_count--;
-  } else {
+  } else if (player.carrot_count > 0) {
     player.carrot_count--;
+  } else if (player.corn_count > 0) {
+    player.corn_count--;
+  } else {
+    player.strawberry_count--;
+  }
+
+  bool tamed_success = false;
+  if (registry.ambientCritters.has(animal)) {
+    AmbientCritter& critter = registry.ambientCritters.get(animal);
+    if (critter.tamed) {
+      tamed_success = true;
+    } else if (uniform_dist(rng) <= 0.25f) {
+      critter.tamed = true;
+      tamed_success = true;
+      player.tamed_pet_count = std::max(0, player.tamed_pet_count) + 1;
+
+      int next_slot = 0;
+      for (Entity other : registry.ambientCritters.entities) {
+        if (other == animal || !registry.ambientCritters.has(other)) {
+          continue;
+        }
+        const AmbientCritter& other_critter = registry.ambientCritters.get(other);
+        if (other_critter.tamed && other_critter.tamed_follow_slot >= next_slot) {
+          next_slot = other_critter.tamed_follow_slot + 1;
+        }
+      }
+      critter.tamed_follow_slot = next_slot;
+    }
+  }
+
+  if (registry.motions.has(animal)) {
+    particle_system.createTameAttemptParticles(
+        registry.motions.get(animal).position + vec2{0.f, -8.f},
+        tamed_success);
   }
 
   save_player_progression();
@@ -7358,6 +7507,7 @@ void WorldSystem::start_game() {
   }
 
   apply_saved_progress_to_player();
+  spawn_persisted_companion_pets();
   if (registry.players.has(player_entity) && registry.spriteSheets.has(player_entity)) {
     Player& player = registry.players.get(player_entity);
     displayed_gold = static_cast<float>(player.gold);
@@ -7592,9 +7742,81 @@ void WorldSystem::spawn_town_farm_animals() {
               "town_farm_animals", true);
 }
 
+void WorldSystem::spawn_persisted_companion_pets() {
+  if (!registry.players.has(player_entity) || !registry.motions.has(player_entity)) {
+    return;
+  }
+
+  const Player& player = registry.players.get(player_entity);
+  const int pet_count = std::clamp(player.tamed_pet_count, 0, 24);
+  if (pet_count <= 0) {
+    return;
+  }
+
+  const vec2 player_pos = registry.motions.get(player_entity).position;
+  for (int i = 0; i < pet_count; ++i) {
+    const FarmAnimalSpawnSpec& spec = TOWN_FARM_ANIMAL_SPECS[(size_t)i % TOWN_FARM_ANIMAL_SPECS.size()];
+
+    Entity entity = Entity();
+    Motion& motion = registry.motions.emplace(entity);
+    motion.angle = 0.f;
+    motion.velocity = {0.f, 0.f};
+    motion.position = player_pos + vec2{6.f + i * 1.5f, 8.f};
+    motion.scale = spec.size;
+    motion.hitbox_scale = {0.f, 0.f};
+
+    registry.colors.emplace(entity, vec3{1.f, 1.f, 1.f});
+    registry.renderRequests.insert(
+        entity,
+        {spec.texture, EFFECT_ASSET_ID::TEXTURED, GEOMETRY_BUFFER_ID::SPRITE});
+
+    SpriteSheet& ss = registry.spriteSheets.emplace(entity);
+    ss.total_rows = 8;
+    ss.total_cols = 6;
+    ss.row = 0;
+    ss.col = 0;
+    ss.frame_count = 1;
+    ss.frame_time_ms = 1000.f;
+    ss.loop = true;
+    ss.is_finished = false;
+
+    AmbientCritter& critter = registry.ambientCritters.emplace(entity);
+    critter.texture = spec.texture;
+    critter.home_center = player_pos;
+    critter.roam_half_extents = {0.f, 0.f};
+    critter.move_goal = motion.position;
+    critter.move_speed = spec.move_speed;
+    critter.decision_timer_ms = 0.f;
+    critter.animation_timer_ms = uniform_dist(rng) * 500.f;
+    critter.total_rows = 8;
+    critter.total_cols = 6;
+    critter.facing_row = i % 4;
+    critter.uses_interleaved_columns = false;
+    critter.use_alt_strip = false;
+    critter.moving = false;
+    critter.tamed = true;
+    critter.tamed_follow_slot = i;
+  }
+}
+
 void WorldSystem::update_ambient_critters(float elapsed_ms) {
   const std::array<int, 4> idle_cols = {0, 1, 2, 3};
   const std::array<int, 6> walk_cols = {0, 1, 2, 3, 4, 5};
+  constexpr float TAME_FOLLOW_BASE_RADIUS = 28.f;
+  constexpr float TAME_FOLLOW_RADIUS_STEP = 4.f;
+  constexpr float TAME_FOLLOW_HYSTERESIS = 6.f;
+  constexpr float TAME_FOLLOW_OUTER_MARGIN = 10.f;
+  constexpr int TAME_FOLLOW_SLOTS_PER_RING = 6;
+  constexpr float TAME_FOLLOW_ANCHOR_DEADZONE = 5.f;
+
+  vec2 player_pos = {0.f, 0.f};
+  float player_follow_speed = PLAYER_SPEED * 0.82f;
+  if (registry.motions.has(player_entity)) {
+    const Motion& player_motion = registry.motions.get(player_entity);
+    player_pos = player_motion.position;
+    player_follow_speed = std::max(PLAYER_SPEED * 0.82f,
+                     glm::length(player_motion.velocity) * 0.82f);
+  }
 
   for (Entity entity : registry.ambientCritters.entities) {
     if (!registry.ambientCritters.has(entity) || !registry.motions.has(entity) ||
@@ -7606,59 +7828,183 @@ void WorldSystem::update_ambient_critters(float elapsed_ms) {
     Motion& motion = registry.motions.get(entity);
     SpriteSheet& ss = registry.spriteSheets.get(entity);
 
-    critter.decision_timer_ms -= elapsed_ms;
-    vec2 to_goal = critter.move_goal - motion.position;
-    const float dist_to_goal = glm::length(to_goal);
-    if (critter.decision_timer_ms <= 0.f ||
-        (critter.moving && dist_to_goal <= 4.f)) {
-      const bool should_move = uniform_dist(rng) > 0.35f;
-      critter.moving = should_move;
-      if (should_move) {
-        const bool move_horizontally = uniform_dist(rng) > 0.5f;
-        const float direction = uniform_dist(rng) > 0.5f ? 1.f : -1.f;
-        const float travel =
-            6.f + uniform_dist(rng) *
-                      (move_horizontally ? critter.roam_half_extents.x
-                                         : critter.roam_half_extents.y);
-        vec2 candidate = motion.position;
-        if (move_horizontally) {
-          candidate.x += direction * travel;
-          candidate.x =
-              std::clamp(candidate.x,
-                         critter.home_center.x - critter.roam_half_extents.x,
-                         critter.home_center.x + critter.roam_half_extents.x);
-        } else {
-          candidate.y += direction * travel;
-          candidate.y =
-              std::clamp(candidate.y,
-                         critter.home_center.y - critter.roam_half_extents.y,
-                         critter.home_center.y + critter.roam_half_extents.y);
-        }
-        critter.move_goal = candidate;
-        critter.decision_timer_ms = 900.f + uniform_dist(rng) * 1000.f;
-      } else {
-        critter.move_goal = motion.position;
-        critter.decision_timer_ms = 700.f + uniform_dist(rng) * 900.f;
-      }
-    }
-
     vec2 move_dir = {0.f, 0.f};
-    if (critter.moving) {
-      to_goal = critter.move_goal - motion.position;
-      const float abs_x = std::abs(to_goal.x);
-      const float abs_y = std::abs(to_goal.y);
-      if (abs_x > 3.f || abs_y > 3.f) {
-        if (abs_x >= abs_y) {
-          move_dir.x = to_goal.x >= 0.f ? 1.f : -1.f;
+    vec2 to_goal = critter.move_goal - motion.position;
+    if (critter.tamed && registry.motions.has(player_entity)) {
+      const vec2 to_player = player_pos - motion.position;
+      const float dist_to_player = glm::length(to_player);
+
+      const int slot = std::max(0, critter.tamed_follow_slot);
+      const int ring_idx = slot / TAME_FOLLOW_SLOTS_PER_RING;
+      const int slot_in_ring = slot % TAME_FOLLOW_SLOTS_PER_RING;
+      const float desired_radius =
+          TAME_FOLLOW_BASE_RADIUS + ring_idx * TAME_FOLLOW_RADIUS_STEP;
+      const float inner_radius = desired_radius - TAME_FOLLOW_HYSTERESIS;
+      const float outer_radius = desired_radius + TAME_FOLLOW_OUTER_MARGIN;
+      const float angle = (2.f * M_PI * slot_in_ring) /
+                          static_cast<float>(TAME_FOLLOW_SLOTS_PER_RING);
+      const vec2 anchor = player_pos +
+                          vec2{std::cos(angle), std::sin(angle)} * desired_radius;
+      const vec2 to_anchor = anchor - motion.position;
+      const float dist_to_anchor = glm::length(to_anchor);
+
+      vec2 target_velocity = {0.f, 0.f};
+      if (dist_to_player < inner_radius) {
+        // Too close to player: hold still to prevent oscillation.
+        critter.moving = false;
+        critter.path_tiles.clear();
+      } else if (dist_to_player > outer_radius ||
+                 dist_to_anchor > TAME_FOLLOW_ANCHOR_DEADZONE) {
+        move_dir = to_anchor / std::max(dist_to_anchor, 0.01f);
+        const float speed_scale =
+            dist_to_player > outer_radius ? 1.f : 0.68f;
+        target_velocity = move_dir * (player_follow_speed * speed_scale);
+        critter.moving = dist_to_anchor > TAME_FOLLOW_ANCHOR_DEADZONE;
+      } else {
+        critter.moving = false;
+        critter.path_tiles.clear();
+      }
+
+      if (glm::length(target_velocity) > 0.01f) {
+        const vec2 critter_half_extents = glm::abs(motion.scale) * 0.22f;
+        const float los_thickness = std::max(2.f, critter_half_extents.x);
+        if (tilemap_system.has_line_of_sight(motion.position, anchor,
+                                             los_thickness)) {
+          critter.path_tiles.clear();
+          critter.force_pathfinding = false;
         } else {
-          move_dir.y = to_goal.y >= 0.f ? 1.f : -1.f;
+          critter.path_recalc_timer_ms -= elapsed_ms;
+          const ivec2 target_tile = tilemap_system.world_to_tile(anchor.x, anchor.y);
+          if (critter.path_recalc_timer_ms <= 0.f || critter.force_pathfinding ||
+              critter.path_target_tile != target_tile ||
+              critter.path_tiles.empty()) {
+            const ivec2 critter_tile =
+                tilemap_system.world_to_tile(motion.position.x, motion.position.y);
+            critter.path_tiles =
+                ambient_astar_path(critter_tile, target_tile, critter_half_extents);
+            critter.path_target_tile = target_tile;
+            critter.path_recalc_timer_ms = 350.f + (uniform_dist(rng) * 250.f);
+            critter.force_pathfinding = false;
+          }
+
+          if (!critter.path_tiles.empty()) {
+            vec2 waypoint = tilemap_system.tile_to_world(
+                critter.path_tiles.back().x, critter.path_tiles.back().y);
+            vec2 to_waypoint = waypoint - motion.position;
+            float d_way = glm::length(to_waypoint);
+            if (d_way <= AMBIENT_PATH_WAYPOINT_RADIUS) {
+              critter.path_tiles.pop_back();
+              if (!critter.path_tiles.empty()) {
+                waypoint = tilemap_system.tile_to_world(
+                    critter.path_tiles.back().x, critter.path_tiles.back().y);
+                to_waypoint = waypoint - motion.position;
+                d_way = glm::length(to_waypoint);
+              }
+            }
+
+            if (d_way > 0.f) {
+              target_velocity =
+                  (to_waypoint / d_way) * glm::length(target_velocity);
+            } else {
+              target_velocity = {0.f, 0.f};
+            }
+          }
+        }
+      }
+
+      // Smooth velocity updates to avoid rapid direction flips near thresholds.
+      motion.velocity = glm::mix(motion.velocity, target_velocity, 0.22f);
+      if (glm::length(motion.velocity) < 1.f) {
+        motion.velocity = {0.f, 0.f};
+      }
+      if (glm::length(motion.velocity) > 0.01f) {
+        move_dir = glm::normalize(motion.velocity);
+      }
+    } else {
+      critter.decision_timer_ms -= elapsed_ms;
+      to_goal = critter.move_goal - motion.position;
+      const float dist_to_goal = glm::length(to_goal);
+      if (critter.decision_timer_ms <= 0.f ||
+          (critter.moving && dist_to_goal <= 4.f)) {
+        const bool should_move = uniform_dist(rng) > 0.35f;
+        critter.moving = should_move;
+        if (should_move) {
+          const bool move_horizontally = uniform_dist(rng) > 0.5f;
+          const float direction = uniform_dist(rng) > 0.5f ? 1.f : -1.f;
+          const float travel =
+              6.f + uniform_dist(rng) *
+                        (move_horizontally ? critter.roam_half_extents.x
+                                           : critter.roam_half_extents.y);
+          vec2 candidate = motion.position;
+          if (move_horizontally) {
+            candidate.x += direction * travel;
+            candidate.x =
+                std::clamp(candidate.x,
+                           critter.home_center.x - critter.roam_half_extents.x,
+                           critter.home_center.x + critter.roam_half_extents.x);
+          } else {
+            candidate.y += direction * travel;
+            candidate.y =
+                std::clamp(candidate.y,
+                           critter.home_center.y - critter.roam_half_extents.y,
+                           critter.home_center.y + critter.roam_half_extents.y);
+          }
+          critter.move_goal = candidate;
+          critter.decision_timer_ms = 900.f + uniform_dist(rng) * 1000.f;
+        } else {
+          critter.move_goal = motion.position;
+          critter.decision_timer_ms = 700.f + uniform_dist(rng) * 900.f;
+        }
+      }
+
+      if (critter.moving) {
+        to_goal = critter.move_goal - motion.position;
+        const float abs_x = std::abs(to_goal.x);
+        const float abs_y = std::abs(to_goal.y);
+        if (abs_x > 3.f || abs_y > 3.f) {
+          if (abs_x >= abs_y) {
+            move_dir.x = to_goal.x >= 0.f ? 1.f : -1.f;
+          } else {
+            move_dir.y = to_goal.y >= 0.f ? 1.f : -1.f;
+          }
+        }
+      }
+      motion.velocity = move_dir * critter.move_speed;
+    }
+
+    const vec2 critter_half_extents = glm::abs(motion.scale) * 0.22f;
+    const auto collides_at = [&](vec2 position) {
+      return tilemap_system.is_collision_overlap(position, critter_half_extents);
+    };
+
+    if (glm::length(motion.velocity) > 0.01f) {
+      const float step_seconds = elapsed_ms / 1000.f;
+      const vec2 proposed_pos = motion.position + motion.velocity * step_seconds;
+
+      if (collides_at(proposed_pos)) {
+        const vec2 x_only_pos =
+            motion.position + vec2{motion.velocity.x * step_seconds, 0.f};
+        const vec2 y_only_pos =
+            motion.position + vec2{0.f, motion.velocity.y * step_seconds};
+
+        const bool blocked_x = collides_at(x_only_pos);
+        const bool blocked_y = collides_at(y_only_pos);
+
+        if (blocked_x) {
+          motion.velocity.x = 0.f;
+        }
+        if (blocked_y) {
+          motion.velocity.y = 0.f;
+        }
+        if (blocked_x && blocked_y) {
+          critter.moving = false;
         }
       }
     }
-    motion.velocity = move_dir * critter.move_speed;
 
-    if (glm::length(move_dir) > 0.01f) {
-      critter.facing_row = ambient_critter_row_for_dir(move_dir);
+    if (glm::length(motion.velocity) > 0.01f) {
+      critter.facing_row =
+          ambient_critter_row_for_dir(glm::normalize(motion.velocity));
     }
 
     critter.animation_timer_ms += elapsed_ms;
@@ -9433,18 +9779,20 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
       shop_primary_action_hitboxes.push_back({true, {col_3_x, button_y}, {buy_w, 28.f}, (int)i});
     }
   } else if (active_shop_state.active_tab == ShopTabType::PRODUCE) {
-    constexpr float produce_cols = 8.f;
-    constexpr float produce_rows = 7.f;
-    const vec2 produce_cell_uv = {1.f / produce_cols, 1.f / produce_rows};
-
-    auto uv_for_item = [&](ShopItemType t) {
+    auto texture_for_item = [&](ShopItemType t) {
       if (t == ShopItemType::APPLE) {
-        return vec2{0.f, 0.f};
+        return TEXTURE_ASSET_ID::SHOP_PRODUCE_APPLE;
       }
       if (t == ShopItemType::CARROT) {
-        return vec2{3.f * produce_cell_uv.x, 4.f * produce_cell_uv.y};
+        return TEXTURE_ASSET_ID::SHOP_PRODUCE_CARROT;
       }
-      return vec2{0.f, 0.f};
+      if (t == ShopItemType::CORN) {
+        return TEXTURE_ASSET_ID::SHOP_PRODUCE_CORN;
+      }
+      if (t == ShopItemType::STRAWBERRY) {
+        return TEXTURE_ASSET_ID::SHOP_PRODUCE_STRAWBERRY;
+      }
+      return TEXTURE_ASSET_ID::TEXTURE_COUNT;
     };
 
     auto owned_count = [&](ShopItemType t) {
@@ -9453,6 +9801,12 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
       }
       if (t == ShopItemType::CARROT) {
         return player.carrot_count;
+      }
+      if (t == ShopItemType::CORN) {
+        return player.corn_count;
+      }
+      if (t == ShopItemType::STRAWBERRY) {
+        return player.strawberry_count;
       }
       return 0;
     };
@@ -9466,8 +9820,7 @@ void WorldSystem::draw_merchant_shop_ui(const Player& player) const {
                                 row_h + 2.f, 5.f, row_border, 0.75f);
       renderer->ui_sprite_draw_calls.push_back(
           {col_1_x, row_y + (row_h - icon_size) * 0.5f, icon_size, icon_size,
-           TEXTURE_ASSET_ID::SHOP_FROOTS_N_VEGGIES, vec3{1.f, 1.f, 1.f},
-           uv_for_item(item.type), produce_cell_uv});
+           texture_for_item(item.type), vec3{1.f, 1.f, 1.f}});
 
       const std::string name_with_count =
           item.name + " (" + std::to_string(owned_count(item.type)) + ")";
@@ -10349,7 +10702,8 @@ void WorldSystem::update_hud_text() const {
         !hide_interaction_prompts &&
         level_manager.current_map_id() == "town" &&
         find_nearby_town_farm_animal(TOWN_FARM_ANIMAL_FEED_RADIUS).is_valid() &&
-        (player.apple_count > 0 || player.carrot_count > 0);
+        (player.apple_count > 0 || player.carrot_count > 0 ||
+         player.corn_count > 0 || player.strawberry_count > 0);
 
   if (level_manager.current_biome().is_crossroad) {
     const std::string hint =
