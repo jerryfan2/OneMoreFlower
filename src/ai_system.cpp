@@ -1555,7 +1555,7 @@ namespace {
 			ability.current_type = AbilityType::CHARGE;
 			ability.current_phase = AbilityPhase::WINDUP;
 			ability.curr_phase_timer_ms = ability.windup_duration_ms;
-            
+
             Entity player = registry.players.entities[0];
             const Motion& player_motion = registry.motions.get(player);
             Motion& motion = registry.motions.get(entity);
@@ -2996,7 +2996,7 @@ namespace {
                 boss.is_valid() &&
                 registry.snowGolemBossStates.has(boss) &&
                 registry.snowGolemBossStates.get(boss).enraged;
-            
+
             const bool boss_is_dead = !boss.is_valid();
 
             BosslingRole new_role;
@@ -3307,7 +3307,8 @@ void AISystem::step(float elapsed_ms) {
         }
         const Enemy& enemy = registry.enemies.get(entity);
         const bool can_act_through_knockback =
-            (enemy.etype == EnemyType::SNOW_GOLEM ||
+            (enemy.etype == EnemyType::TREEENT3 ||
+                enemy.etype == EnemyType::SNOW_GOLEM ||
              enemy.etype == EnemyType::DEMON_BOSS) &&
             registry.specialAbilities.has(entity);
         if (((registry.knockbacks.has(entity) &&
