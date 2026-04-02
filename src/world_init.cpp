@@ -414,11 +414,11 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
   case EnemyType::FARM_RABBIT:
     switch (state) {
     case EnemyAnimationState::IDLE:
-      return {TEXTURE_ASSET_ID::FARM_RABBIT_SHEET, 4, 4, 4, 190.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_RABBIT_SHEET, 8, 6, 4, 190.f, true, 0,
               true};
     case EnemyAnimationState::WALK:
     case EnemyAnimationState::RUN:
-      return {TEXTURE_ASSET_ID::FARM_RABBIT_SHEET, 4, 4, 4, 160.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_RABBIT_SHEET, 8, 6, 6, 160.f, true, 0,
               true};
     default:
       return {};
@@ -426,11 +426,11 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
   case EnemyType::FARM_RABBIT_CUB:
     switch (state) {
     case EnemyAnimationState::IDLE:
-      return {TEXTURE_ASSET_ID::FARM_RABBIT_CUB_SHEET, 4, 4, 4, 210.f, true,
+      return {TEXTURE_ASSET_ID::FARM_RABBIT_CUB_SHEET, 8, 6, 4, 210.f, true,
               0, true};
     case EnemyAnimationState::WALK:
     case EnemyAnimationState::RUN:
-      return {TEXTURE_ASSET_ID::FARM_RABBIT_CUB_SHEET, 4, 4, 4, 175.f, true,
+      return {TEXTURE_ASSET_ID::FARM_RABBIT_CUB_SHEET, 8, 6, 6, 175.f, true,
               0, true};
     default:
       return {};
@@ -438,11 +438,11 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
   case EnemyType::FARM_GOAT:
     switch (state) {
     case EnemyAnimationState::IDLE:
-      return {TEXTURE_ASSET_ID::FARM_GOAT_SHEET, 4, 4, 4, 205.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_GOAT_SHEET, 8, 6, 4, 205.f, true, 0,
               true};
     case EnemyAnimationState::WALK:
     case EnemyAnimationState::RUN:
-      return {TEXTURE_ASSET_ID::FARM_GOAT_SHEET, 4, 4, 4, 170.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_GOAT_SHEET, 8, 6, 6, 170.f, true, 0,
               true};
     default:
       return {};
@@ -450,11 +450,11 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
   case EnemyType::FARM_GOATLING:
     switch (state) {
     case EnemyAnimationState::IDLE:
-      return {TEXTURE_ASSET_ID::FARM_GOATLING_SHEET, 4, 4, 4, 210.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_GOATLING_SHEET, 8, 6, 4, 210.f, true, 0,
               true};
     case EnemyAnimationState::WALK:
     case EnemyAnimationState::RUN:
-      return {TEXTURE_ASSET_ID::FARM_GOATLING_SHEET, 4, 4, 4, 175.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_GOATLING_SHEET, 8, 6, 6, 175.f, true, 0,
               true};
     default:
       return {};
@@ -462,11 +462,11 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
   case EnemyType::FARM_GOOSE:
     switch (state) {
     case EnemyAnimationState::IDLE:
-      return {TEXTURE_ASSET_ID::FARM_GOOSE_SHEET, 4, 4, 4, 180.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_GOOSE_SHEET, 8, 6, 4, 180.f, true, 0,
               true};
     case EnemyAnimationState::WALK:
     case EnemyAnimationState::RUN:
-      return {TEXTURE_ASSET_ID::FARM_GOOSE_SHEET, 4, 4, 4, 150.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_GOOSE_SHEET, 8, 6, 6, 150.f, true, 0,
               true};
     default:
       return {};
@@ -474,11 +474,11 @@ EnemyAnimationConfig get_enemy_animation_config(EnemyType etype,
   case EnemyType::FARM_GOSLING:
     switch (state) {
     case EnemyAnimationState::IDLE:
-      return {TEXTURE_ASSET_ID::FARM_GOSLING_SHEET, 4, 4, 4, 200.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_GOSLING_SHEET, 8, 6, 4, 200.f, true, 0,
               true};
     case EnemyAnimationState::WALK:
     case EnemyAnimationState::RUN:
-      return {TEXTURE_ASSET_ID::FARM_GOSLING_SHEET, 4, 4, 4, 165.f, true, 0,
+      return {TEXTURE_ASSET_ID::FARM_GOSLING_SHEET, 8, 6, 6, 165.f, true, 0,
               true};
     default:
       return {};

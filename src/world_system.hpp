@@ -398,6 +398,7 @@ private:
   void load_current_map();
   void spawn_town_farm_animals();
   void spawn_persisted_companion_pets();
+  void promote_tamed_critter_to_pet_enemy(Entity entity);
   void update_ambient_critters(float elapsed_ms);
   void set_custom_cursor();
   void update_exit_compass();

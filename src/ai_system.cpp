@@ -358,6 +358,17 @@ static void set_enemy_idle_anim(Entity entity) {
     ss.frame_count = cfg.frame_count;
     ss.frame_time_ms = cfg.frame_time_ms;
     ss.loop = cfg.loop;
+
+    if (registry.enemies.has(entity) &&
+        is_farm_animal_enemy_type(registry.enemies.get(entity).etype)) {
+        int idle_row = registry.enemies.get(entity).facing_row + 4;
+        idle_row = std::clamp(idle_row, 0, ss.total_rows - 1);
+        ss.row = idle_row;
+    }
+
+    if (ss.col >= ss.frame_count) {
+        ss.col = 0;
+    }
 }
 
 static void set_enemy_run_anim(Entity entity, vec2 vel) {
@@ -677,6 +688,33 @@ static void set_beeline(Entity entity, vec2 target_pos) {
     }
 }
 
+static vec2 get_shared_pathfinding_target_position(Entity entity,
+                                                   Entity target_entity) {
+    if (!registry.motions.has(target_entity)) {
+        return {0.f, 0.f};
+    }
+
+    vec2 target_pos = registry.motions.get(target_entity).position;
+    if (!registry.enemies.has(entity) ||
+        registry.enemies.get(entity).tag != "pet_farm_animal" ||
+        !registry.ambientCritters.has(entity)) {
+        return target_pos;
+    }
+
+    const AmbientCritter& critter = registry.ambientCritters.get(entity);
+    const int slot = std::max(0, critter.tamed_follow_slot);
+    constexpr int slots_per_ring = 6;
+    constexpr float base_radius = 28.f;
+    constexpr float radius_step = 4.f;
+    const int ring_idx = slot / slots_per_ring;
+    const int slot_in_ring = slot % slots_per_ring;
+    const float desired_radius = base_radius + ring_idx * radius_step;
+    const float angle = (2.f * M_PI * slot_in_ring) /
+                        static_cast<float>(slots_per_ring);
+
+    return target_pos + vec2{std::cos(angle), std::sin(angle)} * desired_radius;
+}
+
 static void follow_tile_path(Entity entity) {
 	if (!registry.motions.has(entity) || !registry.aiStates.has(entity) || !registry.enemies.has(entity)) return;
     Motion& motion = registry.motions.get(entity);
@@ -976,12 +1014,13 @@ namespace {
                 AIState& ai = registry.aiStates.get(entity);
                 Entity target = ai.target_entity;
                 if (!registry.motions.has(target)) return;
-                const Motion& target_motion = registry.motions.get(target);
+                const vec2 target_pos =
+                    get_shared_pathfinding_target_position(entity, target);
 
-                ai.last_seen_position = target_motion.position;
+                ai.last_seen_position = target_pos;
                 ai.has_last_seen_position = true;
 
-                set_beeline(entity, target_motion.position);
+                set_beeline(entity, target_pos);
                 ai.path_tiles.clear();
                 });
 
@@ -996,10 +1035,11 @@ namespace {
                 AIState& ai = registry.aiStates.get(entity);
                 Entity target = ai.target_entity;
                 if (!registry.motions.has(target)) return;
-                const Motion& target_motion = registry.motions.get(target);
+                const vec2 target_pos =
+                    get_shared_pathfinding_target_position(entity, target);
 
                 ivec2 enemy_tile = tilemap_system.world_to_tile(motion.position.x, motion.position.y);
-                ivec2 target_tile = tilemap_system.world_to_tile(target_motion.position.x, target_motion.position.y);
+                ivec2 target_tile = tilemap_system.world_to_tile(target_pos.x, target_pos.y);
                 vec2 half_extents = get_collision_box(motion) * 0.5f;
                 std::vector<ivec2> calculated_path = astar_path(enemy_tile, target_tile, half_extents);
                 if (!calculated_path.empty()) {
@@ -1022,8 +1062,9 @@ namespace {
 
                 Entity target = ai.target_entity;
                 if (!registry.motions.has(target)) return false;
-                const Motion& target_motion = registry.motions.get(target);
-                ivec2 target_tile = tilemap_system.world_to_tile(target_motion.position.x, target_motion.position.y);
+                const vec2 target_pos =
+                    get_shared_pathfinding_target_position(entity, target);
+                ivec2 target_tile = tilemap_system.world_to_tile(target_pos.x, target_pos.y);
                 return ai.target_tile.x != target_tile.x || ai.target_tile.y != target_tile.y;
                 }, calculate_astar, nullptr);
 
@@ -1051,9 +1092,10 @@ namespace {
                 if (registry.players.entities.empty()) return false;
                 Entity target = ai.target_entity;
                 if (!registry.motions.has(target)) return false;
-                const Motion& target_motion = registry.motions.get(target);
+                const vec2 target_pos =
+                    get_shared_pathfinding_target_position(entity, target);
                 float thickness = get_collision_box(motion).x * 0.5f;
-                return tilemap_system.has_line_of_sight(motion.position, target_motion.position, thickness);
+                return tilemap_system.has_line_of_sight(motion.position, target_pos, thickness);
                 }, beeline_to_player, last_seen_logic);
         }
         return shared_pathfinding_root;
@@ -3189,7 +3231,7 @@ AISystem::AISystem() {
     std::shared_ptr<DT::Node> close_range_dt_root = initialize_close_range_dt();
     std::shared_ptr<DT::Node> mama_boar_dt_root = initialize_mama_boar_dt();
     std::shared_ptr<DT::Node> bat_dt_root = initialize_bat_dt();
-    std::shared_ptr<DT::Node> farm_animal_dt_root = initialize_farm_animal_dt();
+    std::shared_ptr<DT::Node> shared_pathfinding_node = get_shared_pathfinding_logic();
     std::shared_ptr<DT::Node> demon_boss_dt_root = initialize_demon_boss_dt(close_range_dt_root, this);
     std::shared_ptr<DT::Node> snow_golem_dt_root = initialize_snow_golem_dt(close_range_dt_root, this);
     std::shared_ptr<DT::Node> snow_golem_bossling_dt_root = initialize_snow_golem_bossling_dt();
@@ -3208,12 +3250,12 @@ AISystem::AISystem() {
     decision_trees[(int)EnemyType::TREEENT3] = treeent3_boss_dt_root;
 
     decision_trees[(int)EnemyType::HARE] = initialize_hare_dt();
-    decision_trees[(int)EnemyType::FARM_RABBIT] = farm_animal_dt_root;
-    decision_trees[(int)EnemyType::FARM_RABBIT_CUB] = farm_animal_dt_root;
-    decision_trees[(int)EnemyType::FARM_GOAT] = farm_animal_dt_root;
-    decision_trees[(int)EnemyType::FARM_GOATLING] = farm_animal_dt_root;
-    decision_trees[(int)EnemyType::FARM_GOOSE] = farm_animal_dt_root;
-    decision_trees[(int)EnemyType::FARM_GOSLING] = farm_animal_dt_root;
+    decision_trees[(int)EnemyType::FARM_RABBIT] = shared_pathfinding_node;
+    decision_trees[(int)EnemyType::FARM_RABBIT_CUB] = shared_pathfinding_node;
+    decision_trees[(int)EnemyType::FARM_GOAT] = shared_pathfinding_node;
+    decision_trees[(int)EnemyType::FARM_GOATLING] = shared_pathfinding_node;
+    decision_trees[(int)EnemyType::FARM_GOOSE] = shared_pathfinding_node;
+    decision_trees[(int)EnemyType::FARM_GOSLING] = shared_pathfinding_node;
 	decision_trees[(int)EnemyType::MAMA_BOAR] = mama_boar_dt_root;
     decision_trees[(int)EnemyType::DEMON1] = close_range_dt_root;
     decision_trees[(int)EnemyType::DEMON2] = close_range_dt_root;
@@ -3364,6 +3406,13 @@ void AISystem::step(float elapsed_ms) {
         }
 
 		auto it = decision_trees.find((int)enemy.etype);
+        if (enemy.tag == "pet_farm_animal" &&
+            registry.aiStates.has(entity) &&
+            !registry.players.entities.empty()) {
+            AIState& ai = registry.aiStates.get(entity);
+            ai.state = MobState::CHASE;
+            ai.target_entity = registry.players.entities[0];
+        }
 		if (it != decision_trees.end()) {
             it->second->process(entity, elapsed_ms);
         }
@@ -3399,6 +3448,15 @@ void AISystem::step(float elapsed_ms) {
                     // Accelerate toward target
                     motion.velocity += (velocity_diff / diff_len) * max_delta;
                 }
+            }
+        }
+
+        if (enemy.tag == "pet_farm_animal" && registry.motions.has(entity)) {
+            const vec2 vel = registry.motions.get(entity).velocity;
+            if (glm::length(vel) > 0.75f) {
+                set_enemy_walk_anim(entity, vel);
+            } else {
+                set_enemy_idle_anim(entity);
             }
         }
 
