@@ -218,6 +218,13 @@ static int movement_row_for_enemy(Entity entity, vec2 vel, EnemyAnimationState e
         is_bat_enemy_type(registry.enemies.get(entity).etype)) {
         return 0;
     }
+
+    if (registry.enemies.has(entity) &&
+        is_farm_animal_enemy_type(registry.enemies.get(entity).etype) &&
+        std::abs(vel.x) >= std::abs(vel.y)) {
+        return vel.x > 0.f ? 2 : 3;
+    }
+
     if (is_fox_enemy(entity) && enemyAnimationState == EnemyAnimationState::RUN && std::abs(vel.x) >= std::abs(vel.y)) {
         return vel.x > 0.f ? 2 : 3;
     }
@@ -680,6 +687,15 @@ static void set_beeline(Entity entity, vec2 target_pos) {
 	AIState& ai = registry.aiStates.get(entity);
 	vec2 to_target = target_pos - motion.position;
 	float dist = glm::length(to_target);
+
+    if (enemy.tag == "pet_farm_animal") {
+        constexpr float PET_IDLE_DEADZONE = 8.f;
+        if (dist <= PET_IDLE_DEADZONE) {
+            ai.target_velocity = {0.f, 0.f};
+            return;
+        }
+    }
+
     const float move_speed = current_enemy_move_speed(entity, enemy);
 	if (dist > 0.f) {
         ai.target_velocity = (to_target / dist) * move_speed;
@@ -723,16 +739,15 @@ static void follow_tile_path(Entity entity) {
     const float move_speed = current_enemy_move_speed(entity, enemy);
 
     if (ai.path_tiles.empty()) {
-        if (!registry.players.entities.empty()) {
-            Entity player = registry.players.entities[0];
-            if (registry.motions.has(player)) {
-                const Motion& player_motion = registry.motions.get(player);
-                float thickness = get_collision_box(motion).x * 0.5f;
-                if (tilemap_system.has_line_of_sight(motion.position, player_motion.position, thickness)) {
-                    ai.force_pathfinding = false;
-                    set_beeline(entity, player_motion.position);
-                    return;
-                }
+        Entity target = ai.target_entity;
+        if (registry.motions.has(target)) {
+            const vec2 target_pos =
+                get_shared_pathfinding_target_position(entity, target);
+            float thickness = get_collision_box(motion).x * 0.5f;
+            if (tilemap_system.has_line_of_sight(motion.position, target_pos, thickness)) {
+                ai.force_pathfinding = false;
+                set_beeline(entity, target_pos);
+                return;
             }
         }
         ai.target_velocity = { 0.f, 0.f };
