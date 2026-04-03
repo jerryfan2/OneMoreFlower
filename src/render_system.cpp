@@ -1036,6 +1036,7 @@ void RenderSystem::draw() {
   vec2 camera_center(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f);
   float world_zoom = 1.f;
   mat3 projection_2D;
+  CameraView world_view = getCameraView(camera_center, 1.f, false);
   if (!registry.players.entities.empty()) {
     Entity player_entity = registry.players.entities.front();
     if (registry.motions.has(player_entity)) {
@@ -1053,6 +1054,7 @@ void RenderSystem::draw() {
       vec2 shake_offset = getShakeOffset();
       camera_center += shake_offset;
     }
+    world_view = getCameraView(camera_center, world_zoom, true);
     projection_2D = createProjectionMatrix(camera_center, world_zoom, true);
   }
   else {
@@ -1083,7 +1085,7 @@ void RenderSystem::draw() {
     for (const auto &layer : map.layers) {
       if (!layer.visible || is_obstacle_layer(layer))
         continue;
-      drawTileLayer(layer, projection_2D);
+      drawTileLayer(layer, projection_2D, world_view);
     }
   }
 
@@ -1207,7 +1209,7 @@ void RenderSystem::draw() {
     for (const auto &layer : map.layers) {
       if (!layer.visible || !is_obstacle_layer(layer))
         continue;
-      drawTileLayer(layer, projection_2D);
+      drawTileLayer(layer, projection_2D, world_view);
     }
   }
 
@@ -1936,17 +1938,30 @@ void RenderSystem::renderText(const std::string &text, float x, float y,
   if (text.empty()) return;
 
   glUseProgram(text_shader);
-  glUniform3f(glGetUniformLocation(text_shader, "textColor"), color.x, color.y,
-              color.z);
-  const GLint opacity_loc = glGetUniformLocation(text_shader, "textOpacity");
+  static GLuint cached_text_program = 0;
+  static GLint text_color_loc = -1;
+  static GLint text_opacity_loc = -1;
+  static GLint text_projection_loc = -1;
+  if (cached_text_program != text_shader) {
+    cached_text_program = text_shader;
+    text_color_loc = glGetUniformLocation(text_shader, "textColor");
+    text_opacity_loc = glGetUniformLocation(text_shader, "textOpacity");
+    text_projection_loc = glGetUniformLocation(text_shader, "projection");
+  }
+
+  if (text_color_loc >= 0) {
+    glUniform3f(text_color_loc, color.x, color.y, color.z);
+  }
+  const GLint opacity_loc = text_opacity_loc;
   if (opacity_loc >= 0) {
     glUniform1f(opacity_loc, std::clamp(opacity, 0.f, 1.f));
   }
 
   mat3 projection = createProjectionMatrix(
       vec2(VIRTUAL_W * 0.5f, VIRTUAL_H * 0.5f), 1.f, false);
-  glUniformMatrix3fv(glGetUniformLocation(text_shader, "projection"), 1,
-                     GL_FALSE, (float *)&projection);
+  if (text_projection_loc >= 0) {
+    glUniformMatrix3fv(text_projection_loc, 1, GL_FALSE, (float *)&projection);
+  }
 
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, font_atlas_texture);
@@ -2037,10 +2052,15 @@ float RenderSystem::getTextWidth(const std::string &text, float scale) {
 }
 
 void RenderSystem::drawTileLayer(const TileLayer &layer,
-                                 const mat3 &projection) {
+                                 const mat3 &projection,
+                                 const CameraView &view) {
   const TileMap &map = tilemap_system.get_map();
   int tile_w = map.tile_width;
   int tile_h = map.tile_height;
+  if (tile_w <= 0 || tile_h <= 0 || layer.width <= 0 || layer.height <= 0 ||
+      layer.data.empty()) {
+    return;
+  }
 
   vec3 beacon_layer_tint = {1.f, 1.f, 1.f};
   bool beacon_layer_visible = true;
@@ -2054,9 +2074,20 @@ void RenderSystem::drawTileLayer(const TileLayer &layer,
     return;
   }
 
-  for (int row = 0; row < layer.height; row++) {
-    for (int col = 0; col < layer.width; col++) {
+  const int pad = 1;
+  const int start_col = std::max(0, (int)std::floor(view.left / tile_w) - pad);
+  const int end_col = std::min(layer.width - 1,
+                               (int)std::ceil(view.right / tile_w) + pad);
+  const int start_row = std::max(0, (int)std::floor(view.top / tile_h) - pad);
+  const int end_row = std::min(layer.height - 1,
+                               (int)std::ceil(view.bottom / tile_h) + pad);
+
+  for (int row = start_row; row <= end_row; row++) {
+    for (int col = start_col; col <= end_col; col++) {
       int idx = row * layer.width + col;
+      if (idx < 0 || idx >= (int)layer.data.size()) {
+        continue;
+      }
       int gid = layer.data[idx];
       if (gid == 0)
         continue;
@@ -2102,8 +2133,31 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
   glUseProgram(program);
   gl_has_errors();
 
-  GLint uv_offset_loc = glGetUniformLocation(program, "uv_offset");
-  GLint uv_scale_loc = glGetUniformLocation(program, "uv_scale");
+  static GLuint cached_program = 0;
+  static GLint uv_offset_loc = -1;
+  static GLint uv_scale_loc = -1;
+  static GLint pos_loc = -1;
+  static GLint tex_loc = -1;
+  static GLint color_loc = -1;
+  static GLint whiteout_uloc = -1;
+  static GLint alpha_uloc = -1;
+  static GLint opacity_uloc = -1;
+  static GLint transform_loc = -1;
+  static GLint projection_loc = -1;
+  if (cached_program != program) {
+    cached_program = program;
+    uv_offset_loc = glGetUniformLocation(program, "uv_offset");
+    uv_scale_loc = glGetUniformLocation(program, "uv_scale");
+    pos_loc = glGetAttribLocation(program, "in_position");
+    tex_loc = glGetAttribLocation(program, "in_texcoord");
+    color_loc = glGetUniformLocation(program, "fcolor");
+    whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
+    alpha_uloc = glGetUniformLocation(program, "u_alpha");
+    opacity_uloc = glGetUniformLocation(program, "opacity");
+    transform_loc = glGetUniformLocation(program, "transform");
+    projection_loc = glGetUniformLocation(program, "projection");
+  }
+
   if (uv_offset_loc >= 0)
     glUniform2f(uv_offset_loc, 0.f, 0.f);
   if (uv_scale_loc >= 0)
@@ -2120,43 +2174,44 @@ void RenderSystem::drawTile(int gid, float x, float y, const mat3 &projection,
 
   glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
 
-  GLint pos_loc = glGetAttribLocation(program, "in_position");
-  GLint tex_loc = glGetAttribLocation(program, "in_texcoord");
+  if (pos_loc >= 0) {
+    glEnableVertexAttribArray(pos_loc);
+    glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
+                          (void *)0);
+  }
 
-  glEnableVertexAttribArray(pos_loc);
-  glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
-                        (void *)0);
-
-  glEnableVertexAttribArray(tex_loc);
-  glVertexAttribPointer(tex_loc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
-                        (void *)(3 * sizeof(float)));
+  if (tex_loc >= 0) {
+    glEnableVertexAttribArray(tex_loc);
+    glVertexAttribPointer(tex_loc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
+                          (void *)(3 * sizeof(float)));
+  }
 
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, ts->texture_id);
 
-  GLint color_loc = glGetUniformLocation(program, "fcolor");
-  glUniform3fv(color_loc, 1, (float *)&tint);
+  if (color_loc >= 0) {
+    glUniform3fv(color_loc, 1, (float *)&tint);
+  }
 
-  GLint whiteout_uloc = glGetUniformLocation(program, "u_whiteout");
   if (whiteout_uloc >= 0) {
     glUniform1f(whiteout_uloc, whiteout);
   }
 
-  GLint alpha_uloc = glGetUniformLocation(program, "u_alpha");
   if (alpha_uloc >= 0) {
     glUniform1f(alpha_uloc, 1.f);
   }
 
-  GLint opacity_uloc = glGetUniformLocation(program, "opacity");
   if (opacity_uloc >= 0) {
     glUniform1f(opacity_uloc, 1.f);
   }
 
-  GLuint transform_loc = glGetUniformLocation(program, "transform");
-  glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
+  if (transform_loc >= 0) {
+    glUniformMatrix3fv(transform_loc, 1, GL_FALSE, (float *)&transform.mat);
+  }
 
-  GLuint projection_loc = glGetUniformLocation(program, "projection");
-  glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
+  if (projection_loc >= 0) {
+    glUniformMatrix3fv(projection_loc, 1, GL_FALSE, (float *)&projection);
+  }
 
   glDrawArrays(GL_TRIANGLES, 0, 6);
 

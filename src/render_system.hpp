@@ -207,7 +207,8 @@ private:
   void drawMinimapTile(int gid, float x, float y, float w, float h,
                        const mat3 &proj);
   void drawToScreen();
-  void drawTileLayer(const TileLayer &layer, const mat3 &projection);
+  void drawTileLayer(const TileLayer &layer, const mat3 &projection,
+                     const CameraView &view);
   void drawTile(int gid, float x, float y, const mat3 &projection, vec3 tint,
                 bool animate = true, float whiteout = 0.f);
   void drawParticles(const mat3 &projection);

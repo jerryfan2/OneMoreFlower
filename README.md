@@ -127,6 +127,41 @@ The player's healthbar is displayed in the topleft corner, while the player's ex
 A screenshot showing the player fighting the demon boss in a fiery cave. Lava balls that rain down from the sky are summoned by the demon boss, who is standing in the bottom left corner of the screenl this is one of his special abilities.
 Grey shadows on the ground show where lava balls are targeted to land, indicating to the player which spots to avoid. Red spots display where lava balls have already impacted. A smaller demon standing is front of the player, ready to attack.
 
+## Milestone 4
+### Milestone Required Elements
+#### Memory Management
+Tooling used in this pass: macOS `leaks`, code audit of ECS/resource lifecycles, VS Code Problems diagnostic.
+
+Findings:
+- ECS component vectors/maps were cleared on transitions, but capacity was retained at each container's historical peak. After long sessions with high-entity spikes, this can keep RSS elevated even after entities are destroyed.
+
+Changes made:
+1. Added container-level unused-capacity release support in ECS containers (`ComponentContainer::release_unused_memory`) so empty containers can shrink vectors and release hashmap buckets (`src/tinyECS/tiny_ecs.hpp`).
+2. Added registry helper to apply this across all component stores
+3. Called the release pass after world clears/transitions
+
+Impact:
+- Prevents long-session high-water memory retention in empty ECS component pools.
+- Memory behavior is now bounded more tightly by active-entity counts after each map/screen reset rather than historical peak counts.
+
+
+#### Realtime Performance
+Tooling used in this pass: macOS `sample` profiler and render-path profiling by code-path inspection of per-frame hot loops and high-frequency OpenGL calls.
+
+Findings:
+1. `drawTileLayer()` iterated all map tiles every frame for each visible layer, including off-screen tiles.
+2. `drawTile()` and `renderText()` performed repeated `glGetUniformLocation` / `glGetAttribLocation` lookups in hot render paths.
+
+Changes made:
+1. Added camera-view tile culling so tile rendering is restricted to the visible tile window (+1 tile padding) instead of whole-layer traversal (`src/render_system.hpp`, `src/render_system.cpp`).
+2. Added shader-location caching in `drawTile()` and `renderText()` to avoid repeated GL location queries per draw.
+
+Impact:
+- Tile traversal complexity changed from O(layer_width × layer_height) per layer to O(visible_tiles) per layer.
+- At `VIRTUAL_W=840`, `VIRTUAL_H=600`, and 16×16 tiles, visible work is approximately 54×40 = 2160 tiles per layer instead of full-map traversal.
+- Removes a large number of repeated GL location queries from the per-frame path, reducing CPU overhead and helping reduce stutter risk on lower-end machines.
+
+
 # Proposal
 [Proposal](doc/proposal.pdf)
 

@@ -142,6 +142,11 @@ public:
       reg->clear();
   }
 
+  void release_unused_component_memory() {
+    for (ContainerInterface *reg : registry_list)
+      reg->release_unused_memory();
+  }
+
   void list_all_components() {
     printf("Debug info on all registry entries:\n");
     for (ContainerInterface *reg : registry_list)
