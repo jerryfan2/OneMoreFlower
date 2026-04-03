@@ -16,6 +16,7 @@
 struct ContainerInterface
 {
 	virtual void clear() = 0;
+	virtual void release_unused_memory() = 0;
 	virtual size_t size() = 0;
 	virtual void remove(Entity e) = 0;
 	virtual bool has(Entity entity) = 0;
@@ -102,6 +103,15 @@ public:
 		map_entity_componentID.clear();
 		components.clear();
 		entities.clear();
+	}
+
+	void release_unused_memory()
+	{
+		if (!components.empty() || !entities.empty())
+			return;
+		components.shrink_to_fit();
+		entities.shrink_to_fit();
+		map_entity_componentID.rehash(0);
 	}
 
 	// Report the number of components of type 'Component'

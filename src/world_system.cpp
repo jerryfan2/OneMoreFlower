@@ -6916,6 +6916,8 @@ void WorldSystem::clear_world_entities() {
 
   while (!registry.spawnZones.entities.empty())
     registry.remove_all_components_of(registry.spawnZones.entities.back());
+
+  registry.release_unused_component_memory();
 }
 
 void WorldSystem::show_start_screen() {
