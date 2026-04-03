@@ -10,22 +10,24 @@
 
 # Game Concept
 This is a game 2D top-down fighting game, where the player needs to collect a flower that has been stolen by the demon boss. To face the demon boss, the player needs to
-complete quests to gain experience and grow stronger. The player explores the map filled with many different biomes, each with its own terrain, environment, and monsters. 
+go on an adventure through different biomes, growing stronger as they progress. The player has lot's of options for upgrades and weapons.
 
 # Settings
 The game is set in a large map consisting of many different biomes, including a town, small forests, snowy landscapes, and firey caves. Each has unique terrain and monsters
 the player will be able to interact with.
-
+# How to Play
 ## Controls
 - W / A / S / D - Move player
 - Mouse - Aim
 - Left Click - Swing Sword
 - Right Mouse Hold/Release - Aim/Shoot Arrow
 - Space - Roll
-- U - Open upgrades tab
 - F - Toggle FPS counter on screen
 - P - Resume
+- Q - Switch Secondary Weapon
 - Escape - Pause/Quit
+## Other Instructions
+Killing monsters grants two types of loot, gold and silver. Silver is used for upgrading player stats and abilities, gold is used to upgrade weapons. The town will be where the player can upgrade themselves. Go to the dock to go on adventures in different biomes. Defeating the boss in a biome will unlock the next biome.
 
 ## Milestone 2
 ### Milestone Engagement Criteria
@@ -128,6 +130,11 @@ A screenshot showing the player fighting the demon boss in a fiery cave. Lava ba
 Grey shadows on the ground show where lava balls are targeted to land, indicating to the player which spots to avoid. Red spots display where lava balls have already impacted. A smaller demon standing is front of the player, ready to attack.
 
 ## Milestone 4
+### Milestone Engagement Criteria
+#### Story Telling
+Cut scenes and dialogues added for a more immersive and fun experience. Players feel like they are going on an adventure.
+#### Player Progression
+New weapons, enchantments, rings, scrolls and amulets were added. Almost infinite builds can be made to match each players play style.
 ### Milestone Required Elements
 #### Memory Management
 Tooling used in this pass: macOS `leaks`, code audit of ECS/resource lifecycles, VS Code Problems diagnostic.
@@ -161,7 +168,16 @@ Impact:
 - At `VIRTUAL_W=840`, `VIRTUAL_H=600`, and 16×16 tiles, visible work is approximately 54×40 = 2160 tiles per layer instead of full-map traversal.
 - Removes a large number of repeated GL location queries from the per-frame path, reducing CPU overhead and helping reduce stutter risk on lower-end machines.
 
-
+### Milestone Creative features
+#### [27] Story Elements (advanced) Ryan Wang
+Dialogue is loaded from `assets/dialogue/scenes.json` and run by the `DialogueRunner`/`WorldSystem` state machine, where branching choice nodes change NPC responses and the final `kill_him`/`leave` choice selects different ending cutscenes.
+#### [21] Camera controls (basic) Allan
+Camera pans are handled in `WorldSystem` as camera overrides: boss fights use a phased intro pan/zoom sequence, and dock or town focus shots are scripted as `CutsceneStepType::CAMERA_PAN` steps interpolated over time.
+### Milestone Screenshots
+![Milestone 4 Branching dialogue](doc/dialogue.png)
+Cutscenes for the storyline with branching dialogue.
+![Milestone 4 Weapons and Enchantments](doc/weapons.png)
+Numerous new weapons and enchantments available to choose from the new shops.
 # Proposal
 [Proposal](doc/proposal.pdf)
 
