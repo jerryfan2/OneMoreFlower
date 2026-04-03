@@ -29,7 +29,7 @@ void ShopSystem::init() {
     fruit_items.push_back({ShopItemType::CORN, "Corn", "Feed to town animals, 75% tame chance", 70, 0.f});
     fruit_items.push_back({ShopItemType::STRAWBERRY, "Strawberry", "Feed to town animals, 100% tame chance", 90, 0.f});
 
-    ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 12% damage taken", 280, 0.12f});
+    ring_items.push_back({ShopItemType::THORN_RING, "Ring of Thorns", "Reflect 40% damage taken", 280, 0.40f});
     ring_items.push_back({ShopItemType::FORTUNE_RING, "Ring of Fortune", "+35% gold per mob", 300, 0.35f});
     ring_items.push_back({ShopItemType::GIANT_RING, "Ring of the Giant", "+35% max HP", 450, 0.35f});
     ring_items.push_back({ShopItemType::VAMPIRISM_RING, "Ring of Vampirism", "Heal 8% damage dealt", 450, 0.08f});

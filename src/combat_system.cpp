@@ -542,7 +542,7 @@ void apply_thorn_reflection(Entity player_entity, Entity attacker_entity, int da
     }
     
     if (thorn_count > 0) {
-        int reflected_damage = (int)(damage_taken * 0.12f * thorn_count);
+        int reflected_damage = (int)(damage_taken * 0.40f * thorn_count);
         if (reflected_damage > 0) {
             Enemy& edata = registry.enemies.get(attacker_entity);
             Motion& enemy_motion = registry.motions.get(attacker_entity);
