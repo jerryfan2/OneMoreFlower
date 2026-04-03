@@ -169,15 +169,19 @@ Impact:
 - Removes a large number of repeated GL location queries from the per-frame path, reducing CPU overhead and helping reduce stutter risk on lower-end machines.
 
 ### Milestone Creative features
-#### [27] Story Elements (advanced) Ryan Wang
+#### [27] Story Elements (basic) Ryan Wang
 Dialogue is loaded from `assets/dialogue/scenes.json` and run by the `DialogueRunner`/`WorldSystem` state machine, where branching choice nodes change NPC responses and the final `kill_him`/`leave` choice selects different ending cutscenes.
-#### [21] Camera controls (basic) Allan
-Camera pans are handled in `WorldSystem` as camera overrides: boss fights use a phased intro pan/zoom sequence, and dock or town focus shots are scripted as `CutsceneStepType::CAMERA_PAN` steps interpolated over time.
+#### [18] Cooperative Planning (advanced) Allan
+Goal-Oriented Action Planning system implemented for snow golem minions, where each minion decides whether to guard an ice crystal, repair it, or attack the player. All minions in a squad coordinate, with ice crystal
+health and player proximity determining which/how many snow golems should repair or attack.
 ### Milestone Screenshots
 ![Milestone 4 Branching dialogue](doc/dialogue.png)
 Cutscenes for the storyline with branching dialogue.
 ![Milestone 4 Weapons and Enchantments](doc/weapons.png)
 Numerous new weapons and enchantments available to choose from the new shops.
+![Milestone 4 Snow Golem Boss](doc/snowgolems.png)
+Fight scene of snow golem boss. Snow golem minions protect large ice crystals, which heal the boss. The player is slowed by the boss' chilling attack, while other nearby mobs also run to attack the player.
+
 # Proposal
 [Proposal](doc/proposal.pdf)
 
