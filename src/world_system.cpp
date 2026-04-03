@@ -10328,10 +10328,12 @@ void WorldSystem::update_hud_text() const {
   const std::string hp_text =
       "HP " + std::to_string(player.hp) + "/" + std::to_string(max_hp);
   const float hp_text_scale = 0.28f;
+  const vec3 hp_shadow_color = winter_ui_text ? primary_ui_text : vec3{0.f, 0.f, 0.f};
+  const vec2 hp_shadow_offset = winter_ui_text ? vec2{0.f, 0.f} : vec2{1.6f, 1.6f};
   append_shadowed_text(renderer, hp_text,
                        hp_bar_x + (hp_bar_w - renderer->getTextWidth(hp_text, hp_text_scale)) * 0.5f,
                        hp_bar_y + hp_bar_h + 2.f, hp_text_scale,
-                       primary_ui_text, {0.f, 0.f, 0.f}, {1.6f, 1.6f});
+                       primary_ui_text, hp_shadow_color, hp_shadow_offset);
 
   const float gold_icon_size = 18.f;
   const float gold_x = hp_bar_x + hp_bar_w + 18.f;
