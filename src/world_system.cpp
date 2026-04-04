@@ -2207,7 +2207,7 @@ void WorldSystem::save_resume_state_from_current_run() {
 }
 
 std::string WorldSystem::current_save_path() const {
-  return std::string(PROJECT_SOURCE_DIR) + "savegame.json";
+  return "savegame.json";
 }
 
 void WorldSystem::load_game_progress() {

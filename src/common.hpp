@@ -25,10 +25,10 @@ using namespace glm;
 // Get defintion of PROJECT_SOURCE_DIR from:
 #include "../ext/project_path.hpp"
 inline std::string data_path() {
-  return std::string(PROJECT_SOURCE_DIR) + "data";
+  return "data";
 };
 inline std::string shader_path(const std::string &name) {
-  return std::string(PROJECT_SOURCE_DIR) + "/shaders/" + name;
+  return "shaders/" + name;
 };
 inline std::string textures_path(const std::string &name) {
   return data_path() + "/textures/" + std::string(name);
@@ -40,13 +40,13 @@ inline std::string mesh_path(const std::string &name) {
   return data_path() + "/meshes/" + std::string(name);
 };
 inline std::string font_path(const std::string &name) {
-  return std::string(PROJECT_SOURCE_DIR) + "assets/fonts/" + std::string(name);
+  return "assets/fonts/" + std::string(name);
 };
 inline std::string assets_path(const std::string &name) {
-  return std::string(PROJECT_SOURCE_DIR) + "assets/" + std::string(name);
+  return "assets/" + std::string(name);
 };
 inline std::string maps_path(const std::string &name) {
-  return std::string(PROJECT_SOURCE_DIR) + "assets/maps/" + std::string(name);
+  return "assets/maps/" + std::string(name);
 };
 
 //
